@@ -107,6 +107,14 @@ Kirigami.ApplicationWindow {
             return i18nd("kxbps", "Authentication was denied")
         case "jobPkexecMissing":
             return i18nd("kxbps", "pkexec is missing or not executable")
+        case "jobStillRunning":
+            return i18nd("kxbps", "Still running after the timeout")
+        case "jobTimedOut":
+            return i18nd("kxbps", "Transaction timed out")
+        case "jobSignalled":
+            return i18nd("kxbps", "The transaction was terminated by a signal")
+        case "jobStartFailed":
+            return i18nd("kxbps", "The transaction could not start")
         case "jobXbpsFailed":
             return job.labelArg.length > 0 ? i18nd("kxbps", "xbps failed with exit code %1", job.labelArg)
                                            : i18nd("kxbps", "xbps failed")

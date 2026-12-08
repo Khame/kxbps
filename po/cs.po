@@ -2005,3 +2005,19 @@ msgstr "xbps jej čte, ale žádný balíček void-repo jej neinstaluje."
 #: kxbps-qt/qml/views/HelpView.qml:102
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps čte svou konfiguraci z /etc/xbps.d."
+
+#: kxbps-qt/qml/Main.qml
+msgid "Still running after the timeout"
+msgstr "Stále běží po vypršení časového limitu"
+
+#: kxbps-qt/qml/Main.qml
+msgid "Transaction timed out"
+msgstr "Časový limit transakce vypršel"
+
+#: kxbps-qt/qml/Main.qml
+msgid "The transaction was terminated by a signal"
+msgstr "Transakce byla ukončena signálem"
+
+#: kxbps-qt/qml/Main.qml
+msgid "The transaction could not start"
+msgstr "Transakci se nepodařilo spustit"

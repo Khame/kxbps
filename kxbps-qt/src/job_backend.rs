@@ -18,6 +18,8 @@ use kxbps_core::types::{PlanAction, PlanReason};
 use kxbps_core::{Exit, PlanItem, TransactionPlan};
 use serde::{Deserialize, Serialize};
 
+use crate::xbps_bridge::StreamEnd;
+
 /// The list type the job's `pendingLines` property carries; the name is the one
 /// cxx-qt-lib gives the C++ alias, so the generated property matches it.
 #[allow(non_camel_case_types)]
@@ -238,6 +240,9 @@ pub mod qobject {
         /// The process exists: a cancel from here on is ignored.
         fn mark_spawned(self: Pin<&mut JobBackend>);
 
+        /// Deadline passed; still running.
+        fn mark_timed_out(self: Pin<&mut JobBackend>);
+
         /// The GUI's 250 ms pass, called by `JobDialog.qml`.
         #[qinvokable]
         fn tick(self: Pin<&mut JobBackend>, elapsed_ms: i64) -> bool;
@@ -268,6 +273,8 @@ pub mod keys {
     pub const START: &str = "jobStart";
     /// xbps is working.
     pub const WORKING: &str = "jobWorking";
+    /// The deadline passed; the process is still running.
+    pub const STILL_RUNNING: &str = "jobStillRunning";
     /// The user cancelled before the process existed.
     pub const CANCELLED: &str = "jobCancelled";
     /// xbps exited 0.
@@ -276,9 +283,15 @@ pub mod keys {
     pub const AUTH_DISMISSED: &str = "jobAuthDismissed";
     /// pkexec exit 127: not authorized.
     pub const AUTH_DENIED: &str = "jobAuthDenied";
+    /// The deadline passed before the process exited.
+    pub const TIMED_OUT: &str = "jobTimedOut";
+    /// The process died from a signal.
+    pub const SIGNALLED: &str = "jobSignalled";
+    /// The process could not start.
+    pub const START_FAILED: &str = "jobStartFailed";
     /// The cache cleanup ran.
     pub const CACHE_CLEAN_DONE: &str = "cacheCleanDone";
-    /// exit -1: pkexec is missing or not executable.
+    /// pkexec could not start.
     pub const PKEXEC_MISSING: &str = "jobPkexecMissing";
     /// xbps failed (`%1` = its exit code).
     pub const XPBS_FAILED: &str = "jobXbpsFailed";
@@ -557,6 +570,12 @@ pub enum End {
     /// The transaction never started because another one owns the slot, or
     /// because the GUI never confirmed that this one took it.
     Busy,
+    /// The process never existed.
+    StartFailed { missing_pkexec: bool },
+    /// The deadline passed; `code` is the exit code after it.
+    TimedOut { code: i32 },
+    /// The process died from a signal; `code` is the shim's `-1`.
+    Signalled { code: i32 },
     /// The process ran; `code` is its raw exit code.
     Exit { code: i32 },
 }
@@ -567,10 +586,14 @@ impl End {
         Self::Exit { code: exit_code }
     }
 
-    /// The mapped outcome; neither a cancel nor a busy close has one.
+    /// The mapped outcome; only an ordinary exit has one.
     pub fn outcome(self) -> Option<Outcome> {
         match self {
-            Self::Cancelled | Self::Busy => None,
+            Self::Cancelled
+            | Self::Busy
+            | Self::StartFailed { .. }
+            | Self::TimedOut { .. }
+            | Self::Signalled { .. } => None,
             Self::Exit { code } => Some(Outcome::from_exit_code(code)),
         }
     }
@@ -833,6 +856,34 @@ impl Verdict {
                 args: Vec::new(),
             },
             End::Busy => busy_verdict(),
+            End::StartFailed { missing_pkexec } => Self {
+                done: true,
+                failed: true,
+                cancelled: false,
+                exit_code: -1,
+                key: if missing_pkexec {
+                    keys::PKEXEC_MISSING
+                } else {
+                    keys::START_FAILED
+                },
+                args: Vec::new(),
+            },
+            End::TimedOut { code } => Self {
+                done: true,
+                failed: true,
+                cancelled: false,
+                exit_code: code,
+                key: keys::TIMED_OUT,
+                args: Vec::new(),
+            },
+            End::Signalled { code } => Self {
+                done: true,
+                failed: true,
+                cancelled: false,
+                exit_code: code,
+                key: keys::SIGNALLED,
+                args: Vec::new(),
+            },
             End::Exit { code } => {
                 let outcome = Outcome::from_exit_code(code);
                 if outcome.success() {
@@ -980,6 +1031,11 @@ impl Job {
         let _ = self.thread.queue(|job| job.mark_spawned());
     }
 
+    /// Deadline passed; still running.
+    pub fn note_timed_out(&self) {
+        let _ = self.thread.queue(|job| job.mark_timed_out());
+    }
+
     /// Hands one line to the GUI's next pass.
     pub fn line(&self, line: &str) {
         self.lines.push(line);
@@ -1044,6 +1100,7 @@ pub fn history_entry(
         exit_code: verdict.exit_code,
         failed: verdict.failed,
         cancelled: verdict.cancelled,
+        timed_out: verdict.key == keys::TIMED_OUT,
     }
 }
 
@@ -1067,6 +1124,31 @@ fn record_history(job: &JobBackendRust, verdict: &Verdict) {
     let _ = kxbps_core::history::record_at(&dir, entry);
 }
 
+/// The end of the command sequence.
+pub fn run_sequence<F>(commands: &[Vec<String>], mut run: F) -> End
+where
+    F: FnMut(&[String]) -> StreamEnd,
+{
+    let mut end = End::Exit { code: 0 };
+    for argv in commands {
+        let result = run(argv);
+        // Timeout always ends.
+        let keep_going = matches!(&result, StreamEnd::Exited { code: 0 });
+        end = match result {
+            StreamEnd::StartFailed { program } => End::StartFailed {
+                missing_pkexec: program.ends_with("pkexec"),
+            },
+            StreamEnd::TimedOut { code } => End::TimedOut { code },
+            StreamEnd::Signalled { code } => End::Signalled { code },
+            StreamEnd::Exited { code } => End::Exit { code },
+        };
+        if !keep_going {
+            break;
+        }
+    }
+    end
+}
+
 /// The worker thread: runs the plan's commands in order, then ends the job.
 pub fn pump<F>(job: Arc<Job>, commands: &[Vec<String>], mut run: F)
 where
@@ -1074,8 +1156,9 @@ where
         &[String],
         Box<dyn Fn() -> bool>,
         Box<dyn Fn() + Send>,
+        Box<dyn Fn() + Send>,
         Box<dyn Fn(&str) + Send>,
-    ) -> i32,
+    ) -> StreamEnd,
 {
     // A cancel before spawn stops the job before polkit is asked anything.
     if job.cancelled() {
@@ -1083,8 +1166,7 @@ where
         return;
     }
 
-    let mut code = 0;
-    for argv in commands {
+    let end = run_sequence(commands, |argv| {
         // `cancellable` is only true before spawn; from then on a cancel is ignored.
         let may_start: Box<dyn Fn() -> bool> = {
             let job = Arc::clone(&job);
@@ -1094,22 +1176,21 @@ where
             let job = Arc::clone(&job);
             Box::new(move || job.note_spawned())
         };
+        let timed_out: Box<dyn Fn() + Send> = {
+            let job = Arc::clone(&job);
+            Box::new(move || job.note_timed_out())
+        };
         let line: Box<dyn Fn(&str) + Send> = {
             let job = Arc::clone(&job);
             Box::new(move |line: &str| job.line(line))
         };
-        // The transport takes an owned copy; its closures are `FnOnce`.
-        let argv = argv.clone();
-        code = run(&argv, may_start, spawned, line);
-        if code != 0 {
-            break;
-        }
-    }
-    // The transport reports -1 for a killed process; that is a cancel.
+        run(argv, may_start, spawned, timed_out, line)
+    });
+    // The transport reports a kill for a cancel before spawn.
     let end = if job.cancelled() && !job.spawned.load(Ordering::SeqCst) {
         End::Cancelled
     } else {
-        End::of(code)
+        end
     };
     if !job.show_remaining() {
         // The job is gone: nothing left to show or apply.
@@ -1310,6 +1391,20 @@ impl qobject::JobBackend {
         }
         self.as_mut().cancellable_changed();
         set_label(self.as_mut(), keys::WORKING, "");
+    }
+
+    /// Deadline passed; still running.
+    fn mark_timed_out(mut self: Pin<&mut Self>) {
+        if self.done {
+            return;
+        }
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            mark_timeout_data(data);
+        }
+        self.as_mut().label_key_changed();
+        self.as_mut().label_arg_changed();
+        append_line(self.as_ref(), "kxbps: timeout reached; still running");
     }
 
     /// Reads every line no pass has taken into `pendingLines`; the registry
@@ -1561,20 +1656,31 @@ fn append_line(job: Pin<&qobject::JobBackend>, line: &str) {
     }
 }
 
+/// Timeout notification state.
+fn mark_timeout_data(data: &mut JobBackendRust) {
+    data.label_key = QString::from(keys::STILL_RUNNING);
+    data.label_arg = QString::from("");
+}
+
+/// Final state and slot release.
+fn apply_verdict(data: &mut JobBackendRust, verdict: &Verdict) {
+    data.done = verdict.done;
+    data.failed = verdict.failed;
+    data.cancelled = verdict.cancelled;
+    data.exit_code = verdict.exit_code;
+    data.cancellable = false;
+    // The wait ends with the job, however the job ends.
+    data.waiting_for_lock = false;
+    data.label_key = QString::from(verdict.key);
+    data.label_arg = QString::from(verdict.args.first().map_or("", String::as_str));
+    data.slot.release();
+}
+
 /// Records the final state and releases the slot if this job holds it.
 fn settle(mut job: Pin<&mut qobject::JobBackend>, verdict: &Verdict) {
     {
         let data = Pin::get_mut(job.as_mut().rust_mut());
-        data.done = verdict.done;
-        data.failed = verdict.failed;
-        data.cancelled = verdict.cancelled;
-        data.exit_code = verdict.exit_code;
-        data.cancellable = false;
-        // The wait ends with the job, however the job ends.
-        data.waiting_for_lock = false;
-        data.label_key = QString::from(verdict.key);
-        data.label_arg = QString::from(verdict.args.first().map_or("", String::as_str));
-        data.slot.release();
+        apply_verdict(data, verdict);
     }
     job.as_mut().cancellable_changed();
     job.as_mut().label_key_changed();
@@ -2100,6 +2206,96 @@ mod tests {
     }
 
     #[test]
+    fn a_timeout_has_its_own_failed_verdict() {
+        let timeout = Verdict::of(End::TimedOut { code: 0 });
+        assert!(timeout.done && timeout.failed && !timeout.cancelled);
+        assert!(!timeout.applied());
+        assert_eq!(timeout.key, keys::TIMED_OUT);
+        assert_eq!(timeout.exit_code, 0);
+        assert_ne!(timeout.key, keys::PKEXEC_MISSING);
+        assert_ne!(timeout.key, keys::DONE);
+    }
+
+    #[test]
+    fn every_new_job_key_has_a_window_sentence() {
+        const MAIN: &str = include_str!("../qml/Main.qml");
+        for key in [
+            keys::STILL_RUNNING,
+            keys::TIMED_OUT,
+            keys::SIGNALLED,
+            keys::START_FAILED,
+        ] {
+            assert!(
+                MAIN.contains(&format!("case \"{key}\":")),
+                "{key} has no sentence"
+            );
+        }
+    }
+
+    #[test]
+    fn a_signal_has_its_own_failed_verdict() {
+        let signalled = Verdict::of(End::Signalled { code: -1 });
+        assert!(signalled.done && signalled.failed);
+        assert_eq!(signalled.key, keys::SIGNALLED);
+        assert_eq!(signalled.exit_code, -1);
+    }
+
+    #[test]
+    fn a_start_failure_names_pkexec_only_when_it_is_pkexec() {
+        let missing = Verdict::of(End::StartFailed {
+            missing_pkexec: true,
+        });
+        assert!(missing.failed);
+        assert_eq!(missing.key, keys::PKEXEC_MISSING);
+        let other = Verdict::of(End::StartFailed {
+            missing_pkexec: false,
+        });
+        assert!(other.failed);
+        assert_eq!(other.key, keys::START_FAILED);
+    }
+
+    #[test]
+    fn a_timeout_ends_the_sequence_even_after_a_zero_exit() {
+        let commands = vec![
+            vec![String::from("/bin/true")],
+            vec![String::from("/bin/false")],
+        ];
+        let mut seen = Vec::new();
+        let end = run_sequence(&commands, |argv| {
+            seen.push(argv[0].clone());
+            if argv[0] == "/bin/true" {
+                StreamEnd::TimedOut { code: 0 }
+            } else {
+                StreamEnd::Exited { code: 0 }
+            }
+        });
+        assert_eq!(end, End::TimedOut { code: 0 });
+        assert_eq!(seen, ["/bin/true"], "a timeout stops the sequence");
+    }
+
+    #[test]
+    fn a_pkexec_start_failure_stops_the_sequence() {
+        let commands = vec![
+            vec![String::from("/usr/bin/pkexec"), String::from("helper")],
+            vec![String::from("/bin/true")],
+        ];
+        let mut runs = 0;
+        let end = run_sequence(&commands, |_| {
+            runs += 1;
+            StreamEnd::StartFailed {
+                program: String::from("/usr/bin/pkexec"),
+            }
+        });
+        assert_eq!(runs, 1);
+        assert_eq!(
+            end,
+            End::StartFailed {
+                missing_pkexec: true
+            }
+        );
+    }
+
+    #[test]
     fn a_cancel_applies_nothing_and_reports_no_failure() {
         let cancelled = Verdict::of(End::Cancelled);
         assert!(cancelled.done && !cancelled.failed && cancelled.cancelled);
@@ -2496,6 +2692,20 @@ mod slot_tests {
         assert!(!second.claimed());
         release_slot();
         assert!(slot_free());
+    }
+
+    #[test]
+    fn a_timeout_notification_keeps_the_slot_until_the_end() {
+        let _guard = slot_test_guard();
+        let mut data = JobBackendRust::new(&JobPayload::default());
+        assert!(claim_for_job(&data.slot));
+        mark_timeout_data(&mut data);
+        assert!(!data.done, "the notification does not finish");
+        assert_eq!(data.label_key.to_string(), keys::STILL_RUNNING);
+        assert!(data.slot.claimed(), "the slot stays owned");
+        apply_verdict(&mut data, &Verdict::of(End::TimedOut { code: 0 }));
+        assert!(data.done && data.failed);
+        assert!(!data.slot.claimed(), "the end releases the slot");
     }
 
     #[test]

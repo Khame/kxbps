@@ -1846,3 +1846,19 @@ msgstr ""
 #: kxbps-qt/qml/views/HelpView.qml:102
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr ""
+
+#: kxbps-qt/qml/Main.qml
+msgid "Still running after the timeout"
+msgstr ""
+
+#: kxbps-qt/qml/Main.qml
+msgid "Transaction timed out"
+msgstr ""
+
+#: kxbps-qt/qml/Main.qml
+msgid "The transaction was terminated by a signal"
+msgstr ""
+
+#: kxbps-qt/qml/Main.qml
+msgid "The transaction could not start"
+msgstr ""

@@ -27,14 +27,25 @@ pub struct XbpsOutput {
     pub exit_code: i32,
     pub stdout: String,
     pub stderr: String,
-    /// The timeout killed the process before it exited.
+    /// The deadline passed before the process exited.
     pub timed_out: bool,
+    /// The process existed; false when it could not start.
+    #[serde(default = "default_started")]
+    pub started: bool,
+    /// The process died from a signal rather than exiting.
+    #[serde(default)]
+    pub signalled: bool,
+}
+
+/// Older replies predate the field; a reply without it came from a process.
+fn default_started() -> bool {
+    true
 }
 
 impl XbpsOutput {
-    /// Exited on its own with code 0.
+    /// Exited on its own with code 0 before the deadline.
     pub fn success(&self) -> bool {
-        !self.timed_out && self.exit_code == 0
+        self.started && !self.signalled && !self.timed_out && self.exit_code == 0
     }
 }
 
@@ -305,7 +316,19 @@ mod tests {
         assert_eq!(output.stdout, "ii vim-9.2.1031_1 Editor\n");
         assert_eq!(output.stderr, "");
         assert!(!output.timed_out);
+        assert!(output.started);
+        assert!(!output.signalled);
         assert!(output.success());
+    }
+
+    #[test]
+    fn decode_reply_reads_the_new_process_state_fields() {
+        let reply = r#"{"exitCode":-1,"stdout":"","stderr":"no","timedOut":true,"started":false,"signalled":true}"#;
+        let output = decode_reply(reply).expect("reply decodes");
+        assert!(!output.started);
+        assert!(output.signalled);
+        assert!(output.timed_out);
+        assert!(!output.success());
     }
 
     #[test]
@@ -315,6 +338,8 @@ mod tests {
             stdout: String::new(),
             stderr: "Package 'x' not found".to_owned(),
             timed_out: false,
+            started: true,
+            signalled: false,
         };
         assert!(!failed.success());
 
@@ -323,8 +348,30 @@ mod tests {
             stdout: String::new(),
             stderr: String::new(),
             timed_out: true,
+            started: true,
+            signalled: false,
         };
         assert!(!killed.success());
+
+        let not_started = XbpsOutput {
+            exit_code: -1,
+            stdout: String::new(),
+            stderr: "No such file".to_owned(),
+            timed_out: false,
+            started: false,
+            signalled: false,
+        };
+        assert!(!not_started.success());
+
+        let signalled = XbpsOutput {
+            exit_code: -1,
+            stdout: String::new(),
+            stderr: String::new(),
+            timed_out: false,
+            started: true,
+            signalled: true,
+        };
+        assert!(!signalled.success());
     }
 
     #[test]

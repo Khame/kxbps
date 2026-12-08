@@ -13,6 +13,7 @@ use kxbps_core::history::{HistoryEntry, Summary, display_command};
 const DONE: &str = "historyDone";
 const FAILED: &str = "historyFailed";
 const CANCELLED: &str = "historyCancelled";
+const TIMED_OUT: &str = "historyTimedOut";
 
 pub fn rows(entries: &[HistoryEntry]) -> QList<QVariant> {
     QList::from(entries.iter().map(row).collect::<Vec<_>>())
@@ -62,7 +63,9 @@ fn row(entry: &HistoryEntry) -> QVariant {
 }
 
 fn result_key(entry: &HistoryEntry) -> &'static str {
-    if entry.cancelled {
+    if entry.timed_out {
+        TIMED_OUT
+    } else if entry.cancelled {
         CANCELLED
     } else if entry.failed {
         FAILED
@@ -73,4 +76,19 @@ fn result_key(entry: &HistoryEntry) -> &'static str {
 
 fn insert<T: QVariantValue>(map: &mut QMap<QMapPair_QString_QVariant>, key: &str, value: &T) {
     map.insert_clone(&QString::from(key), &QVariant::from(value));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_timed_out_entry_has_its_own_result() {
+        let entry = HistoryEntry {
+            timed_out: true,
+            failed: true,
+            ..HistoryEntry::default()
+        };
+        assert_eq!(result_key(&entry), TIMED_OUT);
+    }
 }

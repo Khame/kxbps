@@ -30,6 +30,8 @@ pub struct HistoryEntry {
     pub exit_code: i32,
     pub failed: bool,
     pub cancelled: bool,
+    /// The deadline passed before the process exited.
+    pub timed_out: bool,
 }
 
 #[derive(Debug, Default)]
@@ -154,6 +156,7 @@ mod tests {
             exit_code: 0,
             failed: false,
             cancelled: false,
+            timed_out: false,
         }
     }
 

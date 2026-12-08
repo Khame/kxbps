@@ -23,13 +23,16 @@ constexpr int KILL_GRACE_MS = 2000;
 // busy loop.
 constexpr int POLL_MS = 250;
 
-QString reply(int exitCode, const QString &out, const QString &err, bool timedOut)
+QString reply(int exitCode, const QString &out, const QString &err, bool timedOut,
+              bool started = true, bool signalled = false)
 {
     QJsonObject object;
     object.insert(QStringLiteral("exitCode"), exitCode);
     object.insert(QStringLiteral("stdout"), out);
     object.insert(QStringLiteral("stderr"), err);
     object.insert(QStringLiteral("timedOut"), timedOut);
+    object.insert(QStringLiteral("started"), started);
+    object.insert(QStringLiteral("signalled"), signalled);
     return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
 }
 
@@ -37,7 +40,7 @@ QString reply(int exitCode, const QString &out, const QString &err, bool timedOu
 // shape.
 QString request_error(const QString &reason)
 {
-    return reply(-1, QString(), reason, false);
+    return reply(-1, QString(), reason, false, false, false);
 }
 
 // Splits whatever arrived into whole lines and hands each one to `line`.
@@ -73,7 +76,10 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
                                        KxbpsLineFn line,
                                        void *lineEnv,
                                        KxbpsSpawnedFn spawned,
-                                       void *spawnedEnv)
+                                       void *spawnedEnv,
+                                       KxbpsTimeoutFn timedOut,
+                                       void *timedOutEnv,
+                                       bool killAtDeadline)
 {
     const QJsonDocument document = QJsonDocument::fromJson(argvJson.toUtf8());
     if (!document.isArray()) {
@@ -124,7 +130,7 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
         // system half-configured.
         process.kill();
         process.waitForFinished(KILL_GRACE_MS);
-        return reply(-1, QString(), process.readAllStandardError(), false);
+        return reply(-1, QString(), process.readAllStandardError(), false, true, true);
     }
 
     QString out;
@@ -133,27 +139,26 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
     QString errBuffer;
     bool outInitial = true;
     bool errInitial = true;
-    bool timedOut = false;
+    bool deadlinePassed = false;
 
     while (process.state() != QProcess::NotRunning) {
-        const int remaining = timeout - static_cast<int>(elapsed.elapsed());
-        if (remaining <= 0) {
-            timedOut = true;
-            break;
+        if (!deadlinePassed && elapsed.elapsed() >= timeout) {
+            deadlinePassed = true;
+            // Transactions keep running; reads die here.
+            if (timedOut) {
+                timedOut(timedOutEnv);
+            }
+            if (killAtDeadline) {
+                process.kill();
+                process.waitForFinished(KILL_GRACE_MS);
+                break;
+            }
         }
-        const int wait = qMin(remaining, POLL_MS);
-        process.waitForReadyRead(wait);
+        process.waitForReadyRead(POLL_MS);
         const QByteArray chunkOut = process.readAllStandardOutput();
         out += take_chunk(chunkOut.constData(), chunkOut.size(), outBuffer, line, lineEnv, outInitial);
         const QByteArray chunkErr = process.readAllStandardError();
         err += take_chunk(chunkErr.constData(), chunkErr.size(), errBuffer, line, lineEnv, errInitial);
-    }
-
-    if (timedOut) {
-        // Rust treats a timed-out transaction as a failure; the process is killed
-        // only so it cannot outlive the reply.
-        process.kill();
-        process.waitForFinished(KILL_GRACE_MS);
     }
 
     // Whatever the child wrote without a trailing newline.
@@ -170,9 +175,9 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
         }
     }
 
-    const int exitCode =
-        process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1;
-    return reply(timedOut ? -1 : exitCode, out, err, timedOut);
+    const bool signalled = process.exitStatus() != QProcess::NormalExit;
+    const int exitCode = signalled ? -1 : process.exitCode();
+    return reply(exitCode, out, err, deadlinePassed, true, signalled);
 }
 
 namespace {
@@ -188,13 +193,19 @@ void bridge_spawned(void *env)
     (*static_cast<rust::Fn<void()> *>(env))();
 }
 
+void bridge_timeout(void *env)
+{
+    (*static_cast<rust::Fn<void()> *>(env))();
+}
+
 } // namespace
 
 QString kxbps_run_xbps_streaming(const QString &argvJson,
                                  int timeoutMs,
                                  const QString &cancelJson,
                                  rust::Fn<void(const QString &)> line,
-                                 rust::Fn<void()> spawned)
+                                 rust::Fn<void()> spawned,
+                                 rust::Fn<void()> timedOut)
 {
     // The bridge passes each hook by value; the adapters need a stable address,
     // which is this function.
@@ -204,7 +215,10 @@ QString kxbps_run_xbps_streaming(const QString &argvJson,
                                           bridge_line,
                                           &line,
                                           bridge_spawned,
-                                          &spawned);
+                                          &spawned,
+                                          bridge_timeout,
+                                          &timedOut,
+                                          false);
 }
 
 QString kxbps_run_xbps(const QString &argvJson, int timeoutMs)
@@ -217,5 +231,8 @@ QString kxbps_run_xbps(const QString &argvJson, int timeoutMs)
                                           nullptr,
                                           nullptr,
                                           nullptr,
-                                          nullptr);
+                                          nullptr,
+                                          nullptr,
+                                          nullptr,
+                                          true);
 }

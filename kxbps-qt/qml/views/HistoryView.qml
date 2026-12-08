@@ -49,6 +49,8 @@ Item {
             return i18nd("kxbps", "Failed")
         case "historyCancelled":
             return i18nd("kxbps", "Cancelled")
+        case "historyTimedOut":
+            return i18nd("kxbps", "Timed out")
         }
         return i18nd("kxbps", "Done")
     }
@@ -56,6 +58,8 @@ Item {
     function resultColor(key) {
         switch (key) {
         case "historyFailed":
+            return Kirigami.Theme.negativeTextColor
+        case "historyTimedOut":
             return Kirigami.Theme.negativeTextColor
         case "historyCancelled":
             return Kirigami.Theme.disabledTextColor

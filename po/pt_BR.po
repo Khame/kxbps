@@ -2004,3 +2004,19 @@ msgstr "xbps o lê, mas nenhum pacote void-repo o instala."
 #: kxbps-qt/qml/views/HelpView.qml:102
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "O xbps lê a configuração de /etc/xbps.d."
+
+#: kxbps-qt/qml/Main.qml
+msgid "Still running after the timeout"
+msgstr "Ainda em execução após o tempo limite"
+
+#: kxbps-qt/qml/Main.qml
+msgid "Transaction timed out"
+msgstr "Tempo limite da transação esgotado"
+
+#: kxbps-qt/qml/Main.qml
+msgid "The transaction was terminated by a signal"
+msgstr "A transação foi encerrada por um sinal"
+
+#: kxbps-qt/qml/Main.qml
+msgid "The transaction could not start"
+msgstr "Não foi possível iniciar a transação"
