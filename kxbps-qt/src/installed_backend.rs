@@ -2140,6 +2140,7 @@ fn action_token(action: QueueAction) -> &'static str {
         QueueAction::Remove => "remove",
         QueueAction::Update => "update",
         QueueAction::Install => "install",
+        QueueAction::Reinstall => "reinstall",
     }
 }
 
@@ -2147,6 +2148,7 @@ fn parse_action(token: &str) -> QueueAction {
     match token {
         "remove" => QueueAction::Remove,
         "update" => QueueAction::Update,
+        "reinstall" => QueueAction::Reinstall,
         _ => QueueAction::Install,
     }
 }
@@ -2797,7 +2799,10 @@ mod tests {
                 .names,
             ["vim"]
         );
-        assert_eq!(install_argv(&["vim".to_string()])[1..3], ["-M", "-n"]);
+        assert_eq!(
+            install_argv(&["vim".to_string()], false)[1..3],
+            ["-M", "-n"]
+        );
         assert_eq!(system_argv(), ["xbps-install", "-M", "-n", "-Su"]);
         assert_eq!(
             remove_argv(&["vim".to_string()], false),

@@ -47,7 +47,8 @@ pub use plan::{
 };
 pub use probe::{PROBE_TIMEOUT, PROBE_TIMEOUT_MS, ProbeError, check_probe_url, measure};
 pub use request::{
-    DryRun, PlanRequest, install_names, installs_as_updates, not_installed, remove_names,
+    DryRun, PlanRequest, install_names, installs_as_updates, not_installed, reinstall_names,
+    remove_names,
 };
 pub use search::rank_search_hits;
 pub use store::{Store, StoreError, data_dir, installed_map};

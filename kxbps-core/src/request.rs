@@ -42,6 +42,9 @@ pub struct PlanRequest {
     /// Remove unneeded dependencies too (`xbps-remove -R`). The dry run and
     /// the transaction must use the same value, or they name different sets.
     pub recursive: bool,
+    /// Reinstall an installed package (`xbps-install -f`). Without the flag
+    /// xbps answers "already installed" and plans nothing.
+    pub force: bool,
 }
 
 impl PlanRequest {
@@ -50,6 +53,16 @@ impl PlanRequest {
         Self {
             names,
             install: true,
+            ..Self::default()
+        }
+    }
+
+    /// `xbps-install -f -n <names>`: install the same version again.
+    pub fn reinstall(names: Vec<String>) -> Self {
+        Self {
+            names,
+            install: true,
+            force: true,
             ..Self::default()
         }
     }
@@ -103,7 +116,16 @@ impl PlanRequest {
 pub fn install_names(queue: &[QueueItem]) -> Vec<String> {
     queue
         .iter()
-        .filter(|item| item.action != QueueAction::Remove)
+        .filter(|item| item.action != QueueAction::Remove && item.action != QueueAction::Reinstall)
+        .map(|item| item.name.clone())
+        .collect()
+}
+
+/// The names a queue asks to reinstall.
+pub fn reinstall_names(queue: &[QueueItem]) -> Vec<String> {
+    queue
+        .iter()
+        .filter(|item| item.action == QueueAction::Reinstall)
         .map(|item| item.name.clone())
         .collect()
 }
@@ -171,9 +193,11 @@ mod tests {
         let queue = vec![
             queue("vim", QueueAction::Install),
             queue("git", QueueAction::Update),
+            queue("7zip", QueueAction::Reinstall),
             queue("zramen", QueueAction::Remove),
         ];
         assert_eq!(install_names(&queue), ["vim", "git"]);
+        assert_eq!(reinstall_names(&queue), ["7zip"]);
         assert_eq!(remove_names(&queue), ["zramen"]);
     }
 
@@ -188,6 +212,11 @@ mod tests {
             PlanRequest::remove(vec!["vim".into()]).dry_run(),
             Some(DryRun::Remove)
         );
+        assert_eq!(
+            PlanRequest::reinstall(vec!["vim".into()]).dry_run(),
+            Some(DryRun::Install)
+        );
+        assert!(PlanRequest::reinstall(vec!["vim".into()]).force);
         assert_eq!(PlanRequest::default().dry_run(), None);
         assert!(PlanRequest::install(Vec::new()).is_empty());
         assert!(!PlanRequest::system().is_empty());

@@ -1708,6 +1708,7 @@ pub(crate) fn queue_key(action: QueueAction) -> &'static str {
         QueueAction::Install => "install",
         QueueAction::Remove => "remove",
         QueueAction::Update => "update",
+        QueueAction::Reinstall => "reinstall",
     }
 }
 

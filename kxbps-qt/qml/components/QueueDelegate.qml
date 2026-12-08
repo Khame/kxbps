@@ -40,6 +40,8 @@ QQC2.ItemDelegate {
             return i18nd("kxbps", "Removal")
         case "update":
             return i18nd("kxbps", "Update")
+        case "reinstall":
+            return i18nd("kxbps", "Reinstall")
         }
         return i18nd("kxbps", "Installation")
     }

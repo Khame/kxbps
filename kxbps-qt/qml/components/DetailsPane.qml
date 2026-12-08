@@ -546,6 +546,14 @@ Item {
         }
 
         DenseButton {
+            visible: pane.installed && !pane.info.isUpdate
+            text: i18nd("kxbps", "Reinstall")
+            icon.name: "view-refresh"
+            enabled: pane.factsReady
+            onClicked: pane.installedBackend.toggleQueue(pane.name, "reinstall")
+        }
+
+        DenseButton {
             visible: pane.installed
             text: pane.info.held ? i18nd("kxbps", "Unhold") : i18nd("kxbps", "Hold")
             icon.name: pane.info.held ? "object-unlocked" : "object-locked"

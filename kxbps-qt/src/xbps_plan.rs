@@ -67,8 +67,11 @@ impl PlanError {
 /// list on screen — a queued update whose version the stale index does not
 /// know comes back as `already installed`, and the plan is empty while the
 /// window shows updates.
-pub fn install_argv(names: &[String]) -> Vec<String> {
+pub fn install_argv(names: &[String], force: bool) -> Vec<String> {
     let mut args = vec!["-M", "-n"];
+    if force {
+        args.push("-f");
+    }
     args.extend(names.iter().map(String::as_str));
     argv(XPBS_INSTALL, &args)
 }
@@ -99,13 +102,15 @@ pub fn remove_argv(names: &[String], recursive: bool) -> Vec<String> {
     argv(XPBS_REMOVE, &args)
 }
 
-/// The queue split into the two dry runs it needs.
+/// The queue split into the three dry runs it needs.
 ///
-/// Installs and updates go to one `xbps-install -n`, removals to one
-/// `xbps-remove -n`; a queue with only removals never runs the install half.
-pub fn queue_requests(queue: &[QueueItem]) -> (PlanRequest, PlanRequest) {
+/// Installs and updates go to one `xbps-install -n`, reinstalls to one with
+/// `-f`, removals to one `xbps-remove -n`; a half the queue does not ask for
+/// never runs.
+pub fn queue_requests(queue: &[QueueItem]) -> (PlanRequest, PlanRequest, PlanRequest) {
     (
         PlanRequest::install(kxbps_core::install_names(queue)),
+        PlanRequest::reinstall(kxbps_core::reinstall_names(queue)),
         PlanRequest::remove(kxbps_core::remove_names(queue)),
     )
 }
@@ -158,7 +163,7 @@ pub fn dry_run(
         });
     };
     let command = match mode {
-        DryRun::Install => install_argv(&request.names),
+        DryRun::Install => install_argv(&request.names, request.force),
         DryRun::System => system_argv(),
         DryRun::Remove => remove_argv(&request.names, request.recursive),
     };
@@ -299,7 +304,7 @@ pub fn queue_payload(
     if queue.is_empty() {
         return PlanPayload::notice(plan_keys::NOTICE_EMPTY_QUEUE);
     }
-    let (install, remove) = queue_requests(queue);
+    let (install, reinstall, remove) = queue_requests(queue);
     let mut items = Vec::new();
     let mut satisfied = Vec::new();
     if !install.names.is_empty() {
@@ -311,6 +316,13 @@ pub fn queue_payload(
                     items.extend(outcome.items);
                 }
             }
+            Err(err) => return PlanPayload::from_error(&err),
+        }
+    }
+    if !reinstall.names.is_empty() {
+        let reinstall = precheck(&reinstall);
+        match dry_run(&reinstall, installed, invoke) {
+            Ok(outcome) => items.extend(outcome.items),
             Err(err) => return PlanPayload::from_error(&err),
         }
     }
@@ -482,7 +494,7 @@ mod tests {
     fn the_install_dry_runs_read_the_index_the_update_check_reads() {
         let names = vec!["hello".to_owned(), "vim".to_owned()];
         assert_eq!(
-            install_argv(&names),
+            install_argv(&names, false),
             ["xbps-install", "-M", "-n", "hello", "vim"]
         );
         assert_eq!(system_argv(), ["xbps-install", "-M", "-n", "-Su"]);
@@ -531,7 +543,7 @@ mod tests {
     fn the_dry_run_argv_lists_never_ask_for_root() {
         let names = vec!["hello".to_owned(), "vim".to_owned()];
         assert_eq!(
-            install_argv(&names),
+            install_argv(&names, false),
             ["xbps-install", "-M", "-n", "hello", "vim"]
         );
         assert_eq!(system_argv(), ["xbps-install", "-M", "-n", "-Su"]);
@@ -540,7 +552,7 @@ mod tests {
             ["xbps-remove", "-n", "hello", "vim"]
         );
         for argv in [
-            install_argv(&names),
+            install_argv(&names, false),
             system_argv(),
             remove_argv(&names, false),
         ] {
@@ -569,7 +581,7 @@ mod tests {
         assert_eq!(outcome.items[0].download, 73301);
         assert_eq!(
             seen.lock().map(|seen| seen[0].clone()).unwrap(),
-            install_argv(&request.names)
+            install_argv(&request.names, request.force)
         );
     }
 
@@ -778,8 +790,9 @@ mod tests {
                 action: QueueAction::Remove,
             },
         ];
-        let (install, remove) = queue_requests(&queue);
+        let (install, reinstall, remove) = queue_requests(&queue);
         assert_eq!(install.names, ["vim", "git"]);
+        assert!(reinstall.names.is_empty());
         assert_eq!(remove.names, ["zramen"]);
     }
 
@@ -808,6 +821,27 @@ mod tests {
             seen.lock().map(|seen| seen[0].clone()).unwrap(),
             ["xbps-remove", "-n", "zramen"]
         );
+    }
+
+    /// A queued reinstall asks xbps with `-f`; without it the answer is
+    /// "already installed" and the plan is empty.
+    #[test]
+    fn a_queued_reinstall_asks_with_force() {
+        let queue = vec![QueueItem {
+            name: "7zip".into(),
+            action: QueueAction::Reinstall,
+        }];
+        let installed = installed(&[("7zip", "26.06_1")]);
+        let line = "7zip-26.06_1 reinstall x86_64 https://r/current 2802302 1232079\n";
+
+        let (invoke, seen) = one_answer(&reply(0, line, ""));
+        let payload = queue_payload(&installed, &queue, true, &*invoke);
+        assert_eq!(
+            seen.lock().map(|seen| seen[0].clone()).unwrap(),
+            ["xbps-install", "-M", "-n", "-f", "7zip"]
+        );
+        assert_eq!(payload.items.len(), 1);
+        assert_eq!(payload.items[0].action, PlanAction::Reinstall);
     }
 
     #[test]

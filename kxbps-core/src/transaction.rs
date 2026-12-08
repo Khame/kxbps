@@ -102,17 +102,18 @@ impl Transaction {
     /// the sync xbps answers "not found in repository pool" for a package the
     /// window just showed. A removal has no index to sync.
     pub fn xbps_argv(self, pkgvers: &[String]) -> Vec<String> {
-        let mut list = Vec::with_capacity(pkgvers.len() + 4);
-        list.push(self.program().to_owned());
-        if self == Self::Install {
-            list.push(String::from("-S"));
+        match self {
+            Self::Install => install_xbps_argv(pkgvers, false),
+            Self::Remove { recursive } => {
+                let mut list = vec![String::from(XPBS_REMOVE_PATH)];
+                if recursive {
+                    list.push(String::from("-R"));
+                }
+                list.push(String::from("-y"));
+                list.extend(pkgvers.iter().cloned());
+                list
+            }
         }
-        if let Self::Remove { recursive: true } = self {
-            list.push(String::from("-R"));
-        }
-        list.push(String::from("-y"));
-        list.extend(pkgvers.iter().cloned());
-        list
     }
 
     /// The complete argv list, with pkexec in front.
@@ -219,6 +220,28 @@ impl Privileged {
     }
 }
 
+/// `pkexec /usr/bin/xbps-install -S -y [-f] <pkgvers>`.
+///
+/// `-f` is what makes a reinstall a reinstall: without it xbps answers
+/// "already installed" and does nothing.
+pub fn install_argv(pkgvers: &[String], force: bool) -> Vec<String> {
+    let mut list = vec![String::from(PKEXEC)];
+    list.extend(install_xbps_argv(pkgvers, force));
+    list
+}
+
+fn install_xbps_argv(pkgvers: &[String], force: bool) -> Vec<String> {
+    let mut list = Vec::with_capacity(pkgvers.len() + 4);
+    list.push(String::from(XPBS_INSTALL_PATH));
+    list.push(String::from("-S"));
+    if force {
+        list.push(String::from("-f"));
+    }
+    list.push(String::from("-y"));
+    list.extend(pkgvers.iter().cloned());
+    list
+}
+
 /// The argv of the mirror helper: `pkexec /usr/libexec/kxbps-mirror-apply <base>`.
 ///
 /// The base URL is one element, exactly as the user's selection spells it; the
@@ -275,15 +298,24 @@ pub struct TransactionPlan {
 impl TransactionPlan {
     /// `None` for an empty plan, which has nothing to run.
     pub fn for_items(items: &[PlanItem], recursive: bool) -> Option<Self> {
+        let reinstalls: Vec<&PlanItem> = items
+            .iter()
+            .filter(|item| item.action == PlanAction::Reinstall)
+            .collect();
         let installs: Vec<&PlanItem> = items
             .iter()
-            .filter(|item| item.action != PlanAction::Remove)
+            .filter(|item| item.action == PlanAction::Install || item.action == PlanAction::Update)
             .collect();
         let removes: Vec<&PlanItem> = items
             .iter()
             .filter(|item| item.action == PlanAction::Remove)
             .collect();
-        let mut commands = Vec::with_capacity(2);
+        let mut commands = Vec::with_capacity(3);
+        // A forced install must not carry the plain list: `-f` would reinstall
+        // every package in it.
+        if !reinstalls.is_empty() {
+            commands.push(install_argv(&pkgvers_of(&reinstalls), true));
+        }
         if !installs.is_empty() {
             commands.push(Transaction::Install.argv(&pkgvers_of(&installs)));
         }
@@ -408,6 +440,46 @@ mod tests {
         assert_eq!(
             remove,
             ["pkexec", "/usr/bin/xbps-remove", "-y", "tzdata-2025.1_1"]
+        );
+    }
+
+    /// A reinstall is an install with `-f`; without the flag xbps answers
+    /// "already installed" and the transaction does nothing. A plan that holds
+    /// both keeps them apart, or `-f` would reinstall the plain list too.
+    #[test]
+    fn a_reinstall_is_its_own_forced_command() {
+        let plan = TransactionPlan::for_items(
+            &[
+                item(
+                    "7zip",
+                    PlanAction::Reinstall,
+                    Some("26.06_1"),
+                    Some("26.06_1"),
+                ),
+                item("vim", PlanAction::Install, None, Some("9.2.1031_1")),
+            ],
+            false,
+        )
+        .expect("commands");
+        assert_eq!(
+            plan.commands(),
+            [
+                v(&[
+                    "pkexec",
+                    "/usr/bin/xbps-install",
+                    "-S",
+                    "-f",
+                    "-y",
+                    "7zip-26.06_1"
+                ]),
+                v(&[
+                    "pkexec",
+                    "/usr/bin/xbps-install",
+                    "-S",
+                    "-y",
+                    "vim-9.2.1031_1"
+                ]),
+            ]
         );
     }
 
@@ -672,7 +744,7 @@ mod tests {
     }
 
     #[test]
-    fn an_all_install_plan_is_one_install_command() {
+    fn an_all_install_plan_is_one_command_per_force_flag() {
         let items = [
             item("vim", PlanAction::Install, None, Some("9.2.1031_1")),
             item(
@@ -685,14 +757,23 @@ mod tests {
         let plan = TransactionPlan::for_items(&items, false).expect("a plan has commands");
         assert_eq!(
             plan.commands(),
-            [v(&[
-                "pkexec",
-                "/usr/bin/xbps-install",
-                "-S",
-                "-y",
-                "vim-9.2.1031_1",
-                "git-2.51.0_1"
-            ])]
+            [
+                v(&[
+                    "pkexec",
+                    "/usr/bin/xbps-install",
+                    "-S",
+                    "-f",
+                    "-y",
+                    "git-2.51.0_1"
+                ]),
+                v(&[
+                    "pkexec",
+                    "/usr/bin/xbps-install",
+                    "-S",
+                    "-y",
+                    "vim-9.2.1031_1"
+                ]),
+            ]
         );
     }
 

@@ -41,6 +41,7 @@ pub enum QueueAction {
     Install,
     Remove,
     Update,
+    Reinstall,
 }
 
 /// A queued operation, before it is resolved into a [`PlanItem`].

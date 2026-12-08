@@ -643,6 +643,7 @@ impl QueryBackendRust {
                 QueueAction::Install => String::from("install"),
                 QueueAction::Remove => String::from("remove"),
                 QueueAction::Update => String::from("update"),
+                QueueAction::Reinstall => String::from("reinstall"),
             });
         map.insert_clone(
             &QString::from("queuedAction"),
