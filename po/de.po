@@ -646,7 +646,7 @@ msgid "Explicit: packages installed on purpose, not as a dependency."
 msgstr "Explizit: absichtlich installierte Pakete, nicht als Abhängigkeit."
 
 #: kxbps-qt/qml/components/MirrorDelegate.qml:110
-#: kxbps-qt/qml/views/MirrorsView.qml:72
+#: kxbps-qt/qml/views/HistoryView.qml:30 kxbps-qt/qml/views/MirrorsView.qml:72
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -1068,7 +1068,7 @@ msgstr "Paket"
 msgid "Package files"
 msgstr "Paketdateien"
 
-#: kxbps-qt/qml/Main.qml:385
+#: kxbps-qt/qml/Main.qml:388 kxbps-qt/qml/views/HistoryView.qml:253
 msgid "Packages"
 msgstr "Pakete"
 
@@ -1658,3 +1658,40 @@ msgstr "xbps liest es, aber kein void-repo-Paket installiert es."
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps liest seine Konfiguration aus /etc/xbps.d."
 
+
+
+#: kxbps-qt/qml/Main.qml:370 kxbps-qt/qml/Main.qml:980
+msgid "History"
+msgstr "Verlauf"
+
+#: kxbps-qt/qml/views/HistoryView.qml:88
+msgid "Date"
+msgstr "Datum"
+
+#: kxbps-qt/qml/views/HistoryView.qml:115
+msgid "Result"
+msgstr "Ergebnis"
+
+#: kxbps-qt/qml/views/HistoryView.qml:122
+msgid "Duration"
+msgstr "Dauer"
+
+#: kxbps-qt/qml/views/HistoryView.qml:233
+msgid "Commands"
+msgstr "Befehle"
+
+#: kxbps-qt/qml/views/HistoryView.qml:34
+msgid "Done"
+msgstr "Erledigt"
+
+#: kxbps-qt/qml/views/HistoryView.qml:32
+msgid "Cancelled"
+msgstr "Abgebrochen"
+
+#: kxbps-qt/qml/views/HistoryView.qml:146
+msgid "No transactions yet."
+msgstr "Noch keine Transaktionen."
+
+#: kxbps-qt/qml/views/HistoryView.qml:136
+msgid "The history file could not be read; the list starts empty."
+msgstr "Die Verlaufsdatei konnte nicht gelesen werden; die Liste beginnt leer."
