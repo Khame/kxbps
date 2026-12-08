@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::mirror_apply::{XBPS_QUERY, command_path};
+use crate::mirror_apply::XBPS_QUERY;
 
 /// Time a single probe may take before it counts as [`ProbeError::Timeout`];
 /// the Qt side passes it to its timer.
@@ -228,7 +228,10 @@ pub fn validate_repodata(dir: &Path, arch: &str) -> bool {
     if fs::create_dir_all(&root).is_err() {
         return false;
     }
-    let Ok(mut child) = Command::new(command_path(XBPS_QUERY))
+    // The absolute path, not `command_path`: that helper reads
+    // `KXBPS_XBPS_BIN_DIR`, which the mirror tests rewrite under their own
+    // lock, and a probe running beside them must not pick up their fake binary.
+    let Ok(mut child) = Command::new(XBPS_QUERY)
         .arg("-i")
         .arg("-r")
         .arg(&root)
@@ -304,6 +307,24 @@ impl RepoApproval {
         let approved = self.url.take();
         approved.as_deref() == Some(url)
     }
+}
+
+/// Runs `start` for `url` only when a probe approved exactly this URL and no
+/// other job holds the slot. A busy slot leaves the approval for a later try; a
+/// refused or already spent approval starts nothing.
+pub fn start_approved_write(
+    approval: &mut RepoApproval,
+    busy: bool,
+    url: &str,
+    start: impl FnOnce(&str) -> bool,
+) -> bool {
+    if busy {
+        return false;
+    }
+    if !approval.take(url) {
+        return false;
+    }
+    start(url)
 }
 
 /// The repository path xbps reads for a base URL and the native architecture:
@@ -574,5 +595,84 @@ mod tests {
         approval.revoke();
         assert!(!approval.granted());
         assert!(!approval.take("https://repo.example/current"));
+    }
+
+    #[test]
+    fn no_approval_starts_nothing_even_when_the_probe_has_finished() {
+        let mut approval = RepoApproval::default();
+        let mut starts = 0;
+        let started =
+            start_approved_write(&mut approval, false, "https://repo.example/current", |_| {
+                starts += 1;
+                true
+            });
+        assert!(!started);
+        assert_eq!(
+            starts, 0,
+            "a finished probe without an approval starts nothing"
+        );
+    }
+
+    #[test]
+    fn a_busy_slot_refuses_and_keeps_the_approval() {
+        let mut approval = RepoApproval::default();
+        approval.grant("https://repo.example/current");
+        let mut starts = 0;
+        let started =
+            start_approved_write(&mut approval, true, "https://repo.example/current", |_| {
+                starts += 1;
+                true
+            });
+        assert!(!started);
+        assert_eq!(starts, 0);
+        assert!(
+            approval.granted(),
+            "a busy slot must not spend the approval"
+        );
+    }
+
+    #[test]
+    fn an_approved_url_starts_exactly_once() {
+        let mut approval = RepoApproval::default();
+        approval.grant("https://repo.example/current");
+        let mut starts = 0;
+        assert!(start_approved_write(
+            &mut approval,
+            false,
+            "https://repo.example/current",
+            |url| {
+                assert_eq!(url, "https://repo.example/current");
+                starts += 1;
+                true
+            }
+        ));
+        assert_eq!(starts, 1);
+        assert!(!start_approved_write(
+            &mut approval,
+            false,
+            "https://repo.example/current",
+            |_| {
+                starts += 1;
+                true
+            }
+        ));
+        assert_eq!(starts, 1, "one write per probe");
+    }
+
+    #[test]
+    fn a_different_url_starts_nothing() {
+        let mut approval = RepoApproval::default();
+        approval.grant("https://repo.example/current");
+        let mut starts = 0;
+        assert!(!start_approved_write(
+            &mut approval,
+            false,
+            "https://other.example/current",
+            |_| {
+                starts += 1;
+                true
+            }
+        ));
+        assert_eq!(starts, 0);
     }
 }

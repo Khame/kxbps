@@ -53,7 +53,7 @@ pub use plan::{
 pub use probe::{
     FetchOutcome, FetchSignals, PROBE_TIMEOUT, PROBE_TIMEOUT_MS, ProbeError, REPO_MAX_BYTES,
     REPO_PROBE_TIMEOUT_MS, RepoApproval, RepoProbe, check_probe_url, measure, probe_dir,
-    probe_target, validate_repodata, verdict,
+    probe_target, start_approved_write, validate_repodata, verdict,
 };
 pub use request::{
     DryRun, PlanRequest, install_names, installs_as_updates, not_installed, reinstall_names,

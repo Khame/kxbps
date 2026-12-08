@@ -19,7 +19,7 @@ use kxbps_core::mirror_config::{SYSTEM_CONFIG_PATH, check_base_url};
 use kxbps_core::{
     DEFAULT_MIRROR, FetchOutcome, FetchSignals, MIRRORS, PROBE_TIMEOUT_MS, ProbeError,
     REPO_MAX_BYTES, REPO_PROBE_TIMEOUT_MS, RepoApproval, RepoProbe, check_probe_url, measure,
-    probe_dir, probe_target, validate_repodata, verdict,
+    probe_dir, probe_target, start_approved_write, validate_repodata, verdict,
 };
 
 use crate::mirror_model::{STATE_FAIL, STATE_OK, STATE_RUNNING};
@@ -800,19 +800,30 @@ impl qobject::MirrorBackend {
 
     fn add_repository(mut self: Pin<&mut Self>, url: &cxx_qt_lib::QString) -> QObjectMutPtr {
         let value = url.to_string();
-        // The privileged write runs only for the URL a probe approved, and only
-        // once: a caller that skipped the probe gets no job at all.
-        let approved = {
+        let busy = self.apply_busy;
+        let mut approval = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
-            let approved = data.repo_approval.take(&value);
-            data.repo_probe_ok = false;
-            approved
+            std::mem::take(&mut data.repo_approval)
         };
-        self.as_mut().repo_probe_ok_changed();
-        if !approved {
-            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        let mut job = unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        // The privileged write runs only for the URL a probe approved, and only
+        // when no other job holds the slot: a probe that finishes during a
+        // delete must not replace the job the window is following.
+        let started = start_approved_write(&mut approval, busy, &value, |url| {
+            job = self.as_mut().start_repo_job("add", url);
+            !job.as_ptr().is_null()
+        });
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.repo_approval = approval;
+            data.repo_probe_ok = data.repo_approval.granted();
         }
-        self.as_mut().start_repo_job("add", &value)
+        self.as_mut().repo_probe_ok_changed();
+        if started {
+            job
+        } else {
+            unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) }
+        }
     }
 
     /// Probes one manually added repository before the privileged write. The
@@ -947,7 +958,7 @@ impl qobject::MirrorBackend {
     /// the helper writes `/etc/xbps.d`, so two must not run at once.
     fn start_repo_job(mut self: Pin<&mut Self>, verb: &str, value: &str) -> QObjectMutPtr {
         let owner = self.owner;
-        if value.is_empty() || owner.as_ptr().is_null() {
+        if value.is_empty() || owner.as_ptr().is_null() || self.apply_busy {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         // The argv in the drawer before it runs: a build shows its own helper.

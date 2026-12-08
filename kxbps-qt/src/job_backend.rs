@@ -635,12 +635,12 @@ impl JobKind {
 
 /// The repository helper's verdict; `0` is success, its refusals map to keys.
 fn repo_verdict(code: i32, value: &str, remove: bool) -> Verdict {
-    // The index could not be fetched and the previous state is back: nothing
-    // changed, so this is a warning rather than a failed edit.
+    // The index could not be fetched and the previous state is back: the
+    // repository was not added, so this is a failure, not a success.
     if code == kxbps_core::repository_edit::SYNC_FAILED {
         return Verdict {
             done: true,
-            failed: false,
+            failed: true,
             cancelled: false,
             exit_code: code,
             key: keys::REPO_SYNC_FAILED,
@@ -1872,13 +1872,17 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_index_sync_is_a_warning_not_a_failure() {
+    fn a_rolled_back_add_is_a_failure_not_a_success() {
         let done = JobKind::RepoApply { remove: false }.verdict(
             kxbps_core::repository_edit::SYNC_FAILED,
             "",
             "https://repo.example.org/",
         );
-        assert!(done.done && !done.failed);
+        assert!(done.done && done.failed);
+        assert!(
+            !done.applied(),
+            "a repository that was not added must not count as applied"
+        );
         assert_eq!(done.key, keys::REPO_SYNC_FAILED);
         assert_eq!(done.args, vec!["https://repo.example.org/"]);
     }

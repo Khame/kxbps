@@ -495,9 +495,10 @@ mod repo_probe_guard {
     }
 
     /// QML can be changed without touching Rust; the write must still refuse a
-    /// URL no probe approved. The rule itself is tested in `kxbps-core`.
+    /// URL no probe approved. The decision and the zero-starts case are tested
+    /// in `kxbps-core`; this only keeps the backend wired to that gate.
     #[test]
-    fn the_privileged_write_spends_a_probe_approval() {
+    fn the_privileged_write_goes_through_the_tested_gate() {
         let start = BACKEND
             .find("fn add_repository(mut self: Pin<&mut Self>")
             .expect("the backend has no `add_repository` implementation");
@@ -507,12 +508,12 @@ mod repo_probe_guard {
             .expect("`add_repository` never closes");
         let function = &body[..end];
         assert!(
-            function.contains("repo_approval.take(&value)"),
-            "`add_repository` must spend the approval for the URL it was given"
+            function.contains("start_approved_write(&mut approval, busy, &value"),
+            "`add_repository` must delegate the decision to `start_approved_write`"
         );
         assert!(
-            function.contains("if !approved"),
-            "`add_repository` must return no job without an approval"
+            function.contains("if started {"),
+            "`add_repository` must return no job when the gate refuses"
         );
     }
 }

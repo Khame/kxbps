@@ -122,7 +122,7 @@ Item {
     // Installing needs no helper; removing runs it only when a file has to go
     // with the package, which the backend reports as `needsHelper`.
     function switchEnabled(row) {
-        return !view.busy && row.blockedKey.length === 0
+        return !view.busy && !view.repoProbeBusy && row.blockedKey.length === 0
                && (view.ready || !row.inUse || !row.needsHelper)
     }
 
@@ -193,7 +193,8 @@ Item {
     Connections {
         target: mirrorBackend
         function onRepoProbeBusyChanged() {
-            if (view.mirrorBackend.repoProbeBusy || !view.mirrorBackend.repoProbeOk) {
+            if (view.mirrorBackend.repoProbeBusy || view.busy
+                    || !view.mirrorBackend.repoProbeOk) {
                 return
             }
             const job = view.mirrorBackend.addRepository(view.mirrorBackend.repoProbeUrl)
@@ -420,7 +421,7 @@ Item {
                         visible: repoRow.isFile
                         icon.name: modelData.main ? "object-locked" : "edit-delete"
                         caption: i18nd("kxbps", "Remove repository")
-                        enabled: view.ready && !view.busy && !modelData.main
+                        enabled: view.ready && !view.busy && !view.repoProbeBusy && !modelData.main
                                  && view.repoCount > 1
                         Accessible.name: modelData.main
                                         ? i18nd("kxbps", "The main repository cannot be removed")
