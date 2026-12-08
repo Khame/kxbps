@@ -1,39 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Ordering of a repository search answer.
-//!
-//! `xbps-query -Rs <pattern>` prints its hits in the repository index order,
-//! which puts an exact name match wherever the alphabet leaves it: `vim` is
-//! the eighteenth line of thirty for the pattern `vim`. The list a user reads
-//! after typing a name should start with that name.
-//!
-//! Nothing here invents a relevance score. The three groups are the ones a user
-//! can name — the package itself, the packages named after it, everything
-//! else — and xbps' own order is kept inside each group, so the answer is a
-//! reordering of the same lines and never a different set.
+//! Ordering of a repository search answer: exact name, then prefix matches,
+//! then the rest, keeping xbps' order inside each group (a reordering of the
+//! same lines, never a different set).
 
 use crate::xbps::SearchHit;
 
 /// Puts the exact name first, then the names that start with the pattern, then
-/// the rest; xbps' order is kept inside each group.
-///
-/// The comparison is case-insensitive, like the list's own filter: typing
-/// `Vim` must find `vim` and rank it the same way.
+/// the rest; xbps' order is kept inside each group. Case-insensitive.
 pub fn rank_search_hits(hits: &mut [SearchHit], pattern: &str) {
     let pattern = pattern.to_lowercase();
     if pattern.is_empty() {
         return;
     }
-    // A stable sort by a three-valued key keeps the groups in order and leaves
-    // the hits of one group in the order xbps printed them.
+    // A stable sort by a three-valued key keeps each group in xbps' order.
     hits.sort_by_key(|hit| group_of(hit, &pattern));
 }
 
-/// Which group a hit belongs to, as the sort key.
-///
-/// Lower is nearer the top: `0` is the exact name, `1` a name that starts with
-/// the pattern, `2` everything else.
+/// Which group a hit belongs to, as the sort key: `0` exact name, `1` prefix,
+/// `2` everything else.
 fn group_of(hit: &SearchHit, pattern: &str) -> u8 {
     let name = hit.name.to_lowercase();
     if name == pattern {
@@ -64,8 +50,8 @@ mod tests {
         hits.iter().map(|hit| hit.name.as_str()).collect()
     }
 
-    /// The thirty lines `xbps-query -Rs vim` answered on this machine, in the
-    /// order xbps printed them. `vim` itself is the eighteenth.
+    /// The lines `xbps-query -Rs vim` answered on this machine, in xbps' order.
+    /// `vim` itself is the eighteenth.
     fn vim_hits() -> Vec<SearchHit> {
         [
             "apvlv",
@@ -121,9 +107,8 @@ mod tests {
     fn the_groups_are_exact_then_prefix_then_the_rest() {
         let mut hits = vim_hits();
         rank_search_hits(&mut hits, "vim");
-        // Everything that starts with "vim", in xbps' order, then the others.
-        // `vimb-32bit` is the last line xbps printed and still a prefix hit, so
-        // it closes the group: the sort is stable, not a second alphabetisation.
+        // `vimb-32bit` is xbps' last line and still a prefix hit, so it closes
+        // the group: the sort is stable, not a second alphabetisation.
         let prefix_count = vim_hits()
             .iter()
             .filter(|hit| hit.name.starts_with("vim"))
@@ -155,8 +140,7 @@ mod tests {
 
     #[test]
     fn a_hit_that_only_mentions_the_pattern_keeps_its_xbps_order() {
-        // The tail is exactly the input order: this is a partition, not a
-        // ranking of its own.
+        // The tail is exactly the input order: a partition, not a ranking.
         let mut hits = vim_hits();
         let tail_before: Vec<String> = names(&hits)
             .into_iter()

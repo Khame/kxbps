@@ -2,18 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Synchronous runner for the xbps commands the read layer calls.
-//!
-//! `src/xbps_shim.cpp` starts one process with an explicit argv list (never a
-//! shell string), waits with a hard timeout and answers with a JSON object.
-//! [`run`] takes that call as a closure instead of linking the shim, so the
-//! argv builders and the reply decoder are testable without a GUI; production
-//! passes the closure from [`crate::production_invoke`] and every test passes a
-//! fake, so the suite never shells out to xbps.
-//!
-//! Timeouts and non-zero exit codes are data, not errors: a read command that
-//! exits 2 has a stderr line the caller wants to show. [`RunnerError`] is
-//! reserved for a request that cannot be formed and a reply that cannot be
-//! decoded.
+//! `src/xbps_shim.cpp` runs one process; [`run`] takes that call as a closure, so
+//! tests use a fake. Non-zero exit codes are data; [`RunnerError`] is protocol failure.
 
 use serde::Deserialize;
 
@@ -26,8 +16,8 @@ pub const XPBS_INSTALL: &str = "xbps-install";
 /// Program name of the removal tool; `-n` only prints the plan.
 pub const XPBS_REMOVE: &str = "xbps-remove";
 
-/// Timeout for the read-only commands, which only touch the local package
-/// database and the already-synced repository indexes.
+/// Timeout for the read-only commands, which touch only the local database and
+/// the already-synced indexes.
 pub const READ_TIMEOUT_MS: u32 = 30_000;
 
 /// What the C++ shim returns for one process.
@@ -92,16 +82,13 @@ pub fn updates_argv() -> Vec<String> {
 
 /// `xbps-install -M -un`: pending updates against freshly fetched indexes.
 ///
-/// `-M` makes xbps download the repository indexes into memory and write
-/// nothing, which is what turns a stale local read into a real check. It needs
-/// no root and changes no file, so it runs like any other read.
+/// `-M` downloads the indexes into memory and writes nothing; no root needed.
 pub fn updates_remote_argv() -> Vec<String> {
     argv(XPBS_INSTALL, &["-M", "-un"])
 }
 
-/// Timeout for the fresh check: the indexes come over the network, so the
-/// local read's 30 s is not enough heat, and a repository that hangs must still
-/// give the window back.
+/// Timeout for the fresh check: the indexes come over the network, and a
+/// hanging repository must still give the window back.
 pub const REMOTE_TIMEOUT_MS: u32 = 120_000;
 
 /// `xbps-query -Rs <pattern>`: repository search.
@@ -115,10 +102,8 @@ pub fn search_argv(pattern: &str) -> Vec<String> {
 /// `xbps-query -M -Rs <pattern>`: the same search against freshly fetched
 /// indexes.
 ///
-/// `-M` makes xbps download the repository indexes into memory and write
-/// nothing, so a package added to a repository since the last sync appears
-/// without root and without touching `/var/db/xbps`. It costs the network, so
-/// the list asks for it on a clock, not on every read.
+/// `-M` fetches the indexes into memory, so a package added since the last sync
+/// appears without root. It costs the network, so it runs on a clock, not every read.
 pub fn remote_search_argv(pattern: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-M", "-Rs", pattern])
 }
@@ -139,7 +124,7 @@ pub fn property_argv(property: &str, package: &str) -> Vec<String> {
 }
 
 /// `xbps-query -R -p <property-list> <package>`: the repository-mode property
-/// take, which also answers for facts the plain take cannot (`filename-size`).
+/// take, which also answers `filename-size`.
 pub fn property_repo_argv(property: &str, package: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-R", "-p", property, package])
 }
@@ -156,10 +141,9 @@ pub fn required_by_argv(package: &str) -> Vec<String> {
 
 /// `xbps-query -f <package>`: the files a package owns.
 ///
-/// `-f` reads the installed database, so a package that is not installed has
-/// no file list there and xbps exits 2 without a word. With `-R` the same
-/// question is answered from the repository index on disk, which carries the
-/// file list of every package it knows; no network is involved.
+/// `-f` reads the installed database, so a package that is not installed has no
+/// list and xbps exits 2 silently. With `-R` the list comes from the on-disk
+/// repository index; no network involved.
 pub fn files_argv(package: &str, repository: bool) -> Vec<String> {
     if repository {
         argv(XPBS_QUERY, &["-R", "-f", package])
@@ -186,8 +170,7 @@ pub fn orphans_argv() -> Vec<String> {
 /// `xbps-query -p installed_size -s ''`: the installed size of every installed
 /// package in one take.
 ///
-/// The empty pattern is one argv element; it is the documented way to make
-/// `-s` match every package without a shell expanding anything.
+/// The empty pattern makes `-s` match every package.
 pub fn installed_sizes_argv() -> Vec<String> {
     argv(XPBS_QUERY, &["-p", "installed_size", "-s", ""])
 }
@@ -204,8 +187,7 @@ pub fn repo_installed_sizes_argv() -> Vec<String> {
     argv(XPBS_QUERY, &["-R", "-p", "installed_size", "-s", ""])
 }
 
-/// Timeout for a privileged transaction: polkit waits for a password and xbps
-/// downloads and unpacks, so the read path's 30 s is far too short. A
+/// Timeout for a privileged transaction: polkit may wait for a password. A
 /// transaction that outlives this is treated as failed and never applied.
 pub const TRANSACTION_TIMEOUT_MS: u32 = 30 * 60 * 1000;
 
@@ -225,7 +207,7 @@ pub fn decode_reply(reply: &str) -> Result<XbpsOutput, RunnerError> {
 /// Runs one command through `invoke`, which stands in for the C++ shim.
 ///
 /// `invoke` receives the encoded argv and the timeout and must return the
-/// shim's JSON. Task 17b passes `kxbps_run_xbps` here.
+/// shim's JSON.
 pub fn run(
     argv: &[String],
     timeout_ms: u32,
@@ -294,7 +276,7 @@ mod tests {
     #[test]
     fn the_bulk_size_takes_use_an_empty_pattern_as_one_argument() {
         // `-s ''` is what makes xbps print every package; the empty string is
-        // one argv element and never a shell artifact.
+        // one argv element, never a shell artifact.
         assert_eq!(
             installed_sizes_argv(),
             ["xbps-query", "-p", "installed_size", "-s", ""]

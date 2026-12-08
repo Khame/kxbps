@@ -2,25 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Buttons without an underlined mnemonic.
-//
-// The desktop QML style paints a button's label through `QStyle`: its
-// background style item passes `Kirigami.MnemonicData.mnemonicLabel` to
-// `QStyle::drawControl(CE_PushButton)`, and that label carries `&` before the
-// letter the Alt shortcut activates. The style lays the text out with
-// `Qt::TextShowMnemonic`, which underlines the letter — in every state, on
-// every button, and regardless of the button font.
-//
-// Two settings that look like the fix are not:
-//
-//   * `font.underline: false` — the underline is not a font attribute, it is
-//     added while the mnemonic text is laid out.
-//   * `QStyle::SH_UnderlineShortcut` — the style never asks; the hint exists
-//     for widget code that draws labels itself.
-//
-// So the proxy rewrites what the style is asked to paint: the same option, with
-// the mnemonic markers dropped from the label. Kirigami keeps its own copy of
-// the label and derives the `Shortcut` from it, so Alt+letter still activates
-// the button; only the drawn text changes.
+// The style paints labels with `Qt::TextShowMnemonic`, so the `&` is drawn as an
+// underline and no font or style hint helps. The proxy drops the `&` it forwards.
 
 #include "style_shim.h"
 
@@ -33,8 +16,7 @@
 
 namespace {
 
-// Drops the `&` mnemonic markers: `&Save` and `Save` both read `Save`, and a
-// doubled `&&`, which Qt shows as a literal ampersand, becomes one `&`.
+// Drops the `&` mnemonic markers; `&&` becomes one literal `&`.
 QString labelWithoutMnemonics(const QString &text)
 {
     QString plain;
@@ -61,8 +43,7 @@ public:
     void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
                      const QWidget *widget) const override
     {
-        // The bevel and the label are separate elements, and a style may paint
-        // both in one call, so both are rewritten.
+        // Bevel and label are separate elements a style may paint in one call.
         if (element == CE_PushButton || element == CE_PushButtonLabel) {
             if (const auto *button = qstyleoption_cast<const QStyleOptionButton *>(option)) {
                 if (button->text.contains(QLatin1Char('&'))) {
@@ -86,9 +67,7 @@ void kxbps_set_plain_buttons()
         return;
     }
 
-    // A fresh style of the same kind, not the live one: `QProxyStyle` takes
-    // ownership of the style it wraps, and handing it the application style
-    // would leave the two objects owning the same instance. `QProxyStyle`
-    // falls back to the desktop style when the key is unknown.
+    // A fresh style of the same kind: `QProxyStyle` takes ownership of the style
+    // it wraps. An unknown key falls back to the desktop style.
     QApplication::setStyle(new PlainButtonStyle(current->objectName()));
 }

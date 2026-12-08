@@ -1,22 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Query façade for QML: the details pane's facts and file list, and the
-//! repository answers the package list searches with.
+//! Query façade for QML: package facts, file lists, repository search answers.
 //!
-//! The package *model* is owned by [`crate::installed_backend::InstalledBackend`],
-//! because it needs the store's installed and queue snapshots. This object
-//! answers the details pane's `get()` and the two file diagnostics (`-f` and
-//! `-o`), and it receives the *same* snapshot from that backend (`queryBackend`
-//! in QML), so the facts answer `isUpdate`/`held` from the same source as a
-//! list row.
-//!
-//! Nothing here comes from an embedded catalog: the facts of one package run
-//! the two property takes and the two dependency lists, and the file list runs
-//! `xbps-query -f`, all on a worker thread through the same injected transport
-//! as the snapshot reads. The
-//! Available listing has its own path (`read_list_search`), which stays a
-//! repository search and is not this one.
+//! It answers from the snapshot the installed backend pushes, so its facts match
+//! a list row.
 
 use std::collections::HashMap;
 use std::pin::Pin;
@@ -36,19 +24,7 @@ use crate::xbps_snapshot::{
     read_search,
 };
 
-/// The repository answers the package list already holds.
-///
-/// The cache exists so a request the backend does not want to re-read still
-/// gets exactly one answer: the window sets `searchLoading` before it emits
-/// `searchRequested` and only an answer clears it, so a silent skip would leave
-/// the page loading forever.
-///
-/// Two slots at most, kept apart on purpose: the whole listing (the empty
-/// pattern) and the newest typed pattern. Typing must not evict the listing,
-/// because clearing the field is the same page and should be instant. The JSON
-/// is stored as `xbps-query -Rs` produced it; the model parses it again on every
-/// delivery, which costs a few tens of milliseconds for twenty thousand hits —
-/// caching parsed rows here would duplicate the model's own row store.
+/// The repository answers the list holds: the whole listing and the newest typed pattern.
 #[derive(Default)]
 struct ListAnswers {
     listing: Option<QString>,
@@ -70,10 +46,6 @@ impl ListAnswers {
     }
 
     /// Records the answer the list now shows for `pattern`.
-    ///
-    /// A fresh listing also forgets the typed answer: the index may have moved,
-    /// and nothing asks for the old pattern again except the pattern itself,
-    /// which arrives as a new read.
     fn remember(&mut self, pattern: &str, json: &QString) {
         let pattern = pattern.trim();
         if pattern.is_empty() {
@@ -114,24 +86,20 @@ pub mod qobject {
         #[qproperty(QStringList, facts_error_args, READ, NOTIFY)]
         #[qproperty(QString, facts_pkgver, READ, NOTIFY)]
         #[qproperty(i32, facts_revision, READ, NOTIFY)]
-        /// The files one package owns (`xbps-query -f`), the pkgver they belong
-        /// to, and the read in flight.
+        /// The files one package owns (`xbps-query -f`) and their pkgver.
         #[qproperty(QStringList, files, READ, NOTIFY)]
         #[qproperty(QString, files_pkgver, READ, NOTIFY)]
         #[qproperty(bool, files_loading, READ, NOTIFY)]
         #[qproperty(QString, files_error, READ, NOTIFY)]
         #[qproperty(QStringList, files_error_args, READ, NOTIFY)]
         /// Whether the fresh repository listing is being fetched right now.
-        /// The Available page says so instead of looking stale for the length
-        /// of a download.
         #[qproperty(bool, list_search_checking, READ, NOTIFY)]
         type QueryBackend = super::QueryBackendRust;
 
         #[qinvokable]
         fn version(self: &QueryBackend) -> QString;
 
-        /// The facts of one pkgver, as a role-keyed map. An empty map while the
-        /// first read is in flight; QML re-reads through `factsRevision`.
+        /// The facts of one pkgver as a role-keyed map; empty while the first read runs.
         #[qinvokable]
         fn get(self: &QueryBackend, pkgver: &QString) -> QMap_QString_QVariant;
 
@@ -143,57 +111,33 @@ pub mod qobject {
         #[qinvokable]
         fn version_of(self: &QueryBackend, pkgver: &QString) -> QString;
 
-        /// Reads the files a package owns, on a worker thread. The list and its
-        /// error notify when the answer lands; an empty pkgver clears both.
+        /// Reads the files a package owns; an empty pkgver clears the list.
         #[qinvokable]
         fn read_package_files(self: Pin<&mut QueryBackend>, pkgver: &QString);
 
-        /// Reads the repository hits for the package list's search field and
-        /// answers through `listSearchDone` when the read lands.
-        ///
-        /// The list asks this, not the Query view: the pattern is always
-        /// searched against the repositories (`xbps-query -Rs`), whatever
-        /// filter the list shows, and the hits arrive ranked with the exact
-        /// name first. A pattern already on screen costs no second read.
+        /// Reads the repository hits for the list's search field; answers `listSearchDone`.
         #[qinvokable]
         fn read_list_search(self: Pin<&mut QueryBackend>, pattern: &QString);
 
-        /// Whether the list already shows the answer for `pattern`; a
-        /// repeated Enter costs nothing.
+        /// Whether the list already shows the answer for `pattern`.
         #[qinvokable]
         fn list_search_is_current(self: &QueryBackend, pattern: &QString) -> bool;
 
-        /// Reads the repository hits against freshly fetched indexes, on a
-        /// worker thread, and answers through `listSearchDone`.
-        ///
-        /// `xbps-query -M -Rs` downloads the indexes into memory and writes
-        /// nothing, so a package added to a repository since the last sync
-        /// appears without root and without touching `/var/db/xbps`. The read
-        /// costs the network, so it runs on a clock: `force` is the manual
-        /// button, and without it the backend keeps the gap in `AUTO_GAP_MS`.
-        /// A read already in flight is not doubled.
+        /// Reads the hits against freshly fetched indexes; `force` skips the `AUTO_GAP_MS` wait.
         #[qinvokable]
         fn refresh_list_search(self: Pin<&mut QueryBackend>, pattern: &QString, force: bool);
 
-        /// Drops the cached repository listing.
-        ///
-        /// Called when the repository index may have changed — the toolbar
-        /// Refresh and the end of a job — so the next Available visit reads the
-        /// repositories again instead of showing rows an index has moved past.
-        /// Only the listing is dropped; a typed answer is transient anyway.
+        /// Drops the cached repository listing; typed answers stay.
         #[qinvokable]
         fn invalidate_list_search(self: Pin<&mut QueryBackend>);
 
-        /// A repository answer for the package list: the request id, so a
-        /// stale answer is dropped, and the JSON of
-        /// `{"hits": [...], "errorKey": "…", "errorArgs": [...]}`.
+        /// A repository answer for the list: the request id, so a stale answer is
+        /// dropped, and the JSON of `{"hits": [...], "errorKey": …, "errorArgs": [...]}`.
         #[qsignal]
         fn list_search_done(self: Pin<&mut QueryBackend>, request: u64, json: QString);
 
-        // Pushes the installed/queue snapshot; called by the installed backend
-        // through `kxbps_query_backend_set_state`. `updates_json` and
-        // `orphans_json` are the lists xbps reported, so a query hit answers
-        // `isUpdate` from the same source as a list row.
+        // Pushes the installed/queue snapshot; `updates_json` and `orphans_json` are
+        // the lists xbps reported, so `isUpdate` matches a list row.
         fn set_state(
             self: Pin<&mut QueryBackend>,
             installed_json: &QString,
@@ -204,30 +148,23 @@ pub mod qobject {
     }
 
     impl cxx_qt::Constructor<()> for QueryBackend {}
-    // A search and a facts read run on worker threads and report back through
-    // `qt_thread().queue(...)`; that needs the thread handle CXX-Qt generates.
+    // Needed for the `qt_thread().queue(...)` calls that report reads back to the GUI thread.
     impl cxx_qt::Threading for QueryBackend {}
 }
 
-/// Rust side of [`qobject::QueryBackend`].
-///
-/// The read state lives here and every mutation takes `&mut self`: the bridge
-/// methods wrap it in `Pin<&mut Self>`, which only unwraps inside `unsafe`, so
-/// the tweaks and the guards sit together on the plain struct.
+/// Rust side of [`qobject::QueryBackend`]; every mutation takes `&mut self`.
 pub struct QueryBackendRust {
     /// The same snapshot the package model holds.
     installed: InstalledMap,
     queue: HashMap<String, QueueAction>,
     /// Derived from `installed`, shared with the model.
     state: InstalledState,
-    /// The newest read owns the window: one counter per read kind — the list
-    /// search, the facts and the file list — so a slow answer in one never
-    /// cancels another.
+    /// One counter per read kind (list search, facts, files): a slow answer in one
+    /// never cancels another.
     search_generation: Arc<AtomicU64>,
     facts_generation: Arc<AtomicU64>,
-    /// The process transport. Tests install a fake here, so the suite never
-    /// starts xbps; production installs the closure
-    /// [`crate::xbps_bridge::production_invoke`] returns.
+    /// The process transport; tests install a fake, production uses
+    /// [`crate::xbps_bridge::production_invoke`].
     invoke: SharedInvoke,
     /// The facts of one package per pkgver read.
     facts: HashMap<String, PackageFacts>,
@@ -237,7 +174,7 @@ pub struct QueryBackendRust {
     facts_error_args: QStringList,
     facts_pkgver: QString,
     facts_revision: i32,
-    /// The files of one package, the pkgver they belong to and the read state.
+    /// The files of one package, their pkgver and the read state.
     files: QStringList,
     files_pkgver: QString,
     files_loading: bool,
@@ -247,15 +184,10 @@ pub struct QueryBackendRust {
     files_generation: Arc<AtomicU64>,
     /// Whether the fresh repository listing is in flight.
     list_search_checking: bool,
-    /// When the listing last came from freshly fetched indexes; `0` means never
-    /// in this session, which is what makes the first Available visit read.
+    /// When the listing last came from freshly fetched indexes; `0` means never.
     list_search_at: i64,
-    /// The repository answers the list already shows, so a request that is not
-    /// re-read is still answered from here instead of hanging the page.
-    ///
-    /// The package list asks for a repository answer on every non-empty search;
-    /// a pattern already on screen costs no second `xbps-query`, which is what
-    /// keeps Enter from re-reading what typing already found.
+    /// The repository answers the list already shows, so a repeated request does
+    /// not hang the page waiting for a read it skipped.
     answers: ListAnswers,
 }
 
@@ -288,8 +220,7 @@ impl Default for QueryBackendRust {
 }
 
 impl cxx_qt::Initialize for qobject::QueryBackend {
-    /// Nothing to read at construction: every answer comes from xbps on
-    /// demand.
+    /// Nothing to read at construction: answers come from xbps on demand.
     fn initialize(self: Pin<&mut Self>) {}
 }
 
@@ -298,11 +229,8 @@ impl qobject::QueryBackend {
         QString::from(env!("CARGO_PKG_VERSION"))
     }
 
-    /// Reads the files a package owns, on a worker thread; the list and its
-    /// error notify when the answer lands.
-    ///
-    /// An empty pkgver clears the list and its error: the dialog has no
-    /// package to ask about, and a stale list would read as an answer.
+    /// Reads the files a package owns on a worker thread; an empty pkgver clears
+    /// the list and its error.
     fn read_package_files(mut self: Pin<&mut Self>, pkgver: &cxx_qt_lib::QString) {
         let pkgver = pkgver.to_string().trim().to_owned();
         let started = {
@@ -311,9 +239,8 @@ impl qobject::QueryBackend {
                 data.clear_files();
                 None
             } else {
-                // `-f` reads the installed database, which has no file list
-                // for a package that is not installed; the repository index on
-                // disk does, and `-R` asks it without a network round trip.
+                // `-f` has no file list for a package that is not installed; `-R`
+                // asks the index on disk instead.
                 let repository = data.files_come_from_repository(&pkgver);
                 Some((data.begin_files(&pkgver), repository))
             }
@@ -329,7 +256,7 @@ impl qobject::QueryBackend {
     }
 
     /// The facts of one pkgver: the cached answer, or an empty map while a read
-    /// of the same pkgver is in flight.
+    /// is in flight.
     fn get(&self, pkgver: &cxx_qt_lib::QString) -> QMap<QMapPair_QString_QVariant> {
         let pkgver = pkgver.to_string();
         let name = split_pkgver(&pkgver)
@@ -349,9 +276,7 @@ impl qobject::QueryBackend {
         let started = Pin::get_mut(self.as_mut().rust_mut())
             .begin_facts(&pkgver)
             .is_some();
-        // The pane reads `get()` only while the pointer names the package on
-        // screen, and a cached answer moves the pointer without starting a
-        // read. The change is announced here, not from a finished read.
+        // The pointer follows every request, cached or not, so `get()` sees it.
         self.as_mut().facts_pkgver_changed();
         if started {
             self.as_mut().run_facts(pkgver);
@@ -374,22 +299,15 @@ impl qobject::QueryBackend {
         !self.rust().needs_search(&pattern.to_string())
     }
 
-    /// Reads the repository hits for the list's search field on a worker
-    /// thread; the answer arrives through `listSearchDone`.
-    ///
-    /// Every call produces exactly one `listSearchDone`: a fresh read, a stored
-    /// answer, and a failure alike. The list marks itself as loading before it
-    /// asks and only an answer clears that mark, so returning without one would
-    /// leave the page loading forever.
+    /// Reads the repository hits for the list's search field; answers `listSearchDone`
+    /// exactly once per call, so the page never stays loading.
     fn read_list_search(mut self: Pin<&mut Self>, pattern: &cxx_qt_lib::QString) {
-        // The empty pattern is not "no search": it is the whole repository
-        // listing the Available page asks for. `xbps-query -Rs ''` answers it
-        // like any other pattern.
+        // An empty pattern is the whole repository listing, which `xbps-query -Rs ''`
+        // answers like any other pattern.
         let pattern = pattern.to_string().trim().to_owned();
         let (generation, stored) = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
-            // A new generation owns the window: an answer still in flight for a
-            // pattern the user has left must not land on the page on screen.
+            // A new generation drops an answer still in flight for a pattern the user left.
             (
                 data.begin_search_read(),
                 data.answers.get(&pattern).cloned(),
@@ -397,10 +315,8 @@ impl qobject::QueryBackend {
         };
         let thread = self.qt_thread();
         if let Some(json) = stored {
-            // Posted rather than emitted: this runs inside the list's
-            // `searchRequested` emission, and applying the answer there would
-            // mutate the model while its own setter still holds it. One turn of
-            // the event loop later is still instant to the eye.
+            // Posted, not emitted: the answer would mutate the model inside its own
+            // `searchRequested` setter.
             thread
                 .queue(move |backend| backend.deliver_list_search(generation, &pattern, json))
                 .ok();
@@ -408,8 +324,7 @@ impl qobject::QueryBackend {
         }
         let invoke = self.invoke.clone();
         std::thread::spawn(move || {
-            // A detached copy of the read state: `search_answer_json` only
-            // touches the transport, so the worker needs nothing else.
+            // A detached copy of the read state: the worker needs only the transport.
             let reader = QueryBackendRust {
                 invoke,
                 ..QueryBackendRust::default()
@@ -438,29 +353,19 @@ impl qobject::QueryBackend {
         self.as_mut().list_search_done(generation, json);
     }
 
-    /// Drops the cached repository listing, so the next empty request reads the
-    /// repositories again.
+    /// Drops the cached listing; the next empty request reads the repositories again.
     ///
-    /// The window calls this when the index may have moved: the toolbar Refresh
-    /// and the end of a job. Nothing else about the read state changes.
+    /// The window calls this when the index may have moved (Refresh, end of a job).
     fn invalidate_list_search(mut self: Pin<&mut Self>) {
         let data = Pin::get_mut(self.as_mut().rust_mut());
         data.forget_listing();
     }
 
-    /// Reads the repository hits against freshly fetched indexes.
+    /// Reads the hits against freshly fetched indexes.
     ///
-    /// `xbps-query -M -Rs` downloads the indexes into memory and writes
-    /// nothing, so a package added to a repository since the last sync appears
-    /// without root and without touching `/var/db/xbps`. The read costs the
-    /// network, so it runs on a clock: `force` is the manual button, and
-    /// without it a listing younger than `AUTO_GAP_MS` is left alone. One read
-    /// at a time; a second request while one is in flight is dropped rather
-    /// than doubled.
-    ///
-    /// The answer replaces the cached listing, so the page does not fall back
-    /// to the disk read on the next visit. A failed download leaves the clock
-    /// alone, which lets the next visit try again.
+    /// `xbps-query -M -Rs` downloads the indexes into memory and writes nothing. It
+    /// costs the network, so `force` is the manual button and the rest waits
+    /// `AUTO_GAP_MS`; one read at a time. A failure leaves the clock alone.
     fn refresh_list_search(mut self: Pin<&mut Self>, pattern: &cxx_qt_lib::QString, force: bool) {
         let pattern = pattern.to_string().trim().to_owned();
         let now = now_ms();
@@ -479,8 +384,7 @@ impl qobject::QueryBackend {
         let thread = self.qt_thread();
         let invoke = self.invoke.clone();
         std::thread::spawn(move || {
-            // A detached copy of the read state: the worker only needs the
-            // transport, and it must not hold the object the GUI thread owns.
+            // A detached copy of the read state: the worker must not hold the GUI thread's object.
             let reader = QueryBackendRust {
                 invoke,
                 ..QueryBackendRust::default()
@@ -543,11 +447,8 @@ impl qobject::QueryBackend {
 
 /// Whether two installed maps describe the same records.
 ///
-/// A fact read answers from the installed record — its version, whether it is
-/// installed at all, whether it is held and whether it is explicit — so the
-/// comparison covers exactly those fields. The install timestamp is left out:
-/// nothing a fact read reports depends on it, and a queued install that later
-/// stamps the package does not change what the record says.
+/// Covers exactly the fields a fact read answers from; the install timestamp is
+/// left out.
 fn same_installed_records(left: &InstalledMap, right: &InstalledMap) -> bool {
     left.len() == right.len()
         && left.iter().all(|(name, before)| {
@@ -562,19 +463,8 @@ fn same_installed_records(left: &InstalledMap, right: &InstalledMap) -> bool {
 impl QueryBackendRust {
     /// Replaces the installed and queue snapshots with the store's own values.
     ///
-    /// `InstalledState::new` is the same call the package model makes, so
-    /// `isUpdate`/`updateVersion` and the orphan predicate are derived once, in
-    /// one place, from the lists xbps reported.
-    ///
-    /// The cached facts survive a push that keeps every installed record.
-    /// A fact read answers `installed`, `state`, `installed_size` and
-    /// `repository` from the installed record it saw, so after a real
-    /// transaction (a package installed, upgraded or held) every entry may
-    /// describe a system that no longer exists — a package that was just
-    /// installed would still read as "not installed". A queue-only push moves
-    /// nothing those answers depend on, and dropping the cache there would
-    /// make the details pane re-read a package that did not change, so the
-    /// cache goes with the records, not with the push.
+    /// The cached facts go only when an installed record moved: a queue-only push
+    /// changes nothing a fact read answers from.
     fn apply_snapshot(
         &mut self,
         installed: InstalledMap,
@@ -598,8 +488,7 @@ impl QueryBackendRust {
         }
     }
 
-    /// The facts of one package as a `QVariantMap`, keyed as the details pane
-    /// reads them. An xbps field that came back empty stays empty.
+    /// The facts as a `QVariantMap` keyed for the details pane; an empty xbps field stays empty.
     fn facts_map(&self, name: &str, facts: &PackageFacts) -> QMap<QMapPair_QString_QVariant> {
         let text =
             |key: &str, value: &str| (QString::from(key), QVariant::from(&QString::from(value)));
@@ -654,16 +543,13 @@ impl QueryBackendRust {
 
     /// Whether `pattern` needs a read: the list does not hold its answer.
     ///
-    /// The comparison is on the trimmed text, so the padding a search field
-    /// keeps around the words never costs a second `xbps-query`. The empty
-    /// pattern is the whole repository listing and has a slot of its own, so the
-    /// first Available visit is not mistaken for an answer already on screen.
+    /// The comparison is on the trimmed text; the empty pattern has its own slot.
     fn needs_search(&self, pattern: &str) -> bool {
         self.answers.get(pattern).is_none()
     }
 
-    /// Records that the list now shows the answer for `pattern`; an empty
-    /// pattern records the repository listing, which is cached the same way.
+    /// Records that the list now shows the answer for `pattern`; an empty pattern is
+    /// the repository listing.
     fn remember_search_answer(&mut self, pattern: &str, json: &QString) {
         self.answers.remember(pattern, json);
     }
@@ -677,11 +563,8 @@ impl QueryBackendRust {
         self.answers.forget_listing();
     }
 
-    /// Starts a repository read and answers with the generation it owns.
-    ///
-    /// The package list reads synchronously on a worker thread; the generation
-    /// is what the delivery compares, so an answer for a pattern the user has
-    /// already typed past never reaches the window.
+    /// Starts a repository read and answers with the generation it owns; the delivery
+    /// drops any answer a newer generation superseded.
     fn begin_search_read(&self) -> u64 {
         self.search_generation.fetch_add(1, Ordering::SeqCst) + 1
     }
@@ -695,13 +578,9 @@ impl QueryBackendRust {
         current.load(Ordering::SeqCst) == generation
     }
 
-    /// Runs one repository search for the package list and answers with the
-    /// hits as JSON: `{"hits": [...], "errorKey": "…", "errorArgs": [...]}`.
-    ///
-    /// This is the read behind the list's search field, not the Query view's:
-    /// it always asks the repositories, ranks the hits with the core's
-    /// exact-name-first rule, and reports a failure as a key rather than rows.
-    /// The caller runs it on a worker thread; nothing here touches a `QObject`.
+    /// Runs one repository search for the list's search field and answers with the hits
+    /// as JSON. Always asks the repositories and ranks exact names first; the caller
+    /// runs it on a worker thread.
     fn search_answer_json(&self, pattern: &str, source: SearchSource) -> QString {
         self.search_answer(pattern, source).0
     }
@@ -755,14 +634,10 @@ impl QueryBackendRust {
         Some(self.facts_generation.fetch_add(1, Ordering::SeqCst) + 1)
     }
 
-    /// Whether `-f` has to ask the repository index instead of the installed
-    /// database.
+    /// Whether `-f` has to ask the repository index instead of the installed database.
     ///
-    /// `-f` reads the installed database, which holds no file list for a
-    /// package that is not installed; the repository index on disk has one for
-    /// every package it knows, and `-R` asks it without touching the network.
-    /// The exact pkgver decides, not the name: browsing the repository version
-    /// of an installed package asks about a version that is not on the system.
+    /// The exact pkgver decides, not the name: a repository version of an installed
+    /// package is not on the system.
     fn files_come_from_repository(&self, pkgver: &str) -> bool {
         let Some((name, version)) = split_pkgver(pkgver) else {
             return true;
@@ -773,8 +648,7 @@ impl QueryBackendRust {
             .is_some_and(|installed| installed.version == version)
     }
 
-    /// Starts a files read for `pkgver`: the list empties, the error clears and
-    /// the read owns the newest generation.
+    /// Starts a files read for `pkgver`; it owns the newest generation.
     fn begin_files(&mut self, pkgver: &str) -> u64 {
         self.files = QStringList::default();
         self.files_pkgver = QString::from(pkgver);
@@ -836,8 +710,7 @@ impl QueryBackendRust {
 }
 
 impl qobject::QueryBackend {
-    /// Runs `xbps-query -f` on a worker thread and hands the output back on the
-    /// GUI thread.
+    /// Runs `xbps-query -f` on a worker thread and hands the output back on the GUI thread.
     fn run_files(self: Pin<&mut Self>, generation: u64, pkgver: String, repository: bool) {
         let thread = self.qt_thread();
         let current = self.files_generation.clone();
@@ -845,8 +718,7 @@ impl qobject::QueryBackend {
         let command = files_argv(&pkgver, repository);
         std::thread::spawn(move || {
             let result = read_raw(&*invoke, &command);
-            // The closure runs on the GUI thread; `thread.queue` fails only
-            // once the backend is gone, and then nobody wants the result.
+            // A failed `queue` only means the backend is gone; nobody wants the result then.
             thread
                 .queue(move |backend| backend.deliver_files(generation, &current, pkgver, result))
                 .ok();
@@ -932,9 +804,7 @@ fn output_lines(text: &str) -> QStringList {
 
 /// The hits of one list-search answer, in the shape `SearchHit` serialises.
 ///
-/// The model deserialises the same type on the other end, so the transport
-/// cannot drift from it: a hand-written `json!({...})` is how `short` once
-/// reached a reader that expected `description`.
+/// The model deserialises the same type, so a hand-written `json!` cannot drift.
 fn hits_json(hits: &[kxbps_core::SearchHit]) -> Vec<serde_json::Value> {
     hits.iter()
         .filter_map(|hit| serde_json::to_value(hit).ok())

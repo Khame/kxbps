@@ -1,31 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The system repository configuration xbps actually reads.
-//!
-//! The mirror list in [`crate::mirrors`] is a catalog; xbps uses whatever the
-//! `.conf` files under `/etc/xbps.d` say, and only
-//! `00-repository-main.conf` decides which `current` repository the system
-//! resolves against. This module reads that one file, parses it, and writes it
-//! atomically, with a backup and a revert so a failed refresh leaves the
-//! previous file in place:
-//!
-//! - The file holds a repository URL, `repository=https://repo-de.voidlinux.org/current`.
-//!   The part before `current` is the mirror; the part after it is the system's
-//!   repository tail (`musl` on a musl system, `multilib/nonfree` for a nested
-//!   one, empty on glibc) and belongs to the system, not to the mirror. Writing
-//!   a new mirror keeps the tail, so switching hosts on musl never points the
-//!   system at the glibc repository. A bare base URL without `current` is
-//!   accepted and normalised to `<base>current`.
-//! - The backup goes to `00-repository-main.conf.kxbps-bak`. The hand-made
-//!   `.old` next to it belongs to the human and is never touched.
-//! - The new file is written as a temp file in the same directory, chmod
-//!   `0644`, chowned `0:0` when that is possible, fsynced and renamed over the
-//!   target. Target and temp are opened with `O_NOFOLLOW`, so a symlinked
-//!   configuration is refused instead of replaced.
-//!
-//! Every path is handed in, so the tests run under a temporary directory and
-//! nothing here ever hardcodes `/etc`.
+//! The system repository configuration xbps reads: one file under
+//! `/etc/xbps.d`, written atomically with a backup, holding a repository URL.
 //!
 //! ```
 //! use kxbps_core::mirror_config::parse_repository_conf;
@@ -42,10 +19,8 @@ use std::path::{Path, PathBuf};
 
 use crate::probe::{ProbeError, check_probe_url};
 
-/// The file under `/etc/xbps.d` that decides the system repository.
-///
-/// Any other name leaves the system `00` in place and adds a second `current`,
-/// so the helper writes exactly this path.
+/// The file under `/etc/xbps.d` that decides the system repository; any other
+/// name is left alone, the helper writes exactly this path.
 pub const SYSTEM_CONFIG_PATH: &str = "/etc/xbps.d/00-repository-main.conf";
 
 /// The packaged default xbps reads when the administrator's file is absent.
@@ -60,10 +35,8 @@ const CURRENT: &str = "/current";
 /// The comment line [`render_config`] writes above the repository.
 const HEADER: &str = "# Written by kxbps; the backup of the previous file is next to this one.";
 
-/// Any failure while validating, reading or writing the configuration.
-///
-/// Carries no translated text: a variant names the problem, and the caller
-/// chooses the key and its arguments.
+/// Any failure while validating, reading or writing the configuration; the
+/// caller picks the i18n key and its arguments.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ConfigError {
     /// The file could not be read.
@@ -88,8 +61,8 @@ impl ConfigError {
         }
     }
 
-    /// The arguments for [`Self::key`]: the path, and the offending line when
-    /// the problem is in the file's content.
+    /// The arguments for [`Self::key`]: the path, and the offending line for a
+    /// parse error.
     pub fn args(&self) -> Vec<String> {
         match self {
             Self::Read { path, .. } | Self::Missing { path } => vec![display(path)],
@@ -141,14 +114,8 @@ impl ParseReason {
     }
 }
 
-/// A parsed configuration file.
-///
-/// `base` always ends in exactly one `/` and never in `/current`, so it
-/// compares equal to the `MIRRORS[i].url` of the same mirror. `tail` is the
-/// path after `current` without surrounding slashes: `musl` on a musl system,
-/// `multilib/nonfree` for a nested repository, empty on glibc. `already_adapted`
-/// means the file already names `/current`, which `xbps-query -L` shows as the
-/// system repository.
+/// A parsed configuration file; `base` always ends in one `/`, `tail` is the
+/// path after `current`, `already_adapted` means the file already names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SystemConfig {
     pub base: String,
@@ -185,8 +152,7 @@ fn repository_path(base: &str, tail: &str) -> String {
 pub enum Backup {
     /// Copy the previous bytes to `<path>.kxbps-bak` first.
     Keep,
-    /// Do not write a backup; used for reverts and for tests that only care
-    /// about the write.
+    /// Do not write a backup; used for reverts and for write-only tests.
     Skip,
 }
 
@@ -218,12 +184,8 @@ impl fmt::Display for SystemConfig {
     }
 }
 
-/// Parses the content of `00-repository-main.conf`.
-///
-/// Blank lines and lines starting with `#` are ignored. Exactly one active
-/// `repository=` line is required; its value must be an absolute `https://`
-/// URL with a host, may name `current` and a repository tail after it, and must
-/// not be plain HTTP. Anything else is a [`ConfigError::Parse`].
+/// Parses the content of `00-repository-main.conf`; comments and blank lines are
+/// ignored, exactly one active `repository=` line is required.
 ///
 /// # Examples
 ///
@@ -271,13 +233,8 @@ pub fn parse_repository_conf(input: &str) -> Result<SystemConfig, ConfigError> {
     check_repository_value(&value)
 }
 
-/// Checks one `repository=` value and splits it into base and tail.
-///
-/// Refused: plain HTTP, a missing scheme, a missing host, a dot segment in the
-/// path, a tail that is not plain repository names, and anything that is not
-/// `https://host[/path][/current[/tail]]`. A value that names `/current` is
-/// returned with the base before it, the tail after it and `already_adapted`,
-/// so the read side can report it and the write side can keep the tail.
+/// Checks one `repository=` value and splits it into base and tail; refuses plain
+/// HTTP, a bad scheme or path, or a bad tail. `already_adapted` means `/current`.
 pub fn check_repository_value(value: &str) -> Result<SystemConfig, ConfigError> {
     let line = format!("repository={value}");
     if let Err(ProbeError::PlainHttp) = check_probe_url(value) {
@@ -316,10 +273,8 @@ pub fn check_repository_value(value: &str) -> Result<SystemConfig, ConfigError> 
     })
 }
 
-/// Splits `host[/path]` from `/current[/tail]` at the first `current` segment.
-///
-/// Returns `None` when the value names no `current` segment at all; the tail is
-/// empty for `.../current` and `.../current/`.
+/// Splits `host[/path]` from `/current[/tail]` at the first `current` segment;
+/// `None` when the value names no `current` segment at all.
 fn split_current(rest: &str) -> Option<(&str, &str)> {
     let mut from = 0;
     while let Some(offset) = rest[from..].find(CURRENT) {
@@ -348,8 +303,8 @@ fn valid_tail(tail: &str) -> bool {
         })
 }
 
-/// A value the helper is about to write: refuses `/current` in every
-/// spelling, plain HTTP and anything [`check_repository_value`] rejects.
+/// A value the helper is about to write: refuses `/current` in every spelling,
+/// plain HTTP and anything [`check_repository_value`] rejects.
 pub fn check_base_url(url: &str) -> Result<String, ConfigError> {
     let config = check_repository_value(url)?;
     if config.already_adapted {
@@ -359,10 +314,8 @@ pub fn check_base_url(url: &str) -> Result<String, ConfigError> {
     Ok(config.base)
 }
 
-/// The exact bytes [`write_config_atomic`] writes for a base and a tail.
-///
-/// The base must already be normalised by [`check_base_url`]; the content is a
-/// header naming kxbps and one `repository=<base>current[/<tail>]` line.
+/// The exact bytes [`write_config_atomic`] writes for a base and a tail; the
+/// base must already be normalised by [`check_base_url`].
 pub fn render_config(base: &str, tail: &str) -> String {
     format!("{HEADER}\nrepository={}\n", repository_path(base, tail))
 }
@@ -392,12 +345,8 @@ fn write_error(path: &Path, error: &io::Error) -> ConfigError {
     }
 }
 
-/// Reads and parses a configuration file.
-///
-/// A missing file is [`ConfigError::Missing`], never the default mirror: the
-/// caller has to distinguish "xbps uses something we did not write" from
-/// "there is no configuration at all". A symlink is refused before it is read,
-/// so a link is never reported as the system repository.
+/// Reads and parses a configuration file; a missing file is [`ConfigError::Missing`],
+/// never the default mirror, and a symlink is refused before it is read.
 pub fn read_config(path: &Path) -> Result<SystemConfig, ConfigError> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
@@ -417,12 +366,8 @@ pub fn read_config(path: &Path) -> Result<SystemConfig, ConfigError> {
     parse_repository_conf(&text)
 }
 
-/// Reads the administrator's file, falling back to the packaged default.
-///
-/// xbps merges `/etc/xbps.d` over `/usr/share/xbps.d`, so a missing local
-/// `00-repository-main.conf` is not an error: the packaged one is what xbps
-/// uses. Any other failure, a broken file included, is still reported: a
-/// configuration that exists but cannot be read must not be hidden.
+/// Reads the administrator's file, falling back to the packaged default; a
+/// missing local file is fine, any other failure is reported.
 pub fn read_config_with_default(path: &Path, default: &Path) -> Result<SystemConfig, ConfigError> {
     match read_config(path) {
         Err(error @ ConfigError::Missing { .. }) => match read_config(default) {
@@ -475,14 +420,8 @@ pub fn snapshot_previous(path: &Path) -> Result<Previous, ConfigError> {
     })
 }
 
-/// Writes `content` to `path` without ever leaving a half-written file.
-///
-/// The temp file (`.<name>.kxbps-tmp`) lives in the same directory so the
-/// rename stays atomic. It is chmod `0644`, chowned to `0:0` when the process
-/// may (it runs as root in the helper; in a test it cannot and the chown is
-/// skipped), fsynced, renamed over the target, and the directory is fsynced
-/// once so the rename survives a crash. A symlink at the target is refused and
-/// the link itself is left in place.
+/// Writes `content` to `path` without leaving a half-written file: a temp file in
+/// the same directory, chmod `0644`, fsynced, renamed over the target.
 pub fn write_config_atomic(path: &Path, content: &[u8], backup: Backup) -> Result<(), ConfigError> {
     // Refuse a symlink before anything is created or renamed.
     match fs::symlink_metadata(path) {
@@ -540,11 +479,8 @@ pub fn write_config_atomic(path: &Path, content: &[u8], backup: Backup) -> Resul
     Ok(())
 }
 
-/// Restores the bytes a previous [`snapshot_previous`] captured.
-///
-/// A file that did not exist is removed again; a file that did is rewritten
-/// through [`write_config_atomic`] and keeps its backup. A file that had to be
-/// removed and is already gone is a success, so a revert can be retried.
+/// Restores the bytes a previous [`snapshot_previous`] captured; a file that did
+/// not exist is removed again after checking it is not a symlink.
 pub fn revert(previous: &Previous) -> Result<(), ConfigError> {
     match previous {
         Previous::Bytes { path, bytes } => {
@@ -570,9 +506,8 @@ pub fn revert(previous: &Previous) -> Result<(), ConfigError> {
 /// cannot, and the file stays owned by that user.
 fn chown_root(file: &File) {
     use std::os::unix::io::AsRawFd;
-    // SAFETY: `fchown` only touches the fd that is open here. A failed chown is
-    // ignored on purpose: the caller is either root (and it worked) or not (and
-    // it cannot).
+    // SAFETY: `fchown` only touches the fd open here; a failure is ignored, as
+    // the caller is either root or cannot chown.
     unsafe {
         fchown(file.as_raw_fd(), 0, 0);
     }
@@ -601,11 +536,8 @@ fn backup_bytes(backup: &Path, bytes: &[u8]) -> Result<(), ConfigError> {
     Ok(())
 }
 
-/// `O_NOFOLLOW` without a `libc` dependency, matching the Linux value.
-///
-/// Anything that is not Linux still works; it just loses the refusal to
-/// follow a symlink, which the explicit `symlink_metadata` check above
-/// already covers for the final component.
+/// `O_NOFOLLOW` without a `libc` dependency, matching the Linux value; on other
+/// systems the symlink refusal is not available.
 fn libc_no_follow() -> i32 {
     #[cfg(target_os = "linux")]
     {

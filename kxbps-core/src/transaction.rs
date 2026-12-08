@@ -1,23 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The privileged transaction: what to run and what its exit code means.
-//!
-//! One transaction is a sequence of `pkexec /usr/bin/xbps-install -S -y <pkgver>…`
-//! and `pkexec /usr/bin/xbps-remove -y <pkgver>…` commands: installations,
-//! updates and reinstalls first, removals after. The program and every package
-//! are separate argv elements, and no `sudo` ever appears: polkit is the only
-//! escalation, and it matches the executable against the action ids in
-//! `packaging/io.github.khame.kxbps.policy`.
-//!
-//! Exit codes are pkexec's contract, not a guess:
-//!
-//! - `0` the transaction ran and succeeded;
-//! - `126` pkexec could not be started by polkit or the authentication dialog
-//!   was dismissed;
-//! - `127` the authentication dialog was not shown or the user was not
-//!   authorized;
-//! - anything else is xbps' own exit code, passed through untranslated.
+//! The privileged transaction: what to run and what its exit code means; one
+//! install command and one remove command, through polkit and no sudo.
 
 use std::path::{Path, PathBuf};
 
@@ -39,13 +24,8 @@ pub const MIRROR_APPLY_PATH: &str = "/usr/libexec/kxbps-mirror-apply";
 /// The repository helper polkit runs as root.
 pub const REPO_APPLY_PATH: &str = "/usr/libexec/kxbps-repo-apply";
 
-/// The helpers a running binary drives.
-///
-/// A packaged `/usr/bin/kxbps` runs the packaged helpers. Any other binary — a
-/// build in `target/debug`, a release build started from the tree — runs the
-/// helpers built next to it, so a test never drives the rules the last package
-/// shipped. That mistake cost a session: the page called the 0.13.0 helper and
-/// got `errorRepoNotManaged` for a file the current source accepts.
+/// The helpers a running binary drives: a packaged `/usr/bin/kxbps` runs the
+/// packaged helpers, any other binary the ones built next to it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HelperPaths {
     pub mirror: PathBuf,
@@ -113,12 +93,8 @@ pub enum Transaction {
 }
 
 impl Transaction {
-    /// The transaction a uniform plan performs.
-    ///
-    /// A plan that holds any install, update or reinstall is an install
-    /// transaction; only an all-remove plan is a removal, and an empty plan has
-    /// nothing to run. [`TransactionPlan`] uses this per group of items, so a
-    /// mixed plan becomes one install command and one remove command.
+    /// The transaction a uniform plan performs: any non-remove step makes it an
+    /// install, only an all-remove plan is a removal.
     pub fn for_items(items: &[PlanItem], recursive: bool) -> Option<Self> {
         if items.iter().any(|item| item.action != PlanAction::Remove) {
             Some(Self::Install)
@@ -145,16 +121,8 @@ impl Transaction {
         }
     }
 
-    /// The argv list of the transaction, without pkexec.
-    ///
-    /// The package versions stay one element each even when a name contains a
-    /// space or a quote, because there is no shell anywhere in this path.
-    ///
-    /// An install syncs the repository indexes first (`-S`): the plan and the
-    /// update list are read from indexes fetched into memory, so the on-disk
-    /// copy may be older than the versions this transaction names, and without
-    /// the sync xbps answers "not found in repository pool" for a package the
-    /// window just showed. A removal has no index to sync.
+    /// The argv without pkexec: each pkgver one element, an install starting with
+    /// `-S`, or xbps cannot find versions the plan read from memory.
     pub fn xbps_argv(self, pkgvers: &[String]) -> Vec<String> {
         match self {
             Self::Install => install_xbps_argv(pkgvers, false),
@@ -185,13 +153,7 @@ impl Transaction {
 }
 
 /// What one privileged process may do: run an xbps transaction, or hand one
-/// base URL to the mirror helper.
-///
-/// The two arms share only the shape — an argv with `pkexec` first and a polkit
-/// action id — because they answer to different policy actions and different
-/// exit codes. Every argv element stays its own argument and no shell is
-/// involved, so a URL with a quote or a space can never become a second
-/// command.
+/// base URL to the mirror helper; both go through polkit with no sudo.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Privileged {
     /// `pkexec /usr/bin/xbps-install -S -y …`: one transaction tool.
@@ -201,24 +163,18 @@ pub enum Privileged {
     /// `pkexec /usr/libexec/kxbps-repo-apply <verb> <value>`: one repository
     /// file, added or removed.
     Repo { verb: String, value: String },
-    /// `pkexec /usr/bin/xbps-pkgdb -m hold|unhold <name>`: one package pinned
-    /// to its current version, or released again.
+    /// A hold: `pkexec /usr/bin/xbps-pkgdb -m hold|unhold <name>`.
     Hold { name: String, held: bool },
-    /// `pkexec /usr/bin/xbps-install -S`: fetch the repository indexes and
-    /// write them to disk. The only privileged run with no arguments.
+    /// `pkexec /usr/bin/xbps-install -S`: fetch the repository indexes and write
+    /// them to disk; the only privileged run with no arguments.
     Sync,
-    /// `pkexec /usr/bin/xbps-remove -O`: drop cached packages. `-O` twice also
+    /// `pkexec /usr/bin/xbps-remove -O`: drop cached packages; `-O` twice also
     /// drops the ones no package needs any more.
     CacheClean { deep: bool },
 }
 
 impl Privileged {
-    /// The argv polkit runs, `pkexec` first.
-    ///
-    /// The package arm names the tool but no packages: a plan's argv is built
-    /// by [`Transaction::argv`] once the items exist, while this value answers
-    /// "which process would this be" before that. A mirror is exactly its one
-    /// argument.
+    /// The argv polkit runs, `pkexec` first; a package arm names the tool only.
     pub fn argv(&self) -> Vec<String> {
         match self {
             Self::Package(transaction) => {
@@ -280,8 +236,8 @@ impl Privileged {
             Self::Mirror(_) => MIRROR_ACTION_ID,
             Self::Repo { .. } => REPO_ACTION_ID,
             Self::Hold { .. } => HOLD_ACTION_ID,
-            // The index sync writes `/var/db/xbps` with the tool the install
-            // action already authorizes, so it needs no action of its own.
+            // The index sync writes `/var/db/xbps` with the install tool, so it
+            // reuses that action.
             Self::Sync => "io.github.khame.kxbps.install",
             // `-O` is the same tool the remove action annotates.
             Self::CacheClean { .. } => "io.github.khame.kxbps.remove",
@@ -294,10 +250,8 @@ impl Privileged {
     }
 }
 
-/// `pkexec /usr/bin/xbps-install -S -y [-f] <pkgvers>`.
-///
-/// `-f` is what makes a reinstall a reinstall: without it xbps answers
-/// "already installed" and does nothing.
+/// `pkexec /usr/bin/xbps-install -S -y [-f] <pkgvers>`. `-f` is what makes a
+/// reinstall a reinstall; without it xbps answers "already installed".
 pub fn install_argv(pkgvers: &[String], force: bool) -> Vec<String> {
     let mut list = vec![String::from(PKEXEC)];
     list.extend(install_xbps_argv(pkgvers, force));
@@ -317,10 +271,7 @@ fn install_xbps_argv(pkgvers: &[String], force: bool) -> Vec<String> {
 }
 
 /// The argv of the mirror helper: `pkexec /usr/libexec/kxbps-mirror-apply <base>`.
-///
-/// The base URL is one element, exactly as the user's selection spells it; the
-/// helper validates and normalises it, and a refused URL never reaches a
-/// write.
+/// The base URL is one element; the helper validates it before any write.
 pub fn mirror_argv(base: &str) -> Vec<String> {
     mirror_argv_with(Path::new(MIRROR_APPLY_PATH), base)
 }
@@ -350,9 +301,7 @@ pub fn repo_argv_with(helper: &Path, verb: &str, value: &str) -> Vec<String> {
 }
 
 /// The argv of one hold change: `pkexec /usr/bin/xbps-pkgdb -m hold|unhold`.
-///
-/// `held` is the state the package should end in, not the state it is in, so
-/// the caller cannot turn a hold into an unhold by toggling twice.
+/// `held` is the target state, so a double call cannot flip it back.
 pub fn hold_argv(name: &str, held: bool) -> Vec<String> {
     Privileged::Hold {
         name: name.to_owned(),
@@ -361,13 +310,8 @@ pub fn hold_argv(name: &str, held: bool) -> Vec<String> {
     .argv()
 }
 
-/// The argv of an index sync: `pkexec /usr/bin/xbps-install -S`.
-///
-/// The read paths fetch indexes into memory (`-M`) and write nothing, so a
-/// package added to a repository stays invisible to `xbps-query -Rs` until
-/// something syncs the disk copy. This is that something; it needs the install
-/// action's authorization because it writes `/var/db/xbps`, and it takes no
-/// `-y` because there is nothing to confirm.
+/// The argv of an index sync: `pkexec /usr/bin/xbps-install -S`. Read paths fetch
+/// into memory (`-M`), so the disk copy needs this: install action, no `-y`.
 pub fn sync_argv() -> Vec<String> {
     Privileged::Sync.argv()
 }
@@ -378,13 +322,8 @@ pub fn cache_clean_argv(deep: bool) -> Vec<String> {
     Privileged::CacheClean { deep }.argv()
 }
 
-/// The commands a plan runs, in order: `pkexec xbps-install` first, then
-/// `pkexec xbps-remove` for the removals.
-///
-/// Each command carries only the package versions its own tool owns. A mixed
-/// plan is reachable — xbps' own dry run reports `remove` rows for packages an
-/// install replaces — so a removal must never be passed to `xbps-install` as an
-/// explicit version, which would reinstall what the plan asked to drop.
+/// The commands a plan runs, installs first then removals; each removal stays out
+/// of `xbps-install`, which would reinstall it as an explicit version.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TransactionPlan {
     pub commands: Vec<Vec<String>>,
@@ -430,11 +369,8 @@ impl TransactionPlan {
     }
 }
 
-/// The package versions a plan hands to xbps.
-///
-/// An install step carries its target version, a removal the installed one;
-/// a step with neither falls back to the bare name, which xbps accepts as a
-/// package expression.
+/// The package versions a plan hands to xbps: the target for an install, the
+/// installed one for a removal, the bare name when there is neither.
 pub fn pkgvers(items: &[PlanItem]) -> Vec<String> {
     let borrowed: Vec<&PlanItem> = items.iter().collect();
     pkgvers_of(&borrowed)
@@ -522,10 +458,8 @@ mod tests {
         values.iter().map(|value| (*value).to_owned()).collect()
     }
 
-    /// The plan was read from freshly fetched indexes (`-M`), but the
-    /// transaction reads the on-disk ones. `-S` syncs them first, so a package
-    /// version the plan just showed is not "not found in repository pool" a
-    /// second later. A removal has no index to sync and never gets it.
+    /// The plan was read from memory (`-M`), but the transaction reads the disk
+    /// indexes: `-S` syncs first. A removal has no index to sync.
     #[test]
     fn an_install_transaction_syncs_the_indexes_before_it_installs() {
         let install = Transaction::Install.argv(&v(&["vim-9.2.1031_1"]));
@@ -538,9 +472,8 @@ mod tests {
         );
     }
 
-    /// A reinstall is an install with `-f`; without the flag xbps answers
-    /// "already installed" and the transaction does nothing. A plan that holds
-    /// both keeps them apart, or `-f` would reinstall the plain list too.
+    /// A reinstall is an install with `-f`, which a plain plan must not carry, or
+    /// `-f` would reinstall both lists.
     #[test]
     fn a_reinstall_is_its_own_forced_command() {
         let plan = TransactionPlan::for_items(
@@ -773,9 +706,8 @@ mod tests {
         );
     }
 
-    /// `-O` drops the cached packages no repository carries; the second `-O`
-    /// also drops the ones no installed package needs. Both ride on the remove
-    /// action, because polkit matches one executable per action.
+    /// `-O` drops cached packages no repository carries; the second `-O` also
+    /// drops the ones no installed package needs. Both ride on the remove action.
     #[test]
     fn a_cache_cleanup_is_xbps_remove_with_o() {
         assert_eq!(

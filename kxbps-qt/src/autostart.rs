@@ -3,16 +3,7 @@
 
 //! The per-user autostart entry: `~/.config/autostart/io.github.khame.kxbps.desktop`.
 //!
-//! Starting with the session is a file the desktop reads, not a daemon, so this
-//! module owns exactly two operations: write the entry when the preference is
-//! on, delete it when it is off. The app calls it on every start (`sync`) and
-//! on every toggle of the Settings switch, so the file and the preference
-//! cannot drift apart.
-//!
-//! Nothing here is privileged: an XDG autostart entry lives in the user's own
-//! config directory. The path is a parameter, not a constant, so the tests
-//! write into a private temp directory and the production call resolves it from
-//! `XDG_CONFIG_HOME` / `$HOME` through the same rule the desktop uses.
+//! The app syncs it on start and on toggle; nothing needs privileges.
 
 use std::fs;
 use std::io;
@@ -26,10 +17,7 @@ pub const ENTRY_EXEC: &str = "kxbps --tray";
 
 /// Writes the entry, or removes it, so the disk matches `enabled`.
 ///
-/// A write that changes nothing does not touch the file, so a start with the
-/// entry already in place costs no write and keeps the file's mtime. A failed
-/// removal of a file that is not there is a success: the caller asked for "off"
-/// and "off" is what it has.
+/// A no-op write touches nothing; removing an absent file is a success.
 pub fn sync(enabled: bool, path: &Path) -> io::Result<()> {
     if enabled {
         write_entry(path)
@@ -40,17 +28,13 @@ pub fn sync(enabled: bool, path: &Path) -> io::Result<()> {
 
 /// Whether the desktop entry exists, i.e. whether a session start would run it.
 ///
-/// Only existence is checked: the file is ours, and an entry the user edited by
-/// hand is still an entry they can see in their autostart settings.
+/// Only existence is checked; an edited file is still the user's entry.
 pub fn is_enabled(path: &Path) -> bool {
     path.is_file()
 }
 
-/// The rendered desktop entry.
-///
-/// `Exec` carries `--tray` because the whole point is a background notifier.
-/// `X-GNOME-Autostart-enabled` is what GNOME-based sessions read; KDE and other
-/// freedesktop sessions use the presence of the file plus `Hidden`.
+/// The rendered desktop entry; `Exec` carries `--tray`, and GNOME reads
+/// `X-GNOME-Autostart-enabled`.
 pub fn entry_contents() -> String {
     format!(
         "[Desktop Entry]\n\
@@ -68,9 +52,8 @@ pub fn entry_contents() -> String {
 
 /// Writes the entry under its own name, replacing an old copy atomically.
 ///
-/// The parent directory is created first: a session that never wrote an
-/// autostart entry has no `~/.config/autostart` yet. The temp file plus rename
-/// keeps a half-written entry from reaching the session's autostart reader.
+/// The parent directory is created first, and the temp file plus rename keeps a
+/// half-written entry from reaching the session's autostart reader.
 fn write_entry(path: &Path) -> io::Result<()> {
     let contents = entry_contents();
     if let Ok(existing) = fs::read_to_string(path)
@@ -99,11 +82,8 @@ fn remove_entry(path: &Path) -> io::Result<()> {
     }
 }
 
-/// `$XDG_CONFIG_HOME/autostart`, or `$HOME/.config/autostart` when the variable
-/// is unset, empty or relative (the XDG spec says to ignore relative paths).
-///
-/// Mirrors the rule the store applies to its data directory so the two never
-/// disagree about which home they belong to.
+/// `$XDG_CONFIG_HOME/autostart`, or `$HOME/.config/autostart` when unset;
+/// relative paths are ignored per the XDG spec. Mirrors the store home rule.
 pub fn autostart_dir() -> Option<PathBuf> {
     let base = match std::env::var_os("XDG_CONFIG_HOME") {
         Some(dir) if Path::new(&dir).is_absolute() => PathBuf::from(dir),
@@ -154,9 +134,7 @@ mod tests {
 
     #[test]
     fn the_entry_has_no_trailing_space_before_the_newline() {
-        // A desktop-file key whose value ends in a space is silently different
-        // from what a reader expects; the continued string literal must not
-        // leave one behind.
+        // A desktop-file value ending in a space is silently different from what a reader expects.
         let text = entry_contents();
         for line in text.lines() {
             assert_eq!(line.trim_end(), line, "line {line:?} ends in whitespace");

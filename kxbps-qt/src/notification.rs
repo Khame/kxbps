@@ -3,19 +3,8 @@
 
 //! Whether updates are announced, decided without Qt.
 //!
-//! The desktop popup itself lives in `Notifier.qml`, which needs the
-//! `org.freedesktop.Notifications` service and a session bus. Deciding *whether*
-//! to show it is a table of preferences and one string comparison, so it lives
-//! here and is tested without a QObject, a bus or a display: a wrong answer is a
-//! popup on every start, and that is exactly what a GUI-free test can rule out.
-//!
-//! One set of updates is announced once, and reminded once three hours later.
-//! The reminder is the only repeat: after it, a set is silent for good (the tray
-//! icon stays the permanent indicator). A different set starts the cycle again.
-//!
-//! The module returns translation *keys*, never finished sentences. QML picks
-//! the plural form through `i18ndp`, because the plural rule belongs to the
-//! translation, not to Rust.
+//! The decision lives here without Qt; the popup itself lives in `Notifier.qml`,
+//! and one set is announced once, then reminded once.
 
 /// How long after the first announcement the one reminder goes out.
 pub const REMINDER_AFTER_MS: i64 = 3 * 60 * 60 * 1000;
@@ -35,13 +24,9 @@ pub enum Announcement {
     Reminder,
 }
 
-/// What QML needs to build one notification.
+/// What QML needs to build one notification; sentences live in `Notifier.qml`.
 ///
-/// Only the kind and the count travel. The sentences live in `Notifier.qml`,
-/// where the extractor sees them and the catalogs get them; an English msgid
-/// held here would never reach the template, and the reminder body would stay
-/// English in every language. The plural form is still chosen by `i18ndp` in
-/// QML, because the plural rule belongs to the translation.
+/// Only the kind and the count travel; the plural form is chosen by QML.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotificationPayload {
     pub kind: Announcement,
@@ -55,10 +40,7 @@ impl NotificationPayload {
     }
 }
 
-/// Everything the decision needs; one field per stored value or live condition.
-///
-/// `signature` is the whole set, not a count: two different sets with the same
-/// number of packages are different news.
+/// Everything the decision needs; `signature` is the whole set, not a count.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AnnounceState {
     /// The set pending right now.
@@ -86,13 +68,10 @@ pub struct AnnounceState {
 
 /// Decides which announcement, if any, this moment calls for.
 ///
-/// The checks run cheapest and most decisive first, and every early return is a
-/// documented reason for silence. The ones that return before writing anything
-/// (empty set, switch off, visible window) leave the bookkeeping alone, so the
-/// announcement is made later instead of being lost.
+/// The checks run cheapest first; the ones returning before any write leave the
+/// bookkeeping alone.
 pub fn announcement(state: &AnnounceState) -> Option<Announcement> {
-    // Nothing to say: an empty set also cancels a pending reminder, because
-    // there is nothing left to remind about.
+    // Nothing to say: an empty set also cancels a pending reminder.
     if state.count == 0 || state.signature.is_empty() {
         return None;
     }
@@ -100,10 +79,8 @@ pub fn announcement(state: &AnnounceState) -> Option<Announcement> {
     if !state.desktop_notifications {
         return None;
     }
-    // The start switch is off: a start says nothing, and the tray icon carries
-    // the news until a check the app runs while it is open offers the set. The
-    // reminder a start makes due is still a popup at start, so it waits too.
-    // Nothing is written here, which is what lets that later check announce.
+    // The start switch is off: a start says nothing, a due reminder waits for
+    // a running check; nothing is written here.
     if state.startup && !state.announce_on_start {
         return None;
     }
@@ -112,19 +89,15 @@ pub fn announcement(state: &AnnounceState) -> Option<Announcement> {
         return None;
     }
     if state.signature != state.dismissed {
-        // A new set, at most once a day. The cap only applies to a clock that
-        // agrees with itself: `now >= notified_at`. A clock that moved backwards
-        // cannot tell how long ago the last announcement was, so the differing
-        // set is still news and re-anchors the stamp; the reminder below is
-        // blocked until the clock catches up.
+        // A new set is announced at most once a day; the cap holds while the
+        // clock agrees with itself.
         if state.now >= state.notified_at && state.now - state.notified_at < FIRST_NOTICE_FLOOR_MS {
             return None;
         }
         return Some(Announcement::First);
     }
-    // The same set: one reminder, three hours after the first announcement, and
-    // only when it has not been reminded yet. `now >= notified_at` rules out a
-    // clock that went backwards; the user is warned on the next start instead.
+    // The same set gets one reminder, three hours after the first; `now` guards
+    // a clock that went backwards.
     if state.signature != state.reminded
         && state.now >= state.notified_at
         && state.now - state.notified_at >= REMINDER_AFTER_MS
@@ -175,8 +148,7 @@ mod tests {
 
     #[test]
     fn a_negative_counter_is_a_broken_state_not_a_reason_to_pop_up() {
-        // `count` is a `usize` in Rust; the Qt layer never passes a negative
-        // number, and an empty set is the only zero case above.
+        // The Qt layer never passes a negative count; an empty set is the zero case.
         let state = allowed();
         assert_eq!(state.count, 5);
     }
@@ -215,8 +187,7 @@ mod tests {
 
     #[test]
     fn a_running_check_announces_with_the_start_switch_off() {
-        // The switch silences a start, not a check the user asked for: the same
-        // set is news when the app is already open.
+        // The switch silences a start, not a check the user asked for.
         let state = AnnounceState {
             announce_on_start: false,
             startup: false,
@@ -227,8 +198,8 @@ mod tests {
 
     #[test]
     fn the_start_switch_off_also_holds_back_the_reminder_a_start_makes_due() {
-        // A restart past the three-hour mark would remind; with the switch off
-        // that is still a popup at start, so it waits for a running check.
+        // A restart past the mark would remind; with the switch off it waits for a
+        // running check.
         let state = AnnounceState {
             dismissed: "sig-a".to_string(),
             notified_at: T0,

@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What this application is, in one screen and without a marketing page.
-//
-// The version comes from `AppBackend.version()` in Rust; Qt, KDE Frameworks
-// and the platform come from `about_shim.cpp`, so the page reports the
-// libraries this build actually links against.
+// What this application is, in one screen and without a marketing page; the
+// version comes from `AppBackend.version()` in Rust and the libraries from
+// `about_shim.cpp`.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -21,8 +19,8 @@ Kirigami.Dialog {
     property string qtVersion: ""
     property string kfVersion: ""
     property string platformName: ""
-    // Built by `AppBackend.libraries_text()` in Rust, so the block that goes
-    // to the clipboard is the one the tests cover.
+    // Built by `AppBackend.libraries_text()` in Rust, so the clipboard block is
+    // the one the tests cover.
     property string librariesText: ""
 
     readonly property string licenseName: "GPL-3.0-or-later"
@@ -41,7 +39,7 @@ Kirigami.Dialog {
         spacing: Kirigami.Units.smallSpacing
 
         // Takes the initial focus so the first action row does not open with a
-        // focus ring. Tab still reaches every row in order.
+        // focus ring; Tab still reaches every row.
         Item {
             focus: true
             Layout.preferredWidth: 0
@@ -184,7 +182,7 @@ Kirigami.Dialog {
                                 text: i18nd("kxbps", "Copy to clipboard")
                                 icon.name: "edit-copy-symbolic"
                                 // Keep the initial focus off the button; Tab
-                                // still reaches it when the user wants it.
+                                // still reaches it when wanted.
                                 focusPolicy: Qt.TabFocus
                                 activeFocusOnTab: true
                                 onClicked: {
@@ -248,9 +246,8 @@ Kirigami.Dialog {
         }
     }
 
-    // The dialog's own footer would use a style button, which is taller and
-    // framed differently from every control in the window. This keeps the close
-    // action a DenseButton like the rest of the tool.
+    // The dialog's footer would use a style button, taller and framed
+    // differently from every control; this keeps the close action a DenseButton.
     footer: QQC2.Control {
         padding: Kirigami.Units.largeSpacing
 

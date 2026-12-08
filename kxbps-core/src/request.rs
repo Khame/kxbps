@@ -1,11 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What should be planned, as one dry run asks for it.
-//!
-//! The Qt layer builds a [`PlanRequest`], runs it and parses the answer; the
-//! core only names the shapes so both sides agree on what a request is. The
-//! argv lists themselves live next to the process runner.
+//! What should be planned, as one dry run asks for it: the shapes both the Qt
+//! layer and the core agree on. The argv lists live next to the process runner.
 
 use crate::types::{InstalledMap, QueueAction, QueueItem};
 
@@ -21,8 +18,8 @@ pub enum DryRun {
 }
 
 impl DryRun {
-    /// Whether the run asks xbps to remove packages, which is where a refused
-    /// transaction is the answer rather than an error.
+    /// Whether the run asks xbps to remove packages, where a refused
+    /// transaction is an answer rather than an error.
     pub fn removes(self) -> bool {
         self == Self::Remove
     }
@@ -39,8 +36,8 @@ pub struct PlanRequest {
     pub system: bool,
     /// Remove `names`.
     pub remove: bool,
-    /// Remove unneeded dependencies too (`xbps-remove -R`). The dry run and
-    /// the transaction must use the same value, or they name different sets.
+    /// Remove unneeded dependencies too (`xbps-remove -R`). Dry run and
+    /// transaction must use the same value, or they name different sets.
     pub recursive: bool,
     /// Reinstall an installed package (`xbps-install -f`). Without the flag
     /// xbps answers "already installed" and plans nothing.
@@ -75,8 +72,7 @@ impl PlanRequest {
         }
     }
 
-    /// `xbps-remove -R -n <names>`. Recursive by default; leftover
-    /// dependencies are what fills the Orphans filter.
+    /// `xbps-remove -R -n <names>`, recursive by default.
     pub fn remove(names: Vec<String>) -> Self {
         Self::remove_with(names, true)
     }
@@ -141,9 +137,8 @@ pub fn remove_names(queue: &[QueueItem]) -> Vec<String> {
 
 /// Update entries the queue asks for packages that are not installed.
 ///
-/// xbps has nothing to say about this: an install of an installed package is
-/// an empty run, so the queue's own entries are checked against the installed
-/// set, and every missing name is reported at once.
+/// xbps has nothing to say here, so the queue is checked against the installed
+/// set and every missing name is reported at once.
 pub fn not_installed(queue: &[QueueItem], installed: &InstalledMap) -> Vec<String> {
     queue
         .iter()
@@ -152,14 +147,9 @@ pub fn not_installed(queue: &[QueueItem], installed: &InstalledMap) -> Vec<Strin
         .collect()
 }
 
-/// The queue with every install of an installed package turned into an update.
-///
-/// `xbps-install` treats a name the machine already holds as an upgrade, so the
-/// two actions are the same command with a different label — but the label is
-/// what the plan and the log say. The rows queue an update directly; this is
-/// the second net, for a queue file written by an older build. A package with
-/// nothing newer answers "already installed", which the dry run turns into a
-/// notice instead of a password prompt.
+/// The queue with every install of an installed package turned into an update,
+/// because the label is what the plan and the log say. A second net for a queue
+/// file written by an older build.
 pub fn installs_as_updates(queue: &[QueueItem], installed: &InstalledMap) -> Vec<QueueItem> {
     queue
         .iter()

@@ -2,12 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The explanation for a removal the store refuses because other packages still
-// need the target.
-//
-// The blocked plan is a C++-parented child of `InstalledBackend`; this dialog
-// owns it and releases it on close. "Remove together" asks the backend for the
-// cascade plan, releases the blocked one and hands the new plan to `PlanDialog`,
-// which owns it from then on.
+// need the target; the blocked plan is a C++-parented child of `InstalledBackend`,
+// owned and released here, and "Remove together" takes the cascade.
 
 import QtQuick
 import QtQuick.Controls as QQC2

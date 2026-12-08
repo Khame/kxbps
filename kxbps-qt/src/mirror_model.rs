@@ -1,25 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The mirror list as a flat `QAbstractItemModel`.
-//!
-//! CXX-Qt 0.10 has no `QAbstractListModel` wrapper, so this follows the same
-//! `#[base = QAbstractItemModel]` + C++ shim recipe as [`crate::package_model`].
-//!
-//! Rows are built once from [`MIRRORS`] and never re-created; there is no
-//! rebuild of the row data. What changes is the *visible* order: `sortDescending`
-//! and `filter` recompute a permutation (`display`) over the stable row list, and
-//! `rowCount`/`index`/`data` read through it, so the view can sort by latency and
-//! hide failed rows without cloning a mirror. One `dataChanged` keeps the view's
-//! scroll position and selection alive while a batch runs (Global Constraints:
-//! no needless copying, no needless resets).
-//!
-//! Row identity is the *source* row, i.e. the `MIRRORS` index, and it survives
-//! every permutation: [`crate::mirror_backend`] probes by source row and the
-//! model answers by source row, so a sorted or filtered view still writes each
-//! result into the row that holds that URL. A visible-set or order change resets
-//! the model; a single result does not, unless it moves a row across the active
-//! filter, in which case the reset is the only honest announcement.
+//! The mirror list as a flat `QAbstractItemModel`, since CXX-Qt 0.10 has no
+//! list-model wrapper; same recipe as [`crate::package_model`]. Only the visible
+//! permutation changes; identity stays the source `MIRRORS` index.
 
 use std::pin::Pin;
 
@@ -62,9 +46,8 @@ pub mod qobject {
             column: i32,
         ) -> QModelIndex;
 
-        // `beginResetModel`/`endResetModel` are protected and cannot be called
-        // from Rust; a filter or sort change resets the visible rows through
-        // these.
+        // `beginResetModel`/`endResetModel` are protected in C++; a filter or sort
+        // change resets the visible rows through these.
         #[cxx_name = "kxbps_mirror_model_begin_reset"]
         fn mirror_model_begin_reset(model: Pin<&mut QAbstractItemModel>);
 
@@ -92,9 +75,8 @@ pub mod qobject {
         /// Region filter: empty for every region, otherwise one of the codes
         /// `regionCodes` names. An unknown code means every region.
         #[qproperty(QString, region_filter, READ, WRITE = set_region_filter, NOTIFY)]
-        /// The region codes the list knows, as a JSON array. A view builds its
-        /// filter from this instead of guessing the set from the rows it can
-        /// see.
+        /// The region codes the list knows, as a JSON array, so a view builds its
+        /// filter instead of guessing the set from visible rows.
         #[qproperty(QString, region_codes, READ, NOTIFY)]
         type MirrorModel = super::MirrorModelRust;
 
@@ -150,9 +132,8 @@ pub mod qobject {
         fn set_region_filter(self: Pin<&mut MirrorModel>, value: &QString);
     }
 
-    // QML never creates the model: `MirrorBackend` owns it and hands it out as a
-    // `QObject*`. The constructor only takes the parent, because the rows are
-    // the compiled-in mirror list.
+    // QML never creates the model: `MirrorBackend` owns it. The constructor only
+    // takes the parent, because the rows are the compiled-in mirror list.
     impl cxx_qt::Constructor<(QObjectMutPtr,), BaseArguments = (QObjectMutPtr,), NewArguments = ()>
         for MirrorModel
     {
@@ -188,11 +169,8 @@ pub const ROLES: [(i32, &str); 8] = [
     (role::TIER, "tier"),
 ];
 
-/// The four states a row can be in, as QML sees them.
-///
-/// `idle` — never probed in this session; `running` — a batch is asking;
-/// `ok` — the mirror answered, `latencyMs` is set; `fail` — `errorKey` names
-/// the reason. The strings are stable keys, never sentences.
+/// The four states a row can be in, as QML sees them. The strings are stable
+/// keys, never sentences; `latencyMs` and `errorKey` carry the detail.
 pub const STATE_IDLE: &str = "idle";
 pub const STATE_RUNNING: &str = "running";
 pub const STATE_OK: &str = "ok";
@@ -218,10 +196,8 @@ pub const FILTER_OK: i32 = 1;
 /// `filter` value: rows whose probe failed.
 pub const FILTER_FAILED: i32 = 2;
 
-/// What a row-set change did, so the caller knows how much to announce.
-///
-/// The model does the right thing by itself; this exists for the tests, which
-/// check the behaviour (what is visible) rather than the emission calls.
+/// What a row-set change did, so the caller knows how much to announce; the
+/// model itself behaves correctly either way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AssignOutcome {
     /// The state is the one the row already had.
@@ -260,14 +236,13 @@ pub const fn passes_filter(state: &ProbeState, filter: i32) -> bool {
 
 /// The visible order as a permutation of source rows.
 ///
-/// Sort first, filter after, so a filter never changes what "fastest" means.
-/// Ordering: the rows with a latency, ascending or descending; then the rows
-/// without one, in both directions (an unknown latency is not "0 ms", so it is
-/// neither the fastest nor the slowest), tie-broken by name and then by source
-/// index, which is the order the user can predict from the list.
+/// Sort first, filter after, so a filter never changes what "fastest" means. Rows
+/// with a latency come first (ascending or descending); rows without one come
+/// last in both directions, since an unknown latency is neither fastest nor
+/// slowest, tie-broken by name then source index.
 ///
-/// `states` and `mirrors` are parallel slices; a row past the end of `mirrors`
-/// takes an empty name and sorts with the unnamed rows instead of panicking.
+/// `states` and `mirrors` are parallel; a row past the end of `mirrors` takes an
+/// empty name instead of panicking.
 pub fn visible_order(
     states: &[ProbeState],
     mirrors: &[MirrorInfo],
@@ -444,10 +419,9 @@ impl MirrorModelRust {
 
     /// Records one source row's probe result.
     ///
-    /// The visible list decides the answer: a row that was hidden and stays
-    /// hidden changes nothing on screen (`RowChanged`), as does a visible row
-    /// that keeps its place; a row that enters or leaves the filter, or moves in
-    /// the latency order, needs a reset because the list itself is different.
+    /// A row that stays hidden and a visible row that keeps its place need only
+    /// `RowChanged`; entering or leaving the filter, or moving in the latency
+    /// order, needs a reset.
     pub fn assign(&mut self, row: i32, state: ProbeState) -> AssignOutcome {
         let Some(source) = usize::try_from(row)
             .ok()
@@ -477,9 +451,8 @@ impl MirrorModelRust {
 
     /// Puts the visible rows into `running`; `false` when they all already were.
     ///
-    /// A probe batch covers what the user can see: a row hidden by the region
-    /// or state filter would otherwise sit on "probing" with nothing to finish
-    /// it.
+    /// A batch covers what the user sees: a row hidden by a filter would sit on
+    /// "probing" with nothing to finish it.
     pub fn mark_visible_running(&mut self) -> bool {
         let mut changed = false;
         for source in self.display.clone() {
@@ -603,10 +576,8 @@ impl qobject::MirrorModel {
     }
 
     /// Every row `running`, announced as one range over the visible rows so
-    /// nothing resets; a running row never leaves a state filter, because
-    /// `running` is neither `ok` nor `fail`, so the visible set is unchanged
-    /// only when the filter is `all` — otherwise the list legitimately shrinks
-    /// and the caller gets a reset.
+    /// nothing resets; `running` is neither `ok` nor `fail`, so under a state
+    /// filter the list legitimately shrinks and the caller gets a reset.
     fn visible_rows_json(&self) -> cxx_qt_lib::QString {
         cxx_qt_lib::QString::from(
             serde_json::to_string(&self.visible_rows()).unwrap_or_else(|_| String::from("[]")),
@@ -653,10 +624,9 @@ impl qobject::MirrorModel {
 
     /// One row's result, announced for that source row only.
     ///
-    /// `row` is the `MIRRORS` index, not a visible one: the permutation may put
-    /// the mirror anywhere, and a result must reach the mirror it measured. When
-    /// the result moves the row across the active filter, or the latency order
-    /// changes, the reset is the only announcement that describes the new list.
+    /// `row` is the `MIRRORS` index, not a visible one: a result must reach the
+    /// mirror it measured. When the row crosses the filter or the latency order
+    /// changes, only a reset describes the new list.
     fn set_result(
         mut self: Pin<&mut Self>,
         row: i32,
@@ -689,11 +659,8 @@ impl qobject::MirrorModel {
     fn set_sort_descending(mut self: Pin<&mut Self>, value: bool) {
         let (moved, changed, rows) = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
-            // Compare the stored value before and after: the write function
-            // assigns the field itself, so testing `self.sort_descending` here
-            // would always find it already equal and never notify. Without the
-            // signal the heading's arrow and its accessible name kept saying
-            // "ascending" while the list was sorted the other way.
+            // Compare before and after: the write function assigns the field
+            // itself, so testing it here would never notify.
             let before = data.sort_descending;
             let moved = data.set_sort_descending(value);
             (moved, data.sort_descending != before, data.visible_count())
@@ -708,9 +675,8 @@ impl qobject::MirrorModel {
 
     /// Changes the region filter and resets when the visible list moved.
     ///
-    /// The reset is not optional: without it the view keeps the rows it
-    /// already built, so a narrowed list still paints the old count and the
-    /// delegates past the new `rowCount` come out empty.
+    /// The reset is not optional: without it the view keeps the rows it already
+    /// built, so a narrowed list paints the old count.
     fn set_region_filter(mut self: Pin<&mut Self>, value: &cxx_qt_lib::QString) {
         let text = value.to_string();
         let (changed, moved, rows) = {
@@ -734,9 +700,8 @@ impl qobject::MirrorModel {
     fn set_filter(mut self: Pin<&mut Self>, value: i32) {
         let (changed, moved, rows) = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
-            // Compare the stored value before and after, not with the raw input:
-            // an unknown code normalises to `all`, and a property that stays
-            // `all` must not notify.
+            // Compare before and after, not with the raw input: an unknown code
+            // normalises to `all`, and a property that stays must not notify.
             let before = data.filter;
             let changed = data.set_filter(value);
             (changed, data.filter != before, data.visible_count())
@@ -753,9 +718,8 @@ impl qobject::MirrorModel {
 /// One model reset around a visible-set change, or a `dataChanged` over the
 /// whole visible range when only the row data moved.
 ///
-/// `rows` is the visible row count, which the caller reads from the data before
-/// it hands the pin over: the base `QAbstractItemModel` does not expose this
-/// model's own `rowCount`.
+/// `rows` comes from the caller: the base `QAbstractItemModel` does not expose
+/// this model's own `rowCount`.
 fn reset_visible(mut model: Pin<&mut qobject::QAbstractItemModel>, reset: bool, rows: i32) {
     if reset {
         qobject::mirror_model_begin_reset(model.as_mut());
@@ -852,13 +816,11 @@ mod tests {
         assert_eq!(model.visible_rows(), [1], "only Denmark is in Europe");
         assert_eq!(model.region_filter_value(), "EU");
 
-        // The code it already holds moves nothing: a repeated write must not
-        // reset the view.
+        // The code it already holds moves nothing: a repeated write must not reset.
         assert!(!model.set_region_filter("EU"));
 
-        // A code the list does not know is the same as no filter: the combo can
-        // only offer the codes the model publishes, so a stale one must not
-        // empty the list.
+        // A code the list does not know is no filter: a stale one must not empty
+        // the list.
         assert!(model.set_region_filter("Atlantis"));
         assert_eq!(model.visible_rows(), [0, 1]);
         assert_eq!(model.region_filter_value(), "");
@@ -915,9 +877,8 @@ mod tests {
 
     #[test]
     fn an_unprobed_list_sorts_by_name() {
-        // Before the first probe every row is `idle`, so the latency sort falls
-        // back to its name tie-break: the user sees a predictable order instead
-        // of the compiled-in one.
+        // Before the first probe every row is `idle`, so the sort falls back to its
+        // name tie-break and the order is predictable.
         let model = MirrorModelRust::new();
         let names: Vec<&str> = model
             .visible_rows()
@@ -1159,8 +1120,7 @@ mod tests {
         for row in 0..3 {
             model.assign(row, ProbeState::Ok { ms: 10 });
         }
-        // Same latency: `Alpha` before `Zulu`; the two `Alpha` rows keep their
-        // source order, which is the only tie-break a user can predict.
+        // Same latency: `Alpha` before `Zulu`; the two `Alpha` rows keep source order.
         assert_eq!(model.visible_rows(), [1, 2, 0]);
         model.set_sort_descending(true);
         assert_eq!(
@@ -1224,7 +1184,7 @@ mod tests {
         model.assign(2, ProbeState::Ok { ms: 80 });
         model.assign(0, ProbeState::Ok { ms: 20 });
         // Visible row 0 is source row 0 (`Alpha`, 20 ms); a result written by
-        // source row must land in the visible row the permutation names.
+        // source row must land in the row the permutation names.
         assert_eq!(model.visible_rows()[0], 0);
         assert_eq!(
             model.assign(2, ProbeState::Ok { ms: 5 }),

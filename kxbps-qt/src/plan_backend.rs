@@ -3,14 +3,9 @@
 
 //! A resolved transaction plan, ready for the confirm dialog.
 //!
-//! The plan is built by [`crate::installed_backend`] with the core's planners and
-//! crosses into C++ as one JSON payload, so the dialog shows exactly the steps
-//! that will later be applied: [`PlanPayload::items`] is serialised back out as
-//! `itemsJson` and is what `applyPlan` replays.
-//!
-//! **No user-facing text lives here.** Titles, notes, notices and errors are
-//! stable translation keys plus their substitution arguments; QML maps them
-//! through `i18nd()`. The keys are listed in [`keys`].
+//! The plan crosses into C++ as one JSON payload that `applyPlan` replays; the
+//! dialog shows the steps that will later be applied. No user-facing text lives
+//! here, only translation keys.
 
 use crate::xbps_plan::PlanError;
 use cxx_qt_lib::{
@@ -74,8 +69,7 @@ pub mod qobject {
 
 /// Translation keys the Qt layer emits instead of sentences.
 ///
-/// QML owns the mapping (`i18nd("kxbps", …)`); Task 11 renders them. The same
-/// bare-camelCase style as [`kxbps_core::probe::ProbeError::key`].
+/// QML owns the mapping; the same bare-camelCase style as the core probe key.
 pub mod keys {
     /// Title of the queue plan.
     pub const PLAN_QUEUE: &str = "planQueue";
@@ -117,9 +111,8 @@ pub struct PlanPayload {
     pub names: Vec<String>,
     pub items: Vec<PlanItem>,
     pub blocked: Vec<Blocked>,
-    /// Names the dry run called already installed. A queue entry for one of
-    /// them has nothing left to do, so the backend drops it from the queue
-    /// instead of leaving a row that changes nothing.
+    /// Names the dry run called already installed; the backend drops those queue
+    /// entries.
     pub satisfied: Vec<String>,
     /// The removal runs with `-R`; `applyPlan` replays it.
     pub recursive: bool,
@@ -212,8 +205,7 @@ impl PlanBackendRust {
             download_total,
             disk_delta: added.saturating_sub(removed),
             download_text: QString::from(crate::package_model::format_size(totals.download)),
-            // Unsigned on purpose: the sign glyph belongs to the dialog, which
-            // can read `diskDelta` to decide between `+` and `−`.
+            // Unsigned on purpose: the sign glyph belongs to the dialog.
             disk_delta_text: QString::from(crate::package_model::format_size(
                 totals.added.abs_diff(totals.removed),
             )),

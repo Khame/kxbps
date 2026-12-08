@@ -1,18 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Plans read from xbps dry runs.
-//!
-//! The Plan dialog shows what `xbps-install -n <names>`, `xbps-install -n -Su`
-//! or `xbps-remove -n <names>` prints, so the steps are xbps' own answer
-//! instead of a second resolver that could disagree with it. A dry run changes
-//! nothing: no lock is taken, nothing is downloaded, no file is written, and it
-//! never needs root.
-//!
-//! This module builds the argv list, runs it through the shared [`Invoke`]
-//! transport and turns the answer into a [`PlanPayload`]; the Qt side decides
-//! when to call it (worker thread, generation guard) and how it is rendered.
-//! Every process call is injected, so the suite never starts xbps.
+//! Plans read from xbps dry runs: what `xbps-install -n` / `xbps-remove -n`
+//! prints, not a second resolver. A dry run changes nothing and needs no root;
+//! every process call is injected, so tests never run xbps.
 
 use crate::xbps_runner::{READ_TIMEOUT_MS, REMOTE_TIMEOUT_MS, XPBS_INSTALL, XPBS_REMOVE, argv};
 use crate::xbps_snapshot::{Invoke, SnapshotError};
@@ -25,8 +16,7 @@ use crate::plan_backend::{PlanPayload, keys as plan_keys};
 
 /// Why a plan could not be produced: the i18n key plus its `%1…` arguments.
 ///
-/// The same shape as [`SnapshotError`]: QML owns the sentence, and xbps' own
-/// output stays untranslated.
+/// The same shape as [`SnapshotError`]: QML owns the sentence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlanError {
     /// The package is not in any repository (`%1` = name).
@@ -61,12 +51,9 @@ impl PlanError {
 
 /// `xbps-install -M -n <names>`: install or update exactly the named packages.
 ///
-/// `-M` is the same flag the update check reads the list with: it fetches the
-/// repository indexes into memory instead of trusting the on-disk copy, which
-/// may be days old. Without it the plan describes a different index than the
-/// list on screen — a queued update whose version the stale index does not
-/// know comes back as `already installed`, and the plan is empty while the
-/// window shows updates.
+/// `-M` fetches the indexes into memory, like the update check. Without it a
+/// queued update unknown to the stale on-disk index comes back as `already
+/// installed` and the plan is empty while the window shows updates.
 pub fn install_argv(names: &[String], force: bool) -> Vec<String> {
     let mut args = vec!["-M", "-n"];
     if force {
@@ -104,9 +91,8 @@ pub fn remove_argv(names: &[String], recursive: bool) -> Vec<String> {
 
 /// The queue split into the three dry runs it needs.
 ///
-/// Installs and updates go to one `xbps-install -n`, reinstalls to one with
-/// `-f`, removals to one `xbps-remove -n`; a half the queue does not ask for
-/// never runs.
+/// Installs and updates to one run, reinstalls to one with `-f`, removals to one
+/// `xbps-remove -n`; an empty half never runs.
 pub fn queue_requests(queue: &[QueueItem]) -> (PlanRequest, PlanRequest, PlanRequest) {
     (
         PlanRequest::install(kxbps_core::install_names(queue)),
@@ -140,17 +126,10 @@ impl DryOutcome {
 
 /// Runs one dry run through `invoke` and parses its answer.
 ///
-/// The answers, in the order xbps produces them:
-///
-/// - exit **19** on a removal, with `<pkgver> in transaction breaks installed
-///   pkg '<name>'` lines on stderr: the transaction is blocked and lists what
-///   still needs the package. This is the only source of `blocked`;
-/// - exit **2** with ``Package `x' not found``: a real failure;
-/// - exit **2** with ``Package `x' is not currently installed``: nothing to
-///   remove, a notice;
-/// - exit **0** with ``ERROR: Package `x' already installed.`` on stderr: the
-///   transaction is empty, a notice, never a failure;
-/// - exit **0** with no rows: empty, a notice.
+/// Exit 19 with `in transaction breaks installed pkg` lines is the only source of
+/// `blocked`; exit 2 with `not found` is a failure, with `not currently
+/// installed` a notice; exit 0 with an `already installed` line or no rows is a
+/// notice.
 pub fn dry_run(
     request: &PlanRequest,
     installed: &InstalledMap,
@@ -237,11 +216,8 @@ pub fn dry_run(
             }))
         }
         code => {
-            // The `already installed` notice is worded like an error but is
-            // not one; a build that exits non-zero for it is still a notice. An
-            // aborted transaction carries the same sentence, so only a stderr
-            // that says nothing else counts: anything more is a failure that
-            // must not be reported as "nothing to do".
+            // An aborted transaction carries the same sentence, so only a stderr
+            // that says nothing else counts.
             if kxbps_core::is_only_already_installed(&output.stderr) {
                 return Ok(DryOutcome {
                     empty: true,
@@ -260,11 +236,8 @@ pub fn dry_run(
 
 /// The names xbps called already installed that the table does not carry.
 ///
-/// `xbps-install -M -n a b` prints ``Package `b' already installed.`` when `b`
-/// entered the transaction as a dependency of `a`, and prints `b` on the table
-/// as an `update` row at the same time: the sentence means "already in this
-/// transaction", not "nothing to do". Only a name the plan leaves out has
-/// nothing left to do, so only that one may leave the queue.
+/// `already installed` can mean "already in this transaction" (the name also
+/// appears as an `update` row), so only a name the plan leaves out is satisfied.
 fn satisfied_names(stderr: &str, items: &[kxbps_core::PlanItem]) -> Vec<String> {
     kxbps_core::already_installed_names(stderr)
         .into_iter()
@@ -284,17 +257,15 @@ fn parse_table(program: String, stdout: &str) -> Result<Vec<kxbps_core::UpdateEn
                 text,
             })
         }
-        // An empty table is a valid empty list, so this arm is unreachable;
-        // mapping it keeps every `?` honest.
+        // Unreachable, since an empty table is a valid empty list; mapped to keep
+        // every `?` honest.
         XbpsError::Empty => PlanError::Xbps(SnapshotError::Empty { program }),
     })
 }
 
 /// Plan payload for the transaction queue.
 ///
-/// Installs and updates come from one `xbps-install -n`, removals from one
-/// `xbps-remove -n`; a blocked removal wins and discards the steps, exactly
-/// like the dialog refuses to apply anything it may not.
+/// A blocked removal wins and discards the steps.
 pub fn queue_payload(
     installed: &InstalledMap,
     queue: &[QueueItem],
@@ -395,8 +366,8 @@ pub fn named_payload(
 
 /// Plan payload for a removal, blocked list included.
 ///
-/// `cascade` only changes the dialog's title: `xbps-remove -n` takes the whole
-/// list the user approved, and the dependents are whatever xbps refuses.
+/// `cascade` only changes the dialog's title: the dry run takes the whole list
+/// the user approved, and the dependents are whatever xbps refuses.
 pub fn remove_payload(
     installed: &InstalledMap,
     names: &[String],
@@ -436,8 +407,7 @@ pub fn remove_payload(
 
 /// Keeps the first mention of each name and its position.
 ///
-/// A queue may hold the same package twice without the two entries being
-/// adjacent; xbps is idempotent about it, but asking once keeps the argv and
+/// A queue may hold the same package twice without adjacency; asking once keeps
 /// the plan free of duplicates.
 fn precheck(request: &PlanRequest) -> PlanRequest {
     let mut request = request.clone();
@@ -485,11 +455,9 @@ mod tests {
         (invoke, seen)
     }
 
-    /// The update list is read with `-M`, which fetches the indexes into
-    /// memory. A plan read from the on-disk index would then describe a
-    /// different, older set: every queued update comes back as "already
-    /// installed" and the plan is empty while the list shows updates. The dry
-    /// runs must ask the same index the check asked.
+    /// A plan read from the on-disk index would describe an older set: every
+    /// queued update comes back as "already installed". The dry runs must ask the
+    /// same index the check asked.
     #[test]
     fn the_install_dry_runs_read_the_index_the_update_check_reads() {
         let names = vec!["hello".to_owned(), "vim".to_owned()];
@@ -598,9 +566,8 @@ mod tests {
         assert!(outcome.blocked.is_empty());
     }
 
-    /// xbps says `already installed` for a name it has already put in the
-    /// transaction as a dependency of an earlier argument, and prints the same
-    /// name as an `update` row on the table:
+    /// xbps says `already installed` for a name it already put in the transaction
+    /// as a dependency, and prints it as an `update` row too:
     ///
     /// ```text
     /// $ xbps-install -M -n fribidi fribidi-devel
@@ -608,8 +575,7 @@ mod tests {
     /// fribidi-devel-1.0.18_1 update …      <- the table carries it anyway
     /// ```
     ///
-    /// Such a name is not satisfied: dropping it from the queue leaves the
-    /// transaction short of a package the plan installs.
+    /// Such a name is not satisfied.
     #[test]
     fn a_name_the_table_carries_is_not_satisfied() {
         let (invoke, _) = one_answer(&reply(
@@ -630,9 +596,7 @@ mod tests {
     }
 
     /// An aborted transaction is a failure even when it carries the notice:
-    /// xbps exits 8 with `Transaction aborted due to unresolved shlibs` and
-    /// still names the package it did not have to add again. Reading that as
-    /// "nothing to do" hides the failure and drops the queue entry.
+    /// reading that as "nothing to do" hides the failure.
     #[test]
     fn an_aborted_transaction_is_a_failure_not_a_notice() {
         let (invoke, _) = one_answer(&reply(
@@ -659,9 +623,8 @@ mod tests {
         assert_eq!(outcome.satisfied, ["bash".to_owned()]);
     }
 
-    /// The queue's Apply drops the names the plan called satisfied. A mixed
-    /// queue keeps the steps and only the name xbps left out of the table is
-    /// dropped.
+    /// The queue's Apply drops the names the plan called satisfied; a mixed queue
+    /// keeps the steps.
     #[test]
     fn a_mixed_queue_keeps_its_steps_and_drops_only_the_left_out_name() {
         let (invoke, _) = one_answer(&reply(

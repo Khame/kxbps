@@ -3,25 +3,8 @@
 
 //! The Settings preferences: three values that survive a restart.
 //!
-//! The store is the only owner of `prefs.json`, and
-//! [`crate::installed_backend`] is the only owner of the store, so this backend
-//! holds no persistence logic of its own. `set_owner` reads the block once
-//! through the installed backend, and every write goes back through the same
-//! shim functions — one read, two writes — which save the store once per
-//! change. There is no KConfig here on purpose (Global Constraints): the state
-//! is three fields and the store already replaces its files atomically.
-//!
-//! **Attach order.** `owner` must be assigned before the first preference
-//! write. A write on a backend without an owner updates the cache and emits
-//! `changed`, but there is no store to persist to; the next `set_owner` adopts
-//! the store block and silently overwrites the value. In QML keep
-//! `PrefsBackend { owner: installedBackend }` and do not set a preference in the
-//! same object literal, or the literal's value is reverted.
-//!
-//! QML only ever sees the three properties. A write that matches the cached
-//! value is confirmed against the store before it is dropped: `reset()` and a
-//! finished transaction write `prefs.json` directly, so the cache can be stale
-//! while the store has moved.
+//! The store owns `prefs.json`; this backend holds no persistence logic of its
+//! own, and the owner is attached before the first write.
 
 use std::pin::Pin;
 
@@ -75,9 +58,8 @@ pub mod qobject {
             WRITE = set_dismissed_version,
             NOTIFY
         )]
-        // Whether the Qt layer keeps an autostart entry for this app. The file
-        // is written by `crate::autostart`, not by the store: this property is
-        // the persisted decision, and `Main.qml` syncs the file to it.
+        // Whether the Qt layer keeps an autostart entry for this app; the file is
+        // written by `crate::autostart`, not the store, and `Main.qml` syncs it.
         #[qproperty(
             bool,
             start_with_session,
@@ -85,9 +67,8 @@ pub mod qobject {
             WRITE = set_start_with_session,
             NOTIFY
         )]
-        // How often the app checks for updates, in minutes. The store
-        // normalizes it to one of `UPDATE_INTERVALS`, so the combo box always
-        // has a matching entry to show.
+        // How often the app checks for updates, in minutes; the store normalizes
+        // it to one of `UPDATE_INTERVALS`.
         #[qproperty(
             i32,
             update_check_minutes,
@@ -120,16 +101,12 @@ pub mod qobject {
 }
 
 impl cxx_qt::Initialize for qobject::PrefsBackend {
-    /// Nothing to initialise at construction: the store owner is attached by
-    /// QML afterwards (`owner: installedBackend`).
+    /// Nothing to initialise; the owner is attached by QML afterwards.
     fn initialize(self: Pin<&mut Self>) {}
 }
 
-/// The keys the preferences cross the store boundary with.
-///
-/// They are the camelCase field names of [`Prefs`], i.e. exactly what
-/// `prefs.json` holds, so a log line or a hand-edited file uses the same names
-/// as the API.
+/// The keys the preferences cross the store boundary with; they are the camelCase
+/// field names of `Prefs`, i.e. what `prefs.json` holds.
 pub mod keys {
     /// Announce updates when the window opens.
     pub const NOTIFY_ON_START: &str = "notifyOnStart";
@@ -179,17 +156,15 @@ impl Field {
 
 /// One preference write, decoded from the key QML sent.
 ///
-/// QML reaches the store with a key and a value rather than a whole [`Prefs`]
-/// block, so a stale copy of the other fields can never overwrite a change made
-/// elsewhere in the meantime.
+/// QML sends a key and a value, not a whole block, so a stale copy cannot
+/// overwrite a change made elsewhere.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PrefWrite {
     NotifyOnStart(bool),
     Desktop(bool),
     Dismissed(String),
     StartWithSession(bool),
-    /// The update-check interval; already normalized by the store, so a value
-    /// off the list never reaches the file.
+    /// The update-check interval; already normalized by the store.
     UpdateCheckMinutes(u32),
 }
 
@@ -252,8 +227,7 @@ impl PrefWrite {
             Self::Dismissed(value) => {
                 qobject::installed_set_pref_string(owner, &key, &QString::from(value.as_str()));
             }
-            // The store normalizes; it answers nothing back, so a value the
-            // store refuses to keep (off the list) is corrected on the next
+            // The store normalizes; a value it refuses is corrected on the next
             // adopt rather than guessed at here.
             Self::UpdateCheckMinutes(value) => {
                 let value = i32::try_from(*value).unwrap_or(i32::MAX);
@@ -277,11 +251,7 @@ pub enum Decision {
 
 /// Decides how a write relates to the cache and the store.
 ///
-/// The store is authoritative. A value it does not hold must be written even
-/// when the cache already shows it — `reset()` and a finished transaction write
-/// the store directly, so the cache can be stale. When the store already holds
-/// the value the write is not repeated; the cache is only corrected when it
-/// disagrees with the store (the `Adopt` case), which never saves.
+/// The store is authoritative; a write is skipped only when the store holds it.
 pub fn decide(write: &PrefWrite, cache: &Prefs, store: &Prefs) -> Decision {
     if !write.is_noop(store) {
         Decision::Apply
@@ -313,9 +283,7 @@ pub fn string_write(key: &str, value: &str) -> Option<PrefWrite> {
 /// Decodes an integer write, `None` for an unknown key or a value no integer
 /// preference can hold.
 ///
-/// QML hands over an `int`, so a negative number is a mistake on the caller's
-/// side rather than a duration; returning `None` leaves the store alone instead
-/// of clamping it to the default, which would look like a real choice.
+/// QML hands an `int`, so a negative number is dropped rather than clamped.
 pub fn int_write(key: &str, value: i32) -> Option<PrefWrite> {
     let value = u32::try_from(value).ok()?;
     match key {
@@ -326,19 +294,14 @@ pub fn int_write(key: &str, value: i32) -> Option<PrefWrite> {
 
 /// Decodes the `Prefs` JSON the store owner hands over.
 ///
-/// `None` means the payload is not a `Prefs` object (the owner is not an
-/// installed backend, or the file came from an older schema). The caller keeps
-/// the values it already shows rather than resetting them to a guess.
+/// `None` means the payload is not a `Prefs` object; the caller keeps its values.
 pub fn decode_prefs(json: &str) -> Option<Prefs> {
     serde_json::from_str(json).ok()
 }
 
 /// Applies a write to the store when it changes something.
 ///
-/// Returns whether the store changed, i.e. whether the caller has to save. A
-/// value the store already holds is left alone, so a no-op never writes a file;
-/// unknown keys never reach here ([`bool_write`]/[`string_write`] return `None`
-/// and the caller returns before touching the store).
+/// Returns whether the store changed; a value it already holds is left alone.
 pub fn apply_to_store_if_changed(write: &PrefWrite, store: &mut Store) -> bool {
     if write.is_noop(&store.prefs) {
         return false;
@@ -356,23 +319,19 @@ pub struct PrefsBackendRust {
     dismissed_version: QString,
     start_with_session: bool,
     update_check_minutes: i32,
-    /// The last check time is only carried through: this backend shows the
-    /// interval, and the notifier writes the timestamp, so the cache keeps a
-    /// copy only so its block can equal the store's.
+    /// The last check time is carried through; the notifier writes it, this
+    /// backend keeps a copy so its block equals the store's.
     last_check_at: i64,
-    /// The announcement bookkeeping, carried through for the same reason: the
-    /// notifier owns it, and the cache copies it so an adopt compares equal.
+    /// The announcement bookkeeping, carried through for the same reason.
     notified_at: i64,
     reminded: QString,
-    /// The schema version of the block this backend mirrors, so its cache
-    /// block equals the store's block again after an adopt.
+    /// The schema version of the mirrored block.
     schema: u32,
 }
 
 impl Default for PrefsBackendRust {
-    /// The store's defaults, so a backend created before an owner is attached
-    /// still shows the values the first save will produce. Pinned to the core
-    /// block by [`tests::the_default_block_matches_the_store`].
+    /// The store's defaults, so a backend before an owner is attached shows the
+    /// first save's values.
     fn default() -> Self {
         Self {
             owner: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
@@ -447,10 +406,7 @@ pub struct Moved {
 impl qobject::PrefsBackend {
     /// Points the backend at the store owner and adopts its saved block.
     ///
-    /// Detaching (a null owner) keeps the last values: the page that owns this
-    /// backend may be rebuilt, and a blank checkbox in between would be a lie.
-    /// Attaching always overwrites the cache, so a preference written before
-    /// this call is lost (see the module docs on attach order).
+    /// Detaching keeps the last values; attaching always overwrites the cache.
     fn set_owner(mut self: Pin<&mut Self>, value: QObjectMutPtr) {
         let loaded = if value.as_ptr().is_null() {
             None
@@ -502,9 +458,7 @@ impl qobject::PrefsBackend {
 
     /// Makes `~/.config/autostart` match the `startWithSession` preference.
     ///
-    /// A failure is not fatal: the app still runs, and the next start retries.
-    /// It goes to stderr rather than a dialog, because a session without a
-    /// writable config home has bigger problems than a missing entry.
+    /// A failure is not fatal; it goes to stderr rather than a dialog.
     fn sync_autostart(&self) {
         let Some(path) = crate::autostart::entry_path() else {
             return;
@@ -516,13 +470,8 @@ impl qobject::PrefsBackend {
 
     /// Persists one write, then notifies the property that owns it.
     ///
-    /// The cache is checked first: when it already shows a change, the write
-    /// and its save happen without a JSON round-trip. When the cache calls the
-    /// write a no-op the store is consulted, because the cache can be stale
-    /// (`reset()` and a finished transaction write the store directly); a store
-    /// that moved turns the write real again, and a store that agrees is left
-    /// untouched. Without an owner there is nothing to confirm against: the
-    /// write only updates the cache (attach order, module docs).
+    /// The cache is checked first; when it calls the write a no-op the store is
+    /// consulted, because the cache can be stale.
     fn write(self: Pin<&mut Self>, write: PrefWrite) {
         let cache = self.to_prefs();
         if !write.is_noop(&cache) {

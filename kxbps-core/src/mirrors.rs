@@ -1,45 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The mirror list the user picks from, and its regions.
-//!
-//! Ported from the web app's `mirrors.ts` (`MIRRORS`, `DEFAULT_MIRROR`,
-//! `MirrorRegion`), which in turn comes from void-linux/xmirror's `mirrors.yaml`
-//! plus `repo-default`. The list is static data: it is compiled in, never
-//! fetched, and it keeps the web app's order, so the Mirrors view shows the same
-//! rows in the same sequence.
-//!
-//! Two fields are derived, because the web app stores a single `location`
-//! string while the Qt model needs a label and a country:
-//!
-//! - [`MirrorInfo::name`] is the place label — `location` without its trailing
-//!   country (`"Helsinki, Finland"` → `"Helsinki"`). When the location is only a
-//!   country (`"China"`) the name is that country, and the CDN entries and the
-//!   default redirect keep their location verbatim.
-//! - [`MirrorInfo::country`] is the country (`"Finland"`, `"China"`), or empty
-//!   for the global CDNs and the default redirect, which serve no single
-//!   country. A view should render it only when it differs from the name.
-//!
-//! Two entries of the web app's list are `http://` (`ftp.dk.xemacs.org`,
-//! `ftp.debian.ru`). They are kept, in place, because the web app keeps them and
-//! shows the resulting error in the UI: [`crate::probe::check_probe_url`] refuses
-//! plain HTTP before a request is made, so those rows always end as
-//! `ProbeError::PlainHttp` and never report a latency. They are the live case the
-//! Mirrors view has to render; the other 32 entries are `https://`.
-//!
-//! The web app's `tier` (1 or 2) is carried: `xmirror`, the official mirror
-//! selector, prints it next to every row, and the view shows it as a column.
-//!
-//! [`MirrorInfo`] derives `Serialize` but not `Deserialize`: the list is
-//! compiled in and never parsed, and its `&'static str` fields could not be
-//! deserialised without turning them into owned strings.
+//! The mirror list the user picks from, and its regions: static data compiled
+//! in, in the web app's order (`mirrors.ts`, itself xmirror's `mirrors.yaml`
+//! plus `repo-default`). Two `http://` rows are kept because the web app has
+//! them, so [`crate::probe::check_probe_url`] always refuses those.
 
 use serde::Serialize;
 
-/// Region a mirror serves (`MirrorRegion` in the web app).
-///
-/// Serialises as the web app's tag (`"EU"`, `"World"`, …) so the value the QML
-/// side sees is the one the web app uses for its filter chips.
+/// Region a mirror serves (`MirrorRegion` in the web app). Serialises as its
+/// tag, the value the QML filter chips use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 pub enum Region {
     #[serde(rename = "EU")]
@@ -80,10 +50,8 @@ impl Region {
     }
 }
 
-/// One selectable mirror (`Mirror` in the web app's `mirrors.ts`).
-///
-/// Serialises to `{ "name": …, "url": …, "region": …, "country": … }`, the
-/// shape the Qt mirror model exposes as roles.
+/// One selectable mirror (`Mirror` in the web app's `mirrors.ts`), serialised
+/// to the roles the Qt mirror model exposes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct MirrorInfo {
     /// Place label, see the module documentation.
@@ -95,10 +63,8 @@ pub struct MirrorInfo {
     /// Country, empty when the mirror serves no single country.
     pub country: &'static str,
     /// Tier from `mirrors.yaml`: `1` is run by the Void infrastructure team and
-    /// always current, `2` is a community mirror with no freshness guarantee.
-    ///
-    /// `repo-default` has no entry of its own upstream; it redirects to a Tier 1
-    /// mirror, so it carries `1`.
+    /// always current, `2` is a community mirror. `repo-default` carries `1`
+    /// because it redirects to a Tier 1 mirror.
     pub tier: u8,
 }
 
@@ -355,10 +321,8 @@ mod tests {
     use super::*;
     use crate::probe::{ProbeError, check_probe_url};
 
-    /// The mirror list, transcribed independently: one mirror per line as
-    /// `name|url|region|country|tier`, same order. Any edit to [`MIRRORS`] that
-    /// drifts from `mirrors.ts` (and from `mirrors.yaml`'s tier column) fails
-    /// here.
+    /// The mirror list transcribed independently as `name|url|region|country|tier`,
+    /// same order; any drift from `mirrors.ts` or `mirrors.yaml` fails here.
     const WEB_LIST: &str = "\
 Default redirect|https://repo-default.voidlinux.org/|World||1
 Helsinki|https://repo-fi.voidlinux.org/|EU|Finland|1
@@ -434,8 +398,7 @@ Quito|https://mirror.linux.ec/voidlinux/|SA|Ecuador|2";
         assert_eq!(actual, web_list());
     }
 
-    /// The tier column `xmirror` prints: four upstream mirrors and the default
-    /// redirect are Tier 1, everything else is Tier 2.
+    /// The tier column `xmirror` prints: five rows are Tier 1, the rest Tier 2.
     #[test]
     fn the_tier_column_matches_xmirror() {
         let tier_one: Vec<&str> = MIRRORS
@@ -488,8 +451,8 @@ Quito|https://mirror.linux.ec/voidlinux/|SA|Ecuador|2";
             .map(|m| m.url)
             .filter(|url| url.starts_with("http://"))
             .collect();
-        // The two entries the web app carries and the Mirrors view must show as
-        // a plain-HTTP error.
+        // The two entries the web app carries; the Mirrors view must show them
+        // as a plain-HTTP error.
         assert_eq!(
             plain,
             [

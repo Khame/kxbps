@@ -1,16 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One mirror: the selection dot, server and country, region, latency and state.
+// One mirror: the selection dot, server, country, region, latency and state.
 //
-// The row itself is the "Use" control: there is one source of truth for the
-// selection (`mirrorBackend.currentMirror`) and no second checkbox that could
-// disagree with it.
+// The row itself is the "Use" control; one source of truth for the selection
+// (`mirrorBackend.currentMirror`), no second checkbox.
 //
-// Two different questions share this row, so they get two different badges:
-// `Selected` is the app's own choice (the store's `mirror.json`) and `In use`
-// is what xbps resolves from `/etc/xbps.d/00-repository-main.conf`. Both can be
-// true, and when neither is the system mirror the list is `pending` an apply.
+// Two questions get two badges: `Selected` is the app's choice (the store's
+// `mirror.json`), `In use` what xbps resolves from `/etc/xbps.d/00-repository-main.conf`.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -23,32 +20,29 @@ QQC2.ItemDelegate {
     id: delegate
 
     property var mirrorBackend
-    /// The view, which owns the column widths; the heading and the rows read the
-    /// same numbers, so a column can never be one width above and another below.
+    /// The view, which owns the column widths; heading and rows read the same
+    /// numbers.
     property var columns
 
     readonly property bool selected: model.url === mirrorBackend.currentMirror
-    // Both sides are base URLs ending in one `/`, the shape `mirror.json` and
-    // `00-repository-main.conf` store, so equality is the same comparison the
-    // backend's `pending()` makes.
+    // Both sides are base URLs ending in one `/`, the shape the store files
+    // keep, so equality is the backend's `pending()` comparison.
     readonly property bool inUse: mirrorBackend.systemMirror.length > 0
                                   && model.url === mirrorBackend.systemMirror
 
     // The same row height as the package table: one line of text per row, so a
-    // list of mirrors reads as a table and not as a stack of cards.
+    // list of mirrors reads as a table.
     height: Kirigami.Units.gridUnit * 2
     implicitHeight: height
-    // A gutter as wide as the package table's checkbox cell: a mirror row has
-    // no checkbox, so without it the server name would start at the window edge
-    // and the two tables would not read as the same list.
+    // A gutter as wide as the package table's checkbox cell; a mirror row has
+    // no checkbox, so the server name would start at the window edge.
     leftPadding: Kirigami.Units.gridUnit * 2
     rightPadding: Kirigami.Units.largeSpacing
     topPadding: 0
     bottomPadding: 0
-    // No `highlighted`: the style paints that as a solid highlight band, which
-    // turns one row into a bright stripe. The selection is the same 20 % tint
-    // the sidebar uses, with an accent bar on the leading edge, so the list
-    // reads as a table rather than as a warning.
+    // No `highlighted`; the style paints it as a solid band, which turns one
+    // row into a stripe. The selection is the sidebar's tint, with an accent
+    // bar.
     background: Rectangle {
         color: delegate.selected
                ? Tint.wash(Kirigami.Theme.highlightColor, Tint.selection)
@@ -56,9 +50,8 @@ QQC2.ItemDelegate {
                   ? Tint.wash(Kirigami.Theme.highlightColor, Tint.hover)
                   : "transparent")
 
-        // The accent of the chosen mirror, on the leading edge. It sits in the
-        // background, not in the row's layout: a bar that appears and vanishes
-        // with the selection would shift every column of the row.
+        // The accent of the chosen mirror, on the leading edge; it sits in the
+        // background, not the layout, so it cannot shift columns.
         Rectangle {
             visible: delegate.selected
             anchors.left: parent.left
@@ -68,8 +61,8 @@ QQC2.ItemDelegate {
             color: Kirigami.Theme.highlightColor
         }
 
-        // The hairline between rows, from the theme, exactly as the package
-        // table draws it.
+        // The hairline between rows, from the theme, as the package table
+        // draws it.
         Kirigami.Separator {
             anchors.left: parent.left
             anchors.right: parent.right
@@ -83,8 +76,7 @@ QQC2.ItemDelegate {
                      : model.name
     Accessible.checked: delegate.selected
     // The badges and the state are painted next to the row, so a screen reader
-    // would read them as separate items with no owner. The description carries
-    // them with the row instead.
+    // reads them as one item with it.
     Accessible.description: {
         let parts = []
         if (delegate.selected) {
@@ -97,9 +89,8 @@ QQC2.ItemDelegate {
         return parts.join(", ")
     }
 
-    // A row is a selection, not a transaction: the toolbar's `Apply to system`
-    // is what changes the machine, so a stray click cannot point xbps at a
-    // mirror on the other side of the world.
+    // A row is a selection, not a transaction; the toolbar's `Apply to system`
+    // changes the machine, so a stray click cannot point xbps elsewhere.
     onClicked: mirrorBackend.currentMirror = model.url
 
     function latencyText(state, ms) {
@@ -129,9 +120,8 @@ QQC2.ItemDelegate {
     contentItem: RowLayout {
         spacing: Kirigami.Units.largeSpacing
 
-        // Server and country on one line: the name takes what it needs and the
-        // country follows it in the muted step, the way a package row puts its
-        // description next to the name.
+        // Server and country on one line; the name takes what it needs and the
+        // country follows in the muted step, like a package row's description.
         RowLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0

@@ -1,25 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The pieces of a transaction plan that are not xbps' answer.
-//!
-//! xbps resolves the transaction: `xbps-install -n` and `xbps-remove -n` print
-//! the steps, their versions and their sizes, and [`crate::plan`] turns that
-//! into [`PlanItem`]s. What xbps does not print is here — the totals of a plan,
-//! the installed map a finished plan leaves behind and the held-update note.
-//!
-//! Everything is pure: the installed map and the plan go in, values come out.
-//! Nothing here touches Qt, the filesystem or the network, and no user-facing
-//! prose is produced — [`crate::format::action_key`] and
-//! [`crate::format::reason_key`] turn plan entries into stable translation keys.
+//! The parts of a transaction plan that xbps does not print: the totals, the
+//! installed map a finished plan leaves behind and the held-update note. Pure;
+//! plan entries are worded through [`crate::format`] translation keys.
 
 use crate::types::{Blocked, Inst, InstalledMap, PlanAction, PlanItem, PlanReason, Repos};
 use crate::xbps::UpdateEntry;
 
-/// Ordered steps of a plan, plus the packages that blocked a removal.
-///
-/// A blocked removal carries no steps: the caller shows the blocking list and
-/// either gives up or replans with the whole dependent list.
+/// Ordered steps of a plan, plus the packages that blocked a removal. A
+/// blocked removal carries no steps.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Plan {
     pub items: Vec<PlanItem>,
@@ -36,8 +26,7 @@ impl Plan {
 /// Download and disk-size totals of a plan, in bytes.
 ///
 /// `added` covers installs, updates and reinstalls; `removed` covers removals.
-/// The two are kept apart because the net disk delta (`added - removed`) and its
-/// sign belong to the Qt/QML layer, not to the core.
+/// The net delta belongs to the Qt/QML layer, not to the core.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PlanTotals {
     pub download: u64,
@@ -61,18 +50,15 @@ pub fn plan_totals(items: &[PlanItem]) -> PlanTotals {
 
 /// The updates the application shows: what xbps reported, minus held packages.
 ///
-/// xbps' own dry run (`xbps-install -un`) already respects a hold in its
-/// configuration, but the hold the user toggles in this window is only in the
-/// store until a transaction writes it, so it is filtered here. Entries keep
-/// the order xbps printed and only `xbps-query -H` can make one disappear.
+/// A hold toggled in this window is only in the store until a transaction writes
+/// it, so it is filtered here. Only `xbps-query -H` can make an entry disappear
+/// from xbps' own answer.
 pub fn effective_updates(pending: &[UpdateEntry], installed: &InstalledMap) -> Vec<UpdateEntry> {
     pending
         .iter()
         .filter(|entry| !installed.get(&entry.name).is_some_and(|inst| inst.held))
-        // A transaction may have installed the version this entry names: the
-        // list is memory-only and is only replaced by the next read, so the
-        // installed map is what says whether the update is still owed. Without
-        // this an applied update stays on screen and can be queued again.
+        // A transaction may have installed the version this entry names while
+        // the list stays memory-only; without this the entry can be queued again.
         .filter(|entry| {
             !installed
                 .get(&entry.name)
@@ -84,9 +70,8 @@ pub fn effective_updates(pending: &[UpdateEntry], installed: &InstalledMap) -> V
 
 /// Only the `update` lines of a transaction.
 ///
-/// `xbps-install -un` also prints the dependencies it will install. Queueing
-/// one of those asks xbps to update a package the system does not hold. The
-/// dry-run plan keeps them, because it shows every step.
+/// A queue entry for an `install` line asks xbps to update a package the system
+/// does not hold; the dry-run plan keeps them, because it shows every step.
 pub fn pending_updates(entries: Vec<UpdateEntry>) -> Vec<UpdateEntry> {
     entries
         .into_iter()
@@ -94,12 +79,8 @@ pub fn pending_updates(entries: Vec<UpdateEntry>) -> Vec<UpdateEntry> {
         .collect()
 }
 
-/// Drops the update entries a finished plan applied.
-///
-/// [`effective_updates`] hides them from the window, but the store must not
-/// keep them either: the badge, the signature and the next plan all read the
-/// pending list, and an entry the transaction just installed is no longer
-/// pending whatever the installed map says.
+/// Drops the update entries a finished plan applied, because the badge, the
+/// signature and the next plan all read the pending list.
 pub fn drop_applied_updates(updates: &mut Vec<UpdateEntry>, items: &[PlanItem]) {
     let applied: std::collections::HashSet<&str> =
         items.iter().map(|item| item.name.as_str()).collect();
@@ -107,8 +88,6 @@ pub fn drop_applied_updates(updates: &mut Vec<UpdateEntry>, items: &[PlanItem]) 
 }
 
 /// Held packages that the reported updates want to touch, sorted by name.
-///
-/// The core returns names and the QML layer renders the sentence.
 pub fn held_updates_in(pending: &[UpdateEntry], installed: &InstalledMap) -> Vec<String> {
     let mut names: Vec<String> = pending
         .iter()
@@ -122,9 +101,8 @@ pub fn held_updates_in(pending: &[UpdateEntry], installed: &InstalledMap) -> Vec
 
 /// Applies a finished plan to the installed database.
 ///
-/// Removed packages disappear, a package requested by the user becomes
-/// explicit, an explicit flag and a hold survive, and `at` is `now` only for
-/// fresh installs.
+/// Removed packages disappear, a requested package becomes explicit, an explicit
+/// flag and a hold survive, and `at` is `now` only for fresh installs.
 pub fn apply_installed(installed: &InstalledMap, plan: &[PlanItem], now: i64) -> InstalledMap {
     let mut next = installed.clone();
     for item in plan {
@@ -173,9 +151,8 @@ pub fn repos_from_installed(installed: &InstalledMap) -> Repos {
 
 /// Stable fingerprint of a pending update list.
 ///
-/// The joined `name@to` text is hashed with FNV-1a so the result is a `u64`
-/// identical across runs and platforms (a `DefaultHasher` is randomly seeded and
-/// would change on every start).
+/// FNV-1a over the joined `name@to` text: `DefaultHasher` is randomly seeded and
+/// would change on every start.
 pub fn update_signature_of(pending: &[UpdateEntry]) -> u64 {
     signature_of(pending)
 }
@@ -373,9 +350,8 @@ mod tests {
         );
     }
 
-    /// A transaction installed the version the list still names: the entry is
-    /// owed no more, whatever the list says. This is the state a finished job
-    /// leaves behind before the next read replaces the list.
+    /// A transaction installed the version the list still names, which is the
+    /// state a finished job leaves before the next read replaces the list.
     #[test]
     fn effective_updates_drops_an_update_the_installed_set_already_has() {
         let pending = vec![update("vim", "9.2_1"), update("git", "2.0_1")];
@@ -393,9 +369,8 @@ mod tests {
         );
     }
 
-    /// `xbps-install -un` prints the new dependencies the transaction will
-    /// install as `install` lines. They are not updates, and a queue entry for
-    /// one asks xbps to update a package the system does not hold.
+    /// `xbps-install -un` prints new dependencies as `install` lines; a queue
+    /// entry for one asks xbps to update a package the system does not hold.
     #[test]
     fn pending_updates_keeps_only_the_updates() {
         let mut install = update("libquickjs-ng", "0.18.0_1");

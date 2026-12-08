@@ -3,10 +3,8 @@
 
 // The system half of the mirror view: what xbps actually uses.
 //
-// Everything here is a plain function over values — the config file's text, the
-// `xbps-query -L` listing and the `.conf` files — so the rules behind
-// `systemMirror`, `systemRepos` and `pending` are testable without a QObject, a
-// GUI or root. The backend only reads, starts the worker and stores the result.
+// Plain functions over values (config text, `xbps-query -L` listing, `.conf`
+// files), so the rules are testable without a QObject, GUI or root.
 
 use std::path::Path;
 
@@ -21,8 +19,7 @@ use crate::repo_extras::RepoExtra;
 use crate::xbps_runner::{READ_TIMEOUT_MS, run};
 use crate::xbps_snapshot::{Invoke, SharedInvoke};
 
-/// The two directories xbps reads its repository files from, in its own order.
-/// The paths come from the core, which writes into the first one.
+/// The two directories xbps reads, in its own order: the packaged one first.
 pub const CONFIG_DIRS: &[&str] = &[
     kxbps_core::repository_edit::CONFIG_DIR,
     kxbps_core::repository_edit::SYSTEM_CONFIG_DIR,
@@ -31,10 +28,8 @@ pub const CONFIG_DIRS: &[&str] = &[
 /// The `systemRepos` wire value: a JSON array of
 /// `{url, count, signed, file, system}`.
 ///
-/// `file` is the bare name of the `.conf` file that defines the repository,
-/// empty when no file names the URL; `system` says the file lives in
-/// `/usr/share/xbps.d` and belongs to a package. The array is camelCase, like
-/// every other snapshot that crosses a shim.
+/// `file` is the bare `.conf` name, empty when none names the URL; `system` says
+/// it lives in `/usr/share/xbps.d`. camelCase, like every snapshot.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemRepo {
@@ -47,11 +42,8 @@ pub struct SystemRepo {
 
 /// Builds `systemRepos` from `xbps-query -L` and the config files.
 ///
-/// The listing is the authority for what xbps uses and in what order; the files
-/// only add the path that defines the URL, because `-L` prints URLs and not
-/// paths. A URL no file claims keeps an empty `file` rather than an invented
-/// one. A listing this version cannot read is an error, because a half-read
-/// repository list is the one lie this layer must not tell.
+/// The listing decides what xbps uses and in what order; the files only add the
+/// path, because `-L` prints URLs. An unreadable listing is an error.
 pub fn repos_from_listing(
     listing: &str,
     files: &[(String, String)],
@@ -97,8 +89,8 @@ pub enum RepoRowKind {
 
 /// One row of the repositories page.
 ///
-/// The page shows one row per repository: an official extra stands for the row
-/// its package writes, so the same URL never appears twice.
+/// One row per repository: an official extra stands for the row its package
+/// writes, so a URL never appears twice.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoRow {
@@ -116,8 +108,8 @@ pub struct RepoRow {
     pub package: String,
     /// The extra is installed and xbps reads it.
     pub in_use: bool,
-    /// The repository `00-repository-main.conf` names. It is never removed
-    /// here: xbps without it installs nothing, and the mirror page changes it.
+    /// The repository `00-repository-main.conf` names. Never removed here:
+    /// xbps without it installs nothing.
     pub main: bool,
     /// Removing it runs the repository helper, which may be missing.
     pub needs_helper: bool,
@@ -128,12 +120,9 @@ pub struct RepoRow {
 }
 
 /// The rows of the repositories page: one per repository xbps reads, in its
-/// own order, then the official extras that are not installed.
+/// order, then the extras that are not installed.
 ///
-/// A package-owned repository keeps its row and carries the switch that stands
-/// for its package, so the same URL never appears twice. A row whose URL is
-/// [`SystemState::current_url`] is the main repository: it has no control at
-/// all, because removing it leaves xbps with nothing to install from.
+/// A row whose URL is `current_url` is the main repository and has no control.
 pub fn repo_rows_from(
     repos: &[SystemRepo],
     extras: &[RepoExtra],
@@ -143,9 +132,8 @@ pub fn repo_rows_from(
     let mut rows: Vec<RepoRow> = repos
         .iter()
         .map(|repo| {
-            // The switch belongs to the row even when xbps resolved it from
-            // the /etc copy of the package's own file: that copy is what the
-            // switch removes along with the package.
+            // The switch also owns a URL xbps resolved from the /etc copy of the
+            // package's own file: the switch removes that copy with the package.
             let extra = extras.iter().find(|extra| {
                 crate::repo_extras::tail_of(&repo.url) == Some(extra.tail.as_str())
                     && (repo.system || extra.shadow_is_packaged)
@@ -232,14 +220,8 @@ pub struct SystemState {
 impl SystemState {
     /// `pending` for a saved selection: the selection is not what xbps uses.
     ///
-    /// A base URL and its `current` URL are the same repository, so
-    /// `https://x/` and a `-L` entry of `https://x/current` compare equal. An
-    /// unreadable configuration counts as pending for a non-empty selection: the
-    /// UI then offers the apply instead of claiming the selection is in use.
-    ///
-    /// `selected` is a value the mirror list offers or the store holds, and both
-    /// end in exactly one `/` (`check_base_url` normalises it), so `<selection>`
-    /// and `current` join without a separator.
+    /// `<base>` and `<base>current` are the same repository. An unreadable config
+    /// counts as pending, so the UI offers the apply. Both values end in one `/`.
     pub fn pending(&self, selected: &str) -> bool {
         if selected.is_empty() {
             return false;
@@ -271,8 +253,8 @@ pub fn system_state(
         }
     };
     let extras = crate::repo_extras::extras_from(listing, files);
-    // The rows and the count come from one read: the count is what xbps lists,
-    // before a switch takes a row over, so it never disagrees with the page.
+    // One read feeds rows and count: the count is what xbps lists, before a
+    // switch takes a row over, so it never disagrees with the page.
     let (repos_json, repo_rows_json, repo_count) = match repos_from_listing(listing, files) {
         Ok(repos) => (
             serde_json::to_string(&repos).unwrap_or_else(|_| String::from("[]")),
@@ -299,9 +281,8 @@ pub fn system_state(
 
 /// Every `.conf` file under `dirs`, as `(path, content)`, sorted by path.
 ///
-/// Read as the invoking user: `/etc/xbps.d` is world-readable, which is exactly
-/// why the repositories tab needs no root. An unreadable file is skipped with a
-/// log line instead of failing the whole list.
+/// Read as the invoking user: `/etc/xbps.d` is world-readable, so no root. An
+/// unreadable file is skipped with a log line.
 pub fn read_config_files(dirs: &[&str]) -> Vec<(String, String)> {
     let mut files = Vec::new();
     for dir in dirs {
@@ -326,11 +307,8 @@ pub fn read_config_files(dirs: &[&str]) -> Vec<(String, String)> {
 
 /// Runs `xbps-query -L` through the read transport and answers its stdout.
 ///
-/// The listing is not parsed here: [`repos_from_listing`] does that once, so a
-/// format this version does not know is reported next to the rows it would have
-/// produced. A command that could not start, timed out or exited non-zero
-/// answers an empty listing, which the caller renders as "no repositories" and
-/// logs instead of inventing rows.
+/// Not parsed here: [`repos_from_listing`] does it once. A failed command answers
+/// an empty listing, logged, rather than invented rows.
 fn read_repo_listing(invoke: &Invoke) -> String {
     let argv = vec![
         String::from(crate::xbps_runner::XPBS_QUERY),
@@ -355,8 +333,7 @@ fn read_repo_listing(invoke: &Invoke) -> String {
     output.stdout
 }
 
-/// The production read of the system half: the config file, `xbps-query -L` and
-/// the `.conf` files, all without root.
+/// The production read of the system half, all without root.
 ///
 /// A missing `/etc` file is not an error: xbps falls back to the packaged
 /// `/usr/share/xbps.d/00-repository-main.conf`, and so does this read.
@@ -513,8 +490,8 @@ mod tests {
 
     #[test]
     fn a_selection_compared_with_the_listing_also_clears_pending() {
-        // The config file may be a base URL (`already_adapted == false`), and
-        // then only the `-L` entry says what xbps resolves.
+        // The config may hold a base URL, and then only the `-L` entry says what
+        // xbps resolves.
         let state = system_state(
             Ok(parse("https://repo-de.voidlinux.org/")),
             "14836 https://repo-de.voidlinux.org/current (RSA signed)\n",
@@ -527,10 +504,8 @@ mod tests {
 
     #[test]
     fn a_selection_whose_current_url_matches_the_listing_is_not_pending() {
-        // The config file's base is empty in this state (a file this version
-        // cannot read), so only the `-L` entry says what xbps resolves. A
-        // selection whose base differs from `systemMirror` and whose
-        // `<base>current` is exactly that entry is the repository xbps uses.
+        // The config base is empty (unreadable file), so only the `-L` entry says
+        // what xbps resolves; `<base>current` equal to it means it is in use.
         let state = SystemState {
             system_mirror: String::new(),
             error_key: "errorMirrorConfigRead",
@@ -549,13 +524,11 @@ mod tests {
             state.pending("https://b.example/"),
             "another base is still a pending change"
         );
-        // The comparison is the selection as given: a value the list never
-        // offers (no trailing `/`) is not what xbps uses until it is stored.
+        // A value the list never offers (no trailing `/`) is not in use until stored.
         assert!(state.pending("https://a.example"));
     }
 
-    /// The name is bare, because the helper takes a file name and not a path,
-    /// and `system` says whether the file belongs to a package.
+    /// The name is bare because the helper takes a file name, not a path.
     #[test]
     fn the_repositories_carry_the_file_that_defines_them() {
         let repos = repos_from_listing(LISTING, &files()).expect("the 0.60.7 listing parses");

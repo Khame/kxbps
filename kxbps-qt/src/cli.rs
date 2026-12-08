@@ -3,14 +3,9 @@
 
 //! The command line, and the help it prints.
 //!
-//! `Main.qml` reads `--tray`, `--filter` and `--section` from
-//! `Qt.application.arguments`, so the window keeps its own flags. What this
-//! module adds is what a terminal user expects from any program: `--help` and
-//! `--version`. They are answered before `QApplication` exists, so they work
-//! without a display.
+//! `--help` and `--version` answer before `QApplication` exists, without a display.
 //!
-//! Nothing here is translated. The text goes to stdout, next to the command
-//! tokens the rest of the program keeps untranslated too.
+//! Nothing here is translated; the text goes to stdout with the command tokens.
 
 /// What the command line asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,10 +20,8 @@ pub enum Cli {
 
 /// Reads the two flags this module answers.
 ///
-/// `args` is `std::env::args()`, so the first item is the program path and is
-/// skipped. `--help` and `--version` win wherever they appear; every other
-/// argument belongs to the window and leaves the verdict at [`Cli::Run`],
-/// including the ones this module does not know.
+/// `args` skips the program path; `--help` and `--version` win, every other
+/// argument goes to the window.
 pub fn parse(args: &[String]) -> Cli {
     for arg in args.iter().skip(1) {
         match arg.as_str() {
@@ -42,8 +35,7 @@ pub fn parse(args: &[String]) -> Cli {
 
 /// The text `--help` prints.
 ///
-/// It names every flag the window reads, because a flag that cannot be
-/// discovered from the terminal is a flag only its author knows.
+/// It lists the window flags too, so they stay discoverable from the terminal.
 pub fn usage() -> String {
     [
         "KXbps — a native KDE package manager for Void Linux.",

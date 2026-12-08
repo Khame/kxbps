@@ -1,17 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One entry of the navigation sidebar.
-//
-// A plain `QQC2.ItemDelegate`: Kirigami 6.11 no longer ships
-// `Kirigami.AbstractListItem`, and the delegate's own `highlighted` background
-// already uses the theme's highlight colour, so selection follows the system
-// palette in both light and dark mode.
-//
-// The sidebar is navigation, not decoration, so the row carries the three parts
-// a navigation row needs and nothing else: a Breeze icon, the label, and the
-// counter that makes the entry worth clicking. `compact` is the variant without
-// an icon, used for the informational repository list.
+// One entry of the navigation sidebar; a plain `QQC2.ItemDelegate` whose own
+// `highlighted` background uses the theme highlight, so selection follows the
+// palette in light and dark mode.
+
+// The sidebar is navigation, not decoration; the row carries the icon, label
+// and counter a navigation row needs, and `compact` is the icon-less variant.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -23,8 +18,8 @@ QQC2.ItemDelegate {
     id: item
 
     property string label
-    // A KXbps symbolic icon name, without the `kxbps-` prefix and the
-    // `-symbolic.svg` suffix. Empty draws no icon and the label takes the space.
+    // A KXbps symbolic icon name, without the prefix and suffix; empty draws no
+    // icon.
     property string iconName: ""
     // The counters are only interesting when non-zero, so an empty string
     // hides the badge instead of reserving room for a "0".
@@ -44,9 +39,8 @@ QQC2.ItemDelegate {
     Accessible.name: item.label
     Accessible.selected: item.highlighted
 
-    // The default delegate background is the style's button colour, which reads
-    // as a raised control; a navigation entry is a flat bar with an accent when
-    // current, like every Plasma sidebar.
+    // The default delegate background reads as a raised control; a navigation
+    // entry is a flat bar with an accent when current.
     background: Rectangle {
         color: item.highlighted && !item.muted
                ? Tint.wash(Kirigami.Theme.highlightColor, Tint.selection)
@@ -58,9 +52,8 @@ QQC2.ItemDelegate {
     contentItem: RowLayout {
         spacing: Kirigami.Units.smallSpacing
 
-        // The accent bar of the current entry, on the window edge. It is the
-        // same signal the highlight colour gives, for a palette where the
-        // highlight tint is faint.
+        // The accent bar of the current entry, on the window edge; the same
+        // signal the highlight colour gives.
         Rectangle {
             visible: item.highlighted && !item.muted
             Layout.preferredWidth: Math.round(Kirigami.Units.smallSpacing / 2)

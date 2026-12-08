@@ -100,12 +100,10 @@ QObject *kxbps_create_plan_backend(QObject *parent, const QString &payloadJson)
 
 QObject *kxbps_start_job(QObject *owner, const QString &payloadJson)
 {
-    // The job parses the payload itself; `new` takes the parent so Qt destroys
-    // it with the installed backend if QML never releases it.
+    // The job parses the payload itself; the parent keeps Qt ownership if QML
+    // never releases it.
     auto *job = new JobBackend(payloadJson, owner);
-    // The constructor only builds the command list. Without this call nothing
-    // runs: the job keeps its `jobStart` label, the strip shows a bar that never
-    // moves and the log stays empty, because no process was ever spawned.
+    // The constructor only builds the command list; without this nothing runs.
     job->start(payloadJson, owner);
     return job;
 }
@@ -124,12 +122,9 @@ bool kxbps_tray_available()
 
 void kxbps_set_badge(int64_t count)
 {
-    // One call: Qt owns the `com.canonical.Unity.LauncherEntry` signal, the
-    // object path built from the desktop file name, and the `count-visible`
-    // flag Plasma reads. Zero clears the badge instead of drawing a zero.
-    //
-    // `setBadgeNumber` is an instance slot, not a static, so it goes through
-    // the application object; the backend is only ever created after it exists.
+    // Qt owns the `com.canonical.Unity.LauncherEntry` signal, the object path and
+    // the `count-visible` flag Plasma reads. Zero clears the badge.
+    // `setBadgeNumber` is an instance slot, so it goes through the app object.
     if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
         app->setBadgeNumber(count);
     }
@@ -141,10 +136,8 @@ void kxbps_notify(const QString &summary,
                   const QString &action,
                   QObject &owner)
 {
-    // The `Notify` call, sent without waiting: blocking the GUI thread on a
-    // hung notification server would freeze the window. `desktop-entry` is
-    // what lets the notification settings page group the popup under KXbps
-    // instead of a nameless sender.
+    // Sent without waiting: blocking the GUI thread on a hung notification server
+    // would freeze the window. `desktop-entry` groups the popup under KXbps.
     QDBusMessage message = QDBusMessage::createMethodCall(
         QStringLiteral("org.freedesktop.Notifications"),
         QStringLiteral("/org/freedesktop/Notifications"),
@@ -153,22 +146,19 @@ void kxbps_notify(const QString &summary,
     QVariantMap hints;
     hints.insert(QStringLiteral("desktop-entry"),
                  QStringLiteral("io.github.khame.kxbps"));
-    // One button, and clicking the body activates `default`; both arrive as
-    // `ActionInvoked` with the key `default`.
+    // One button; clicking the body also activates `default`.
     message << QStringLiteral("KXbps") << 0u << icon << summary << body
             << QStringList{QStringLiteral("default"), action}
             << hints << 10000;
-    // The watch is set up right before the first popup, when the notification
-    // service is certainly there; a later call is a no-op.
+    // Set up right before the first popup, when the service is certainly there.
     kxbps_notification_watch_actions(owner);
     QDBusPendingCall call = QDBusConnection::sessionBus().asyncCall(message);
     auto *watcher = new QDBusPendingCallWatcher(call, &owner);
     QObject::connect(watcher,
                      &QDBusPendingCallWatcher::finished,
                      &owner, [owner = &owner](QDBusPendingCallWatcher *finished) {
-                         // The id is the only way to tell which popup an
-                         // `ActionInvoked` belongs to; `none` when the reply
-                         // failed, which no action can match.
+                         // The id ties an `ActionInvoked` to its popup; empty when
+                         // the reply failed, which no action can match.
                          const QDBusPendingReply<uint> reply = *finished;
                          finished->deleteLater();
                          QString id;

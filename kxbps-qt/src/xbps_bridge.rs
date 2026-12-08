@@ -3,27 +3,8 @@
 
 //! Bridge to the C++ `QProcess` runner in `src/xbps_shim.cpp`.
 //!
-//! The shim is one synchronous call: JSON argv in, JSON reply out, with a hard
-//! timeout. It is declared here and nowhere else, and [`production_invoke`]
-//! wraps it in the closure the read layer takes, so every test can install a
-//! fake instead and the suite never starts xbps.
-//!
-//! Nothing in this file decides what the output means, touches a QObject or
-//! waits on a process from the GUI thread; the worker threads in
-//! `installed_backend.rs` own those rules.
-//!
-//! ## The two hooks of the streaming call
-//!
-//! cxx has no mapping for `std::function`, and a `type X = super::X` alias does
-//! not create one either: the generated C++ would name a type that does not
-//! exist. A `fn(..)` item in an `extern "C++"` block does work, but on the Rust
-//! side it is a bare function pointer: it cannot capture.
-//!
-//! So the hooks are two free functions reading a scoped thread-local slot, and
-//! [`run_streaming`] puts the caller's closures there for the duration of the
-//! shim call. The shim is synchronous on the calling thread, which is exactly
-//! the lifetime a scoped thread-local gives: the borrows are checked by the
-//! compiler, and the slot is restored on every exit path, panic included.
+//! One synchronous call: JSON argv in, JSON reply out, with a hard timeout; the
+//! transport wraps the shim and tests install a fake.
 
 use std::cell::RefCell;
 
@@ -46,9 +27,8 @@ pub mod qobject {
         #[cxx_name = "kxbps_run_xbps"]
         fn run_xbps(argv_json: &QString, timeout_ms: i32) -> QString;
 
-        // The streaming variant of the same call: `line` and `spawned` are
-        // called while the process runs; see the module docs for why they are
-        // plain function pointers over a scoped thread-local.
+        // The streaming variant of the same call: `line` and `spawned` fire while
+        // the process runs.
         #[cxx_name = "kxbps_run_xbps_streaming"]
         fn run_xbps_streaming(
             argv_json: &QString,
@@ -67,16 +47,13 @@ struct Hooks {
 }
 
 thread_local! {
-    /// The hooks of the streaming call running on this thread, if any. They are
-    /// `'static` and owned, so the slot may hold them safely; the guard in
-    /// [`run_streaming`] clears it before that function returns.
+    /// The hooks of the streaming call running on this thread, if any.
     static HOOKS: RefCell<Option<Hooks>> = const { RefCell::new(None) };
 }
 
 /// The function pointer handed to the shim: runs the installed line hook.
 ///
-/// An empty slot means the shim was called without [`HOOKS`]: nothing is
-/// listening, so the line is dropped rather than panicking across the FFI.
+/// An empty slot drops the line rather than panicking across the FFI.
 fn line_trampoline(text: &QString) {
     let line = text.to_string();
     HOOKS.with_borrow(|hooks| {
@@ -104,10 +81,8 @@ impl Drop for HooksGuard {
     }
 }
 
-/// The shim-backed transport the application installs.
-///
-/// A timeout above `i32::MAX` milliseconds is not a timeout anyone waits for;
-/// it is clamped so the conversion cannot wrap into a negative `int`.
+/// The shim-backed transport the application installs; a timeout above
+/// `i32::MAX` ms is clamped so it cannot wrap negative.
 pub fn production_invoke() -> SharedInvoke {
     std::sync::Arc::new(|request: &str, timeout_ms: u32| {
         let timeout = i32::try_from(timeout_ms).unwrap_or(i32::MAX);
@@ -115,18 +90,8 @@ pub fn production_invoke() -> SharedInvoke {
     })
 }
 
-/// The transport of one privileged transaction.
-///
-/// `argv` is the complete `pkexec …` list; `may_start` is asked before the
-/// process is spawned and a `false` answer aborts without running anything;
-/// `spawned` reports that the process exists; `line` receives every whole
-/// output line while it runs. The answer is the raw exit code, `-1` when the
-/// program could not be started at all.
-///
-/// The three callbacks are taken by value and must be `'static` because the
-/// shim's hooks are bare function pointers: the worker shares its state through
-/// an `Arc`, the closures own their clones, and the slot below holds them for
-/// the duration of the call only.
+/// The transport of one privileged transaction; `may_start` may abort before the
+/// process runs, `line` gets every output line, the answer is the raw exit code.
 pub fn run_streaming(
     argv: &[String],
     may_start: impl Fn() -> bool + 'static,
@@ -170,8 +135,8 @@ mod tests {
 
     #[test]
     fn the_shim_answers_a_well_formed_reply_for_a_missing_program() {
-        // The one process this test starts cannot exist and never reaches a
-        // shell: the reply is the documented object with `exitCode: -1`.
+        // The one process this test starts cannot exist; the reply is the
+        // documented object with `exitCode: -1`.
         let reply = production_invoke()(r#"["kxbps-no-such-program"]"#, 5_000);
         let output =
             decode_reply(&reply).expect("the shim always replies with the documented object");
@@ -225,8 +190,7 @@ mod tests {
 
     #[test]
     fn stderr_lines_stream_too_and_the_exit_code_is_passed_through() {
-        // A child that writes to stderr and exits 19: the shim must report 19,
-        // not translate it, and both channels must reach the sink.
+        // A child writes to stderr and exits 19; the code is passed through.
         let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
         let sink = std::sync::Arc::clone(&seen);
         let code = run_streaming(
@@ -257,8 +221,7 @@ mod tests {
             HOOKS.with_borrow(Option::is_none),
             "the slot must not outlive the call"
         );
-        // A trampoline with no slot is a no-op rather than a panic: the shim
-        // may be called from the plain read path, which installs no hooks.
+        // A trampoline with no slot is a no-op rather than a panic.
         line_trampoline(&QString::from("ignored"));
         spawned_trampoline();
     }

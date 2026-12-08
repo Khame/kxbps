@@ -1,17 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! When to ask the repositories for updates, and how to word the answer.
-//!
-//! `xbps-install -un` reads the local index only, so the list it prints is as
-//! old as the last repository sync somebody else ran. The fresh read is
-//! `xbps-install -M -un`, which fetches the indexes into memory and writes
-//! nothing. This module holds the decisions that surround it: whether a check is
-//! due, whether a local read may replace a list the network just produced, and
-//! which sentence an outcome becomes.
-//!
-//! Everything here is pure. The Qt layer owns the clock, the process and the
-//! network; it passes them in and translates what comes back.
+//! When to ask the repositories for updates. `xbps-install -un` reads the local
+//! index only; `xbps-install -M -un` fetches the indexes without writing. This
+//! module holds the pure decisions and leaves the clock, process and network to
+//! the Qt layer.
 
 use crate::xbps::UpdateEntry;
 
@@ -20,10 +13,8 @@ pub const AUTO_GAP_MS: i64 = 5 * 60 * 1000;
 
 /// Where the pending-update list came from.
 ///
-/// A local read (`xbps-install -un`) describes whatever the last sync left
-/// behind; a remote one (`-M -un`) describes the repositories as of `at`. Only
-/// the caller that remembers this can tell a stale answer from a fresh one,
-/// which is why it is memory-only and never persisted.
+/// Local is as old as the last repository sync; remote is as of `at`. Memory-only
+/// and never persisted.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum UpdatesOrigin {
     /// The read touched the local index only.
@@ -35,9 +26,8 @@ pub enum UpdatesOrigin {
 
 /// Whether a check may start at `now`.
 ///
-/// A check that never succeeded (`last == 0`) is always due, and so is one whose
-/// recorded time lies in the future: a clock that went backwards must not silence
-/// the check for as long as the skew lasts.
+/// A check that never succeeded (`last == 0`) is due, and so is one stamped in
+/// the future: a clock that went backwards must not silence the check.
 pub fn is_due(last: i64, now: i64, gap_ms: i64) -> bool {
     if last <= 0 || last > now {
         return true;
@@ -47,11 +37,8 @@ pub fn is_due(last: i64, now: i64, gap_ms: i64) -> bool {
 
 /// Whether a list read from the local index may replace the current one.
 ///
-/// A remote list younger than `gap_ms` wins: the local read cannot see anything
-/// the check did not already see, and replacing a fresh list with an older one
-/// would make the repositories look older than they are. Anything else (no
-/// remote list, a stale one, a remote list stamped in the future) yields to the
-/// local read.
+/// A remote list younger than `gap_ms` wins; no remote list, a stale one, or one
+/// stamped in the future yields to the local read.
 pub fn local_replaces(origin: UpdatesOrigin, now: i64, gap_ms: i64) -> bool {
     match origin {
         UpdatesOrigin::Local => true,
@@ -84,10 +71,7 @@ pub enum CheckOutcome {
 }
 
 /// The translated sentence a check becomes: the i18n key and its `%1…` arguments.
-///
-/// The age of the last successful check is part of the sentence for every
-/// failure, so the user always learns how old the list on screen is. `age` is
-/// already worded by the caller (`age_args`), because only it can pluralise.
+/// `age` is worded by the caller (`age_args`), because only it can pluralise.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckStatus {
     /// The key QML maps; empty means no text.
@@ -108,11 +92,9 @@ impl CheckStatus {
 
 /// Whether a reachability reading means "no network".
 ///
-/// The readings are `QNetworkInformation::Reachability` numbers: 0 Unknown,
-/// 1 Disconnected, 2 Local, 3 Site, 4 Online, and `-1` when no backend loaded.
-/// Only `Disconnected` is offline: Unknown, no backend, and a network that only
-/// reaches an intranet all still deserve a try, because xbps may use a local
-/// mirror and a wrong "offline" would block a check that could have worked.
+/// `QNetworkInformation::Reachability` numbers, `-1` when no backend loaded.
+/// Only Disconnected is offline: a wrong "offline" would block a check that
+/// could have worked over a local mirror.
 pub fn is_offline(reachability: i32) -> bool {
     reachability == 1
 }
@@ -124,9 +106,8 @@ pub fn offline_key() -> &'static str {
 
 /// The status sentence for one outcome.
 ///
-/// `age` is the wording of the last successful check (`"2 hours"`, or the
-/// "not checked yet" sentence); it is never built here, because this module has
-/// no plural rules and no translations.
+/// `age` is the wording of the last successful check; never built here, because
+/// this module has no plural rules and no translations.
 pub fn check_status(outcome: &CheckOutcome, age: &str) -> CheckStatus {
     let arg = |value: &str| vec![value.to_owned()];
     match outcome {
@@ -164,9 +145,7 @@ pub fn check_status(outcome: &CheckOutcome, age: &str) -> CheckStatus {
 }
 
 /// Whether a successful check with `updates` may claim the system is current.
-///
-/// Only an empty list from a check that actually reached the repositories says
-/// that; a list of held packages is still a list of pending updates.
+/// A list of held packages is still a list of pending updates.
 pub fn claims_up_to_date(updates: &[UpdateEntry]) -> bool {
     updates.is_empty()
 }

@@ -3,11 +3,8 @@
 
 .pragma library
 
-// The one place a glyph of the KXbps icon set is named.
-//
-// `KxbpsIcon` turns a name into `qrc:/…/kxbps-<name>-symbolic.svg`, so a view
-// never spells a path. Renaming an icon means changing the file and the entry
-// here, and every view follows.
+// The one place a glyph of the KXbps icon set is named; `KxbpsIcon` turns a
+// name into a `qrc:` path, so a view never spells one.
 
 var log = "log"
 var installed = "installed"
@@ -23,11 +20,8 @@ var help = "help"
 var settings = "settings"
 var coffee = "coffee"
 
-// Theme glyphs, drawn by the icon theme and set through `icon.name`. They live
-// here so a toolbar and a row cannot spell the same glyph differently, and the
-// comment above `KxbpsIcon` is what tells the two groups apart: a name from the
-// first half becomes a `qrc:` path, a name from this half is looked up in the
-// theme.
+// Theme glyphs, set through `icon.name`; they live here so a toolbar and a row
+// cannot spell the same glyph differently.
 var refresh = "view-refresh"
 var apply = "dialog-ok-apply"
 var clear = "edit-clear"

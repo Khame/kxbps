@@ -2,23 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! One consistent take of the system state, read through the xbps runner.
-//!
-//! Five read-only commands answer in one go — `xbps-query -l` (installed
-//! packages), `xbps-install -un` (pending updates), and `xbps-query -m`, `-H`
-//! and `-O` (explicit, held and orphaned names) — plus three bulk size takes
-//! (`-p installed_size -s ''` and two `-R` takes), and every line is parsed by
-//! `kxbps-core`. Nothing here touches Qt: the transport is the `Invoke`
-//! closure, so production installs the C++ shim and the tests install a fake.
-//!
-//! A snapshot is all or nothing. A list that is half real would be the one lie
-//! this layer must never tell, so one failing command fails the whole take and
-//! the caller shows why instead of an empty window.
-//!
-//! The sizes are the exception, on purpose: they are decoration next to the
-//! package list, and a repository index that was never synced prints nothing or
-//! fails without meaning the installed set is unknown. A failed size take logs
-//! its reason and leaves its list empty, so a system that only wants to list
-//! what it has keeps working.
+//! Read-only commands answer in one go and are parsed by `kxbps-core`; the
+//! transport is the `Invoke` closure. All or nothing, except the size takes.
 
 use kxbps_core::{
     InstalledPackage, SearchHit, SizeEntry, UpdateEntry, XbpsError, parse_depends, parse_installed,
@@ -38,8 +23,7 @@ use crate::xbps_runner::{
 /// the shim's JSON reply comes out.
 ///
 /// The backend stores one of these so every test can answer canned replies
-/// instead of running xbps; production installs the closure
-/// [`crate::production_invoke`] returns, which calls `kxbps_run_xbps`.
+/// instead of running xbps; production installs [`crate::production_invoke`].
 pub type Invoke = dyn Fn(&str, u32) -> String + Send + Sync;
 
 /// Everything the five read commands answered in one consistent take.
@@ -105,9 +89,7 @@ fn size_of(entries: &[SizeEntry], name: &str) -> Option<u64> {
 
 /// Why a snapshot could not be taken, as an i18n key plus its arguments.
 ///
-/// The key travels to QML, which owns the translated sentence; the arguments
-/// are the values its positional `%1…%3` stand-ins need. Command output stays
-/// untranslated on purpose.
+/// QML owns the translated sentence; command output stays untranslated.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SnapshotError {
     /// The process could not be started: xbps is missing or not executable.
@@ -128,9 +110,8 @@ pub enum SnapshotError {
     },
     /// A fresh check ran but at least one repository could not be read.
     ///
-    /// `xbps-install -M -un` exits 0 for this, so the exit code cannot say it:
-    /// the stderr lines do. `failed` of `total` repositories failed and `detail`
-    /// is the first line verbatim, untranslated.
+    /// `xbps-install -M -un` exits 0 for this, so only the stderr lines say it:
+    /// `failed` of `total` repositories failed, `detail` is the first line verbatim.
     Repositories {
         program: String,
         failed: usize,
@@ -144,8 +125,7 @@ pub enum SnapshotError {
 }
 
 impl SnapshotError {
-    /// The i18n key QML knows; `PackagesView.qml` maps it to a sentence and
-    /// every other key reads the same way there.
+    /// The i18n key QML knows; `PackagesView.qml` maps it to a sentence.
     pub fn key(&self) -> &'static str {
         match self {
             Self::Start { .. } => "errorXbpsStart",
@@ -160,13 +140,11 @@ impl SnapshotError {
 
     /// The arguments of the translated sentence, in `%1…` order.
     ///
-    /// `Start` and `Timeout` carry the program and never a path, so QML can
-    /// name the command without knowing where the system keeps it.
+    /// `Start` and `Timeout` carry the program, never a path, so QML can name the
+    /// command without knowing where the system keeps it.
     pub fn args(&self) -> Vec<String> {
         match self {
-            // A failed start reports its reason in the stderr channel; a
-            // timeout that was killed after printing its own error reports it
-            // there as well.
+            // A failed start reports its reason in stderr; so does a killed timeout.
             Self::Start { program, reason } => vec![program.clone(), reason.clone()],
             Self::Timeout { program } => {
                 vec![program.clone(), (READ_TIMEOUT_MS / 1000).to_string()]
@@ -228,9 +206,7 @@ impl std::error::Error for SnapshotError {}
 /// Runs one command through `invoke` and parses its stdout.
 ///
 /// Everything that is not a clean exit with parsable output becomes a
-/// [`SnapshotError`] the caller can show. A line the parser rejects also goes
-/// to stderr as a log line: the user sees the translated sentence, and whoever
-/// reads the terminal sees the exact text xbps printed.
+/// [`SnapshotError`]. A rejected line is also logged to stderr with its exact text.
 pub(crate) fn run_parsed<T>(
     argv: &[String],
     parse: fn(&str) -> Result<T, XbpsError>,
@@ -240,8 +216,7 @@ pub(crate) fn run_parsed<T>(
     let output = run(argv, READ_TIMEOUT_MS, invoke).map_err(|err| SnapshotError::Reply {
         reason: err.to_string(),
     })?;
-    // A timeout is checked first: the shim reports `-1` for both, and only
-    // `timedOut` says which one happened.
+    // Checked first: the shim reports `-1` for both, and only `timedOut` tells them apart.
     if output.timed_out {
         return Err(SnapshotError::Timeout { program });
     }
@@ -273,20 +248,18 @@ pub(crate) fn run_parsed<T>(
 
 /// Reads the pending updates against freshly fetched repository indexes.
 ///
-/// `xbps-install -M -un` downloads the indexes into memory, so this is the only
-/// read that can notice an update published since the last sync. It exits 0
-/// even when a repository fails, so the decision comes from stderr: any line
-/// starting with `ERROR` is one unreadable repository, and no list is trusted
-/// when even one is missing. The first such line is logged verbatim and carried
-/// in the error, because xbps' own wording is what a bug report needs.
+/// `xbps-install -M -un` downloads the indexes into memory, the only read that
+/// sees an update published since the last sync. It exits 0 even when a
+/// repository fails, so stderr decides: an `ERROR` line is one unreadable
+/// repository, and no list is trusted when one is missing. The first line is logged
+/// verbatim, because xbps' own wording is what a bug report needs.
 ///
-/// `total` is the number of configured repositories, which only `xbps-query -L`
-/// knows; the caller reads it, so the sentence can name both numbers.
+/// `total` is the configured repository count, which the caller reads from `xbps-query -L`.
 /// One command's raw output, in the shape the log drawer shows: the command
 /// line first, then what xbps printed on each stream.
 ///
-/// The two streams are appended rather than interleaved: the shim collects
-/// them separately, and inventing an order would misreport what xbps did.
+/// The two streams are appended rather than interleaved, because the shim collects
+/// them separately.
 pub fn command_lines(argv: &[String], output: &XbpsOutput) -> Vec<String> {
     let mut lines = vec![kxbps_core::format::logged_command(argv)];
     lines.extend(output.stdout.lines().map(str::to_owned));
@@ -311,8 +284,7 @@ pub fn read_remote_updates(
 
 /// [`read_remote_updates`], plus the command and its output.
 ///
-/// The drawer shows what xbps printed, and a check is an xbps run like any
-/// other, so the lines travel with the answer instead of being dropped.
+/// The drawer shows what xbps printed, so the lines travel with the answer.
 pub fn read_remote_updates_logged(invoke: &Invoke, total: usize) -> RemoteUpdates {
     let argv = updates_remote_argv();
     let output = match run(&argv, REMOTE_TIMEOUT_MS, invoke) {
@@ -357,9 +329,8 @@ fn judge_remote(
         .collect();
     if let Some(first) = errors.first() {
         eprintln!("kxbps: {program} -M: {first}");
-        // One error line per repository. `total` comes from `xbps-query -L`,
-        // which may itself have failed; never report more failures than the
-        // total the sentence claims.
+        // One error line per repository. `total` comes from `xbps-query -L`, which
+        // may itself have failed; never report more failures than the total claims.
         let failed = errors.len();
         let total = total.max(failed);
         return Err(SnapshotError::Repositories {
@@ -377,8 +348,7 @@ fn judge_remote(
         });
     }
     if !output.stderr.trim().is_empty() {
-        // Not a failure, but xbps said something; the log keeps it for the
-        // report without turning it into a sentence.
+        // Not a failure, but xbps said something; the log keeps it for a report.
         eprintln!("kxbps: {program} -M: {}", output.stderr.trim());
     }
     parse_updates(&output.stdout)
@@ -401,13 +371,10 @@ fn judge_remote(
 /// the three bulk size takes.
 ///
 /// The package lists are all or nothing: any failing command fails the
-/// snapshot, because a list that is half real is the one lie this module must
-/// never tell. The size takes are the exception ([`read_sizes`]): a failed one
-/// leaves its list empty and logs why, so a repository index that was never
-/// synced cannot cost the user the installed list.
+/// snapshot. The size takes are the exception ([`read_sizes`]): a failed one
+/// leaves its list empty and logs why.
 ///
-/// The result is sorted, so the wire format is stable and the model can diff
-/// it.
+/// The result is sorted, so the wire format is stable and the model can diff it.
 pub fn read_snapshot(invoke: &Invoke) -> Result<Snapshot, SnapshotError> {
     let mut installed = run_parsed(&installed_argv(), parse_installed, invoke)?;
     let mut updates = pending_updates(run_parsed(&updates_argv(), parse_updates, invoke)?);
@@ -434,11 +401,9 @@ pub fn read_snapshot(invoke: &Invoke) -> Result<Snapshot, SnapshotError> {
 
 /// Runs one bulk size take, answering with an empty list when it fails.
 ///
-/// A size is decoration next to the package list, so a take that cannot start,
-/// times out, exits non-zero or prints a line this version does not understand
-/// is logged and dropped instead of failing the snapshot. An empty answer is
-/// not a failure: `-s ''` over a repository index that was never synced prints
-/// nothing and exits 0.
+/// A size is decoration next to the package list, so a failing or unparsable take
+/// is logged and dropped instead of failing the snapshot. An empty answer is not
+/// a failure: `-s ''` over an index that was never synced prints nothing, exits 0.
 fn read_sizes(argv: &[String], invoke: &Invoke) -> Vec<SizeEntry> {
     match run_parsed(argv, parse_size_list, invoke) {
         Ok(entries) => entries,
@@ -468,9 +433,8 @@ fn sorted_names(mut names: Vec<String>) -> Vec<String> {
 pub enum SearchSource {
     /// `xbps-query -Rs <pattern>`: the repository pool.
     Repository,
-    /// `xbps-query -M -Rs <pattern>`: the repository pool against freshly
-    /// fetched indexes. The listing asks for it when it is due, so a package
-    /// added since the last sync is visible without root and without a write.
+    /// `xbps-query -M -Rs <pattern>`: the repository pool against freshly fetched
+    /// indexes, requested when due, so a new package shows without root or a write.
     RepositoryRemote,
     /// `xbps-query -s <pattern>`: the installed packages only.
     Installed,
@@ -488,8 +452,7 @@ impl SearchSource {
 
 /// Reads the hits of one pattern through `invoke`.
 ///
-/// Empty output is a valid empty answer — a pattern that matches nothing — so
-/// the search path answers honestly instead of failing.
+/// Empty output is a valid empty answer (a pattern that matches nothing).
 pub fn read_search(
     invoke: &Invoke,
     source: SearchSource,
@@ -500,11 +463,9 @@ pub fn read_search(
 
 /// Runs one `xbps-query` take and answers with its output verbatim.
 ///
-/// The caller builds the argv: the Query page runs takes that are not a package
-/// list (`-x`, `-X`, `-f`, `-o`, `-p`), and a row invented from their lines
-/// would misrepresent what they print. The text is shown next to the command it
-/// belongs to; a failing take is still a translated key, so it reads like every
-/// other failure.
+/// The Query page runs takes that are not a package list (`-x`, `-X`, `-f`, `-o`,
+/// `-p`), and a row invented from their lines would misrepresent them. A failing
+/// take is still a translated key.
 pub fn read_raw(invoke: &Invoke, command: &[String]) -> Result<RawOutput, SnapshotError> {
     let Some(program) = command.first().cloned() else {
         return Err(SnapshotError::Start {
@@ -557,15 +518,13 @@ const FACT_PROPERTIES: &[&str] = &[
     "installed_size",
     "repository",
     "state",
-    // The installed record carries the download size of the version that is on
-    // the system. Without it the pane has nothing to show when the repository
-    // index does not know that version (a local build, a removed repository).
+    // The installed record carries the download size of the version on the system;
+    // the index may not know that version (a local build, a removed repository).
     "filename-size",
     "maintainer",
     "architecture",
-    // Only an installed package has one: xbps omits the line for a package the
-    // system does not hold, and a take that answers with fewer lines is a
-    // format error, so this property cannot ride in the repository take.
+    // Only an installed package has one: xbps omits the line otherwise, and a take
+    // with fewer lines is a format error, so it cannot ride in the repository take.
     "install-date",
 ];
 
@@ -577,9 +536,8 @@ const DOWNLOAD_PROPERTIES: &[&str] = &[
     "short_desc",
     "homepage",
     "license",
-    // The unpacked size of the version in the index: the plain take only has
-    // it for an installed package, and a package page wants the number before
-    // the install as well.
+    // The unpacked size of the version in the index; the plain take only has it
+    // for an installed package, and the page wants it before the install too.
     "installed_size",
     "filename-size",
     "repository",
@@ -634,12 +592,9 @@ impl PackageFacts {
 /// The takes are not all-or-nothing, because xbps 0.60.7 answers differently
 /// depending on whether the package is installed:
 ///
-/// - the plain take fails for a package that is not installed, and that is an
-///   answer — the package is not installed — not an error;
-/// - the dependency lists fail for any package the installed database does not
-///   know, and then there are no dependencies to list;
-/// - only when neither property take answers does the package not exist, and
-///   that is the one case that fails.
+/// - the plain take fails for a package that is not installed: that is an answer;
+/// - the dependency lists fail for any package the installed database does not know;
+/// - only when neither property take answers does the package not exist, which fails.
 ///
 /// A property take that *does* answer must parse whole: a short or garbled
 /// answer is a format change and fails loudly.
@@ -652,16 +607,14 @@ pub fn read_package(
     let download_argv = property_repo_argv(&DOWNLOAD_PROPERTIES.join(","), pkgver);
     let plain = optional_properties(invoke, &plain_argv, FACT_PROPERTIES)?;
     let download = optional_properties(invoke, &download_argv, DOWNLOAD_PROPERTIES)?;
-    // The plain take failing means "not installed": an answer, as long as the
-    // repository take knows the package. Only when the repository take fails
-    // too does nobody know it.
+    // The plain take failing means "not installed", an answer as long as the
+    // repository take knows the package.
     let download = match download {
         Some(download) => download,
         // Installed but the index cannot see it (a local package, a removed
         // repository): the installed record alone is a complete answer.
         None if plain.is_some() => std::collections::HashMap::new(),
-        // Nobody knows it. Run the repository take once more so the user reads
-        // the error xbps printed, not a sentence this code invented.
+        // Nobody knows it. Ask again so the user reads xbps' own error.
         None => {
             return run_parsed(&download_argv, parse_repository_properties, invoke).and_then(
                 |_| {
@@ -688,14 +641,13 @@ pub fn read_package(
     Ok(PackageFacts {
         installed,
         pkgver: preferred(&plain, &download, "pkgver"),
-        // The repository take carries the definition of the package; the plain
-        // take is the installed record and wins where it has something to say.
+        // The repository take carries the definition; the plain take is the
+        // installed record and wins where it has something to say.
         short_desc: preferred(&plain, &download, "short_desc"),
         homepage: preferred(&plain, &download, "homepage"),
         license: preferred(&plain, &download, "license"),
-        // The unpacked size: the installed record's when the package is
-        // installed, otherwise the repository's, which is what installing it
-        // would take on disk.
+        // The unpacked size: the installed record's when installed, otherwise what
+        // installing the repository version would take on disk.
         installed_size: preferred(&plain, &download, "installed_size"),
         repository: preferred(&plain, &download, "repository"),
         state: if installed {
@@ -737,8 +689,8 @@ fn preferred(
 /// package, the parsed map when it answered, and a loud error when the answer
 /// arrived but could not be understood.
 ///
-/// A timeout or a program that never started is still an error — those are not
-/// answers about the package.
+/// A timeout or a program that never started is still an error: not an answer
+/// about the package.
 fn optional_properties(
     invoke: &Invoke,
     argv: &[String],
@@ -758,8 +710,8 @@ fn optional_properties(
         });
     }
     if output.exit_code != 0 {
-        // xbps rejected the package: "not installed" or "not found". Neither is
-        // a broken answer; the caller decides what it means.
+        // xbps rejected the package: "not installed" or "not found". Not a broken
+        // answer; the caller decides what it means.
         return Ok(None);
     }
     parse_properties(&output.stdout, properties)
@@ -813,9 +765,8 @@ fn output_error(argv: &[String], err: XbpsError) -> SnapshotError {
 
 /// The transport every started worker thread shares.
 ///
-/// The backend hands one transport to each worker thread it spawns, so the
-/// closure must be callable from several threads at once: it is stateless
-/// (encode an argv, call the shim), which is why `Send + Sync` costs nothing.
+/// The backend hands one transport to each worker thread, so it is stateless
+/// (encode an argv, call the shim) and `Send + Sync` costs nothing.
 /// Production installs the closure [`crate::production_invoke`] returns.
 pub type SharedInvoke = std::sync::Arc<Invoke>;
 
@@ -1007,12 +958,9 @@ mod tests {
         assert_eq!(*timeout, REMOTE_TIMEOUT_MS);
     }
 
-    /// The command an argv selects, as the fake's table spells it: the program
-    /// is dropped and every leading flag kept, because `-R -p` and `-R` are
-    /// different takes of the same program. For a `-p` take the property is
-    /// part of the key too — `-R -p filename-size` and `-R -p installed_size`
-    /// are different commands of the same shape. Patterns and pkgvers never
-    /// enter the key.
+    /// The command an argv selects, as the fake's table spells it: the program is
+    /// dropped and every leading flag kept (`-R -p` and `-R` differ), plus the
+    /// property of a `-p` take. Patterns and pkgvers never enter the key.
     fn command_key(argv: &[String]) -> String {
         let mut key: Vec<&str> = Vec::new();
         let mut property_next = false;
@@ -1029,10 +977,9 @@ mod tests {
         key.join(" ")
     }
 
-    /// A transport that answers each request by the command its argv selects,
-    /// so one fake covers a whole read. A table entry without the property in
-    /// its key matches any property take of that shape, which is what the
-    /// single-package tests use.
+    /// A transport that answers each request by the command its argv selects, so
+    /// one fake covers a whole read. An entry without a property matches any
+    /// property take of that shape.
     fn transport_by_mode(modes: Vec<(&str, String)>) -> impl Fn(&str, u32) -> String {
         move |request, _| {
             let argv: Vec<String> = serde_json::from_str(request).expect("request decodes");
@@ -1095,8 +1042,7 @@ mod tests {
     fn read_snapshot_assembles_and_sorts_the_five_answers() {
         let snapshot = read_snapshot(&|request, timeout| {
             let argv: Vec<String> = serde_json::from_str(request).expect("request decodes");
-            // Every command goes through the same transport with the read
-            // timeout; nothing else may reach the shim.
+            // Every command uses the same transport and the read timeout.
             assert_eq!(timeout, READ_TIMEOUT_MS);
             assert!(
                 argv.len() >= 2,
@@ -1177,8 +1123,8 @@ mod tests {
             "the installed take is sorted by name and keeps xbps' version"
         );
         assert_eq!(snapshot.installed_sizes[1].version, "9.2.1031_1");
-        // A swapped take in `read_snapshot` would show up here: the two
-        // repository commands carry different canned values.
+        // A swapped take in `read_snapshot` would show here: the two repository
+        // commands carry different canned values.
         assert_eq!(
             snapshot
                 .repo_installed_sizes
@@ -1206,9 +1152,8 @@ mod tests {
 
     #[test]
     fn a_failing_size_take_keeps_the_package_lists() {
-        // An unsynced repository index, an older xbps, a timeout: the sizes are
-        // decoration, the package list is the answer. A failed take must not
-        // take the snapshot down with it.
+        // Sizes are decoration, the package list is the answer: a failed take must
+        // not take the snapshot down.
         let modes: Vec<(&str, String)> = healthy_modes()
             .into_iter()
             .map(|(flag, reply)| {
@@ -1248,9 +1193,8 @@ mod tests {
 
     #[test]
     fn a_size_take_with_an_empty_answer_is_not_a_repository_failure() {
-        // `-s ''` over a repository index that was never synced prints nothing
-        // and exits 0. That is an empty size list, not an error and not an
-        // empty package list.
+        // `-s ''` over an index that was never synced prints nothing and exits 0:
+        // an empty size list, not an error.
         let modes: Vec<(&str, String)> = healthy_modes()
             .into_iter()
             .map(|(flag, reply)| {
@@ -1350,8 +1294,7 @@ mod tests {
 
     #[test]
     fn a_failure_in_a_later_command_still_fails_the_whole_snapshot() {
-        // `-l` answers, `-un` cannot start: the snapshot is all or nothing,
-        // because a half-real list is worse than an honest empty one.
+        // `-l` answers, `-un` cannot start: the snapshot is all or nothing.
         let modes = vec![
             ("-l", ok_reply("ii vim-9.2.1031_1 Editor\n")),
             ("-un", START_FAILURE.to_owned()),
@@ -1363,8 +1306,8 @@ mod tests {
 
     #[test]
     fn every_key_is_a_translation_key() {
-        // QML maps these names to sentences; a rename here without one there
-        // would show the key itself.
+        // QML maps these names to sentences; a rename here without one there shows
+        // the key itself.
         let keys = [
             SnapshotError::Start {
                 program: String::new(),
@@ -1595,10 +1538,8 @@ mod tests {
 
     #[test]
     fn read_package_answers_a_package_that_is_not_installed_from_the_repository_take() {
-        // xbps 0.60.7 exits 2 on `-p` for a package that is not installed,
-        // and on `-x`/`-X`, even when the repository knows it. "Not installed"
-        // is an answer, not an error: the repository take still says what the
-        // package is.
+        // xbps 0.60.7 exits 2 on `-p` and `-x`/`-X` for a package that is not
+        // installed. That is an answer, not an error: the repository take tells the rest.
         let invoke = transport_by_mode(vec![
             (
                 "-p",
@@ -1652,8 +1593,8 @@ mod tests {
 
     #[test]
     fn read_package_keeps_the_installed_record_when_the_repository_is_newer() {
-        // The installed record is what the user has; the repository take only
-        // adds what the installed database cannot say (the download size).
+        // The installed record is what the user has; the repository take only adds
+        // what the installed database cannot say (the download size).
         let invoke = transport_by_mode(vec![
             (
                 "-p",
@@ -1689,9 +1630,8 @@ mod tests {
 
     #[test]
     fn the_download_size_survives_a_missing_repository_record() {
-        // The installed record knows the download size; the index does not know
-        // this version, which is what a local build or a removed repository
-        // looks like. The pane still has to show both numbers.
+        // The installed record knows the download size; the index does not know this
+        // version (a local build, a removed repository). The pane shows both numbers.
         let invoke = transport_by_mode(vec![
             (
                 "-p",

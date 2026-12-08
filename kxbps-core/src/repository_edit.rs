@@ -1,20 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Adding and removing one repository file under `/etc/xbps.d`.
-//!
-//! The engine behind `kxbps-repo-apply`, the second privileged helper. It is
-//! deliberately narrower than a general file editor:
-//!
-//! - only `https://` URLs are accepted, with no whitespace, query or fragment;
-//! - a file it writes is named `20-kxbps-<slug>.conf` and holds one
-//!   `repository=` line;
-//! - a removal takes any `.conf` with one `repository=` line, whoever wrote
-//!   it, but never the last repository left;
-//! - a file that already exists with other content is left alone and reported.
-//!
-//! The directory is injected, so the tests drive the whole thing in a temporary
-//! directory without root.
+//! Adding and removing one repository file under `/etc/xbps.d`, the engine
+//! behind `kxbps-repo-apply`. Deliberately narrow: `https://` URLs only, files
+//! named `20-kxbps-<slug>.conf` with one `repository=` line, never the last
+//! repository left. The directory is injected so the tests need no root.
 
 use std::fs;
 use std::io;
@@ -30,10 +20,8 @@ pub const SYSTEM_CONFIG_DIR: &str = "/usr/share/xbps.d";
 /// Prefix of every file this helper owns. Removal refuses anything else.
 pub const FILE_PREFIX: &str = "20-kxbps-";
 
-/// The exit code of "the file is written, but the index could not be fetched".
-///
-/// Not a [`RepoError`]: the edit succeeded, and the caller shows a warning
-/// rather than a failure.
+/// The exit code of "the file is written, but the index could not be fetched":
+/// the edit succeeded, so the caller shows a warning rather than a failure.
 pub const SYNC_FAILED: i32 = 6;
 
 /// Why an edit was refused. Each variant is one exit code and one i18n key.
@@ -91,9 +79,8 @@ impl RepoError {
 
 /// The URL exactly as xbps should read it, or [`RepoError::UrlRefused`].
 ///
-/// A repository URL is used verbatim: third-party repositories do not all end
-/// in `/current`, so appending or trimming a path would point xbps somewhere
-/// the user did not name. A trailing slash is kept as typed.
+/// Used verbatim: third-party repositories do not all end in `/current`, and a
+/// trailing slash is kept as typed.
 pub fn check_url(url: &str) -> Result<&str, RepoError> {
     let trimmed = url.trim();
     if trimmed != url || url.is_empty() {
@@ -119,12 +106,8 @@ pub fn check_url(url: &str) -> Result<&str, RepoError> {
 /// The file name this helper uses for `url`: stable, readable and inside the
 /// prefix removal accepts.
 ///
-/// The name is the host plus the whole path, because that is what tells two
-/// repositories apart: `repo-de.voidlinux.org/current/multilib` and `…/nonfree`
-/// share a host *and* the `current` segment and differ only at the end.
-/// Cutting the slug after three hyphen-separated parts dropped the top-level
-/// domain and the path, so the second repository of a host was refused as
-/// already present.
+/// Host plus whole path, because repositories on one host differ at the end:
+/// `…/current/multilib` and `…/current/nonfree`.
 pub fn file_name(url: &str) -> String {
     let rest = url.trim_start_matches("https://");
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
@@ -137,9 +120,8 @@ pub fn file_name(url: &str) -> String {
         }
         slug.push_str(&tail);
     }
-    // A long path would make a name nobody can scan in the list, and the two
-    // URLs that differ past the cap are told apart by the helper's refusal, not
-    // by a silent overwrite. ASCII only, so cutting at a byte is safe.
+    // A cut name is not an overwrite: two URLs differing past the cap are told
+    // apart by the refusal. ASCII only, so cutting at a byte is safe.
     slug.truncate(MAX_SLUG);
     let slug = slug.trim_matches('-');
     format!("{FILE_PREFIX}{slug}.conf")
@@ -168,9 +150,8 @@ pub fn content(url: &str) -> String {
 
 /// Writes the file for `url`, or reports why it did not.
 ///
-/// An existing file with the same content is success (the repository is already
-/// configured); any other existing file at that name is refused, because it was
-/// not written by this helper.
+/// An existing file with the same content is success; any other existing file at
+/// that name is refused, because this helper did not write it.
 pub fn add(dir: &Path, url: &str) -> Result<PathBuf, RepoError> {
     let url = check_url(url)?;
     let path = dir.join(file_name(url));
@@ -193,21 +174,18 @@ pub fn add(dir: &Path, url: &str) -> Result<PathBuf, RepoError> {
 
 /// Removes one `.conf` file under `dir`, named by its bare file name.
 ///
-/// Any file that holds a `repository=` line can go, not only one this tool
-/// wrote: a repository added by hand, by a distribution script or by the
-/// project's own install page is still a repository the user must be able to
-/// remove. A path with a directory component, a symlink, a non-regular file, a
-/// name that is not `.conf`, and a file with no `repository=` line are refused,
-/// so the helper never becomes a way to delete arbitrary files as root.
+/// Any file holding a `repository=` line can go, whoever wrote it. A path
+/// component, a symlink, a non-regular file, a name not ending in `.conf` and a
+/// file without the line are refused, so this never deletes arbitrary files as
+/// root.
 pub fn remove(dir: &Path, file: &str) -> Result<(), RepoError> {
     remove_keeping(dir, &[], file)
 }
 
 /// [`remove`], counting the repositories that stay in `others` too.
 ///
-/// The last repository is refused: xbps with nothing to read is a broken
-/// system, not a cleanup. `/usr/share/xbps.d` counts, because a repository the
-/// distribution ships still serves after the local file is gone.
+/// The last repository is refused, because xbps with nothing to read is a broken
+/// system. `/usr/share/xbps.d` counts: a shipped repository still serves.
 pub fn remove_keeping(dir: &Path, others: &[&Path], file: &str) -> Result<(), RepoError> {
     if file.is_empty()
         || file == "."
@@ -319,9 +297,8 @@ mod tests {
 
     #[test]
     fn two_repositories_on_one_host_get_different_names() {
-        // The common Void layout: multilib and nonfree live under one host and
-        // differ only in the last path segment. A name built from the host
-        // alone would make the second add a refusal, not a repository.
+        // The common Void layout: multilib and nonfree share a host and differ
+        // only in the last segment, so a host-only name would collide.
         let multilib = file_name("https://repo-de.voidlinux.org/current/multilib");
         let nonfree = file_name("https://repo-de.voidlinux.org/current/nonfree");
         assert_ne!(multilib, nonfree, "{multilib} names both repositories");
@@ -342,8 +319,8 @@ mod tests {
             file_name("https://repo.example.org/"),
             "20-kxbps-repo-example-org.conf"
         );
-        // A path longer than the cap is cut, not rejected: the name still has
-        // the prefix, the host and a readable start.
+        // A long path is cut, not rejected: the name still has the prefix, the
+        // host and a readable start.
         let long = format!("https://repo.example.org/{}", "segment/".repeat(40));
         let name = file_name(&long);
         assert!(
@@ -382,8 +359,8 @@ mod tests {
         assert!(path.exists());
     }
 
-    /// The prefix is not a permission: a file written by hand, by a
-    /// distribution script or by the install page is removable too.
+    /// The prefix is not a permission: a file written by hand or by a script is
+    /// removable too.
     #[test]
     fn removing_takes_any_single_repository_file() {
         let dir = temp_dir("remove");

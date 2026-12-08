@@ -3,9 +3,7 @@
 
 //! QML-facing bridge for KXbps.
 //!
-//! The QML module `org.kde.kxbps` is declared in `build.rs`; every `#[qml_element]`
-//! QObject in this file is registered into that module by `qmltyperegistrar`, so QML
-//! only needs `import org.kde.kxbps`.
+//! The `org.kde.kxbps` module is declared in `build.rs` and registered here.
 
 // Keep the Quick Controls extras crate in the link graph: its initializer archive is
 // only pulled in by the linker when some Rust code references the crate.

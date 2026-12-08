@@ -1,23 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Rules for mirror latency probing.
-//!
-//! The web app's `probe.ts` does two things: it refuses a plain-HTTP URL before
-//! touching the network, and it measures how long a `HEAD` request takes. Only
-//! the first is a rule; the request itself needs a browser or Qt Network, so it
-//! lives in `kxbps-qt` and this module stays free of I/O, threads and sockets
-//! (`reqwest`/`tokio` are banned by the project constraints).
-//!
-//! Nothing here returns user-facing text: [`ProbeError`] is an enum and
-//! [`ProbeError::key`] hands out a stable translation key, so QML can run
-//! `i18nd("kxbps", …)` over it.
+//! Rules for mirror latency probing: the plain-HTTP guard, the measurement and
+//! the timeout. The request itself lives in `kxbps-qt` (no I/O, threads or
+//! sockets here). Errors are translation keys, never text.
 
 use std::time::{Duration, Instant};
 
-/// Time a single probe may take before it counts as [`ProbeError::Timeout`].
-///
-/// `probe.ts` aborts after `6500` ms; the Qt transport passes this to its timer.
+/// Time a single probe may take before it counts as [`ProbeError::Timeout`];
+/// the Qt side passes it to its timer.
 pub const PROBE_TIMEOUT_MS: u64 = 6500;
 
 /// [`PROBE_TIMEOUT_MS`] as a [`Duration`], for timers that want one.
@@ -25,12 +16,11 @@ pub const PROBE_TIMEOUT: Duration = Duration::from_millis(PROBE_TIMEOUT_MS);
 
 /// Why a probe could not produce a latency.
 ///
-/// Deliberately carries no message: the Qt layer stores [`Self::key`] in
-/// `ProbeState::Fail` and QML turns that key into a translated sentence.
+/// Carries no text: the Qt layer stores [`Self::key`] in `ProbeState::Fail`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ProbeError {
-    /// The URL is served over plain HTTP, which a browser blocks on an HTTPS
-    /// page; refused without sending a request.
+    /// Served over plain HTTP, refused without sending a request (a browser
+    /// blocks it on an HTTPS page).
     PlainHttp,
     /// No answer within [`PROBE_TIMEOUT_MS`].
     Timeout,
@@ -51,9 +41,8 @@ impl ProbeError {
 
 /// Checks a mirror URL against the probe rules before any request is made.
 ///
-/// Mirrors the web app's `url.startsWith("http://")` guard: an `http://` URL is
-/// rejected with [`ProbeError::PlainHttp`], everything else is accepted and left
-/// for the transport to try.
+/// An `http://` URL is rejected with [`ProbeError::PlainHttp`]; anything else
+/// is left for the transport to try.
 ///
 /// # Examples
 ///
@@ -73,10 +62,8 @@ pub fn check_probe_url(url: &str) -> Result<(), ProbeError> {
 
 /// Milliseconds elapsed since `start`, rounded down and floored at 1.
 ///
-/// `probe.ts` reports `Math.max(1, Math.round(…) - started)`: a mirror that
-/// answered within the timer's resolution shows `1 ms`, never `0`, so the UI
-/// never has to treat "0 ms" as a special case. Saturates instead of wrapping
-/// for a clock that jumped absurdly far.
+/// Never `0`, so the UI never treats "0 ms" as a special case; saturates
+/// instead of wrapping.
 pub fn measure(start: Instant) -> u32 {
     let ms = u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX);
     ms.max(1)
@@ -107,8 +94,8 @@ mod tests {
     #[test]
     fn latency_rounds_down_to_whole_milliseconds() {
         let start = Instant::now() - Duration::from_millis(250);
-        // The call itself costs microseconds, so allow a millisecond of slack
-        // instead of pinning 250 exactly.
+        // The call itself costs microseconds, so allow slack instead of
+        // pinning 250 exactly.
         let ms = measure(start);
         assert!((250..=260).contains(&ms), "expected ~250 ms, got {ms}");
     }
@@ -135,8 +122,8 @@ mod tests {
 
     #[test]
     fn non_http_schemes_pass_the_rule() {
-        // The rule is the web app's plain-HTTP guard only; the transport decides
-        // whether it can speak a scheme at all.
+        // Only the plain-HTTP guard is checked here; the transport decides
+        // whether it can speak a scheme.
         assert_eq!(check_probe_url("ftp://mirror.example/"), Ok(()));
         assert_eq!(check_probe_url("mirror.example"), Ok(()));
     }

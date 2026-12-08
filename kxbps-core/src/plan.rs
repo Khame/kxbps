@@ -1,26 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What a `-n` dry run reported, turned into plan steps.
-//!
-//! xbps already resolves the whole transaction: `xbps-install -n` and
-//! `xbps-remove -n` print the same one-line-per-package table the Updates list
-//! reads, and they print it without touching a single file. This module parses
-//! that table (through [`crate::xbps::parse_updates`]) plus the stderr lines
-//! that say why a transaction was refused, and nothing else: the process itself
-//! is started by the Qt layer, which owns the transport.
-//!
-//! Two answers are not rows on stdout:
-//!
-//! - **blocked** removals. `xbps-remove -n` exits 19 after printing
-//!   `<pkgver> in transaction breaks installed pkg `<name>'' once per package
-//!   that still needs the target, then `ERROR: Transaction aborted …`. The
-//!   breaking names are the ones the Blocked dialog lists.
-//! - **nothing to do**. A dry run that prints no rows and exits 0 has a valid
-//!   empty plan; it is a notice, never an error.
-//!
-//! Nothing here is a solver: the order, the versions and the sizes are xbps'
-//! own answer, which is the whole point of asking it.
+//! What a `-n` dry run reported, turned into plan steps: the one-line-per-package
+//! table plus the stderr lines explaining a refusal. The process is started by
+//! the Qt layer. Not a solver: order, versions and sizes are xbps' own answer.
 
 use crate::types::{Blocked, PlanAction, PlanItem, PlanReason};
 use crate::xbps::{UpdateEntry, XbpsAction, XbpsError, parse_updates, split_pkgver};
@@ -38,8 +21,8 @@ pub const EXIT_NOT_INSTALLED: i32 = 2;
 pub struct Breaker {
     /// The package the user wants out (`acpid` for `acpid-2.0.34_4`).
     pub name: String,
-    /// The installed packages whose removal of `name` would break, in the order
-    /// xbps printed them.
+    /// The installed packages whose removal of `name` would break, in xbps'
+    /// order.
     pub needed_by: Vec<String>,
 }
 
@@ -53,10 +36,8 @@ pub struct DryRunOutcome {
 }
 
 impl DryRunOutcome {
-    /// The blockers as the shared [`Blocked`] entries the dialog renders.
-    ///
-    /// Grouped by name in first-seen order and deduplicated, because one
-    /// package can appear in more than one refusal line.
+    /// The blockers as the shared [`Blocked`] entries the dialog renders,
+    /// grouped and deduplicated: one package can appear in several lines.
     pub fn blocked(&self) -> Vec<Blocked> {
         let mut out: Vec<Blocked> = Vec::new();
         for breaker in &self.blockers {
@@ -82,12 +63,9 @@ impl DryRunOutcome {
 
 /// Turns one dry run's output into plan steps and, for a removal, blockers.
 ///
-/// `stdout` is the plan table and is parsed strictly; `stderr` is only read for
-/// the phrases xbps uses to explain a refusal, so an unrecognised line in it is
-/// ignored rather than a failure. `requested` is what the user asked for, which
-/// is why it is not asked of xbps: the names the dry run reports and the queue
-/// asked for become [`PlanReason::Requested`], everything else the dependencies
-/// xbps pulled in.
+/// `stdout` is parsed strictly; `stderr` only for refusal phrases, so an
+/// unrecognised line there is ignored. `requested` comes from the queue, so
+/// everything else xbps pulls in is a dependency.
 pub fn read_dry_run(
     run: DryRun,
     installed: &crate::types::InstalledMap,
@@ -134,9 +112,8 @@ pub fn items_from(
         items.push(PlanItem {
             name: entry.name.clone(),
             action,
-            // `xbps-install -n` names the version it will write and nothing
-            // about the old one; the removal dry run is the only place xbps
-            // echoes the installed version, and it is `from` there.
+            // `xbps-install -n` names the new version only; the removal dry run
+            // is the only place xbps echoes the installed version.
             from: match action {
                 PlanAction::Remove => entry.version.clone().into(),
                 PlanAction::Update => installed
@@ -165,9 +142,8 @@ fn install_reason(requested: &[String], entry: &UpdateEntry) -> PlanReason {
     }
 }
 
-/// A removal is either the package the user named, a package xbps keeps only
-/// because something needs it, or — for `xbps-remove -n` on an orphan — a name
-/// nothing depends on any more.
+/// A removal is either the package the user named, a package kept only because
+/// something needs it, or an orphan nothing depends on any more.
 fn removal_reason(
     installed: &crate::types::InstalledMap,
     requested: &[String],
@@ -185,11 +161,8 @@ fn removal_reason(
 /// The refusal lines of `xbps-remove -n`.
 ///
 /// Each line reads `<pkgver> in transaction breaks installed pkg `<name>''.
-/// The pkgver needs no quoting in practice, but xbps brackets the *installed*
-/// name with backticks and a straight quote, so the name is taken up to the
-/// first of those. A line that does not match is skipped: stderr also carries
-/// the `ERROR:` summary and, on a failure, whatever else xbps thought worth
-/// saying.
+/// The installed name is bracketed, so an unmatched line (the `ERROR:` summary,
+/// anything else) is skipped.
 pub fn parse_breakers(stderr: &str) -> Vec<Breaker> {
     const MARKER: &str = " in transaction breaks installed pkg ";
     let mut out: Vec<Breaker> = Vec::new();
@@ -206,9 +179,8 @@ pub fn parse_breakers(stderr: &str) -> Vec<Breaker> {
             .next()
             .unwrap_or("")
             .trim();
-        // `needed_by` is a package name, like the catalog path's `Blocked`;
-        // xbps prints the full pkgver here. A bare name (no version) is kept
-        // as it is.
+        // `needed_by` is a bare package name, like the catalog path's `Blocked`;
+        // xbps prints the full pkgver here.
         let needed = match split_pkgver(needed) {
             Some((name, _)) => name,
             None => needed,
@@ -233,16 +205,8 @@ pub fn parse_breakers(stderr: &str) -> Vec<Breaker> {
 
 /// Whether xbps reported a lock held by another process.
 ///
-/// Taken from libxbps' own format strings (`strings /usr/lib/libxbps.so`), not
-/// from a guess: a second xbps run prints `package database locked, waiting...`
-/// or `repository locked: <url>: waiting...` and then waits for the holder
-/// instead of failing. So a lock is a slow start, never an error, and the UI
-/// must say so rather than look hung.
-///
-/// The holder can be any process of any user: a root transaction, a terminal
-/// `xbps-install`, or, during the outer loop, an `xbps-remote`. Nothing in the
-/// text says whose process it is, which is why the sentence names the lock and
-/// not the caller.
+/// Taken from libxbps' own format strings: the run waits for the holder instead
+/// of failing, so a lock is a slow start, never an error.
 pub fn lock_waited_on(stderr: &str) -> bool {
     stderr.lines().any(|line| {
         let line = line.trim();
@@ -255,10 +219,8 @@ pub fn lock_waited_on(stderr: &str) -> bool {
     })
 }
 
-/// Whether stderr is xbps saying the package is not installed at all.
-///
-/// `xbps-remove -n` exits 2 with ``Package `zramen' is not currently
-/// installed.``; that is a notice about an empty removal, not a failure.
+/// Whether stderr is xbps saying the package is not installed at all: a notice
+/// about an empty removal, not a failure.
 pub fn is_not_installed(stderr: &str) -> bool {
     stderr
         .lines()
@@ -267,9 +229,8 @@ pub fn is_not_installed(stderr: &str) -> bool {
 
 /// Whether stderr is xbps saying the package is already installed.
 ///
-/// `xbps-install -n bash` exits **0** with ``ERROR: Package `bash' already
-/// installed.``; the `ERROR:` prefix makes it look like a failure, and it is
-/// not: the transaction is simply empty.
+/// `xbps-install -n bash` exits **0** with an `ERROR:` line here; the transaction
+/// is simply empty.
 pub fn is_already_installed(stderr: &str) -> bool {
     stderr
         .lines()
@@ -278,11 +239,8 @@ pub fn is_already_installed(stderr: &str) -> bool {
 
 /// Whether every non-empty stderr line is the already-installed notice.
 ///
-/// `xbps-install` prints ``Package `x' already installed.`` for a name it has
-/// already put in the transaction — and an aborted transaction carries the
-/// sentence too. A non-zero exit is a notice only when the stderr says nothing
-/// else; anything more is a failure, and hiding it would drop the queue entries
-/// the sentence names.
+/// An aborted transaction carries that sentence too, so a non-zero exit is a
+/// notice only when stderr says nothing else.
 pub fn is_only_already_installed(stderr: &str) -> bool {
     let mut noticed = false;
     for line in stderr
@@ -300,11 +258,8 @@ pub fn is_only_already_installed(stderr: &str) -> bool {
 
 /// The names xbps reported as already installed, in output order.
 ///
-/// `xbps-install -n <names>` answers ``ERROR: Package `<name>' already
-/// installed.`` per name the machine already holds at the newest version the
-/// repositories offer. Those queue entries have nothing left to do: the
-/// transaction installs nothing for them, so they leave the queue instead of
-/// staying there as rows that look queued and change nothing.
+/// Those queue entries install nothing, so they leave the queue instead of
+/// staying as rows that look queued and change nothing.
 pub fn already_installed_names(stderr: &str) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     for line in stderr.lines() {
@@ -326,11 +281,8 @@ pub fn already_installed_names(stderr: &str) -> Vec<String> {
     names
 }
 
-/// Whether stderr is xbps saying the package is not in any repository.
-///
-/// `xbps-install -n nosuch` exits 2 with `ERROR: Package <name> not found in
-/// repository pool.`, which is a real failure: the user named something that
-/// does not exist.
+/// Whether stderr is xbps saying the package is not in any repository, which is
+/// a real failure: the user named something that does not exist.
 pub fn missing_package(stderr: &str) -> Option<String> {
     for line in stderr.lines() {
         // A line that does not carry the prefix says nothing about a missing
@@ -527,8 +479,8 @@ ERROR: Transaction aborted due to unresolved dependencies.
         ));
     }
 
-    /// Pins the one thing that looks like an error and is not: xbps prefixes
-    /// its already-installed notice with `ERROR:` and still exits 0.
+    /// Pins the one thing that looks like an error and is not: xbps prefixes its
+    /// already-installed notice with `ERROR:` and still exits 0.
     #[test]
     fn already_installed_is_worded_like_an_error_and_is_not_one() {
         let stderr = "ERROR: Package `bash' already installed.";
@@ -554,9 +506,8 @@ ERROR: Transaction aborted due to unresolved dependencies.
         );
     }
 
-    /// A non-zero exit is a notice only when the notice is all xbps said. An
-    /// abort carries it too, and reading that as "nothing to do" hides the
-    /// failure.
+    /// A non-zero exit is a notice only when the notice is all xbps said; an
+    /// abort carries it too, and reading that as "nothing to do" hides it.
     #[test]
     fn only_a_stderr_of_notices_is_a_notice() {
         assert!(is_only_already_installed(

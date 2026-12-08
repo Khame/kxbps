@@ -1,14 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The thin bar at the bottom: what the tool is doing, and the way into the
-// xbps log. Counts live in the page footer, where the table that produced them
-// is, so this bar answers one question only.
+// The thin bar at the bottom: what the tool is doing and the way into the xbps
+// log; counts live in the page footer, so this bar answers one question only.
 //
-// A transaction owns the bar while it runs: progress, its own sentence and a
-// cancel that exists only while xbps has not started. Afterwards the bar keeps
-// the result until the next transaction, because the exit code is what the
-// user wants to read.
+// A transaction owns the bar while it runs: progress, its sentence, a cancel
+// that exists only before xbps starts; afterwards it keeps the result.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -22,16 +19,15 @@ Rectangle {
 
     property var job
     property string jobLabel
-    // False once the queue is used again: the last transaction's result must
-    // not outlive the state it describes.
+    // False once the queue is used again; the last transaction's result must
+    // not outlive its state.
     property bool showResult: false
     // Why a transaction never started: a dry run xbps refused, or one that
     // found nothing to do.
     property string message: ""
     property bool messageIsError: false
-    // The last update check's sentence. It sits below a running job and below
-    // a dry-run message, because the user's own action is the more recent
-    // fact; it replaces "Ready" so a quiet strip still says how old the list is.
+    // The last update check's sentence; below a running job and a dry-run
+    // message, because the user's own action is more recent.
     property string checkMessage: ""
     property bool checkIsError: false
     // Whether the log drawer below is open.
@@ -101,8 +97,8 @@ Rectangle {
         }
 
         DenseButton {
-            // A cancel is only possible before xbps exists; hiding the control
-            // once it runs avoids a click that would do nothing.
+            // A cancel is only possible before xbps exists; hide it once it
+            // runs.
             visible: bar.running && (bar.job === null || bar.job.cancellable)
             text: i18nd("kxbps", "Cancel")
             icon.name: "dialog-cancel"
@@ -111,9 +107,8 @@ Rectangle {
         }
 
         DenseButton {
-            // The button draws its own row: a `QQuickIcon` from a file keeps
-            // the SVG's black `currentColor` instead of taking the theme
-            // colour, so the glyph and its label are painted here.
+            // The button draws its own row; a `QQuickIcon` from a file keeps
+            // the SVG's `currentColor`, so glyph and label are painted here.
             text: ""
             font: Kirigami.Theme.smallFont
             Accessible.name: i18nd("kxbps", "Log")
@@ -134,10 +129,8 @@ Rectangle {
                     text: i18nd("kxbps", "Log")
                     font: Kirigami.Theme.smallFont
                     // The checked state only tints the background, so the text
-                    // keeps the strip's own colour. `highlightedTextColor` is
-                    // the colour for solid highlight backgrounds — on a dark
-                    // strip it is the darker of the two, and the button read as
-                    // an empty box while the drawer was open.
+                    // keeps the strip's colour; on a dark strip
+                    // `highlightedTextColor` is the darker of the two.
                     color: Kirigami.Theme.textColor
                 }
             }

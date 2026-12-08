@@ -3,11 +3,8 @@
 
 .pragma library
 
-// The pages the window can show, named once.
-//
-// `section` is a plain string property, so a typo in a comparison is a page
-// that never highlights. The list in `navigate()` and every `switch` read these
-// constants instead of retyping the words.
+// The pages the window can show, named once; a `section` typo never highlights
+// a page, and every switch reads these constants.
 
 var packages = "packages"
 var mirrors = "mirrors"

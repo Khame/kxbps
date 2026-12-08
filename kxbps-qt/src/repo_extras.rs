@@ -1,17 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The official Void repositories, as packages.
-//!
-//! `non-free`, `multilib`, `multilib/nonfree` and `debug` are not files to
-//! edit: each is a `void-repo-*` package that drops one `.conf` into
-//! `/usr/share/xbps.d`. Turning one on installs the package, turning it off
-//! removes it. A file of the same name in `/etc/xbps.d` shadows the packaged
-//! one, so it has to go with the package or the switch would lie.
-//!
-//! A switch is offered only when the page can keep that promise: a repository
-//! xbps reads without the package installed, or one kept alive by a file the
-//! package does not own, is reported with the reason instead of a switch.
+//! The official Void repositories, as packages: each is a `void-repo-*` package
+//! dropping one `.conf` into `/usr/share/xbps.d`, and a same-named file in
+//! `/etc/xbps.d` shadows it. A repository kept alive otherwise gets a reason.
 
 use serde::{Deserialize, Serialize};
 
@@ -59,8 +51,7 @@ pub struct RepoExtra {
 /// The signature xbps reports for one URL: `signed`, `maybe` or `unsigned`.
 ///
 /// `-L` prints `(RSA signed)`, `(RSA maybe-signed)` or `(unsigned)`; the badge
-/// names all three, because "no badge" for a maybe-signed repository reads as
-/// "signed" to anyone who does not know the difference.
+/// names all three, because no badge would read as "signed".
 pub fn signature_of(listing: &str, url: &str) -> &'static str {
     let Some(line) = listing
         .lines()
@@ -79,10 +70,8 @@ pub fn signature_of(listing: &str, url: &str) -> &'static str {
 
 /// Whether `file` is the `.conf` the main repository is read from.
 ///
-/// That file is never removed from the app: xbps with no main repository
-/// installs nothing, and the mirror page is where it changes. The page hides
-/// the button; this is the rule behind it, so a call that skips the page is
-/// refused too.
+/// Never removed from the app: xbps with no main repository installs nothing.
+/// The page hides the button, and this rule refuses a call that skips the page.
 pub fn is_main_repository(config_path: &std::path::Path, file: &str) -> bool {
     config_path.file_name().and_then(|name| name.to_str()) == Some(file)
 }
@@ -112,8 +101,7 @@ fn file_name(path: &str) -> String {
 
 /// The extras with their state, from `xbps-query -L` and the config files.
 ///
-/// The tail is what identifies the repository: it survives a mirror change,
-/// because it is the part after `/current` that belongs to the system.
+/// The tail identifies a repository: it survives a mirror change.
 pub fn extras_from(listing: &str, files: &[(String, String)]) -> Vec<RepoExtra> {
     let urls: Vec<(&str, bool)> = listing
         .lines()
@@ -128,10 +116,8 @@ pub fn extras_from(listing: &str, files: &[(String, String)]) -> Vec<RepoExtra> 
     EXTRAS
         .iter()
         .map(|(id, package, tail)| {
-            // The package's file is found by the URL it names, not by its
-            // name: `void-repo-debug` ships `20-repository-debug.conf`, the
-            // others `10-repository-*.conf`, and a new package may choose
-            // anything.
+            // Found by the URL it names, not its file name: `void-repo-debug`
+            // ships `20-repository-debug.conf`, the others `10-repository-*.conf`.
             let packaged_name = files
                 .iter()
                 .find(|(path, content)| {

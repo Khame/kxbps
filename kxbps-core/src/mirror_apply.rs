@@ -1,33 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The engine behind `kxbps-mirror-apply`: validate, write, verify or revert.
-//!
-//! One helper process does the whole thing under one authorization:
-//!
-//! 1. **Refuse a bad URL before anything is written.** Only an absolute
-//!    `https://host/` that is not already a `/current` repository qualifies;
-//!    plain HTTP and junk stop here with exit code 2.
-//! 2. **Keep the repository tail.** The tail after `current` (`musl` on a musl
-//!    system) is read from the file being replaced, or from the packaged
-//!    default when the file is missing, and written back with the new host.
-//! 3. **Write** `00-repository-main.conf` with a `.kxbps-bak` backup of the
-//!    previous bytes (see [`crate::mirror_config`]). A write failure, including
-//!    a symlinked target, exits 3.
-//! 4. **Verify** with `xbps-query -L`: the new URL must be listed. The count is
-//!    not checked: a mirror that was never synced has no local index yet, and
-//!    that is exactly the state a URL change leaves behind. No network command
-//!    runs here.
-//! 5. **Revert** the previous bytes on a failed verification: exit 4 when the
-//!    revert worked, exit 5 when it did not.
-//!
-//! A verified configuration is then **synced** with `xbps-install -S`, because
-//! `xbps-query` skips a repository that has no index and the package list would
-//! stay short without a word. A failed sync exits 6 and keeps the file.
-//!
-//! The commands and every path are injected, so the tests drive the whole
-//! pipeline without root and without xbps. The production entry point is
-//! [`Cli`] and its [`Cli::run`].
+//! The engine behind `kxbps-mirror-apply`: refuse a bad URL (2), write the file
+//! with a backup (3), verify with `xbps-query -L` (4, reverting; 5 when the
+//! revert fails), then sync with `xbps-install -S` (6, keeping the file). The
+//! repository tail (`musl`) is kept. Paths and commands are injected for tests.
 //!
 //! ```
 //! use kxbps_core::mirror_apply::{Exit, check_url};
@@ -65,9 +42,7 @@ pub enum Exit {
     /// The verification failed and the revert failed too.
     VerifyAndRevertFailed = 5,
     /// The configuration is written and verified, but `xbps-install -S` failed.
-    /// The mirror is set; the index for it is not, so every package list stays
-    /// incomplete until the sync succeeds. The file is kept: a mirror that is
-    /// merely unreachable for a minute is not a wrong mirror.
+    /// The file is kept: a mirror merely unreachable for a minute is not wrong.
     SyncFailed = 6,
 }
 
@@ -127,14 +102,12 @@ pub type VerifyFn<'a> = dyn FnMut(&str) -> Result<(), String> + 'a;
 /// Fetches the indexes of the configured repositories. `Err` carries the
 /// reason the job shows.
 ///
-/// A repository whose index is missing is skipped by `xbps-query` without a
-/// word, so a mirror that was written but never synced silently shrinks every
-/// package list. The sync belongs to the same authorization as the write: one
-/// password sets the mirror *and* makes it readable.
+/// `xbps-query` silently skips a repository without an index, so the sync shares
+/// the write's authorization: one password sets the mirror and makes it usable.
 pub type SyncFn<'a> = dyn FnMut() -> Result<(), String> + 'a;
 
-/// Everything one Apply touches. All of it is outer-world state, so the tests
-/// hand in a temporary directory and a closure instead of root and xbps.
+/// Everything one Apply touches, all of it outer-world state, so tests hand in a
+/// temporary directory and closures instead of root and xbps.
 pub struct ApplyRequest<'a> {
     pub config_path: PathBuf,
     /// The packaged default, read only when `config_path` is missing or
@@ -167,11 +140,9 @@ impl ApplyResult {
 
 /// True when `xbps-query -L` lists `url`, whatever index count it carries.
 ///
-/// The count is deliberately ignored: a repository that was just written has no
-/// local index yet, so `-1` is the expected state after a URL change, not a
-/// failure. A malformed listing is a failed verification, not a pass: the caller
-/// has to learn about a new format, and an unreadable list cannot confirm
-/// anything.
+/// The count is ignored: a just-written repository has no index yet, so `-1` is
+/// expected. A malformed listing is a failure: an unreadable list confirms
+/// nothing.
 pub fn verify_repos(listing: &str, url: &str) -> Result<(), String> {
     let repos = parse_repos(listing).map_err(|error| error.to_string())?;
     match repos.iter().find(|repo| repo.url == url) {
@@ -182,9 +153,9 @@ pub fn verify_repos(listing: &str, url: &str) -> Result<(), String> {
 
 /// Applies a mirror: validate, write, verify, revert on failure.
 ///
-/// The URL is checked before any path is touched, so a refusal never leaves a
-/// backup or a temp file behind. The repository tail comes from the file being
-/// replaced, or from the packaged default when that file is missing.
+/// The URL is checked before any path is touched, so a refusal leaves no backup
+/// or temp file. The repository tail comes from the file being replaced, or from
+/// the packaged default.
 pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     let backup = Backup::path_for(&request.config_path);
     let base = match check_url(url) {
@@ -216,8 +187,8 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     let content = render_config(&base, &tail);
     if let Err(error) = write_config_atomic(&request.config_path, content.as_bytes(), Backup::Keep)
     {
-        // A write that failed halfway leaves nothing behind; a failed backup
-        // has already been reported, and the target is still the previous file.
+        // A write that failed halfway leaves nothing behind; a failed backup has
+        // already been reported.
         return ApplyResult {
             exit: Exit::WriteFailed,
             url: current,
@@ -231,8 +202,8 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
         return finish(previous, current, base, backup, detail);
     }
 
-    // The file is correct at this point, so a failed sync keeps it and only
-    // reports that the index is still missing.
+    // The file is correct, so a failed sync keeps it and only reports the
+    // missing index.
     match (request.sync)() {
         Ok(()) => ApplyResult {
             exit: Exit::Ok,
@@ -339,8 +310,7 @@ impl Cli {
         format!("usage: {program} <https://mirror.example/>")
     }
 
-    /// Runs the real pipeline. Only root can write the configuration, and
-    /// polkit is what makes this process root.
+    /// Runs the real pipeline; polkit is what makes this process root.
     pub fn run(self) -> ApplyResult {
         let Some(url) = self.url else {
             return ApplyResult {
@@ -384,9 +354,8 @@ fn run_verify(url: &str) -> Result<(), String> {
 
 /// Runs `xbps-install -S`; `Err` is the one line the job shows.
 ///
-/// A repository without an index is skipped by `xbps-query` without a word, so
-/// every path that writes a repository configuration calls this in the same
-/// authorization: one password sets the repository *and* makes it readable.
+/// `xbps-query` silently skips a repository without an index, so every path that
+/// writes a repository config calls this under the same authorization.
 pub fn sync_indexes() -> Result<(), String> {
     let output = Command::new(command_path(XBPS_INSTALL))
         .arg("-S")
@@ -412,14 +381,12 @@ pub fn last_line(text: &str) -> String {
         .to_owned()
 }
 
-/// Where the helper's binary lives; polkit authorizes this exact path.
-///
-/// [`crate::transaction`] owns the string because it builds the argv; this
-/// alias keeps the helper binary's own name for it.
+/// Where the helper's binary lives; polkit authorizes this exact path. The
+/// string is owned by [`crate::transaction`], which builds the argv.
 pub use crate::transaction::MIRROR_APPLY_PATH as HELPER_PATH;
 
-/// The config path a test or the helper writes, for callers that only have the
-/// file name; kept here so the binary stays a thin `main`.
+/// The config path a test or the helper writes, kept here so the binary stays a
+/// thin `main`.
 pub fn config_path() -> &'static Path {
     Path::new(crate::mirror_config::SYSTEM_CONFIG_PATH)
 }
@@ -431,8 +398,7 @@ pub use crate::mirror_config::SYSTEM_DEFAULT_PATH as SYSTEM_DEFAULT_CONFIG_PATH;
 /// The repository tail this system uses.
 ///
 /// The file being replaced is the truth; the packaged default is the fallback
-/// for a system that never had a local override, and it names `musl` on a musl
-/// installation. An unreadable pair means glibc (`""`), the historical shape.
+/// (`musl` on a musl install). An unreadable pair means glibc (`""`).
 pub fn repository_tail(config_path: &Path, default_path: &Path) -> String {
     read_config(config_path)
         .or_else(|_| read_config(default_path))
@@ -442,10 +408,8 @@ pub fn repository_tail(config_path: &Path, default_path: &Path) -> String {
 
 /// The production path of an xbps command.
 ///
-/// `KXBPS_XBPS_BIN_DIR` exists so a test can point both commands at the same
-/// fake script: the helper is root-only, and a test that needs the whole
-/// pipeline must not shell out to a real xbps. Unset, the documented absolute
-/// paths are used, which is what polkit authorizes in a real run.
+/// `KXBPS_XBPS_BIN_DIR` lets a test point both commands at a fake script; unset,
+/// the absolute paths polkit authorizes are used.
 pub fn command_path(name: &str) -> String {
     match std::env::var_os("KXBPS_XBPS_BIN_DIR") {
         Some(dir) => {
@@ -986,8 +950,8 @@ mod tests {
 
     #[test]
     fn a_failed_verify_ends_on_a_documented_code_and_leaves_no_config() {
-        // The fake fails the way a real `xbps-query -L` does when the database
-        // is unreadable: a non-zero exit and one stderr line.
+        // The fake fails the way a real `xbps-query -L` does with an unreadable
+        // database: a non-zero exit and one stderr line.
         let dir = tempdir("cli-verify-fail");
         let path = dir.join("00-repository-main.conf");
         let script = "#!/bin/sh\ncase \"$1\" in\n  -L) echo 'xbps-query: database locked' >&2; exit 1 ;;\n  *) exit 9 ;;\nesac\n";
@@ -1031,9 +995,8 @@ mod tests {
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
         let saved = std::env::var_os("KXBPS_XBPS_BIN_DIR");
-        // SAFETY: the lock above is the only access to this variable in the
-        // whole suite, so no other thread reads it while it points at a test
-        // directory.
+        // SAFETY: the lock above is the only access to this variable in the whole
+        // suite, so no other thread reads it while it points at a test directory.
         let bin = bin.to_path_buf();
         unsafe { std::env::set_var("KXBPS_XBPS_BIN_DIR", &bin) };
         let answer = body();

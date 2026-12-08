@@ -1,19 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Number and key formatting for the Qt/QML layer.
-//!
-//! The core never produces user-facing prose: it hands the QML side numbers and
-//! stable translation keys, and QML renders the sentence. That keeps the
-//! translatable strings in one place (`i18nd`) and this crate free of a locale.
+//! Number and key formatting for the Qt/QML layer: numbers and stable
+//! translation keys here, the sentence in QML, so this crate needs no locale.
 
 use crate::types::{PlanAction, PlanReason};
 
-/// Unit of a byte count.
-///
-/// The web app's `formatBytes` divides by 1024 and labels the result `KiB`,
-/// `MiB` and `GiB`; the same thresholds are kept here so both frontends show the
-/// same number for the same package.
+/// Unit of a byte count. Divides by 1024 with thresholds kept identical to the
+/// web app's `formatBytes`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ByteUnit {
     B,
@@ -34,13 +28,11 @@ impl ByteUnit {
     }
 }
 
-/// Formats a byte count the way the web app's `formatBytes` does.
+/// Formats a byte count like the web app's `formatBytes`.
 ///
-/// Returns the value and its unit; the value is already rounded to the number of
-/// decimals the web app's `toFixed` would use ([`byte_decimals`]), so QML can
-/// render `i18nd("kxbps", "%1 %2", value, unit)`. Negative values keep their
-/// sign (the size of a removal is a negative disk delta) while the magnitude
-/// picks the unit.
+/// Returns the value and its unit; the value is already rounded to
+/// [`byte_decimals`], so QML can render `i18nd("kxbps", "%1 %2", value, unit)`.
+/// Negative values keep their sign, the magnitude picks the unit.
 pub fn format_bytes(n: i64) -> (f64, ByteUnit) {
     let value = n as f64;
     let abs = n.unsigned_abs();
@@ -62,8 +54,8 @@ pub fn format_bytes(n: i64) -> (f64, ByteUnit) {
     (round_to(value / divisor, byte_decimals(n)), unit)
 }
 
-/// Number of decimals the web app prints for `n`: none below 1 KiB, one for
-/// 1–10 KiB, none for 10 KiB–1 MiB, one for 1 MiB–1 GiB and two above that.
+/// Number of decimals printed for `n`: none below 1 KiB, one for 1–10 KiB, none
+/// for 10 KiB–1 MiB, one for 1 MiB–1 GiB and two above.
 pub fn byte_decimals(n: i64) -> u8 {
     let abs = n.unsigned_abs();
     if abs < 1024 {
@@ -82,11 +74,9 @@ fn round_to(value: f64, decimals: u8) -> f64 {
     (value * factor).round() / factor
 }
 
-/// One argv, as a dialog or a log line shows it: the words joined by spaces.
+/// One argv as a dialog or log line shows it: the words joined by spaces.
 ///
-/// The command is never quoted or escaped: xbps receives an argv, not a shell
-/// string, so the display form is the argv itself. One definition means a log
-/// line and a job caption can never disagree about what was run.
+/// Never quoted or escaped: xbps receives an argv, not a shell string.
 pub fn command_line(argv: &[String]) -> String {
     argv.join(" ")
 }
