@@ -190,11 +190,7 @@ impl Privileged {
     /// The argv polkit runs.
     pub fn argv(&self) -> Vec<String> {
         match self {
-            Self::Transaction(plan) => vec![
-                String::from(PKEXEC),
-                String::from(TRANSACTION_APPLY_PATH),
-                serde_json::to_string(plan).unwrap_or_default(),
-            ],
+            Self::Transaction(plan) => transaction_argv(plan),
             Self::Mirror(base) => vec![
                 String::from(PKEXEC),
                 String::from(MIRROR_APPLY_PATH),
@@ -298,11 +294,27 @@ fn install_xbps_argv(pkgvers: &[String], force: bool, repository: Option<&str>) 
 
 /// The helper runs the plan as root.
 pub fn transaction_argv(plan: &TransactionPlan) -> Vec<String> {
-    vec![
-        String::from(PKEXEC),
-        String::from(TRANSACTION_APPLY_PATH),
-        plan.plan_json(),
-    ]
+    let json = plan.plan_json();
+    let mut argv = vec![String::from(PKEXEC), String::from(TRANSACTION_APPLY_PATH)];
+    // 128 KiB per argument; 60 KiB chunks.
+    argv.extend(plan_chunks(&json));
+    argv
+}
+
+/// Splits the plan at character boundaries.
+fn plan_chunks(text: &str) -> Vec<String> {
+    const CHUNK: usize = 60 * 1024;
+    let mut chunks = Vec::new();
+    let mut start = 0;
+    while start < text.len() {
+        let mut end = (start + CHUNK).min(text.len());
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        chunks.push(text[start..end].to_owned());
+        start = end;
+    }
+    chunks
 }
 
 /// Mirror helper argv; one base URL.
@@ -752,6 +764,29 @@ mod tests {
                 plan.plan_json()
             )
         );
+    }
+
+    #[test]
+    fn a_huge_plan_is_split_below_the_argument_cap() {
+        let items: Vec<_> = (0..4000)
+            .map(|index| {
+                item(
+                    &format!("package-with-a-long-name-{index}"),
+                    PlanAction::Install,
+                    None,
+                    Some("1.0_1"),
+                )
+            })
+            .collect();
+        let plan = TransactionPlan::for_items(&items, false, None).expect("plan");
+        let json = plan.plan_json();
+        assert!(json.len() > 60 * 1024, "fixture too small");
+        let argv = transaction_argv(&plan);
+        assert!(argv.len() > 3, "the plan must span several arguments");
+        for chunk in &argv[2..] {
+            assert!(chunk.len() <= 60 * 1024, "chunk over the cap");
+        }
+        assert_eq!(argv[2..].concat(), json);
     }
 
     /// Install performs replacement rows.

@@ -6,12 +6,7 @@
 use kxbps_core::transaction_apply::{parse, run};
 
 fn main() {
-    let mut args = std::env::args().skip(1);
-    let plan_json = args.next().unwrap_or_default();
-    if args.next().is_some() {
-        eprintln!("kxbps-transaction-apply: expected one plan");
-        std::process::exit(2);
-    }
+    let plan_json = std::env::args().skip(1).collect::<Vec<_>>().concat();
     let plan = match parse(&plan_json) {
         Ok(plan) => plan,
         Err(err) => {
