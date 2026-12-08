@@ -269,7 +269,7 @@ Item {
                             id: keyLabel
                             Layout.alignment: Qt.AlignRight | Qt.AlignTop
                             text: probe.nativeText
-                            font.family: "monospace"
+                            font.family: fixedFontFamily
                             color: Kirigami.Theme.disabledTextColor
                         }
 

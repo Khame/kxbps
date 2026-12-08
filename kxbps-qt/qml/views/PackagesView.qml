@@ -573,7 +573,6 @@ Item {
             visible: installedBackend.error.length > 0
             color: Kirigami.Theme.neutralTextColor
             text: view.storeErrorText(installedBackend.error, installedBackend.errorArgs)
-            font: Kirigami.Theme.smallFont
             wrapMode: Text.WordWrap
         }
 
@@ -587,7 +586,6 @@ Item {
             visible: installedBackend.readError.length > 0
             color: Kirigami.Theme.negativeTextColor
             text: view.readErrorText(installedBackend.readError, installedBackend.readErrorArgs)
-            font: Kirigami.Theme.smallFont
             wrapMode: Text.WordWrap
         }
 
@@ -601,7 +599,6 @@ Item {
             visible: view.packages.searchError.length > 0
             text: view.readErrorText(view.packages.searchError, view.packages.searchErrorArgs)
             color: Kirigami.Theme.negativeTextColor
-            font: Kirigami.Theme.smallFont
             wrapMode: Text.WordWrap
         }
 
@@ -924,7 +921,6 @@ Item {
             Layout.topMargin: Kirigami.Units.smallSpacing
             Layout.bottomMargin: Kirigami.Units.smallSpacing
             text: view.footerText()
-            font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
             elide: Text.ElideRight
         }
@@ -974,13 +970,11 @@ Item {
                     Layout.minimumWidth: 0
                     text: i18nd("kxbps", "Details of %1", view.selectedName)
                     elide: Text.ElideRight
-                    font: Kirigami.Theme.smallFont
                 }
 
                 QQC2.Label {
                     text: i18nd("kxbps", "Show")
                     color: Kirigami.Theme.disabledTextColor
-                    font: Kirigami.Theme.smallFont
                 }
             }
         }

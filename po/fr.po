@@ -1542,6 +1542,10 @@ msgstr "Afficher ou masquer le journal xbps"
 msgid "Show the %1 list"
 msgstr "Afficher la liste %1"
 
+#: kxbps-qt/qml/views/SettingsView.qml:116
+msgid "Log:"
+msgstr "Journal:"
+
 #: kxbps-qt/qml/views/SettingsView.qml:117
 msgid "Show timestamps in the log"
 msgstr "Afficher les horodatages dans le journal"

@@ -1533,7 +1533,6 @@ Kirigami.ApplicationWindow {
                     Layout.rightMargin: Kirigami.Units.largeSpacing
                     visible: root.section === Sections.mirrors && mirrorBackend.helperErrorKey.length > 0
                     text: visible ? root.mirrorHelperText(mirrorBackend.helperErrorKey) : ""
-                    font: Kirigami.Theme.smallFont
                     color: Kirigami.Theme.negativeTextColor
                     wrapMode: Text.WordWrap
                 }

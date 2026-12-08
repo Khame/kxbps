@@ -248,7 +248,7 @@ Item {
                 persistentSelection: true
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
-                font.family: "monospace"
+                font.family: fixedFontFamily
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize + 1
                 color: Kirigami.Theme.textColor
                 selectionColor: Kirigami.Theme.highlightColor

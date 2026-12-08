@@ -101,6 +101,12 @@ pub mod qobject {
         #[cxx_name = "kxbps_set_compact_font"]
         fn set_compact_font();
 
+        // Desktop fixed font.
+        include!("font_shim.h");
+
+        #[cxx_name = "kxbps_install_fonts"]
+        fn install_fonts(engine: Pin<&mut QQmlEngine>);
+
         /// Implemented in `src/style_shim.cpp`; stops the desktop style from
         /// underlining button mnemonics.
         include!("style_shim.h");
@@ -382,6 +388,13 @@ pub fn setup_i18n(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
 /// Caps the application font at 10 pt.
 pub fn set_compact_font() {
     qobject::set_compact_font();
+}
+
+/// Installs the desktop fixed font.
+pub fn install_fonts(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
+    use cxx_qt::casting::Upcast;
+
+    qobject::install_fonts(Upcast::<cxx_qt_lib::QQmlEngine>::upcast_pin(engine));
 }
 
 /// Stops the desktop style from underlining the keyboard mnemonic in a button label.
@@ -1416,7 +1429,7 @@ mod log_drawer_guard {
         assert!(DRAWER.contains("readOnly: true"));
         assert!(DRAWER.contains("selectByMouse: true"));
         assert!(DRAWER.contains("persistentSelection: true"));
-        assert!(DRAWER.contains("font.family: \"monospace\""));
+        assert!(DRAWER.contains("font.family: fixedFontFamily"));
         assert!(DRAWER.contains("Kirigami.Theme.defaultFont.pointSize + 1"));
         assert!(!DRAWER.contains("ListView"));
         assert!(!DRAWER.contains("delegate:"));
@@ -1476,5 +1489,46 @@ mod log_drawer_guard {
         assert!(DRAWER.contains("atBottom && !hasSelection"));
         assert!(DRAWER.contains("logArea.selectedText.length === 0"));
         assert!(DRAWER.contains("token === logScroll.followToken"));
+    }
+}
+
+/// Item 23: the desktop's fonts.
+#[cfg(test)]
+mod font_guard {
+    use std::path::{Path, PathBuf};
+
+    fn qml_root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("qml")
+    }
+
+    #[test]
+    fn no_qml_file_hardcodes_monospace() {
+        let root = qml_root();
+        let files = crate::qml_stamp::qml_files(&root).expect("the QML tree is readable");
+        for file in files {
+            let text = std::fs::read_to_string(root.join(&file)).expect("read a QML file");
+            assert!(
+                !text.contains("\"monospace\""),
+                "{} names the generic family",
+                file.display()
+            );
+        }
+    }
+
+    #[test]
+    fn fixed_width_content_reads_the_desktop_fixed_font() {
+        let root = qml_root();
+        for name in [
+            "components/LogDrawer.qml",
+            "components/PackageFilesDialog.qml",
+            "views/HelpView.qml",
+            "views/HistoryView.qml",
+        ] {
+            let text = std::fs::read_to_string(root.join(name)).expect("read a fixed-width view");
+            assert!(
+                text.contains("font.family: fixedFontFamily"),
+                "{name} does not read the desktop fixed font"
+            );
+        }
     }
 }

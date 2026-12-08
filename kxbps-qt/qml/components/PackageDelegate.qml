@@ -238,7 +238,6 @@ QQC2.ItemDelegate {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 text: model.short
-                font: Kirigami.Theme.smallFont
                 color: Kirigami.Theme.disabledTextColor
                 elide: Text.ElideRight
             }
@@ -252,7 +251,6 @@ QQC2.ItemDelegate {
             Layout.minimumWidth: delegate.descriptionWidth
             Layout.maximumWidth: delegate.descriptionWidth
             text: model.short
-            font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
             rightPadding: Kirigami.Units.smallSpacing
             elide: Text.ElideRight
@@ -266,7 +264,6 @@ QQC2.ItemDelegate {
             horizontalAlignment: Text.AlignRight
             rightPadding: Kirigami.Units.smallSpacing
             text: delegate.installedText
-            font.family: "monospace"
             color: delegate.installed ? Kirigami.Theme.textColor
                                       : Kirigami.Theme.disabledTextColor
             elide: Text.ElideLeft
@@ -280,7 +277,6 @@ QQC2.ItemDelegate {
             horizontalAlignment: Text.AlignRight
             rightPadding: Kirigami.Units.smallSpacing
             text: delegate.availableText
-            font.family: "monospace"
             // An upgradable version is the reason the row is interesting; the
             // theme's positive colour is how the tool marks a newer value.
             color: delegate.isUpdate ? Kirigami.Theme.positiveTextColor
@@ -297,7 +293,6 @@ QQC2.ItemDelegate {
             horizontalAlignment: Text.AlignRight
             rightPadding: Kirigami.Units.smallSpacing
             text: delegate.sizeText
-            font.family: "monospace"
             elide: Text.ElideLeft
         }
 
@@ -309,7 +304,6 @@ QQC2.ItemDelegate {
             horizontalAlignment: Text.AlignRight
             rightPadding: Kirigami.Units.smallSpacing
             text: delegate.downloadText
-            font.family: "monospace"
             color: Kirigami.Theme.disabledTextColor
             elide: Text.ElideLeft
         }

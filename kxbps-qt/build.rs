@@ -124,6 +124,8 @@ fn main() {
     .cpp_file("src/k18n_shim.cpp")
     // The About page's Qt/KDE versions and platform name.
     .cpp_file("src/about_shim.cpp")
+    // Desktop fixed font.
+    .cpp_file("src/font_shim.cpp")
     // Keeps the desktop style from underlining button mnemonics.
     .cpp_file("src/style_shim.cpp")
     .cpp_file("src/model_shim.cpp")

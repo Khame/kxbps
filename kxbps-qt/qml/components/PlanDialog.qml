@@ -399,7 +399,6 @@ Kirigami.Dialog {
                     QQC2.Label {
                         Layout.fillWidth: true
                         text: dialog.reasonText(modelData.reason)
-                        font: Kirigami.Theme.smallFont
                         color: Kirigami.Theme.disabledTextColor
                         elide: Text.ElideRight
                     }
@@ -418,7 +417,6 @@ Kirigami.Dialog {
                     Layout.minimumWidth: Kirigami.Units.gridUnit * 14
                     Layout.maximumWidth: Kirigami.Units.gridUnit * 14
                     text: dialog.versionText(modelData)
-                    font.family: "monospace"
                     elide: Text.ElideRight
                 }
 
@@ -428,7 +426,6 @@ Kirigami.Dialog {
                     Layout.maximumWidth: Kirigami.Units.gridUnit * 6
                     horizontalAlignment: Text.AlignRight
                     text: modelData.sizeText
-                    font.family: "monospace"
                     elide: Text.ElideLeft
                 }
             }

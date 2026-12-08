@@ -1,5 +1,7 @@
 #include "setup.h"
 
+#include <QFontDatabase>
+#include <QQmlContext>
 #include <QQmlEngine>
 
 #include <KLocalizedQmlContext>
@@ -14,4 +16,8 @@ I18nSetup::I18nSetup(QObject *parent)
 void I18nSetup::qmlEngineAvailable(QQmlEngine *engine)
 {
     KLocalization::setupLocalizedContext(engine);
+    // The desktop fixed font.
+    engine->rootContext()->setContextProperty(
+        QStringLiteral("fixedFontFamily"),
+        QFontDatabase::systemFont(QFontDatabase::FixedFont).family());
 }

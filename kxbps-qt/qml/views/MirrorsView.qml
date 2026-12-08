@@ -307,7 +307,6 @@ Item {
                 Layout.topMargin: Kirigami.Units.smallSpacing
                 Layout.bottomMargin: Kirigami.Units.smallSpacing
                 text: view.footerText()
-                font: Kirigami.Theme.smallFont
                 color: Kirigami.Theme.disabledTextColor
                 elide: Text.ElideRight
             }
@@ -335,7 +334,6 @@ Item {
                 visible: view.mirrorBackend.currentMirrorError.length > 0
                 text: messageText(view.mirrorBackend.currentMirrorError, [])
                 color: Kirigami.Theme.negativeTextColor
-                font: Kirigami.Theme.smallFont
                 wrapMode: Text.WordWrap
             }
 
@@ -349,7 +347,6 @@ Item {
                 visible: view.mirrorBackend.systemMirrorError.length > 0
                 text: messageText(view.mirrorBackend.systemMirrorError,
                                   view.mirrorBackend.systemMirrorErrorArgs)
-                font: Kirigami.Theme.smallFont
                 color: Kirigami.Theme.negativeTextColor
                 wrapMode: Text.WordWrap
             }

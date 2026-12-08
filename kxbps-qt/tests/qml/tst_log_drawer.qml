@@ -150,8 +150,8 @@ Item {
             verify(window.logArea.text.length > 0)
         }
 
-        function test_body_font_is_monospace_and_larger() {
-            compare(window.logArea.font.family, "monospace")
+        function test_body_font_is_fixed_and_larger() {
+            compare(window.logArea.font.family, fixedFontFamily)
             compare(window.logArea.font.pointSize,
                     Kirigami.Theme.defaultFont.pointSize + 1)
         }

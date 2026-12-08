@@ -96,7 +96,6 @@ QQC2.ItemDelegate {
             Layout.preferredWidth: Kirigami.Units.gridUnit * 9
             horizontalAlignment: Text.AlignRight
             text: row.versionText
-            font.family: "monospace"
             elide: Text.ElideLeft
         }
 
@@ -104,7 +103,6 @@ QQC2.ItemDelegate {
             Layout.preferredWidth: Kirigami.Units.gridUnit * 6
             horizontalAlignment: Text.AlignRight
             text: row.sizeText
-            font.family: "monospace"
             elide: Text.ElideLeft
         }
 

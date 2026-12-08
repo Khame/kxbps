@@ -172,8 +172,7 @@ Rectangle {
         }
     }
 
-    // One value under its label: the label small and muted, the value in the
-    // text colour, because the value is the content and not a hint.
+    // Label muted; value is content.
     component Field: ColumnLayout {
         id: field
 
@@ -181,7 +180,6 @@ Rectangle {
         // the binding the instance passes in.
         property string label
         property string value
-        property bool mono: false
 
         Layout.fillWidth: true
         Layout.minimumWidth: 0
@@ -201,8 +199,6 @@ Rectangle {
             Layout.minimumWidth: 0
             text: field.value.length > 0 ? field.value : "—"
             textFormat: Text.PlainText
-            font.family: field.mono ? "monospace" : Kirigami.Theme.defaultFont.family
-            font.pointSize: Kirigami.Theme.defaultFont.pointSize
             color: Kirigami.Theme.textColor
             wrapMode: Text.WrapAnywhere
         }
@@ -215,7 +211,6 @@ Rectangle {
 
         property string label
         property string value
-        property bool mono: false
         property bool link: false
 
         Layout.fillWidth: true
@@ -237,7 +232,6 @@ Rectangle {
             Layout.alignment: Qt.AlignTop
             text: row.value.length > 0 ? row.value : "—"
             textFormat: Text.PlainText
-            font.family: row.mono ? "monospace" : Kirigami.Theme.defaultFont.family
             color: row.link ? Kirigami.Theme.linkColor : Kirigami.Theme.textColor
             wrapMode: Text.WrapAnywhere
 
@@ -250,8 +244,7 @@ Rectangle {
         }
     }
 
-    // One name and its constraint: the name takes the room, the version stays
-    // at the right edge of its column, both monospace so the columns line up.
+    // Name and constraint.
     component DepRow: RowLayout {
         id: dep
 
@@ -267,8 +260,6 @@ Rectangle {
             Layout.minimumWidth: 0
             text: dep.depName
             textFormat: Text.PlainText
-            font.family: "monospace"
-            font.pointSize: Kirigami.Theme.defaultFont.pointSize
             color: Kirigami.Theme.textColor
             elide: Text.ElideRight
         }
@@ -278,8 +269,6 @@ Rectangle {
             text: dep.depConstraint
             visible: text.length > 0
             textFormat: Text.PlainText
-            font.family: "monospace"
-            font.pointSize: Kirigami.Theme.defaultFont.pointSize
             color: Kirigami.Theme.textColor
         }
     }
@@ -482,19 +471,16 @@ Rectangle {
                 Field {
                     label: i18nd("kxbps", "Version")
                     value: pane.versionValue
-                    mono: true
                 }
 
                 Field {
                     label: i18nd("kxbps", "Download")
                     value: pane.info.download !== undefined ? pane.info.download : ""
-                    mono: true
                 }
 
                 Field {
                     label: i18nd("kxbps", "On disk")
                     value: pane.info.size !== undefined ? pane.info.size : ""
-                    mono: true
                 }
 
                 Field {
@@ -523,13 +509,11 @@ Rectangle {
                 InfoRow {
                     label: i18nd("kxbps", "Repository")
                     value: pane.info.repo !== undefined ? pane.info.repo : ""
-                    mono: true
                 }
 
                 InfoRow {
                     label: i18nd("kxbps", "Project page")
                     value: pane.info.homepage !== undefined ? pane.info.homepage : ""
-                    mono: true
                     link: value.length > 0
                 }
 
@@ -546,14 +530,12 @@ Rectangle {
                 InfoRow {
                     label: i18nd("kxbps", "Architecture")
                     value: pane.info.architecture !== undefined ? pane.info.architecture : ""
-                    mono: true
                 }
 
                 InfoRow {
                     visible: pane.installed
                     label: i18nd("kxbps", "Installed on")
                     value: pane.info.installDate !== undefined ? pane.info.installDate : ""
-                    mono: true
                 }
             }
 
@@ -596,7 +578,6 @@ Rectangle {
                     Layout.minimumWidth: 0
                     visible: pane.dependsList.length === 0
                     text: i18nd("kxbps", "No dependencies")
-                    font: Kirigami.Theme.smallFont
                     color: Kirigami.Theme.disabledTextColor
                 }
 
@@ -627,7 +608,6 @@ Rectangle {
                     Layout.minimumWidth: 0
                     visible: pane.dependents.length === 0
                     text: i18nd("kxbps", "Nothing depends on it")
-                    font: Kirigami.Theme.smallFont
                     color: Kirigami.Theme.disabledTextColor
                 }
             }

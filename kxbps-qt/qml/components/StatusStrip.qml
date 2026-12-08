@@ -117,7 +117,6 @@ Rectangle {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             text: bar.statusText
-            font: Kirigami.Theme.smallFont
             color: bar.statusIsError ? Kirigami.Theme.negativeTextColor
                                      : Kirigami.Theme.disabledTextColor
             elide: Text.ElideRight

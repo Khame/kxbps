@@ -216,7 +216,6 @@ QQC2.Dialog {
                   ? i18nd("kxbps", "Files owned by %1", dialog.packageLabel)
                   : i18nd("kxbps", "No package selected.")
             color: Kirigami.Theme.disabledTextColor
-            font: Kirigami.Theme.smallFont
             elide: Text.ElideRight
         }
 
@@ -242,7 +241,6 @@ QQC2.Dialog {
                                      dialog.catalogBackend.filesErrorArgs)
                   : ""
             color: Kirigami.Theme.negativeTextColor
-            font: Kirigami.Theme.smallFont
             wrapMode: Text.WordWrap
         }
 
@@ -282,7 +280,6 @@ QQC2.Dialog {
                 visible: dialog.actionError.length > 0
                 text: dialog.actionError
                 color: Kirigami.Theme.negativeTextColor
-                font: Kirigami.Theme.smallFont
                 elide: Text.ElideRight
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 30
             }
@@ -350,7 +347,7 @@ QQC2.Dialog {
                         anchors.leftMargin: Kirigami.Units.smallSpacing
                         anchors.rightMargin: Kirigami.Units.smallSpacing
                         text: row.modelData
-                        font.family: "monospace"
+                        font.family: fixedFontFamily
                         textFormat: Text.PlainText
                         elide: Text.ElideMiddle
                         color: row.picked
@@ -385,7 +382,6 @@ QQC2.Dialog {
                       ? i18nd("kxbps", "No path matches the filter.")
                       : i18nd("kxbps", "The package owns no files.")
                 color: Kirigami.Theme.disabledTextColor
-                font: Kirigami.Theme.smallFont
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
             }

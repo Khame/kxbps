@@ -306,7 +306,7 @@ Item {
                     required property var modelData
                     Layout.fillWidth: true
                     text: modelData
-                    font.family: "monospace"
+                    font.family: fixedFontFamily
                     elide: Text.ElideMiddle
                 }
             }

@@ -1546,6 +1546,10 @@ msgstr "Zobrazit nebo skrýt protokol xbps"
 msgid "Show the %1 list"
 msgstr "Zobrazit seznam %1"
 
+#: kxbps-qt/qml/views/SettingsView.qml:116
+msgid "Log:"
+msgstr "Protokol:"
+
 #: kxbps-qt/qml/views/SettingsView.qml:117
 msgid "Show timestamps in the log"
 msgstr "Zobrazit časová razítka v protokolu"

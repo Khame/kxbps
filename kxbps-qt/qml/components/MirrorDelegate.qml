@@ -147,7 +147,6 @@ QQC2.ItemDelegate {
             Layout.minimumWidth: columns.addressWidth
             Layout.maximumWidth: columns.addressWidth
             text: model.url
-            font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
             elide: Text.ElideRight
 
@@ -240,7 +239,6 @@ QQC2.ItemDelegate {
             Layout.maximumWidth: columns.latencyWidth
             horizontalAlignment: Text.AlignRight
             text: delegate.latencyText(model.state, model.latencyMs)
-            font.family: "monospace"
         }
 
     }

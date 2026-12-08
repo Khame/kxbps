@@ -107,13 +107,13 @@ Item {
                 text: view.autostartErrorText(view.prefsBackend.autostartErrorKey,
                                               view.prefsBackend.autostartErrorArg)
                 color: Kirigami.Theme.negativeTextColor
-                font: Kirigami.Theme.smallFont
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
 
             QQC2.Switch {
                 id: logTimestampsSwitch
+                Kirigami.FormData.label: i18nd("kxbps", "Log:")
                 text: i18nd("kxbps", "Show timestamps in the log")
                 enabled: view.prefsBackend !== null
                 onToggled: {

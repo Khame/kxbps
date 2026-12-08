@@ -260,7 +260,6 @@ Item {
             Layout.bottomMargin: Kirigami.Units.smallSpacing
             visible: view.mirrorBackend !== null && !view.repoProbeBusy && view.repoProbeKey.length > 0
             text: view.probeText(view.repoProbeKey, view.repoProbeUrl)
-            font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.negativeTextColor
             wrapMode: Text.WordWrap
         }
@@ -285,7 +284,6 @@ Item {
             visible: !view.ready && mirrorBackend !== null
                      && mirrorBackend.repoHelperErrorKey.length > 0
             text: view.helperText(mirrorBackend ? mirrorBackend.repoHelperErrorKey : "")
-            font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.negativeTextColor
             wrapMode: Text.WordWrap
         }
@@ -352,10 +350,6 @@ Item {
                         QQC2.Label {
                             Layout.fillWidth: true
                             text: view.title(modelData)
-                            // A URL reads in monospace, a repository name does not.
-                            font.family: repoRow.isExtra || modelData.url.length === 0
-                                         ? Kirigami.Theme.defaultFont.family
-                                         : "monospace"
                             elide: Text.ElideMiddle
                         }
 
@@ -497,7 +491,6 @@ Item {
             QQC2.Label {
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 30
                 wrapMode: Text.WrapAnywhere
-                font.family: "monospace"
                 color: Kirigami.Theme.textColor
                 text: view.confirmRow === null ? "" : view.confirmRow.url
             }

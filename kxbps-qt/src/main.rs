@@ -79,6 +79,7 @@ fn main() {
         // The tray is a StatusNotifierItem owned by C++; the window binds its
         // count and its two requests to the `trayBackend` context property.
         kxbps_qt::install_tray(engine.as_mut());
+        kxbps_qt::install_fonts(engine.as_mut());
         engine.load(&QUrl::from("qrc:/qt/qml/org/kde/kxbps/qml/Main.qml"));
         kxbps_qt::start_instance();
         #[cfg(debug_assertions)]
