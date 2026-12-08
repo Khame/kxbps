@@ -13,7 +13,7 @@ Users should read [README.md](README.md) and [INSTALL.md](INSTALL.md) instead.
 |---|---|
 | `packaging/void/template` | the `xbps-src` template: version, revision, dependencies, `distfiles`, `checksum`, `do_install` |
 | `packaging/void/prepare-local.py` | creates the source tarball for a release and prints its SHA-256 |
-| `packaging/void/verify-release.py` | checks release metadata across `Cargo.toml`, the man page, the metainfo, `CHANGELOG.md`, the template, the tarball and a void-packages checkout, and checks a testing template |
+| `packaging/void/verify-release.py` | checks release metadata across `Cargo.toml`, the man page, the metainfo, `CHANGELOG.md`, the template, the tarball and a void-packages checkout, checks REUSE compliance, and checks a testing template |
 | `packaging/install.sh` | installs a checkout into `/usr`: binaries, icons, entries, policy, man page, catalogs |
 | `packaging/io.github.khame.kxbps.desktop` | launcher entry, `Icon=kxbps` |
 | `packaging/io.github.khame.kxbps.metainfo.xml` | AppStream data; carries one `<release>` per version |
@@ -23,6 +23,8 @@ Users should read [README.md](README.md) and [INSTALL.md](INSTALL.md) instead.
 | `packaging/icons/actions/` | the sixteen symbolic glyphs the window draws |
 | `man/kxbps.1` | the manual page |
 | `po/` | gettext catalogs: `kxbps.pot` and eight translations |
+| `LICENSES/` | the full license texts: GPL-3.0-or-later and BSD-2-Clause |
+| `REUSE.toml` | licensing metadata for files without their own SPDX tags |
 | `kxbps-core/`, `kxbps-qt/` | the crates; the QML is compiled into the binary |
 
 `packaging/icons/actions/*.svg` are not installed: `kxbps-qt/resources.qrc`
@@ -106,9 +108,10 @@ is the same kind of miss: Qt loads the TLS backend at runtime, and without it
 the mirror probe fails with `qt.network.ssl: No functional TLS backend was
 found`.
 
-`checkdepends="git python3"`: `cargo test` runs
+`checkdepends="git python3 reuse"`: `cargo test` runs
 `packaging/void/test_verify_release.py` through `release_verification_contract`,
-and that suite creates throwaway git repositories. `xbps-src` installs check
+and that suite creates throwaway git repositories and runs `reuse lint` over
+them. `xbps-src` installs check
 dependencies whenever the check stage runs: `./xbps-src check`, `-Q`/`-K`, or
 `XBPS_CHECK_PKGS` set. A plain `./xbps-src pkg` does not run the tests.
 
@@ -301,8 +304,9 @@ The version has to agree in five places at the same time:
 `verify-release.py` has two release stages and a separate testing mode.
 
 Pre-tag (`--pre-tag`, the default) checks metadata consistency, the source URL
-tag against the declared version, the installer helper list, and the release
-template helpers. It does not require the tag to exist. The historical v0.13.0
+tag against the declared version, the installer helper list, the release
+template helpers, and runs `reuse lint` over the licensing metadata. It does
+not require the tag to exist. The historical v0.13.0
 template needed `kxbps-transaction-apply` added before the next tag; the
 0.14.0 template carries it, and a new distfile and checksum are still
 required after the tag.
@@ -367,7 +371,7 @@ To publish a new revision:
    - `do_install` must match the archive: every helper the policy names and
      the archive carries needs its `vinstall`. The next release archive carries
      `kxbps-transaction-apply`, so add that line before tagging it;
-   - keep `checkdepends="git python3"` for the contract tests.
+   - keep `checkdepends="git python3 reuse"` for the contract tests.
 
    Run `cargo test --workspace` and
    `./packaging/void/verify-release.py --pre-tag`. Add

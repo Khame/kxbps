@@ -76,6 +76,18 @@ class Fixture:
             encoding="utf-8",
         )
         (d / "packaging/void/template").write_text(self.template(), encoding="utf-8")
+        (d / "LICENSES").mkdir()
+        shutil.copy2(
+            HERE.parents[1] / "LICENSES/GPL-3.0-or-later.txt",
+            d / "LICENSES/GPL-3.0-or-later.txt",
+        )
+        (d / "REUSE.toml").write_text(
+            'version = 1\n\n[[annotations]]\npath = "**"\n'
+            'precedence = "aggregate"\n'
+            'SPDX-FileCopyrightText = "2026 Test"\n'
+            'SPDX-License-Identifier = "GPL-3.0-or-later"\n',
+            encoding="utf-8",
+        )
         shutil.copy2(SCRIPT, d / "packaging/void/verify-release.py")
         if self.git:
             self.git_run("init", "-q")

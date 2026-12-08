@@ -15,4 +15,6 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 The full text of the license is in the LICENSE file. The source files carry
-SPDX identifiers, and .reuse/dep5 covers the files that cannot hold a header.
+SPDX identifiers, and REUSE.toml covers the files that cannot hold a header.
+The i686 patch in packaging/void/files/ is third-party code under BSD-2-Clause;
+LICENSES/BSD-2-Clause.txt holds its text.

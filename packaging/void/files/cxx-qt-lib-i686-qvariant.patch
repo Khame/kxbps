@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 zenobit <zen@osowoso.org>
+# SPDX-License-Identifier: BSD-2-Clause
+
 From: zenobit <zen@osowoso.org>
 Source: https://codeberg.org/oSoWoSo/oco/src/branch/OCO/srcpkgs/kxbps/patches/cxx-qt-lib-i686-qvariant.patch
 License: BSD-2-Clause (oSoWoSo/oco LICENSE); the patched source is

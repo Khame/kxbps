@@ -63,8 +63,11 @@ for block in entries:
 now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M+0000")
 
 out = [
+    # Strings, not this file's tags.
+    # REUSE-IgnoreStart
     "# SPDX-FileCopyrightText: 2026 Łukasz \"Khame\" Linhard <kxbps@khame.dev>",
     "# SPDX-License-Identifier: GPL-3.0-or-later",
+    # REUSE-IgnoreEnd
     "",
     "# Translation template for KXbps.",
     "# Copyright (C) 2026 KXbps contributors",

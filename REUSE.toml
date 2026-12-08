@@ -1,0 +1,15 @@
+version = 1
+SPDX-PackageName = "kxbps"
+SPDX-PackageSupplier = "Łukasz \"Khame\" Linhard <kxbps@khame.dev>"
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Łukasz \"Khame\" Linhard <kxbps@khame.dev>"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "packaging/void/files/cxx-qt-lib-i686-qvariant.patch"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 zenobit <zen@osowoso.org>"
+SPDX-License-Identifier = "BSD-2-Clause"

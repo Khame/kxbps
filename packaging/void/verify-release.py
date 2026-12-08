@@ -28,6 +28,7 @@ file is not in the repository, only the template's copy of its digest is.
 import argparse
 import hashlib
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -113,6 +114,24 @@ def source_tag(distfiles: str) -> str:
     if not match:
         fail(f"release distfiles has no source tag: {distfiles}")
     return match.group(1)
+
+
+def check_reuse() -> None:
+    tool = shutil.which("reuse")
+    if tool is None:
+        fail("reuse is not installed: sudo xbps-install reuse")
+    result = subprocess.run(
+        [tool, "lint"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        print(result.stdout, file=sys.stderr, end="")
+        print(result.stderr, file=sys.stderr, end="")
+        fail("reuse lint: the tree is not REUSE compliant")
+    print("ok   reuse lint: every file carries its licensing metadata")
 
 
 def check_source_tag(distfiles: str, version: str) -> str:
@@ -279,6 +298,7 @@ def main() -> int:
     check("man/kxbps.1", man_version(), version)
     check("metainfo", metainfo_has(version), version)
     check("CHANGELOG.md", changelog_has(version), version)
+    check_reuse()
 
     template = ROOT / "packaging/void/template"
     values = template_values(template)

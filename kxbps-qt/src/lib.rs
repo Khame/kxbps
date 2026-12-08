@@ -1191,7 +1191,7 @@ mod packaging_guard {
             .split('"')
             .nth(1)
             .expect("checkdepends value is not quoted");
-        for tool in ["git", "python3"] {
+        for tool in ["git", "python3", "reuse"] {
             assert!(
                 value.split_whitespace().any(|item| item == tool),
                 "checkdepends does not name {tool}"

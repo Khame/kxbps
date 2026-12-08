@@ -260,4 +260,5 @@ either version 3 of the License, or (at your option) any later version. See
 [LICENSE](LICENSE) for the full text.
 
 The program links Qt 6 and KF6 (LGPL) and uses Rust crates under MIT and
-Apache-2.0 licenses; their notices travel with the binary.
+Apache-2.0 licenses; their notices travel with the binary. The i686 build
+patch in `packaging/void/files/` is BSD-2-Clause.
