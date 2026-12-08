@@ -183,7 +183,8 @@ fn wait_exit(child: &mut Child, timeout: Duration) -> Option<ExitStatus> {
 
 fn socket_line(dir: &Isolated, line: &str) -> std::io::Result<u8> {
     let mut stream = UnixStream::connect(dir.socket())?;
-    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    // Parallel owners render their first frame.
+    stream.set_read_timeout(Some(EXIT))?;
     stream.write_all(format!("{line}\n").as_bytes())?;
     let mut reply = [0u8; 1];
     stream.read_exact(&mut reply)?;
