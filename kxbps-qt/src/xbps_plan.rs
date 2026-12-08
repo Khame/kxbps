@@ -54,10 +54,16 @@ impl PlanError {
 /// `-M` fetches the indexes into memory, like the update check. Without it a
 /// queued update unknown to the stale on-disk index comes back as `already
 /// installed` and the plan is empty while the window shows updates.
-pub fn install_argv(names: &[String], force: bool) -> Vec<String> {
+pub fn install_argv(names: &[String], force: bool, repository: Option<&str>) -> Vec<String> {
     let mut args = vec!["-M", "-n"];
     if force {
         args.push("-f");
+    }
+    // `--repository` adds one to the configured ones, so dependencies still
+    // resolve from the system repositories.
+    if let Some(dir) = repository {
+        args.push("--repository");
+        args.push(dir);
     }
     args.extend(names.iter().map(String::as_str));
     argv(XPBS_INSTALL, &args)
@@ -94,9 +100,10 @@ pub fn remove_argv(names: &[String], recursive: bool) -> Vec<String> {
 /// Installs and updates to one run, reinstalls to one with `-f`, removals to one
 /// `xbps-remove -n`; an empty half never runs.
 pub fn queue_requests(queue: &[QueueItem]) -> (PlanRequest, PlanRequest, PlanRequest) {
+    let repository = kxbps_core::local_repository(queue);
     (
-        PlanRequest::install(kxbps_core::install_names(queue)),
-        PlanRequest::reinstall(kxbps_core::reinstall_names(queue)),
+        PlanRequest::install(kxbps_core::install_names(queue)).with_repository(repository.clone()),
+        PlanRequest::reinstall(kxbps_core::reinstall_names(queue)).with_repository(repository),
         PlanRequest::remove(kxbps_core::remove_names(queue)),
     )
 }
@@ -142,7 +149,9 @@ pub fn dry_run(
         });
     };
     let command = match mode {
-        DryRun::Install => install_argv(&request.names, request.force),
+        DryRun::Install => {
+            install_argv(&request.names, request.force, request.repository.as_deref())
+        }
         DryRun::System => system_argv(),
         DryRun::Remove => remove_argv(&request.names, request.recursive),
     };
@@ -329,6 +338,7 @@ pub fn queue_payload(
         recursive,
     );
     payload.satisfied = satisfied;
+    payload.repository = kxbps_core::local_repository(queue);
     payload
 }
 
@@ -462,7 +472,7 @@ mod tests {
     fn the_install_dry_runs_read_the_index_the_update_check_reads() {
         let names = vec!["hello".to_owned(), "vim".to_owned()];
         assert_eq!(
-            install_argv(&names, false),
+            install_argv(&names, false, None),
             ["xbps-install", "-M", "-n", "hello", "vim"]
         );
         assert_eq!(system_argv(), ["xbps-install", "-M", "-n", "-Su"]);
@@ -511,7 +521,7 @@ mod tests {
     fn the_dry_run_argv_lists_never_ask_for_root() {
         let names = vec!["hello".to_owned(), "vim".to_owned()];
         assert_eq!(
-            install_argv(&names, false),
+            install_argv(&names, false, None),
             ["xbps-install", "-M", "-n", "hello", "vim"]
         );
         assert_eq!(system_argv(), ["xbps-install", "-M", "-n", "-Su"]);
@@ -520,7 +530,7 @@ mod tests {
             ["xbps-remove", "-n", "hello", "vim"]
         );
         for argv in [
-            install_argv(&names, false),
+            install_argv(&names, false, None),
             system_argv(),
             remove_argv(&names, false),
         ] {
@@ -549,7 +559,7 @@ mod tests {
         assert_eq!(outcome.items[0].download, 73301);
         assert_eq!(
             seen.lock().map(|seen| seen[0].clone()).unwrap(),
-            install_argv(&request.names, request.force)
+            install_argv(&request.names, request.force, None)
         );
     }
 

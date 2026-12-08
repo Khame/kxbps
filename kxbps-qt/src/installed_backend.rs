@@ -5,6 +5,7 @@
 //! Owns the [`Store`], the single source of truth across restarts; plans are
 //! `xbps-install -n`/`xbps-remove -n` run on a worker thread, never computed.
 
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,9 +16,10 @@ use cxx_qt::Threading;
 use cxx_qt::casting::Upcast;
 use cxx_qt_lib::{QObjectMutPtr, QString, QStringList};
 use kxbps_core::{
-    AUTO_GAP_MS, CheckOutcome, CheckStatus, InstalledMap, Plan, PlanItem, QueueAction, QueueItem,
-    Store, StoreError, UpdatesOrigin, check_status, drop_applied_updates, effective_updates,
-    held_updates_in, installs_as_updates, is_due, is_offline, local_replaces, not_installed,
+    AUTO_GAP_MS, CheckOutcome, CheckStatus, InstalledMap, LocalError, LocalPackage, Plan, PlanItem,
+    QueueAction, QueueItem, Store, StoreError, UpdatesOrigin, check_status, clean_argv, data_dir,
+    discard, drop_applied_updates, effective_updates, held_updates_in, index_argv,
+    installs_as_updates, is_due, is_offline, local_replaces, local_repo_dir, not_installed, stage,
     update_signature_of,
 };
 
@@ -27,7 +29,8 @@ use crate::plan_backend::{PlanPayload, keys as plan_keys};
 use crate::xbps_plan;
 use crate::xbps_runner::{READ_TIMEOUT_MS, repos_argv, run};
 use crate::xbps_snapshot::{
-    SharedInvoke, Snapshot, SnapshotError, command_lines, read_remote_updates_logged, read_snapshot,
+    Invoke, SharedInvoke, Snapshot, SnapshotError, command_lines, read_remote_updates_logged,
+    read_snapshot,
 };
 use kxbps_core::UpdateEntry;
 use kxbps_core::xbps::parse_repos;
@@ -131,6 +134,11 @@ pub mod qobject {
         // the last read succeeded.
         #[qproperty(QString, read_error, READ, NOTIFY)]
         #[qproperty(QStringList, read_error_args, READ, NOTIFY)]
+        // Staging a local file: empty key on success, i18n key plus arguments
+        // otherwise. `localNames` lists what is on disk, not what is queued.
+        #[qproperty(QString, local_error, READ, NOTIFY)]
+        #[qproperty(QStringList, local_error_args, READ, NOTIFY)]
+        #[qproperty(QStringList, local_names, READ, NOTIFY)]
         // Rows stay while a read is in flight; QML needs this to explain an
         // empty list.
         #[qproperty(bool, loading, READ, NOTIFY)]
@@ -162,6 +170,18 @@ pub mod qobject {
 
         #[qinvokable]
         fn remove_queued(self: Pin<&mut InstalledBackend>, name: &QString);
+
+        /// Copies a `.xbps` into the local repository, indexes it and queues it.
+        #[qinvokable]
+        fn add_local_package(self: Pin<&mut InstalledBackend>, path: &QString);
+
+        /// Keeps the queue entry but stops installing it from a local file.
+        #[qinvokable]
+        fn keep_local_package(self: Pin<&mut InstalledBackend>, name: &QString);
+
+        /// Drops the staged file, cleans the index and removes the queue entry.
+        #[qinvokable]
+        fn discard_local_package(self: Pin<&mut InstalledBackend>, name: &QString);
 
         #[qinvokable]
         fn clear_queue(self: Pin<&mut InstalledBackend>);
@@ -367,6 +387,9 @@ pub struct InstalledBackendRust {
     error_args: QStringList,
     read_error: QString,
     read_error_args: QStringList,
+    local_error: QString,
+    local_error_args: QStringList,
+    local_names: QStringList,
     loading: bool,
     plan_loading: bool,
     plan_pruning: bool,
@@ -421,6 +444,9 @@ impl Default for InstalledBackendRust {
             error_args: QStringList::default(),
             read_error: QString::from(""),
             read_error_args: QStringList::default(),
+            local_error: QString::from(""),
+            local_error_args: QStringList::default(),
+            local_names: QStringList::default(),
             loading: false,
             plan_loading: false,
             plan_pruning: false,
@@ -484,6 +510,7 @@ impl cxx_qt::Initialize for qobject::InstalledBackend {
             .iter()
             .map(|arg| QString::from(arg.as_str()))
             .collect::<QStringList>();
+        data.local_names = strings_list(&local_queue_names(&data.store.queue));
         data.last_check_at = data.store.prefs.last_check_at;
     }
 }
@@ -684,12 +711,105 @@ impl qobject::InstalledBackend {
     }
 
     fn remove_queued(mut self: Pin<&mut Self>, name: &cxx_qt_lib::QString) {
+        let name = name.to_string();
+        let local = {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.store
+                .queue
+                .iter()
+                .any(|item| item.name == name && item.source.is_some())
+        };
+        if local {
+            let dir = match data_dir() {
+                Ok(dir) => dir,
+                Err(error) => {
+                    set_local_error(self.as_mut(), "errorLocalIndex", &[error.to_string()]);
+                    return;
+                }
+            };
+            let invoke = Pin::get_mut(self.as_mut().rust_mut()).invoke.clone();
+            if let Err((key, args)) = discard_and_clean(&dir, &name, &*invoke) {
+                set_local_error(self.as_mut(), &key, &args);
+                return;
+            }
+            set_local_error(self.as_mut(), "", &[]);
+        }
         {
             let data = Pin::get_mut(self.as_mut().rust_mut());
-            data.store.remove_queued(&name.to_string());
+            data.store.remove_queued(&name);
         }
         save_store(self.as_mut());
         refresh_store(self.as_mut());
+    }
+
+    /// Copies a `.xbps` into the local repository, indexes it and queues it.
+    fn add_local_package(mut self: Pin<&mut Self>, path: &cxx_qt_lib::QString) {
+        let source = PathBuf::from(path.to_string());
+        let dir = match data_dir() {
+            Ok(dir) => dir,
+            Err(error) => {
+                set_local_error(self.as_mut(), "errorLocalIndex", &[error.to_string()]);
+                return;
+            }
+        };
+        let invoke = Pin::get_mut(self.as_mut().rust_mut()).invoke.clone();
+        match stage_package(&dir, &source, &*invoke) {
+            Ok(staged) => {
+                {
+                    let data = Pin::get_mut(self.as_mut().rust_mut());
+                    data.store.queue_local_install(&staged.name, staged.file);
+                }
+                set_local_error(self.as_mut(), "", &[]);
+                save_store(self.as_mut());
+                refresh_store(self.as_mut());
+            }
+            Err((key, args)) => {
+                set_local_error(self.as_mut(), &key, &args);
+                refresh_local_names(self.as_mut());
+            }
+        }
+    }
+
+    /// Keeps the queue entry but stops installing it from a local file.
+    fn keep_local_package(mut self: Pin<&mut Self>, name: &cxx_qt_lib::QString) {
+        let name = name.to_string();
+        let changed = {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.store.unstage_queued(&name)
+        };
+        set_local_error(self.as_mut(), "", &[]);
+        if changed {
+            save_store(self.as_mut());
+            refresh_store(self.as_mut());
+        }
+    }
+
+    /// Drops the staged file, cleans the index and removes the queue entry.
+    fn discard_local_package(mut self: Pin<&mut Self>, name: &cxx_qt_lib::QString) {
+        let name = name.to_string();
+        let dir = match data_dir() {
+            Ok(dir) => dir,
+            Err(error) => {
+                set_local_error(self.as_mut(), "errorLocalIndex", &[error.to_string()]);
+                return;
+            }
+        };
+        let invoke = Pin::get_mut(self.as_mut().rust_mut()).invoke.clone();
+        match discard_and_clean(&dir, &name, &*invoke) {
+            Ok(()) => {
+                {
+                    let data = Pin::get_mut(self.as_mut().rust_mut());
+                    data.store.remove_queued(&name);
+                }
+                set_local_error(self.as_mut(), "", &[]);
+                save_store(self.as_mut());
+                refresh_store(self.as_mut());
+            }
+            Err((key, args)) => {
+                set_local_error(self.as_mut(), &key, &args);
+                refresh_local_names(self.as_mut());
+            }
+        }
     }
 
     fn clear_queue(mut self: Pin<&mut Self>) {
@@ -891,9 +1011,10 @@ impl qobject::InstalledBackend {
         // A name xbps called already installed leaves the queue, not as a row
         // that changes nothing; only the queue moves.
         if !payload.satisfied.is_empty() {
-            let dropped = {
+            let (dropped, local) = {
                 let data = Pin::get_mut(self.as_mut().rust_mut());
                 let before = data.store.queue.len();
+                let local = local_names_among(&data.store.queue, &payload.satisfied);
                 data.store
                     .queue
                     .retain(|item| !payload.satisfied.contains(&item.name));
@@ -901,8 +1022,16 @@ impl qobject::InstalledBackend {
                 // `queueCountChanged` from this refresh would cancel the
                 // dialog's request; `planPruning` keeps its answer alive.
                 data.plan_pruning = dropped;
-                dropped
+                (dropped, local)
             };
+            if !local.is_empty() {
+                // Nothing will be installed from these copies, so they have no
+                // future use; the transaction the user reviewed is not running.
+                if let Ok(dir) = data_dir() {
+                    let invoke = Pin::get_mut(self.as_mut().rust_mut()).invoke.clone();
+                    let _ = discard_and_clean_names(&dir, &local, &*invoke);
+                }
+            }
             if dropped {
                 self.as_mut().plan_pruning_changed();
                 save_store(self.as_mut());
@@ -938,9 +1067,12 @@ impl qobject::InstalledBackend {
         }
         // The job must remove exactly what the dry run described.
         let recursive = qobject::object_bool_property(plan, &QString::from("recursive"));
+        let repository = qobject::object_string_property(plan, &QString::from("repository"));
+        let repository = repository.to_string();
         let payload = JobPayload {
             items,
             recursive,
+            repository: (!repository.is_empty()).then_some(repository),
             ..JobPayload::default()
         };
         let json = serde_json::to_string(&payload).unwrap_or_else(|_| String::from("{}"));
@@ -1850,6 +1982,15 @@ fn refresh_models(mut self_: Pin<&mut qobject::InstalledBackend>, with_snapshot:
         self_.as_mut().pending_signature_changed();
     }
 
+    let local_names_changed = {
+        let data = Pin::get_mut(self_.as_mut().rust_mut());
+        let names = local_queue_names(&data.store.queue);
+        set_local_names(&mut data.local_names, names)
+    };
+    if local_names_changed {
+        self_.as_mut().local_names_changed();
+    }
+
     // Unconditional: a hold toggle changes neither counter, but it does change
     // what `get()` returns and what `-H` must list.
     {
@@ -1967,6 +2108,124 @@ fn strings_list(args: &[String]) -> QStringList {
 
 fn strings_of(list: &cxx_qt_lib::QStringList) -> Vec<String> {
     list.iter().map(QString::to_string).collect()
+}
+
+/// An i18n key and its sentence arguments for a local-package failure.
+type LocalFailure = (String, Vec<String>);
+
+/// Names queued for a local install; the dialog asks about these, not about
+/// every file a past session left in the repository.
+fn local_queue_names(queue: &[QueueItem]) -> Vec<String> {
+    let mut names = queue
+        .iter()
+        .filter(|item| item.source.is_some())
+        .map(|item| item.name.clone())
+        .collect::<Vec<_>>();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// Maps a staging failure to the key QML maps and its arguments.
+fn local_error_parts(error: &LocalError) -> LocalFailure {
+    match error {
+        LocalError::Missing(_) | LocalError::NotFile(_) => {
+            ("errorLocalNotFile".to_owned(), Vec::new())
+        }
+        LocalError::BadName(_) => ("errorLocalName".to_owned(), Vec::new()),
+        LocalError::Io(_, source) => ("errorLocalIndex".to_owned(), vec![source.to_string()]),
+    }
+}
+
+/// The index failure carries the helper's stderr verbatim as `%1`.
+fn index_failure(stderr: &str) -> LocalFailure {
+    ("errorLocalIndex".to_owned(), vec![stderr.trim().to_owned()])
+}
+
+/// Runs one `xbps-rindex` command through the shared transport.
+fn run_rindex(argv: &[String], invoke: &Invoke) -> Result<(), LocalFailure> {
+    let output =
+        run(argv, READ_TIMEOUT_MS, invoke).map_err(|error| index_failure(&error.to_string()))?;
+    if output.success() {
+        Ok(())
+    } else {
+        Err(index_failure(&output.stderr))
+    }
+}
+
+/// Copies and indexes one file, returning the staged package.
+fn stage_package(
+    store_dir: &Path,
+    source: &Path,
+    invoke: &Invoke,
+) -> Result<LocalPackage, LocalFailure> {
+    let staged = stage(store_dir, source).map_err(|error| local_error_parts(&error))?;
+    run_rindex(&index_argv(&staged.file), invoke)?;
+    Ok(staged)
+}
+
+/// Removes every staged file of `name`, then cleans the index.
+fn discard_and_clean(store_dir: &Path, name: &str, invoke: &Invoke) -> Result<(), LocalFailure> {
+    discard_and_clean_names(store_dir, &[name.to_owned()], invoke)
+}
+
+/// The same for several names, with one index clean at the end.
+fn discard_and_clean_names(
+    store_dir: &Path,
+    names: &[String],
+    invoke: &Invoke,
+) -> Result<(), LocalFailure> {
+    let repo = local_repo_dir(store_dir);
+    for package in kxbps_core::staged_packages(&repo) {
+        if names.iter().any(|name| name == &package.name) {
+            discard(&repo, &package.pkgver).map_err(|error| local_error_parts(&error))?;
+        }
+    }
+    if repo.is_dir() {
+        run_rindex(&clean_argv(&repo), invoke)?;
+    }
+    Ok(())
+}
+
+/// Queue names a plan called already installed, among the local ones.
+fn local_names_among(queue: &[QueueItem], satisfied: &[String]) -> Vec<String> {
+    queue
+        .iter()
+        .filter(|item| item.source.is_some() && satisfied.contains(&item.name))
+        .map(|item| item.name.clone())
+        .collect()
+}
+
+/// Writes the staged names; returns whether QML must be notified.
+fn set_local_names(current: &mut QStringList, names: Vec<String>) -> bool {
+    if strings_of(current) == names {
+        return false;
+    }
+    *current = strings_list(&names);
+    true
+}
+
+/// Writes the local staging error and notifies QML.
+fn set_local_error(mut self_: Pin<&mut qobject::InstalledBackend>, key: &str, args: &[String]) {
+    {
+        let data = Pin::get_mut(self_.as_mut().rust_mut());
+        data.local_error = QString::from(key);
+        data.local_error_args = strings_list(args);
+    }
+    self_.as_mut().local_error_changed();
+    self_.as_mut().local_error_args_changed();
+}
+
+/// Refreshes the staged names from disk after a staging failure.
+fn refresh_local_names(mut self_: Pin<&mut qobject::InstalledBackend>) {
+    let changed = {
+        let data = Pin::get_mut(self_.as_mut().rust_mut());
+        let names = local_queue_names(&data.store.queue);
+        set_local_names(&mut data.local_names, names)
+    };
+    if changed {
+        self_.as_mut().local_names_changed();
+    }
 }
 
 fn json_of<T: serde::Serialize>(value: &T) -> QString {
@@ -2104,6 +2363,163 @@ mod tests {
             reply.clone()
         });
         (invoke, seen)
+    }
+
+    #[test]
+    fn local_stage_failures_become_i18n_keys() {
+        let path = PathBuf::from("/state/ark.xbps");
+        assert_eq!(
+            local_error_parts(&LocalError::Missing(path.clone())),
+            ("errorLocalNotFile".to_owned(), vec![])
+        );
+        assert_eq!(
+            local_error_parts(&LocalError::NotFile(path.clone())),
+            ("errorLocalNotFile".to_owned(), vec![])
+        );
+        assert_eq!(
+            local_error_parts(&LocalError::BadName("ark.deb".to_owned())),
+            ("errorLocalName".to_owned(), vec![])
+        );
+        let (key, args) = local_error_parts(&LocalError::Io(path, std::io::Error::other("denied")));
+        assert_eq!(key, "errorLocalIndex");
+        assert_eq!(args, ["denied"]);
+    }
+
+    #[test]
+    fn an_index_failure_keeps_the_helper_stderr_as_its_argument() {
+        assert_eq!(
+            index_failure("  bad index\n"),
+            ("errorLocalIndex".to_owned(), vec!["bad index".to_owned()])
+        );
+    }
+
+    #[test]
+    fn rindex_runs_the_documented_argv() {
+        let (invoke, seen) = one_answer(&ok_reply(""));
+        run_rindex(&clean_argv(Path::new("/state/local-repo")), &*invoke).expect("clean");
+        assert_eq!(
+            seen.lock().map(|seen| seen[0].clone()).unwrap(),
+            ["xbps-rindex", "-c", "/state/local-repo"]
+        );
+    }
+
+    #[test]
+    fn a_failed_index_reports_its_stderr() {
+        let (invoke, _) = one_answer(&exit_reply(2, "", "permission denied"));
+        assert_eq!(
+            run_rindex(&clean_argv(Path::new("/state/local-repo")), &*invoke).unwrap_err(),
+            (
+                "errorLocalIndex".to_owned(),
+                vec!["permission denied".to_owned()]
+            )
+        );
+    }
+
+    #[test]
+    fn staging_a_package_indexes_the_copied_file() {
+        let store = kxbps_core::test_support::TempDir::new("qt-local-stage");
+        let source = store.path().join("ark-1_1.x86_64.xbps");
+        std::fs::write(&source, b"xbps").expect("write package");
+        let (invoke, seen) = one_answer(&ok_reply(""));
+
+        let staged = stage_package(store.path(), &source, &*invoke).expect("stage");
+        assert_eq!(staged.name, "ark");
+        assert_eq!(staged.pkgver, "ark-1_1");
+        assert!(staged.file.exists());
+        assert_eq!(
+            seen.lock().map(|seen| seen[0].clone()).unwrap(),
+            index_argv(&staged.file)
+        );
+    }
+
+    #[test]
+    fn discarding_by_name_removes_files_and_cleans_the_index() {
+        let store = kxbps_core::test_support::TempDir::new("qt-local-discard");
+        let repo = local_repo_dir(store.path());
+        std::fs::create_dir_all(&repo).expect("repo dir");
+        for name in [
+            "ark-1_1.x86_64.xbps",
+            "ark-1_1.noarch.xbps",
+            "vim-1_1.noarch.xbps",
+        ] {
+            std::fs::write(repo.join(name), b"xbps").expect("write package");
+        }
+        let (invoke, seen) = one_answer(&ok_reply(""));
+
+        discard_and_clean(store.path(), "ark", &*invoke).expect("discard");
+        assert!(!repo.join("ark-1_1.x86_64.xbps").exists());
+        assert!(!repo.join("ark-1_1.noarch.xbps").exists());
+        assert!(repo.join("vim-1_1.noarch.xbps").exists());
+        assert_eq!(
+            seen.lock().map(|seen| seen[0].clone()).unwrap(),
+            clean_argv(&repo)
+        );
+    }
+
+    #[test]
+    fn discarding_an_unknown_name_does_not_touch_the_index() {
+        let store = kxbps_core::test_support::TempDir::new("qt-local-absent");
+        let (invoke, seen) = one_answer(&ok_reply(""));
+        discard_and_clean(store.path(), "absent", &*invoke).expect("discard");
+        assert!(seen.lock().map(|seen| seen.is_empty()).unwrap());
+    }
+
+    #[test]
+    fn only_local_names_the_plan_satisfied_are_selected() {
+        let queue = vec![
+            QueueItem {
+                name: "ark".to_owned(),
+                action: QueueAction::Install,
+                source: Some(PathBuf::from("/state/ark.xbps")),
+            },
+            QueueItem {
+                name: "vim".to_owned(),
+                action: QueueAction::Install,
+                source: None,
+            },
+            QueueItem {
+                name: "htop".to_owned(),
+                action: QueueAction::Install,
+                source: Some(PathBuf::from("/state/htop.xbps")),
+            },
+        ];
+        assert_eq!(
+            local_names_among(&queue, &["ark".to_owned(), "vim".to_owned()]),
+            ["ark"]
+        );
+        assert!(local_names_among(&queue, &[]).is_empty());
+    }
+
+    #[test]
+    fn local_names_come_from_the_queue_not_the_disk() {
+        let source = PathBuf::from("/state/local-repo/ark-1_1.x86_64.xbps");
+        let queue = vec![
+            QueueItem {
+                name: "vim".to_owned(),
+                action: QueueAction::Install,
+                source: None,
+            },
+            QueueItem {
+                name: "ark".to_owned(),
+                action: QueueAction::Install,
+                source: Some(source.clone()),
+            },
+            QueueItem {
+                name: "ark".to_owned(),
+                action: QueueAction::Install,
+                source: Some(source),
+            },
+        ];
+        assert_eq!(local_queue_names(&queue), ["ark"]);
+    }
+
+    #[test]
+    fn set_local_names_only_signals_on_change() {
+        let mut current = QStringList::default();
+        assert!(set_local_names(&mut current, vec!["ark".to_owned()]));
+        assert!(!set_local_names(&mut current, vec!["ark".to_owned()]));
+        assert!(set_local_names(&mut current, vec![]));
+        assert!(current.is_empty());
     }
 
     fn ok_reply(stdout: &str) -> String {
@@ -2649,7 +3065,7 @@ mod tests {
             ["vim"]
         );
         assert_eq!(
-            install_argv(&["vim".to_string()], false)[1..3],
+            install_argv(&["vim".to_string()], false, None)[1..3],
             ["-M", "-n"]
         );
         assert_eq!(system_argv(), ["xbps-install", "-M", "-n", "-Su"]);

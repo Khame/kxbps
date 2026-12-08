@@ -293,6 +293,9 @@ pub struct JobPayload {
     /// packages no installed package needs any more.
     #[serde(default)]
     pub cache: Option<bool>,
+    /// The local repository a file install reads from; `None` for the others.
+    #[serde(default)]
+    pub repository: Option<String>,
 }
 
 /// One hold change: the package and the state it should end in.
@@ -341,7 +344,9 @@ impl JobPayload {
                 &repo.value,
             ));
         }
-        if let Some(plan) = TransactionPlan::for_items(&self.items, self.recursive) {
+        if let Some(plan) =
+            TransactionPlan::for_items(&self.items, self.recursive, self.repository.as_deref())
+        {
             commands.extend(plan.commands());
             return commands;
         }
@@ -390,7 +395,8 @@ impl JobPayload {
 
     /// Whether this payload is a mirror apply, i.e. not a package transaction.
     pub fn is_mirror(&self) -> bool {
-        TransactionPlan::for_items(&self.items, self.recursive).is_none()
+        TransactionPlan::for_items(&self.items, self.recursive, self.repository.as_deref())
+            .is_none()
             && self.mirror.as_deref().is_some_and(|base| !base.is_empty())
     }
 }
@@ -405,6 +411,7 @@ pub fn mirror_payload_json(base: &str) -> String {
         hold: None,
         sync: false,
         cache: None,
+        repository: None,
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -422,6 +429,7 @@ pub fn repo_payload_json(verb: &str, value: &str) -> String {
         hold: None,
         sync: false,
         cache: None,
+        repository: None,
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -439,6 +447,7 @@ pub fn hold_payload_json(name: &str, held: bool) -> String {
         }),
         sync: false,
         cache: None,
+        repository: None,
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -475,6 +484,7 @@ pub fn repo_extra_payload_json(package: &str, shadow: &str, on: bool) -> String 
         hold: None,
         sync: false,
         cache: None,
+        repository: None,
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -489,6 +499,7 @@ pub fn cache_payload_json(deep: bool) -> String {
         hold: None,
         sync: false,
         cache: Some(deep),
+        repository: None,
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -503,6 +514,7 @@ pub fn sync_payload_json() -> String {
         hold: None,
         sync: true,
         cache: None,
+        repository: None,
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -1548,6 +1560,7 @@ mod tests {
             hold: None,
             sync: false,
             cache: None,
+            repository: None,
         })
         .commands()
         .to_vec()
@@ -1634,6 +1647,7 @@ mod tests {
             hold: None,
             sync: false,
             cache: None,
+            repository: None,
         });
         assert_eq!(
             recursive.commands(),
@@ -1653,6 +1667,7 @@ mod tests {
             hold: None,
             sync: false,
             cache: None,
+            repository: None,
         });
         assert!(
             !plain.commands()[0].iter().any(|arg| arg == "-R"),
@@ -1709,7 +1724,7 @@ mod tests {
                 .is_empty()
         );
         assert_eq!(
-            TransactionPlan::for_items(&JobPayload::default().items, false),
+            TransactionPlan::for_items(&JobPayload::default().items, false, None),
             None
         );
     }
@@ -1724,6 +1739,7 @@ mod tests {
             hold: None,
             sync: false,
             cache: None,
+            repository: None,
         };
         let job = JobBackendRust::new(&payload);
         assert_eq!(job.kind(), JobKind::MirrorApply);
@@ -1792,6 +1808,7 @@ mod tests {
             hold: None,
             sync: false,
             cache: None,
+            repository: None,
         };
         assert!(JobBackendRust::new(&payload).commands().is_empty());
         assert_eq!(
@@ -1807,6 +1824,7 @@ mod tests {
             hold: None,
             sync: false,
             cache: None,
+            repository: None,
         };
         let job = JobBackendRust::new(&both);
         assert_eq!(job.kind(), JobKind::Plan, "a plan wins over a stray mirror");
@@ -1827,6 +1845,7 @@ mod tests {
                 hold: None,
                 sync: false,
                 cache: None,
+                repository: None,
             };
             let job = JobBackendRust::new(&payload);
             assert_eq!(job.commands()[0].len(), 3, "{base}");

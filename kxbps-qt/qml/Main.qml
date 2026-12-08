@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtQuick.Window
+import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 import "icons/IconNames.js" as Icons
@@ -48,6 +49,9 @@ Kirigami.ApplicationWindow {
     // else to appear. Empty means the strip shows only its counts.
     property string stripMessage: ""
     property bool stripMessageIsError: false
+    // Local package names the user reviewed for apply; the prompt after a
+    // successful transaction asks whether their staged copies stay.
+    property var localAfterApply: []
 
     // Milliseconds since the job was handed over. The 250 ms pass is what makes
     // the log live: queued lines land while xbps runs, not in one burst after.
@@ -568,6 +572,13 @@ Kirigami.ApplicationWindow {
                 // A transaction can move the index; the next Available visit reads
                 // it instead of the cached listing.
                 catalogBackend.invalidateListSearch()
+                const applied = root.job.exitCode === 0 && !root.job.failed
+                                && !root.job.cancelled
+                if (applied && root.localAfterApply.length > 0) {
+                    keepFileDialog.names = root.localAfterApply
+                    keepFileDialog.open()
+                }
+                root.localAfterApply = []
             }
         }
     }
@@ -583,6 +594,97 @@ Kirigami.ApplicationWindow {
             root.planPending = queue
                 ? installedBackend.openQueuePlan(recursive)
                 : installedBackend.openRemoveNames(names, cascade, recursive)
+        }
+    }
+
+    // One `.xbps` file: the copy is indexed in the state directory and queued
+    // like a repository package, so Apply treats both the same.
+    FileDialog {
+        id: packageFileDialog
+        title: i18nd("kxbps", "Open a package file")
+        nameFilters: [
+            i18nd("kxbps", "xbps packages (*.xbps)"),
+            i18nd("kxbps", "All files (*)")
+        ]
+        onAccepted: {
+            const path = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
+            installedBackend.addLocalPackage(path)
+            // The queue is where the file lands; show it without a second click.
+            if (installedBackend.localError.length === 0) {
+                root.selectFilter("queued")
+            }
+        }
+    }
+
+    // The staged copy is not the user's original: deleting it frees the state
+    // directory and nothing else. The picked file stays where it is.
+    QQC2.Dialog {
+        id: keepFileDialog
+        title: i18nd("kxbps", "Keep the package file?")
+        modal: true
+        anchors.centerIn: parent
+        property var names: []
+
+        function namesText() {
+            let text = ""
+            for (let i = 0; i < keepFileDialog.names.length; ++i) {
+                text += (i > 0 ? "\n" : "") + keepFileDialog.names[i]
+            }
+            return text
+        }
+
+        ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
+                wrapMode: Text.WordWrap
+                color: Kirigami.Theme.textColor
+                text: i18ndp("kxbps", "%1 local package was installed.",
+                             "%1 local packages were installed.",
+                             keepFileDialog.names.length)
+            }
+
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
+                wrapMode: Text.WrapAnywhere
+                font.family: "monospace"
+                color: Kirigami.Theme.textColor
+                text: keepFileDialog.namesText()
+            }
+
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
+                wrapMode: Text.WordWrap
+                color: Kirigami.Theme.textColor
+                text: i18nd("kxbps", "The copy in the state directory can be deleted. The file you picked stays where it is.")
+            }
+        }
+
+        footer: Item {
+            implicitHeight: keepButtons.implicitHeight
+
+            RowLayout {
+                id: keepButtons
+                anchors.right: parent.right
+                spacing: Kirigami.Units.smallSpacing
+
+                QQC2.Button {
+                    text: i18nd("kxbps", "Delete the copy")
+                    onClicked: {
+                        for (let i = 0; i < keepFileDialog.names.length; ++i) {
+                            installedBackend.discardLocalPackage(keepFileDialog.names[i])
+                        }
+                        keepFileDialog.close()
+                    }
+                }
+
+                QQC2.Button {
+                    text: i18nd("kxbps", "Keep it")
+                    highlighted: true
+                    onClicked: keepFileDialog.close()
+                }
+            }
         }
     }
 
@@ -603,6 +705,7 @@ Kirigami.ApplicationWindow {
         target: planDialog
         function onClosed() {
             root.planPending = 0
+            root.localAfterApply = []
         }
     }
 
@@ -701,6 +804,8 @@ Kirigami.ApplicationWindow {
             return
         }
         root.stripMessage = ""
+        // Read before the plan prunes the entries; the copies outlive the queue.
+        root.localAfterApply = installedBackend.localNames
         // A removal carries the `-R` choice, so it goes through the dialog;
         // everything else applies from the queue.
         root.applyDirectly = installedBackend.queueRemoveCount() === 0
@@ -748,6 +853,32 @@ Kirigami.ApplicationWindow {
             return i18nd("kxbps", "The repositories could not be read. The list below is unchanged. Last successful check: %1.", age)
         }
         return ""
+    }
+
+    // The backend's local-package failures are keys, not sentences.
+    function localErrorText() {
+        const args = installedBackend.localErrorArgs
+        const a = args.length > 0 ? args[0] : ""
+        switch (installedBackend.localError) {
+        case "errorLocalNotFile":
+            return i18nd("kxbps", "That path is not a package file.")
+        case "errorLocalName":
+            return i18nd("kxbps", "The file name does not look like a package: %1", a)
+        case "errorLocalIndex":
+            return i18nd("kxbps", "Could not index the package file: %1", a)
+        }
+        return ""
+    }
+
+    Connections {
+        target: installedBackend
+        function onLocalErrorChanged() {
+            if (installedBackend.localError.length === 0) {
+                return
+            }
+            root.stripMessageIsError = true
+            root.stripMessage = root.localErrorText()
+        }
     }
 
     // The strip's sentence: a running check says so, then the last answer. A
@@ -1036,6 +1167,19 @@ Kirigami.ApplicationWindow {
                                 icon.name: "checkmark"
                                 enabled: installedBackend.updatesCount > 0
                                 onClicked: installedBackend.queueAllUpdates()
+                            }
+
+                            // The queue page owns the gesture: a file lands in the
+                            // queue, so the picker lives where the row appears.
+                            DenseButton {
+                                visible: installedBackend.packages !== null
+                                         && installedBackend.packages.filter === "queued"
+                                text: i18nd("kxbps", "Install from file…")
+                                display: root.narrow ? QQC2.AbstractButton.IconOnly
+                                                     : QQC2.AbstractButton.TextBesideIcon
+                                Accessible.name: i18nd("kxbps", "Install a package from a file")
+                                icon.name: Icons.file
+                                onClicked: packageFileDialog.open()
                             }
 
                             DenseButton {

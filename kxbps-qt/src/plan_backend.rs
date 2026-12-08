@@ -54,6 +54,8 @@ pub mod qobject {
         #[qproperty(bool, is_blocked, READ, CONSTANT)]
         #[qproperty(QString, items_json, READ, CONSTANT)]
         #[qproperty(bool, recursive, READ, CONSTANT)]
+        /// The local repository a file install reads from; empty when none.
+        #[qproperty(QString, repository, READ, CONSTANT)]
         type PlanBackend = super::PlanBackendRust;
     }
 
@@ -116,6 +118,8 @@ pub struct PlanPayload {
     pub satisfied: Vec<String>,
     /// The removal runs with `-R`; `applyPlan` replays it.
     pub recursive: bool,
+    /// The local repository a file install reads from; `None` for the others.
+    pub repository: Option<String>,
 }
 
 impl PlanPayload {
@@ -181,6 +185,7 @@ pub struct PlanBackendRust {
     is_blocked: bool,
     items_json: QString,
     recursive: bool,
+    repository: QString,
 }
 
 impl PlanBackendRust {
@@ -218,6 +223,7 @@ impl PlanBackendRust {
             notice_key: QString::from(payload.notice_key.as_str()),
             is_blocked: !payload.blocked.is_empty(),
             recursive: payload.recursive,
+            repository: QString::from(payload.repository.as_deref().unwrap_or("")),
             items_json: QString::from(
                 serde_json::to_string(&payload.items)
                     .unwrap_or_else(|_| String::from("[]"))
