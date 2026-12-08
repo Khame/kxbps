@@ -631,8 +631,19 @@ Kirigami.ApplicationWindow {
     // Second launch asks.
     Connections {
         target: instanceBackend
-        function onShowRequested() {
-            root.showWindow()
+        function onNavigationRequested(show, filter, section) {
+            if (show) {
+                root.showWindow()
+            }
+            if (filter.length > 0) {
+                root.selectFilter(filter)
+            }
+            if (section.length > 0) {
+                root.section = section
+            }
+            instanceBackend.recordNavigation(root.section,
+                                             installedBackend.packages.filter,
+                                             root.visible)
         }
     }
 

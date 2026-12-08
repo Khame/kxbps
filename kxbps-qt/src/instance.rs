@@ -18,12 +18,83 @@ pub fn base(state_dir: &Path) -> PathBuf {
     state_dir.to_path_buf()
 }
 
+/// Filters the window accepts.
+pub const FILTERS: &[&str] = &[
+    "installed",
+    "updates",
+    "all",
+    "queued",
+    "explicit",
+    "orphans",
+    "held",
+];
+
+/// Sections the window accepts.
+pub const SECTIONS: &[&str] = &[
+    "packages",
+    "mirrors",
+    "repositories",
+    "settings",
+    "help",
+    "history",
+];
+
+/// A second launch asks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Navigation {
+    /// Show the window.
+    pub show: bool,
+    /// Package filter.
+    pub filter: Option<String>,
+    /// Window section.
+    pub section: Option<String>,
+}
+
+/// Reads supported navigation flags.
+pub fn navigation(args: &[String]) -> Navigation {
+    let show = !args.iter().any(|arg| arg == "--tray");
+    let filter = value_after(args, "--filter").filter(|value| FILTERS.contains(&value.as_str()));
+    let section = value_after(args, "--section").filter(|value| SECTIONS.contains(&value.as_str()));
+    Navigation {
+        show,
+        filter,
+        section,
+    }
+}
+
+fn value_after(args: &[String], flag: &str) -> Option<String> {
+    let at = args.iter().position(|arg| arg == flag)?;
+    args.get(at + 1).cloned()
+}
+
+/// Encodes one activation request.
+pub fn encode(navigation: &Navigation) -> String {
+    let mut line = if navigation.show {
+        String::from("show")
+    } else {
+        String::from("tray")
+    };
+    if let Some(filter) = &navigation.filter {
+        line.push_str(" filter=");
+        line.push_str(filter);
+    }
+    if let Some(section) = &navigation.section {
+        line.push_str(" section=");
+        line.push_str(section);
+    }
+    line
+}
+
 #[cfg(test)]
 mod tests {
-    use super::base;
+    use super::{FILTERS, SECTIONS, base, encode, navigation};
     use std::fs;
     use std::os::unix::fs::symlink;
     use std::path::PathBuf;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|item| (*item).to_string()).collect()
+    }
 
     fn root(tag: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!("kxbps-base-{}-{tag}", std::process::id()));
@@ -65,5 +136,102 @@ mod tests {
         let (root, real, alias) = aliased("alias", true);
         assert_eq!(base(&real.join("kxbps")), base(&alias.join("kxbps")));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_plain_launch_shows() {
+        let nav = navigation(&args(&["kxbps"]));
+        assert!(nav.show);
+        assert_eq!(nav.filter, None);
+        assert_eq!(nav.section, None);
+        assert_eq!(encode(&nav), "show");
+    }
+
+    #[test]
+    fn a_tray_launch_stays_hidden() {
+        let nav = navigation(&args(&["kxbps", "--tray"]));
+        assert!(!nav.show);
+        assert_eq!(encode(&nav), "tray");
+    }
+
+    #[test]
+    fn filter_and_section_are_encoded() {
+        let nav = navigation(&args(&[
+            "kxbps",
+            "--filter",
+            "updates",
+            "--section",
+            "settings",
+        ]));
+        assert!(nav.show);
+        assert_eq!(nav.filter.as_deref(), Some("updates"));
+        assert_eq!(nav.section.as_deref(), Some("settings"));
+        assert_eq!(encode(&nav), "show filter=updates section=settings");
+    }
+
+    #[test]
+    fn combined_tray_keeps_filter() {
+        let nav = navigation(&args(&["kxbps", "--tray", "--filter", "updates"]));
+        assert!(!nav.show);
+        assert_eq!(encode(&nav), "tray filter=updates");
+    }
+
+    #[test]
+    fn argument_order_does_not_change_encoding() {
+        let first = navigation(&args(&[
+            "kxbps",
+            "--section",
+            "settings",
+            "--filter",
+            "updates",
+        ]));
+        let second = navigation(&args(&[
+            "kxbps",
+            "--filter",
+            "updates",
+            "--section",
+            "settings",
+        ]));
+        assert_eq!(encode(&first), encode(&second));
+        assert_eq!(encode(&first), "show filter=updates section=settings");
+    }
+
+    #[test]
+    fn invalid_values_are_dropped() {
+        let nav = navigation(&args(&["kxbps", "--filter", "bogus", "--section", "root"]));
+        assert_eq!(nav.filter, None);
+        assert_eq!(nav.section, None);
+        assert_eq!(encode(&nav), "show");
+    }
+
+    #[test]
+    fn missing_values_are_dropped() {
+        let nav = navigation(&args(&["kxbps", "--filter"]));
+        assert_eq!(nav.filter, None);
+        assert_eq!(encode(&nav), "show");
+    }
+
+    #[test]
+    fn the_first_occurrence_wins() {
+        let nav = navigation(&args(&[
+            "kxbps",
+            "--filter",
+            "updates",
+            "--filter",
+            "installed",
+        ]));
+        assert_eq!(nav.filter.as_deref(), Some("updates"));
+    }
+
+    #[test]
+    fn every_supported_choice_is_accepted() {
+        for filter in FILTERS {
+            let nav = navigation(&args(&["kxbps", "--filter", filter]));
+            assert_eq!(nav.filter.as_deref(), Some(*filter));
+        }
+        for section in SECTIONS {
+            let nav = navigation(&args(&["kxbps", "--section", section]));
+            assert_eq!(nav.section.as_deref(), Some(*section));
+        }
     }
 }

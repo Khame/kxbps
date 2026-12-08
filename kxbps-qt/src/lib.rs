@@ -118,7 +118,7 @@ pub mod qobject {
         include!("instance_shim.h");
 
         #[cxx_name = "kxbps_acquire_instance"]
-        fn acquire_instance(base: &QString, error: Pin<&mut QString>) -> i32;
+        fn acquire_instance(base: &QString, test_hooks: bool, error: Pin<&mut QString>) -> i32;
 
         #[cxx_name = "kxbps_install_instance"]
         fn install_instance(engine: Pin<&mut QQmlEngine>);
@@ -129,7 +129,7 @@ pub mod qobject {
         #[cxx_name = "kxbps_request_activation"]
         fn request_activation(
             base: &QString,
-            show: bool,
+            request: &QString,
             timeout_ms: i32,
             error: Pin<&mut QString>,
         ) -> i32;
@@ -410,7 +410,11 @@ pub enum Ownership {
 /// Takes the one-instance lock.
 pub fn acquire_instance(base: &str) -> (Ownership, String) {
     let mut error = QString::default();
-    let ownership = match qobject::acquire_instance(&QString::from(base), Pin::new(&mut error)) {
+    let ownership = match qobject::acquire_instance(
+        &QString::from(base),
+        cfg!(debug_assertions),
+        Pin::new(&mut error),
+    ) {
         0 => Ownership::Acquired,
         1 => Ownership::Held,
         _ => Ownership::Failed,
@@ -431,10 +435,14 @@ pub fn start_instance() {
 }
 
 /// Asks the owner.
-pub fn request_activation(base: &str, show: bool, timeout_ms: i32) -> Result<(), String> {
+pub fn request_activation(base: &str, request: &str, timeout_ms: i32) -> Result<(), String> {
     let mut error = QString::default();
-    match qobject::request_activation(&QString::from(base), show, timeout_ms, Pin::new(&mut error))
-    {
+    match qobject::request_activation(
+        &QString::from(base),
+        &QString::from(request),
+        timeout_ms,
+        Pin::new(&mut error),
+    ) {
         0 => Ok(()),
         _ => Err(error.to_string()),
     }

@@ -69,6 +69,10 @@ impl Isolated {
     fn socket(&self) -> PathBuf {
         self.data().join("kxbps.sock")
     }
+
+    fn navigation_log(&self) -> PathBuf {
+        self.data().join("kxbps.navigation-test.log")
+    }
 }
 
 impl Drop for Isolated {
@@ -85,13 +89,20 @@ fn command(dir: &Isolated) -> Command {
         .env("XDG_CACHE_HOME", dir.cache())
         .env("XDG_RUNTIME_DIR", dir.runtime())
         .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
-        .env_remove("KXBPS_TEST_QUIT_AFTER_MS");
+        .env_remove("KXBPS_TEST_QUIT_AFTER_MS")
+        .env_remove("KXBPS_TEST_NAVIGATION");
     cmd
 }
 
 fn command_without_runtime(dir: &Isolated, tmp: &Path) -> Command {
     let mut cmd = command(dir);
     cmd.env_remove("XDG_RUNTIME_DIR").env("TMPDIR", tmp);
+    cmd
+}
+
+fn command_with_navigation(dir: &Isolated) -> Command {
+    let mut cmd = command(dir);
+    cmd.env("KXBPS_TEST_NAVIGATION", "1");
     cmd
 }
 
@@ -112,6 +123,18 @@ fn spawn_shared_config(data: &Isolated, config_cache: &Isolated) -> ChildGuard {
     let mut cmd = command(data);
     cmd.env("XDG_CONFIG_HOME", config_cache.config())
         .env("XDG_CACHE_HOME", config_cache.cache());
+    spawn_quiet(cmd)
+}
+
+fn second_launch(dir: &Isolated, args: &[&str]) -> ChildGuard {
+    let mut cmd = command(dir);
+    cmd.args(args);
+    spawn_quiet(cmd)
+}
+
+fn navigation_owner(dir: &Isolated) -> ChildGuard {
+    let mut cmd = command_with_navigation(dir);
+    cmd.arg("--tray");
     spawn_quiet(cmd)
 }
 
@@ -158,13 +181,32 @@ fn wait_exit(child: &mut Child, timeout: Duration) -> Option<ExitStatus> {
     }
 }
 
-fn socket_request(dir: &Isolated, token: &[u8]) -> std::io::Result<u8> {
+fn socket_line(dir: &Isolated, line: &str) -> std::io::Result<u8> {
     let mut stream = UnixStream::connect(dir.socket())?;
     stream.set_read_timeout(Some(Duration::from_secs(2)))?;
-    stream.write_all(token)?;
+    stream.write_all(format!("{line}\n").as_bytes())?;
     let mut reply = [0u8; 1];
     stream.read_exact(&mut reply)?;
     Ok(reply[0])
+}
+
+fn read_navigation(dir: &Isolated) -> Vec<String> {
+    fs::read_to_string(dir.navigation_log())
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+fn wait_navigation(dir: &Isolated, count: usize) -> Vec<String> {
+    let deadline = Instant::now() + EXIT;
+    loop {
+        let lines = read_navigation(dir);
+        if lines.len() >= count || Instant::now() >= deadline {
+            return lines;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 fn snapshot(root: &Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
@@ -385,14 +427,96 @@ fn an_unresponsive_owner_is_not_bypassed() {
 }
 
 #[test]
-fn the_activation_socket_answers_show_and_tray() {
-    let dir = Isolated::new("protocol");
-    let mut owner = spawn(&dir);
+fn the_client_navigation_reaches_the_handler() {
+    let dir = Isolated::new("navigation");
+    let mut owner = navigation_owner(&dir);
     assert!(wait_ready(&dir, READY), "owner never listened");
 
-    assert_eq!(socket_request(&dir, b"S").expect("show"), b'K');
-    assert_eq!(socket_request(&dir, b"T").expect("tray"), b'K');
-    assert_eq!(socket_request(&dir, b"X").expect("unknown"), b'?');
+    let cases: Vec<(&[&str], &str)> = vec![
+        (&["--tray"], "packages\tinstalled\t0"),
+        (&["--tray", "--filter", "updates"], "packages\tupdates\t0"),
+        (&["--filter", "updates"], "packages\tupdates\t1"),
+        (&["--section", "settings"], "settings\tupdates\t1"),
+        (
+            &["--filter", "updates", "--section", "settings"],
+            "settings\tupdates\t1",
+        ),
+        (&[], "settings\tupdates\t1"),
+        (&["--tray"], "settings\tupdates\t1"),
+    ];
+
+    for (index, (args, expected)) in cases.iter().enumerate() {
+        let mut second = second_launch(&dir, args);
+        let status = wait_exit(second.child(), EXIT).expect("second did not exit");
+        assert_eq!(status.code(), Some(0));
+        let lines = wait_navigation(&dir, index + 1);
+        assert_eq!(
+            lines.last().map(String::as_str),
+            Some(*expected),
+            "{args:?}"
+        );
+    }
+    assert!(owner.alive(), "the owner exited");
+}
+
+#[test]
+fn the_protocol_accepts_only_supported_navigation() {
+    let dir = Isolated::new("protocol");
+    let mut owner = navigation_owner(&dir);
+    assert!(wait_ready(&dir, READY), "owner never listened");
+
+    let steps = [
+        ("show", "packages\tinstalled\t1"),
+        ("tray", "packages\tinstalled\t1"),
+        ("show filter=updates", "packages\tupdates\t1"),
+        ("show section=settings", "settings\tupdates\t1"),
+        (
+            "tray filter=updates section=settings",
+            "settings\tupdates\t1",
+        ),
+    ];
+
+    for (index, (line, expected)) in steps.iter().enumerate() {
+        assert_eq!(socket_line(&dir, line).expect(line), b'K', "{line}");
+        let lines = wait_navigation(&dir, index + 1);
+        assert_eq!(lines.last().map(String::as_str), Some(*expected), "{line}");
+    }
+
+    let count = read_navigation(&dir).len();
+    for bad in [
+        "",
+        "SHOW",
+        "show filter=bogus",
+        "show section=../../etc",
+        "show extra",
+        "show filter=updates filter=installed",
+    ] {
+        assert_eq!(socket_line(&dir, bad).expect(bad), b'?', "{bad}");
+    }
+    let long = format!("show filter={}", "a".repeat(200));
+    assert_eq!(socket_line(&dir, &long).expect("long"), b'?');
+    assert_eq!(
+        read_navigation(&dir).len(),
+        count,
+        "invalid requests navigated"
+    );
+    assert!(owner.alive(), "the owner exited");
+}
+
+#[test]
+fn invalid_client_values_still_show_the_window() {
+    let dir = Isolated::new("invalid-client");
+    let mut owner = navigation_owner(&dir);
+    assert!(wait_ready(&dir, READY), "owner never listened");
+
+    let mut second = second_launch(&dir, &["--filter", "bogus", "--section", "../../etc"]);
+    let status = wait_exit(second.child(), EXIT).expect("second did not exit");
+    assert_eq!(status.code(), Some(0));
+    let lines = wait_navigation(&dir, 1);
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some("packages\tinstalled\t1")
+    );
     assert!(owner.alive(), "the owner exited");
 }
 

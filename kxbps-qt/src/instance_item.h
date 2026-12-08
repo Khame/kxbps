@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <QByteArray>
 #include <QLocalServer>
 #include <QLockFile>
 #include <QObject>
@@ -24,20 +25,26 @@ public:
         Failed,
     };
 
-    explicit KxbpsInstance(const QString &base, QObject *parent = nullptr);
+    explicit KxbpsInstance(const QString &base, bool test_hooks, QObject *parent = nullptr);
 
     Result acquire(QString *error);
     bool listen(QString *error);
 
+    /// Test builds only.
+    Q_INVOKABLE void recordNavigation(const QString &section, const QString &filter, bool visible);
+
 Q_SIGNALS:
     /// A second launch asked.
-    void showRequested();
+    void navigationRequested(bool show, const QString &filter, const QString &section);
 
 private:
     void onNewConnection();
-    void readRequest(QLocalSocket *socket);
+    void readRequest(QLocalSocket *socket, QByteArray &buffer);
+    bool dispatch(const QByteArray &line);
 
+    QString m_base;
     QLockFile m_lock;
     QLocalServer m_server;
     QString m_socketName;
+    bool m_test_hooks;
 };

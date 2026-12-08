@@ -8,7 +8,8 @@ use std::env;
 fn main() {
     // `--help` and `--version` are answered before Qt starts: they must work over ssh and
     // without a display.
-    match kxbps_qt::cli::parse(&std::env::args().collect::<Vec<_>>()) {
+    let args: Vec<String> = std::env::args().collect();
+    match kxbps_qt::cli::parse(&args) {
         kxbps_qt::cli::Cli::Help => {
             println!("{}", kxbps_qt::cli::usage());
             return;
@@ -37,8 +38,9 @@ fn main() {
     match kxbps_qt::acquire_instance(&base) {
         (kxbps_qt::Ownership::Acquired, _) => {}
         (kxbps_qt::Ownership::Held, _) => {
-            let show = !std::env::args().any(|arg| arg == "--tray");
-            if let Err(message) = kxbps_qt::request_activation(&base, show, 2000) {
+            let navigation = kxbps_qt::instance::navigation(&args);
+            let request = kxbps_qt::instance::encode(&navigation);
+            if let Err(message) = kxbps_qt::request_activation(&base, &request, 2000) {
                 eprintln!("kxbps: another instance is running but did not answer: {message}");
             }
             return;
