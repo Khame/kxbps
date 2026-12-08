@@ -219,17 +219,12 @@ pub mod qobject {
         #[qproperty(i32, progress, READ, NOTIFY)]
         #[qproperty(QString, label_key, READ, NOTIFY)]
         #[qproperty(QString, label_arg, READ, NOTIFY)]
-        /// Commands this job will run.
-        #[qproperty(QString, command_text, READ, NOTIFY)]
         #[qproperty(bool, done, READ, NOTIFY)]
         #[qproperty(bool, cancelled, READ, NOTIFY)]
         #[qproperty(bool, failed, READ, NOTIFY)]
         #[qproperty(i32, exit_code, READ, NOTIFY)]
         #[qproperty(bool, cancellable, READ, NOTIFY)]
         #[qproperty(QObjectMutPtr, lines, READ, CONSTANT)]
-        /// Lines not yet shown.
-        #[qproperty(bool, waiting_for_lock, READ, NOTIFY)]
-        #[qproperty(QList_QString, pending_lines, READ, NOTIFY)]
         type JobBackend = super::JobBackendRust;
 
         /// Stops a job whose process does not exist yet; a no-op afterwards.
@@ -1381,7 +1376,6 @@ pub struct JobBackendRust {
     progress: i32,
     label_key: QString,
     label_arg: QString,
-    command_text: QString,
     cancelled: bool,
     failed: bool,
     exit_code: i32,
@@ -1434,7 +1428,6 @@ impl JobBackendRust {
             progress: 0,
             label_key: QString::from(""),
             label_arg: QString::from(""),
-            command_text: QString::from(""),
             cancelled: false,
             failed: false,
             exit_code: 0,
@@ -1551,16 +1544,13 @@ impl qobject::JobBackend {
     /// drops each entry as it is copied.
     fn publish_lines(mut self: Pin<&mut Self>, lines: &LineRegistry) {
         let mut shown = QList_QString::default();
-        let mut lock_changed = false;
         while let Some(line) = lines.take_first() {
-            let clear_waiting = {
+            {
                 let data = Pin::get_mut(self.as_mut().rust_mut());
                 data.last_line = line.clone();
-                // A lock line raises `waitingForLock`, any other line lowers it;
-                // only transitions are reported.
-                lock_state(&mut data.waiting_for_lock, &line)
-            };
-            lock_changed |= clear_waiting;
+                // A lock line raises the flag.
+                lock_state(&mut data.waiting_for_lock, &line);
+            }
             shown.append(QString::from(line.as_str()));
         }
         if shown.is_empty() {
@@ -1569,10 +1559,6 @@ impl qobject::JobBackend {
         {
             let data = Pin::get_mut(self.as_mut().rust_mut());
             data.pending_lines = shown;
-        }
-        self.as_mut().pending_lines_changed();
-        if lock_changed {
-            self.as_mut().waiting_for_lock_changed();
         }
     }
 
@@ -1739,11 +1725,6 @@ impl qobject::JobBackend {
             append_line(self.as_ref(), &line);
         }
         set_label(self.as_mut(), keys::START, "");
-        {
-            let data = Pin::get_mut(self.as_mut().rust_mut());
-            data.command_text = QString::from(command_text(&commands));
-        }
-        self.as_mut().command_text_changed();
         self.as_mut().progress_changed();
 
         let thread = self.qt_thread();
@@ -1826,7 +1807,6 @@ fn settle(mut job: Pin<&mut qobject::JobBackend>, verdict: &Verdict) {
     job.as_mut().failed_changed();
     job.as_mut().cancelled_changed();
     job.as_mut().done_changed();
-    job.as_mut().waiting_for_lock_changed();
 }
 
 #[cfg(test)]

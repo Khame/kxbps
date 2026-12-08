@@ -13,7 +13,6 @@
 #include <QtDBus/QDBusPendingCallWatcher>
 #include <QtDBus/QDBusPendingReply>
 #include <QtGui/QGuiApplication>
-#include <QtWidgets/QSystemTrayIcon>
 
 #include "kxbps-qt/src/query_backend.cxxqt.h"
 #include "kxbps-qt/src/installed_backend.cxxqt.h"
@@ -130,11 +129,6 @@ QObject *kxbps_start_mirror_job(QObject *owner, const QString &payloadJson, QObj
 {
     // Distinct name avoids duplicate CXX thunks.
     return kxbps_start_job(owner, payloadJson, logModel);
-}
-
-bool kxbps_tray_available()
-{
-    return QSystemTrayIcon::isSystemTrayAvailable();
 }
 
 void kxbps_set_badge(int64_t count)

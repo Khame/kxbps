@@ -157,9 +157,6 @@ pub mod qobject {
         #[cxx_name = "kxbps_platform_plugin"]
         fn system_platform_plugin() -> QString;
 
-        #[cxx_name = "kxbps_tray_available"]
-        fn tray_available() -> bool;
-
         // `org.freedesktop.Notifications.Notify`, sent from `backend_shim.cpp`.
         #[cxx_name = "kxbps_notify"]
         fn notify(
@@ -185,8 +182,6 @@ pub mod qobject {
         #[qobject]
         #[qml_element]
         #[qproperty(i32, update_count)]
-        /// Tray host present; constant per run.
-        #[qproperty(bool, tray_available, READ, CONSTANT)]
         type AppBackend = super::AppBackendRust;
 
         #[qinvokable]
@@ -241,7 +236,6 @@ pub mod qobject {
 /// Rust side of [`qobject::AppBackend`].
 pub struct AppBackendRust {
     update_count: i32,
-    tray_available: bool,
     /// Server ids, newest last.
     notification_ids: Vec<u32>,
 }
@@ -259,7 +253,6 @@ impl Default for AppBackendRust {
     fn default() -> Self {
         Self {
             update_count: 0,
-            tray_available: qobject::tray_available(),
             notification_ids: Vec::new(),
         }
     }

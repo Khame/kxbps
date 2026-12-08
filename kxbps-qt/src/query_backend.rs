@@ -84,9 +84,8 @@ pub mod qobject {
         #[qproperty(QStringList, facts_error_args, READ, NOTIFY)]
         #[qproperty(QString, facts_pkgver, READ, NOTIFY)]
         #[qproperty(i32, facts_revision, READ, NOTIFY)]
-        /// The files one package owns (`xbps-query -f`) and their pkgver.
+        /// The files one package owns (`xbps-query -f`).
         #[qproperty(QStringList, files, READ, NOTIFY)]
-        #[qproperty(QString, files_pkgver, READ, NOTIFY)]
         #[qproperty(bool, files_loading, READ, NOTIFY)]
         #[qproperty(QString, files_error, READ, NOTIFY)]
         #[qproperty(QStringList, files_error_args, READ, NOTIFY)]
@@ -136,10 +135,6 @@ pub mod qobject {
         /// Reads the repository hits for the list's search field; answers `listSearchDone`.
         #[qinvokable]
         fn read_list_search(self: Pin<&mut QueryBackend>, pattern: &QString);
-
-        /// Whether the list already shows the answer for `pattern`.
-        #[qinvokable]
-        fn list_search_is_current(self: &QueryBackend, pattern: &QString) -> bool;
 
         /// Reads the hits against freshly fetched indexes; `force` skips the `AUTO_GAP_MS` wait.
         #[qinvokable]
@@ -287,7 +282,6 @@ impl qobject::QueryBackend {
             }
         };
         self.as_mut().files_changed();
-        self.as_mut().files_pkgver_changed();
         self.as_mut().files_loading_changed();
         self.as_mut().files_error_changed();
         self.as_mut().files_error_args_changed();
@@ -374,11 +368,6 @@ impl qobject::QueryBackend {
                 .map(|(_, version)| version.to_owned())
                 .unwrap_or_default(),
         })
-    }
-
-    /// Whether the list already shows the answer for `pattern`.
-    fn list_search_is_current(&self, pattern: &cxx_qt_lib::QString) -> bool {
-        !self.rust().needs_search(&pattern.to_string())
     }
 
     /// Reads the repository hits for the list's search field; answers `listSearchDone`
@@ -612,6 +601,7 @@ impl QueryBackendRust {
     }
 
     /// Whether `pattern` needs a read: the list does not hold its answer.
+    #[cfg(test)]
     fn needs_search(&self, pattern: &str) -> bool {
         self.answers.get(pattern).is_none()
     }

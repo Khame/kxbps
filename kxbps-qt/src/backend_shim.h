@@ -50,9 +50,6 @@ QObject *kxbps_installed_check_log(QObject *owner);
 // Plan dialog model from JSON.
 QObject *kxbps_create_plan_backend(QObject *parent, const QString &payloadJson);
 
-// Whether a tray host exists.
-bool kxbps_tray_available();
-
 // Sends one desktop notification.
 void kxbps_notify(const QString &summary,
                   const QString &body,

@@ -128,7 +128,6 @@ pub mod qobject {
         #[qproperty(QObjectMutPtr, queue_model, READ, CONSTANT)]
         #[qproperty(QObjectMutPtr, check_log, READ, CONSTANT)]
         #[qproperty(QObjectMutPtr, query_backend, READ, WRITE = set_query_backend, NOTIFY)]
-        #[qproperty(i32, installed_count, READ, NOTIFY)]
         #[qproperty(i32, queue_count, READ, NOTIFY)]
         #[qproperty(i32, updates_count, READ, NOTIFY)]
         // Bumped on every refresh; QML re-reads.
@@ -154,14 +153,11 @@ pub mod qobject {
         #[qproperty(QString, pending_signature, READ, NOTIFY)]
         // Check running; disables Check button.
         #[qproperty(bool, checking, READ, NOTIFY)]
-        // Last successful check, epoch ms; 0 never.
-        #[qproperty(i64, last_check_at, READ, NOTIFY)]
         // Last check sentence key and arguments.
         #[qproperty(QString, check_key, READ, NOTIFY)]
         #[qproperty(QStringList, check_args, READ, NOTIFY)]
         // Check refresh failure key.
         #[qproperty(QString, check_error_key, READ, NOTIFY)]
-        #[qproperty(QStringList, check_error_args, READ, NOTIFY)]
         // Version wanting a restart.
         #[qproperty(QString, restart_version, READ, NOTIFY)]
         /// Finished transactions, oldest first.
@@ -174,7 +170,6 @@ pub mod qobject {
         #[qproperty(QString, cache_outdated, READ, NOTIFY)]
         #[qproperty(QString, cache_uninstalled, READ, NOTIFY)]
         // Numeric sizes; zero means unknown.
-        #[qproperty(i64, cache_total_bytes, READ, NOTIFY)]
         #[qproperty(i64, cache_outdated_bytes, READ, NOTIFY)]
         #[qproperty(i64, cache_uninstalled_bytes, READ, NOTIFY)]
         // Last successful scan, epoch ms.
@@ -250,27 +245,6 @@ pub mod qobject {
         #[qinvokable]
         fn orphans_to_queue(&self) -> i32;
 
-        /// Plans the system upgrade (`xbps-install -n -Su`).
-        #[qinvokable]
-        fn open_system_plan(self: Pin<&mut InstalledBackend>) -> u64;
-
-        /// Plans installing exactly `names`.
-        #[qinvokable]
-        fn open_named_plan(
-            self: Pin<&mut InstalledBackend>,
-            names: &QStringList,
-            title_key: &QString,
-        ) -> u64;
-
-        /// Plans removing name; flags set mode.
-        #[qinvokable]
-        fn open_remove(
-            self: Pin<&mut InstalledBackend>,
-            name: &QString,
-            cascade: bool,
-            recursive: bool,
-        ) -> u64;
-
         /// Plans removing an approved name list.
         #[qinvokable]
         fn open_remove_names(
@@ -297,10 +271,6 @@ pub mod qobject {
         #[qinvokable]
         fn make_plan(self: &InstalledBackend, payload_json: &QString) -> QObjectMutPtr;
 
-        /// Plan read in progress; dialogs spin.
-        #[qinvokable]
-        fn plan_loading_of(self: &InstalledBackend) -> bool;
-
         #[qinvokable]
         fn apply_plan(self: Pin<&mut InstalledBackend>, plan: QObjectMutPtr) -> QObjectMutPtr;
 
@@ -318,10 +288,6 @@ pub mod qobject {
 
         #[qinvokable]
         fn reset(self: Pin<&mut InstalledBackend>);
-
-        /// Whether the installed set holds name.
-        #[qinvokable]
-        fn is_installed(self: &InstalledBackend, name: &QString) -> bool;
 
         /// Queued action for name, or empty.
         #[qinvokable]
@@ -396,7 +362,6 @@ pub struct InstalledBackendRust {
     queue_model: QObjectMutPtr,
     /// Query façade, pushed every refresh.
     query_backend: QObjectMutPtr,
-    installed_count: i32,
     queue_count: i32,
     updates_count: i32,
     state_revision: i32,
@@ -425,14 +390,11 @@ pub struct InstalledBackendRust {
     updates_origin: UpdatesOrigin,
     /// Check running; disables Checks button.
     checking: bool,
-    /// Last successful check; mirrors persisted copy.
-    last_check_at: i64,
     /// Last check sentence key and arguments.
     check_key: QString,
     check_args: QStringList,
     /// Last check failure key; empty on success.
     check_error_key: QString,
-    check_error_args: QStringList,
     /// Check generation; newest may write.
     check_generation: Arc<AtomicU64>,
     /// Waiting mirror backend as raw address.
@@ -475,7 +437,6 @@ impl Default for InstalledBackendRust {
             packages: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
             queue_model: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
             query_backend: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
-            installed_count: 0,
             queue_count: 0,
             updates_count: 0,
             state_revision: 0,
@@ -497,11 +458,9 @@ impl Default for InstalledBackendRust {
             reachability: crate::network::production_reachability(),
             updates_origin: UpdatesOrigin::Local,
             checking: false,
-            last_check_at: 0,
             check_key: QString::from(""),
             check_args: QStringList::default(),
             check_error_key: QString::from(""),
-            check_error_args: QStringList::default(),
             check_generation: Arc::new(AtomicU64::new(0)),
             mirror_waiter: 0,
             check_log: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
@@ -566,7 +525,6 @@ impl cxx_qt::Initialize for qobject::InstalledBackend {
         data.packages = packages;
         data.queue_model = queue_model;
         data.check_log = check_log;
-        data.installed_count = 0;
         data.queue_count = i32::try_from(queue_count).unwrap_or(i32::MAX);
         data.updates_count = 0;
         data.error = QString::from(error_key.as_str());
@@ -574,7 +532,6 @@ impl cxx_qt::Initialize for qobject::InstalledBackend {
             .iter()
             .map(|arg| QString::from(arg.as_str()))
             .collect::<QStringList>();
-        data.last_check_at = data.store.prefs.last_check_at;
         data.cache_path = QString::from(cache_path.as_str());
         data.running_pkgver = running_pkgver;
         let (history, history_broken) = match data_dir() {
@@ -648,7 +605,6 @@ impl InstalledBackendRust {
         let status = self.decide_and_check(force, now);
         self.check_key = QString::from(status.key);
         self.check_args = strings_list(&status.args);
-        self.last_check_at = self.store.prefs.last_check_at;
         status
     }
 
@@ -664,7 +620,7 @@ impl InstalledBackendRust {
         let offline = is_offline((self.reachability)());
         if !force && offline {
             // Manual check may override Qt backend.
-            self.finish_check_error("checkOffline", Vec::new());
+            self.finish_check_error("checkOffline");
             return check_status(&CheckOutcome::Offline, &self.check_age(now));
         }
         self.checking = true;
@@ -683,7 +639,6 @@ impl InstalledBackendRust {
                 self.updates_origin = UpdatesOrigin::Remote { at: now };
                 self.store.set_pref_last_check_at(now);
                 self.check_error_key = QString::from("");
-                self.check_error_args = QStringList::default();
                 let outcome = if count == 0 {
                     CheckOutcome::UpToDate
                 } else {
@@ -697,7 +652,7 @@ impl InstalledBackendRust {
                 detail,
                 ..
             }) => {
-                self.finish_check_error("checkRepositoriesFailed", Vec::new());
+                self.finish_check_error("checkRepositoriesFailed");
                 check_status(
                     &CheckOutcome::RepositoriesFailed {
                         failed,
@@ -708,7 +663,7 @@ impl InstalledBackendRust {
                 )
             }
             Err(err) => {
-                self.finish_check_error(err.key(), err.args());
+                self.finish_check_error(err.key());
                 check_status(&CheckOutcome::ReadFailed { key: err.key() }, &age)
             }
         }
@@ -727,9 +682,8 @@ impl InstalledBackendRust {
 
     /// Records a failed check; list stays.
     #[cfg_attr(not(test), allow(dead_code))]
-    fn finish_check_error(&mut self, key: &str, args: Vec<String>) {
+    fn finish_check_error(&mut self, key: &str) {
         self.check_error_key = QString::from(key);
-        self.check_error_args = strings_list(&args);
     }
 
     /// Check age for QML; 0 when never.
@@ -1052,7 +1006,6 @@ impl qobject::InstalledBackend {
         self.as_mut().cache_total_changed();
         self.as_mut().cache_outdated_changed();
         self.as_mut().cache_uninstalled_changed();
-        self.as_mut().cache_total_bytes_changed();
         self.as_mut().cache_outdated_bytes_changed();
         self.as_mut().cache_uninstalled_bytes_changed();
         self.as_mut().cache_checked_at_changed();
@@ -1180,38 +1133,6 @@ impl qobject::InstalledBackend {
         InstalledBackendRust::orphans_to_queue(self)
     }
 
-    /// Plans the system upgrade.
-    fn open_system_plan(mut self: Pin<&mut Self>) -> u64 {
-        self.as_mut().start_plan(PlanTask::system())
-    }
-
-    /// Plans installing exactly these names.
-    fn open_named_plan(
-        mut self: Pin<&mut Self>,
-        names: &cxx_qt_lib::QStringList,
-        title_key: &cxx_qt_lib::QString,
-    ) -> u64 {
-        let names = strings_of(names);
-        let title_key = title_key.to_string();
-        let title_key = if title_key.is_empty() {
-            plan_keys::PLAN_INSTALL.to_string()
-        } else {
-            title_key
-        };
-        self.as_mut().start_plan(PlanTask::named(names, title_key))
-    }
-
-    /// Plans removing `name` on a worker thread.
-    fn open_remove(
-        mut self: Pin<&mut Self>,
-        name: &cxx_qt_lib::QString,
-        cascade: bool,
-        recursive: bool,
-    ) -> u64 {
-        self.as_mut()
-            .open_remove_names(&cxx_qt_lib::QStringList::from(name), cascade, recursive)
-    }
-
     /// Plans removing `names` on a worker thread.
     fn open_remove_names(
         mut self: Pin<&mut Self>,
@@ -1327,11 +1248,6 @@ impl qobject::InstalledBackend {
         qobject::create_plan_backend(self.parent_ptr(), payload_json)
     }
 
-    /// Whether a plan is in flight.
-    fn plan_loading_of(&self) -> bool {
-        self.plan_loading
-    }
-
     fn apply_plan(mut self: Pin<&mut Self>, plan: QObjectMutPtr) -> QObjectMutPtr {
         set_apply_refusal(self.as_mut(), "");
         set_local_error(self.as_mut(), "", &[]);
@@ -1407,10 +1323,6 @@ impl qobject::InstalledBackend {
             set_apply_refusal(self.as_mut(), "busy");
         }
         job
-    }
-
-    fn is_installed(&self, name: &cxx_qt_lib::QString) -> bool {
-        self.store.installed.contains_key(&name.to_string())
     }
 
     /// Queue token for one package.
@@ -1669,9 +1581,7 @@ impl qobject::InstalledBackend {
                     }
                     data.updates_origin = UpdatesOrigin::Remote { at: now };
                     data.store.set_pref_last_check_at(now);
-                    data.last_check_at = now;
                     data.check_error_key = QString::from("");
-                    data.check_error_args = QStringList::default();
                     let outcome = if count == 0 {
                         CheckOutcome::UpToDate
                     } else {
@@ -1686,7 +1596,6 @@ impl qobject::InstalledBackend {
                     ..
                 }) => {
                     data.check_error_key = QString::from("checkRepositoriesFailed");
-                    data.check_error_args = QStringList::default();
                     check_status(
                         &CheckOutcome::RepositoriesFailed {
                             failed,
@@ -1698,7 +1607,6 @@ impl qobject::InstalledBackend {
                 }
                 Err(err) => {
                     data.check_error_key = QString::from(err.key());
-                    data.check_error_args = strings_list(&err.args());
                     check_status(&CheckOutcome::ReadFailed { key: err.key() }, &age)
                 }
             }
@@ -1716,8 +1624,6 @@ impl qobject::InstalledBackend {
         self.as_mut().check_key_changed();
         self.as_mut().check_args_changed();
         self.as_mut().check_error_key_changed();
-        self.as_mut().check_error_args_changed();
-        self.as_mut().last_check_at_changed();
     }
 
     /// Reports offline without starting process.
@@ -1725,14 +1631,12 @@ impl qobject::InstalledBackend {
         {
             let data = Pin::get_mut(self.as_mut().rust_mut());
             data.check_error_key = QString::from("checkOffline");
-            data.check_error_args = QStringList::default();
             data.check_key = QString::from(status.key);
             data.check_args = strings_list(&status.args);
         }
         self.as_mut().check_key_changed();
         self.as_mut().check_args_changed();
         self.as_mut().check_error_key_changed();
-        self.as_mut().check_error_args_changed();
     }
 
     /// Check age for QML; 0 when never.
@@ -1930,17 +1834,17 @@ impl PlanTask {
         }
     }
 
-    /// The task of `openSystemPlan`.
+    /// A whole-system upgrade.
     pub fn system() -> Self {
         Self::System
     }
 
-    /// The task of `openNamedPlan`.
+    /// A named package list.
     pub fn named(names: Vec<String>, title_key: String) -> Self {
         Self::Named { names, title_key }
     }
 
-    /// The task of `openRemoveNames`.
+    /// A removal list.
     pub fn remove(names: Vec<String>, cascade: bool, recursive: bool) -> Self {
         Self::Remove {
             names,
@@ -2239,7 +2143,6 @@ fn refresh_models(mut self_: Pin<&mut qobject::InstalledBackend>, with_snapshot:
         queue_json,
         updates_json,
         orphans_json,
-        installed_count,
         queue_count,
         updates_count,
         pending_signature,
@@ -2256,7 +2159,6 @@ fn refresh_models(mut self_: Pin<&mut qobject::InstalledBackend>, with_snapshot:
             queue_json,
             updates_json,
             orphans_json,
-            i32::try_from(data.store.installed.len()).unwrap_or(i32::MAX),
             i32::try_from(data.store.queue.len()).unwrap_or(i32::MAX),
             i32::try_from(data.store.pending_updates().len()).unwrap_or(i32::MAX),
             pending_signature_of(&data.store),
@@ -2292,23 +2194,18 @@ fn refresh_models(mut self_: Pin<&mut qobject::InstalledBackend>, with_snapshot:
         &orphans_json,
     );
 
-    let (installed_changed, queue_changed, updates_changed, signature_changed) = {
+    let (queue_changed, updates_changed, signature_changed) = {
         let data = Pin::get_mut(self_.as_mut().rust_mut());
         let changed = (
-            data.installed_count != installed_count,
             data.queue_count != queue_count,
             data.updates_count != updates_count,
             data.pending_signature.to_string() != pending_signature,
         );
-        data.installed_count = installed_count;
         data.queue_count = queue_count;
         data.updates_count = updates_count;
         data.pending_signature = QString::from(pending_signature.as_str());
         changed
     };
-    if installed_changed {
-        self_.as_mut().installed_count_changed();
-    }
     if queue_changed {
         self_.as_mut().queue_count_changed();
     }

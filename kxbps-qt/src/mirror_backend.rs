@@ -22,7 +22,7 @@ use kxbps_core::{
     measure, probe_dir, probe_target, validate_repodata, verdict,
 };
 
-use crate::mirror_model::{STATE_FAIL, STATE_OK, STATE_RUNNING};
+use crate::mirror_model::{STATE_FAIL, STATE_OK};
 use crate::mirror_system::{SystemState, production_invoke, read_system_state};
 
 /// xbps current-repository config file.
@@ -185,9 +185,6 @@ pub mod qobject {
 
         #[qinvokable]
         fn probe_all(self: Pin<&mut MirrorBackend>);
-
-        #[qinvokable]
-        fn probe_one(self: Pin<&mut MirrorBackend>, url: &QString);
 
         /// Re-reads `00-repository-main.conf` and `xbps-query -L` without root.
         #[qinvokable]
@@ -563,49 +560,6 @@ impl qobject::MirrorBackend {
                     .queue(move |backend| backend.finish_cancelled(batch))
                     .ok();
             }
-        });
-    }
-
-    /// Probes one row's mirror.
-    fn probe_one(self: Pin<&mut Self>, url: &cxx_qt_lib::QString) {
-        let url = url.to_string();
-        let Some(row) = row_of(&self.mirrors, &url) else {
-            // Unlisted URL has no row.
-            return;
-        };
-        let model = self.model;
-        if model.as_ptr().is_null() {
-            return;
-        }
-        qobject::mirror_model_set_result(
-            model,
-            row,
-            &QString::from(STATE_RUNNING),
-            0,
-            &QString::from(""),
-        );
-
-        let thread = self.qt_thread();
-        std::thread::spawn(move || {
-            let handle = qobject::probe_batch_begin();
-            let outcome = probe_url(handle, &url);
-            qobject::probe_batch_end(handle);
-            // Cancelled probe returns row to idle.
-            let outcome = outcome.unwrap_or(ProbeOutcome {
-                state_key: crate::mirror_model::STATE_IDLE,
-                latency_ms: 0,
-                error_key: "",
-            });
-            thread
-                .queue(move |backend| {
-                    backend.apply_single_result(
-                        row,
-                        &QString::from(outcome.state_key),
-                        outcome.latency_ms,
-                        &QString::from(outcome.error_key),
-                    );
-                })
-                .ok();
         });
     }
 
@@ -1131,6 +1085,7 @@ impl ProbeVerdicts {
 }
 
 /// Row index for URL.
+#[cfg(test)]
 fn row_of(mirrors: &[MirrorInfo], url: &str) -> Option<i32> {
     mirrors
         .iter()

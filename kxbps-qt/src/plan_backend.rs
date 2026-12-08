@@ -36,7 +36,6 @@ pub mod qobject {
         #[qproperty(QList_QVariant, blocked, READ, CONSTANT)]
         #[qproperty(QStringList, names, READ, CONSTANT)]
         #[qproperty(i32, count, READ, CONSTANT)]
-        #[qproperty(i64, download_total, READ, CONSTANT)]
         #[qproperty(i64, disk_delta, READ, CONSTANT)]
         #[qproperty(QString, download_text, READ, CONSTANT)]
         #[qproperty(QString, disk_delta_text, READ, CONSTANT)]
@@ -165,7 +164,6 @@ pub struct PlanBackendRust {
     blocked: QList<QVariant>,
     names: QStringList,
     count: i32,
-    download_total: i64,
     disk_delta: i64,
     download_text: QString,
     disk_delta_text: QString,
@@ -188,7 +186,6 @@ impl PlanBackendRust {
     /// Turns a payload into the values QML reads.
     pub fn from_payload(payload: &PlanPayload) -> Self {
         let totals = plan_totals(&payload.items);
-        let download_total = i64::try_from(totals.download).unwrap_or(i64::MAX);
         let added = i64::try_from(totals.added).unwrap_or(i64::MAX);
         let removed = i64::try_from(totals.removed).unwrap_or(i64::MAX);
         let blocked = !payload.blocked.is_empty();
@@ -204,7 +201,6 @@ impl PlanBackendRust {
             ),
             names: string_list(&payload.names),
             count: i32::try_from(payload.items.len()).unwrap_or(i32::MAX),
-            download_total,
             disk_delta: added.saturating_sub(removed),
             download_text: QString::from(crate::package_model::format_size(totals.download)),
             // Unsigned on purpose: the sign glyph belongs to the dialog.
@@ -378,7 +374,6 @@ mod tests {
             false,
         ));
         assert_eq!(backend.count, 2);
-        assert_eq!(backend.download_total, 1_468_006);
         assert_eq!(backend.disk_delta, 4_194_304 - 2_097_152);
         assert_eq!(backend.download_text.to_string(), "1.4 MiB");
         assert_eq!(backend.disk_delta_text.to_string(), "2.0 MiB");
