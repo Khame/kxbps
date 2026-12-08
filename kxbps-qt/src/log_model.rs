@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Append-only log lines for the job dialog.
+//! Log lines for jobs.
 
 use std::pin::Pin;
 
@@ -33,6 +33,12 @@ pub mod qobject {
 
         include!("model_shim.h");
         type QAbstractItemModel;
+
+        #[cxx_name = "kxbps_log_date"]
+        fn log_date() -> QString;
+
+        #[cxx_name = "kxbps_log_time"]
+        fn log_time() -> QString;
 
         #[cxx_name = "kxbps_log_model_begin_insert_rows"]
         fn log_model_begin_insert_rows(model: Pin<&mut QAbstractItemModel>, first: i32, last: i32);
@@ -84,15 +90,14 @@ pub mod qobject {
         #[cxx_override]
         fn parent(self: &LogModel, index: &QModelIndex) -> QModelIndex;
 
+        #[qinvokable]
         fn append(self: Pin<&mut LogModel>, line: &QString);
 
-        /// Every line, newline-separated, for the clipboard. The log is read
-        /// as text by people, and a list of rows cannot be selected.
+        /// Clipboard text.
         #[qinvokable]
-        fn joined_text(self: &LogModel) -> QString;
+        fn joined_text(self: &LogModel, timestamps: bool) -> QString;
 
-        /// Drops every line: one page keeps its own log, and a page switch
-        /// starts the next one empty.
+        /// Clears the page log.
         #[qinvokable]
         fn clear(self: Pin<&mut LogModel>);
     }
@@ -100,16 +105,17 @@ pub mod qobject {
     impl cxx_qt::Constructor<()> for LogModel {}
 }
 
-/// Role ids handed to `data()`; QML reads the name from [`ROLES`].
+/// Role ids for QML.
 pub mod role {
-    /// `Qt::UserRole`; ids below it belong to Qt.
+    /// `Qt::UserRole` boundary.
     const USER_ROLE: i32 = 256;
 
     pub const LINE: i32 = USER_ROLE;
+    pub const TIMESTAMP: i32 = USER_ROLE + 1;
 }
 
-/// Role ids and the names QML sees.
-pub const ROLES: [(i32, &str); 1] = [(role::LINE, "line")];
+/// Role names for QML.
+pub const ROLES: [(i32, &str); 2] = [(role::LINE, "line"), (role::TIMESTAMP, "timestamp")];
 
 impl cxx_qt::Constructor<()> for qobject::LogModel {
     type BaseArguments = ();
@@ -131,31 +137,68 @@ impl cxx_qt::Constructor<()> for qobject::LogModel {
     }
 }
 
-/// Rust side of [`qobject::LogModel`].
+/// One log row.
+struct LogRow {
+    line: String,
+    timestamp: String,
+}
+
+/// Rust state.
 #[derive(Default)]
 pub struct LogModelRust {
-    lines: Vec<String>,
+    rows: Vec<LogRow>,
     count: i32,
+    last_date: String,
 }
 
 impl LogModelRust {
-    /// Appends one line and returns its row.
-    fn push(&mut self, line: &str) -> usize {
-        self.lines.push(line.to_string());
-        self.count = i32::try_from(self.lines.len()).unwrap_or(i32::MAX);
-        self.lines.len() - 1
+    /// Appends a stamped row.
+    fn push_at(&mut self, line: &str, date: &str, time: &str) -> usize {
+        let timestamp = if self.last_date == date {
+            time.to_string()
+        } else {
+            self.last_date = date.to_string();
+            format!("{date} {time}")
+        };
+        self.rows.push(LogRow {
+            line: line.to_string(),
+            timestamp,
+        });
+        self.count = i32::try_from(self.rows.len()).unwrap_or(i32::MAX);
+        self.rows.len() - 1
     }
 
-    /// Every line, newline-separated: what "copy" hands to the clipboard.
-    fn joined(&self) -> String {
-        self.lines.join("\n")
+    fn row_at(&self, row: i32) -> Option<&LogRow> {
+        usize::try_from(row).ok().and_then(|row| self.rows.get(row))
     }
 
     fn line_at(&self, row: i32) -> Option<&str> {
-        usize::try_from(row)
-            .ok()
-            .and_then(|row| self.lines.get(row))
-            .map(String::as_str)
+        self.row_at(row).map(|row| row.line.as_str())
+    }
+
+    fn stamp_at(&self, row: i32) -> Option<&str> {
+        self.row_at(row).map(|row| row.timestamp.as_str())
+    }
+
+    /// Copied log text.
+    fn joined(&self, timestamps: bool) -> String {
+        self.rows
+            .iter()
+            .map(|row| {
+                if timestamps {
+                    format!("{} {}", row.timestamp, row.line)
+                } else {
+                    row.line.clone()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn clear(&mut self) {
+        self.rows.clear();
+        self.count = 0;
+        self.last_date.clear();
     }
 }
 
@@ -169,11 +212,13 @@ impl qobject::LogModel {
     }
 
     fn data(&self, index: &cxx_qt_lib::QModelIndex, role: i32) -> cxx_qt_lib::QVariant {
-        if role != role::LINE {
-            return cxx_qt_lib::QVariant::default();
-        }
-        match self.line_at(index.row()) {
-            Some(line) => QVariant::from(&QString::from(line)),
+        let text = match role {
+            role::LINE => self.line_at(index.row()),
+            role::TIMESTAMP => self.stamp_at(index.row()),
+            _ => None,
+        };
+        match text {
+            Some(text) => QVariant::from(&QString::from(text)),
             None => QVariant::default(),
         }
     }
@@ -199,8 +244,8 @@ impl qobject::LogModel {
         cxx_qt_lib::QModelIndex::default()
     }
 
-    fn joined_text(&self) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&self.joined())
+    fn joined_text(&self, timestamps: bool) -> cxx_qt_lib::QString {
+        cxx_qt_lib::QString::from(&self.joined(timestamps))
     }
 
     fn clear(mut self: Pin<&mut Self>) {
@@ -210,8 +255,7 @@ impl qobject::LogModel {
         qobject::log_model_begin_reset(base(self.as_mut()));
         {
             let data = Pin::get_mut(self.as_mut().rust_mut());
-            data.lines.clear();
-            data.count = 0;
+            data.clear();
         }
         qobject::log_model_end_reset(base(self.as_mut()));
         self.as_mut().count_changed();
@@ -219,14 +263,16 @@ impl qobject::LogModel {
 
     fn append(mut self: Pin<&mut Self>, line: &cxx_qt_lib::QString) {
         let text = line.to_string();
+        let date = qobject::log_date().to_string();
+        let time = qobject::log_time().to_string();
         let row = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
-            i32::try_from(data.lines.len()).unwrap_or(i32::MAX)
+            data.count
         };
         qobject::log_model_begin_insert_rows(base(self.as_mut()), row, row);
         {
             let data = Pin::get_mut(self.as_mut().rust_mut());
-            data.push(&text);
+            data.push_at(&text, &date, &time);
         }
         qobject::log_model_end_insert_rows(base(self.as_mut()));
         self.as_mut().count_changed();
@@ -245,31 +291,81 @@ mod tests {
     fn push_appends_and_counts() {
         let mut model = LogModelRust::default();
         assert_eq!(model.count, 0);
-        assert_eq!(model.push("[*] Verifying package integrity..."), 0);
-        assert_eq!(model.push("vim-9.1.1700_1: installed successfully."), 1);
+        assert_eq!(
+            model.push_at(
+                "[*] Verifying package integrity...",
+                "2026-12-04",
+                "13:45:01"
+            ),
+            0
+        );
+        assert_eq!(
+            model.push_at(
+                "vim-9.1.1700_1: installed successfully.",
+                "2026-12-04",
+                "13:45:02"
+            ),
+            1
+        );
         assert_eq!(model.count, 2);
         assert_eq!(
             model.line_at(1),
             Some("vim-9.1.1700_1: installed successfully.")
         );
+        assert_eq!(model.stamp_at(0), Some("2026-12-04 13:45:01"));
+        assert_eq!(model.stamp_at(1), Some("13:45:02"));
         assert_eq!(model.line_at(2), None);
     }
 
     #[test]
-    fn joined_text_is_every_line_newline_separated() {
+    fn joined_text_carries_the_stamps_in_order() {
         let mut model = LogModelRust::default();
-        assert_eq!(model.joined(), "", "an empty log copies as nothing");
-        model.push("$ xbps-install -Su");
-        assert_eq!(model.joined(), "$ xbps-install -Su");
-        model.push("2 packages will be installed.");
+        assert_eq!(model.joined(true), "", "an empty log copies as nothing");
+        model.push_at("$ xbps-install -Su", "2026-12-04", "13:45:01");
+        assert_eq!(model.joined(true), "2026-12-04 13:45:01 $ xbps-install -Su");
+        model.push_at("2 packages will be installed.", "2026-12-04", "13:45:02");
         assert_eq!(
-            model.joined(),
-            "$ xbps-install -Su\n2 packages will be installed."
+            model.joined(true),
+            "2026-12-04 13:45:01 $ xbps-install -Su\n13:45:02 2 packages will be installed."
         );
     }
 
     #[test]
-    fn role_table_has_the_line_role_at_user_role() {
-        assert_eq!(ROLES, [(256, "line")]);
+    fn joined_text_without_stamps_is_plain_lines() {
+        let mut model = LogModelRust::default();
+        model.push_at("$ xbps-install -Su", "2026-12-04", "13:45:01");
+        model.push_at("2 packages will be installed.", "2026-12-04", "13:45:02");
+        assert_eq!(
+            model.joined(false),
+            "$ xbps-install -Su\n2 packages will be installed."
+        );
+        assert_eq!(model.stamp_at(0), Some("2026-12-04 13:45:01"));
+    }
+
+    #[test]
+    fn the_date_appears_once_per_day() {
+        let mut model = LogModelRust::default();
+        model.push_at("first", "2026-12-04", "23:59:58");
+        model.push_at("second", "2026-12-04", "23:59:59");
+        model.push_at("third", "2026-12-05", "00:00:01");
+        assert_eq!(model.stamp_at(0), Some("2026-12-04 23:59:58"));
+        assert_eq!(model.stamp_at(1), Some("23:59:59"));
+        assert_eq!(model.stamp_at(2), Some("2026-12-05 00:00:01"));
+    }
+
+    #[test]
+    fn clear_drops_rows_and_the_day() {
+        let mut model = LogModelRust::default();
+        model.push_at("first", "2026-12-04", "13:45:01");
+        model.clear();
+        assert_eq!(model.count, 0);
+        assert_eq!(model.joined(true), "");
+        model.push_at("next", "2026-12-04", "13:46:00");
+        assert_eq!(model.stamp_at(0), Some("2026-12-04 13:46:00"));
+    }
+
+    #[test]
+    fn role_table_has_the_line_and_timestamp_roles() {
+        assert_eq!(ROLES, [(256, "line"), (257, "timestamp")]);
     }
 }

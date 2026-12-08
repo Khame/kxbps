@@ -37,9 +37,11 @@ void kxbps_package_model_set_search_results(QObject *model,
 QObject *kxbps_create_queue_model(QObject *parent, const QString &queueJson);
 void kxbps_queue_model_set_state(QObject *model, const QString &queueJson);
 
-// Log model: append-only lines shown by the job dialog.
+// Log model helpers.
 QObject *kxbps_create_log_model(QObject *parent);
 void kxbps_log_model_append(QObject *model, const QString &line);
+QString kxbps_log_date();
+QString kxbps_log_time();
 
 // Appends one line to the store owner's check log, the single source the log
 // drawer shows when no transaction has run.

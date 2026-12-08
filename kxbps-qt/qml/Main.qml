@@ -477,9 +477,7 @@ Kirigami.ApplicationWindow {
         return ""
     }
 
-    // Plans and jobs are C++-parented children of the backend. A plan is a dry run,
-    // so it arrives through `onPlanReady`, dropped if a newer request superseded it.
-    // Apply refusal sentence.
+    // C++-parented plan; refusal words.
     function refusalText(reason) {
         switch (reason) {
         case "busy":
@@ -492,13 +490,33 @@ Kirigami.ApplicationWindow {
         return ""
     }
 
+    // Strip and log share words.
+    function logOwnSentence(text) {
+        if (text.length > 0) {
+            installedBackend.checkLog.append("kxbps: " + text)
+        }
+    }
+
+    function showStripMessage(text, isError) {
+        root.stripMessageIsError = isError
+        root.stripMessage = text
+        if (isError) {
+            root.logOwnSentence(text)
+        }
+    }
+
     function showRefusal(reason) {
         const text = root.refusalText(reason)
         if (text.length === 0) {
             return
         }
-        root.stripMessageIsError = true
-        root.stripMessage = text
+        // Local error already logged.
+        if (reason === "local") {
+            root.stripMessageIsError = true
+            root.stripMessage = text
+            return
+        }
+        root.showStripMessage(text, true)
     }
 
     function startJob(started, refusal) {
@@ -514,6 +532,14 @@ Kirigami.ApplicationWindow {
         root.stripMessage = ""
         // The drawer scrolls itself: its list follows the last line.
         logDrawer.expand()
+    }
+
+    // Logs one failed job sentence.
+    function logJobError() {
+        if (job === null || !job.done || !job.failed) {
+            return
+        }
+        root.logOwnSentence(root.jobLabel)
     }
 
     Connections {
@@ -719,6 +745,7 @@ Kirigami.ApplicationWindow {
                 // mean nothing happened: without this read the update list keeps
                 // showing what was just applied.
                 installedBackend.reload()
+                root.logJobError()
             }
         }
     }
@@ -978,8 +1005,7 @@ Kirigami.ApplicationWindow {
         root.planPending = request
     }
 
-    // The age of the last successful check, in words; every failure sentence ends
-    // with it. `i18ndp` pluralises it, and `0` means no check ever succeeded.
+    // Check age in words.
     function ageText(milliseconds) {
         if (milliseconds <= 0) {
             return i18nd("kxbps", "Not checked yet")
@@ -996,8 +1022,7 @@ Kirigami.ApplicationWindow {
         return i18ndp("kxbps", "%1 day ago", "%1 days ago", days)
     }
 
-    // The sentence the last check produced. Only the age is worded here, because
-    // only QML can pluralise it; the backend always puts it last.
+    // Last check sentence.
     function checkText() {
         const key = installedBackend.checkKey
         if (key.length === 0) {
@@ -1021,7 +1046,7 @@ Kirigami.ApplicationWindow {
         return ""
     }
 
-    // The backend's local-package failures are keys, not sentences.
+    // Local errors are keys.
     function localErrorText() {
         const args = installedBackend.localErrorArgs
         const a = args.length > 0 ? args[0] : ""
@@ -1042,13 +1067,19 @@ Kirigami.ApplicationWindow {
             if (installedBackend.localError.length === 0) {
                 return
             }
-            root.stripMessageIsError = true
-            root.stripMessage = root.localErrorText()
+            root.showStripMessage(root.localErrorText(), true)
+        }
+
+        // Failed check keeps its sentence.
+        function onCheckErrorKeyChanged() {
+            if (installedBackend.checkErrorKey.length === 0) {
+                return
+            }
+            root.logOwnSentence(root.checkText())
         }
     }
 
-    // The strip's sentence: a running check says so, then the last answer. A
-    // binding, so the strip follows every property change the backend emits.
+    // Strip sentence from backend.
     readonly property string checkSentence: {
         if (installedBackend.checking) {
             return i18nd("kxbps", "Checking for updates…")
@@ -1056,8 +1087,7 @@ Kirigami.ApplicationWindow {
         return root.checkText()
     }
 
-    // A dry run that ends without a transaction still has to say why, worded by the
-    // dialog's mapping so the strip and the dialog never differ.
+    // Dry-run words from dialog.
     function showPlanMessage(plan) {
         let text = ""
         let failed = true
@@ -1067,9 +1097,9 @@ Kirigami.ApplicationWindow {
             text = planDialog.noticeTextFor(plan)
             failed = false
         }
-        root.stripMessageIsError = failed
-        root.stripMessage = text.length > 0 ? text
-                                            : i18nd("kxbps", "The dry run returned nothing that could be applied.")
+        root.showStripMessage(text.length > 0 ? text
+                                              : i18nd("kxbps", "The dry run returned nothing that could be applied."),
+                                failed)
     }
 
     pageStack.initialPage: Kirigami.Page {
@@ -1592,6 +1622,7 @@ Kirigami.ApplicationWindow {
                     Layout.fillWidth: true
                     job: root.job
                     lines: installedBackend.checkLog
+                    timestamps: prefsBackend.logTimestamps
                 }
             }
         }

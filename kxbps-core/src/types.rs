@@ -164,6 +164,9 @@ pub struct Prefs {
     /// Applies to the start-up check only; in-session checks announce anyway.
     pub notify_on_start: bool,
     pub desktop: bool,
+    /// Show log timestamps.
+    #[serde(default)]
+    pub log_timestamps: bool,
     /// Dismissed notification key, empty when nothing was dismissed.
     #[serde(default)]
     pub dismissed: String,
@@ -349,6 +352,7 @@ mod tests {
             notified_at: 1_700_000_100_000,
             reminded: "sig-a".to_string(),
             offered_restart_version: String::new(),
+            log_timestamps: false,
             schema: 5,
         };
         let json = serde_json::to_string(&prefs).expect("serialise");
@@ -371,6 +375,15 @@ mod tests {
     }
 
     #[test]
+    fn log_timestamps_default_off_for_older_files() {
+        let prefs: Prefs = serde_json::from_str(
+            r#"{"notifyOnStart":true,"desktop":true,"dismissed":"","startWithSession":true}"#,
+        )
+        .expect("decode an older file");
+        assert!(!prefs.log_timestamps);
+    }
+
+    #[test]
     fn an_autostart_turned_off_survives_the_round_trip() {
         let prefs = Prefs {
             notify_on_start: true,
@@ -385,6 +398,7 @@ mod tests {
             notified_at: 0,
             reminded: String::new(),
             offered_restart_version: String::new(),
+            log_timestamps: false,
             schema: 5,
         };
         let json = serde_json::to_string(&prefs).expect("serialise");

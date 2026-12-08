@@ -13,6 +13,7 @@ Item {
         property bool notifyOnStart: false
         property bool desktopNotifications: true
         property bool startWithSession: false
+        property bool logTimestamps: false
         property string autostartErrorKey: ""
         property string autostartErrorArg: ""
         property string checkSchedule: "daily"

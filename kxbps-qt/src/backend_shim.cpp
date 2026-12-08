@@ -4,7 +4,9 @@
 #include "backend_shim.h"
 #include "notification_watcher.h"
 
+#include <QtCore/QDate>
 #include <QtCore/QMetaObject>
+#include <QtCore/QTime>
 #include <QtCore/QVariant>
 #include <QtDBus/QDBusConnection>
 #include <QtDBus/QDBusMessage>
@@ -80,6 +82,16 @@ QObject *kxbps_create_log_model(QObject *parent)
 void kxbps_log_model_append(QObject *model, const QString &line)
 {
     static_cast<LogModel *>(model)->append(line);
+}
+
+QString kxbps_log_date()
+{
+    return QDate::currentDate().toString(Qt::ISODate);
+}
+
+QString kxbps_log_time()
+{
+    return QTime::currentTime().toString(QStringLiteral("HH:mm:ss"));
 }
 
 QObject *kxbps_installed_check_log(QObject *owner)

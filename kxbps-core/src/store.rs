@@ -140,6 +140,7 @@ fn default_prefs() -> Prefs {
         notified_at: 0,
         reminded: String::new(),
         offered_restart_version: String::new(),
+        log_timestamps: false,
         schema: 5,
     }
 }
@@ -388,6 +389,12 @@ impl Store {
     /// notification service.
     pub fn set_pref_desktop_notifications(&mut self, on: bool) {
         self.prefs.desktop = on;
+        self.dirty = true;
+    }
+
+    /// Whether the log shows timestamps.
+    pub fn set_pref_log_timestamps(&mut self, on: bool) {
+        self.prefs.log_timestamps = on;
         self.dirty = true;
     }
 
@@ -1201,6 +1208,7 @@ mod tests {
             notified_at: 0,
             reminded: String::new(),
             offered_restart_version: String::new(),
+            log_timestamps: false,
             schema: 5,
         };
         write_json(dir.path(), PREFS_FILE, &prefs).expect("seed prefs");
@@ -1251,6 +1259,20 @@ mod tests {
             "the update announcement defaults to on"
         );
         assert_eq!(store.prefs.schema, 5);
+    }
+
+    #[test]
+    fn log_timestamps_default_off_and_survive_the_file() {
+        let dir = TempDir::new("log-timestamps");
+        let mut store = Store::fresh();
+        assert!(!store.prefs.log_timestamps, "the default is off");
+        store.set_pref_log_timestamps(true);
+        store.save_at(dir.path()).expect("save");
+        let reloaded = Store::load_at(dir.path()).expect("reload");
+        assert!(
+            reloaded.prefs.log_timestamps,
+            "the stored value is read back"
+        );
     }
 
     #[test]
@@ -1939,6 +1961,7 @@ mod tests {
                 notified_at: 0,
                 reminded: String::new(),
                 offered_restart_version: String::new(),
+                log_timestamps: false,
                 schema: 5,
             }
         );

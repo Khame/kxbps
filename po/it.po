@@ -1541,6 +1541,10 @@ msgstr "Mostra o nascondi il registro di xbps"
 msgid "Show the %1 list"
 msgstr "Mostra l'elenco %1"
 
+#: kxbps-qt/qml/views/SettingsView.qml:117
+msgid "Show timestamps in the log"
+msgstr "Mostra i timestamp nel registro"
+
 #: kxbps-qt/qml/views/RepositoriesView.qml:83
 msgid "Signature uncertain"
 msgstr "Firma incerta"

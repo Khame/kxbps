@@ -49,6 +49,8 @@ pub mod qobject {
             WRITE = set_desktop_notifications,
             NOTIFY
         )]
+        // Whether the log shows timestamps.
+        #[qproperty(bool, log_timestamps, READ, WRITE = set_log_timestamps, NOTIFY)]
         #[qproperty(
             QString,
             dismissed_version,
@@ -95,6 +97,8 @@ pub mod qobject {
 
         fn set_desktop_notifications(self: Pin<&mut PrefsBackend>, value: bool);
 
+        fn set_log_timestamps(self: Pin<&mut PrefsBackend>, value: bool);
+
         fn set_dismissed_version(self: Pin<&mut PrefsBackend>, value: QString);
 
         fn set_start_with_session(self: Pin<&mut PrefsBackend>, value: bool);
@@ -125,6 +129,8 @@ pub mod keys {
     pub const NOTIFY_ON_START: &str = "notifyOnStart";
     /// Also announce through the desktop notification service.
     pub const DESKTOP: &str = "desktop";
+    /// Show log timestamps.
+    pub const LOG_TIMESTAMPS: &str = "logTimestamps";
     /// The update signature the user dismissed.
     pub const DISMISSED: &str = "dismissed";
     /// Start with the session (the autostart entry).
@@ -160,6 +166,7 @@ pub fn schedule_of(value: &str) -> CheckSchedule {
 pub enum Field {
     NotifyOnStart,
     Desktop,
+    LogTimestamps,
     Dismissed,
     StartWithSession,
     UpdateCheckMinutes,
@@ -173,6 +180,7 @@ impl Field {
         match self {
             Self::NotifyOnStart => keys::NOTIFY_ON_START,
             Self::Desktop => keys::DESKTOP,
+            Self::LogTimestamps => keys::LOG_TIMESTAMPS,
             Self::Dismissed => keys::DISMISSED,
             Self::StartWithSession => keys::START_WITH_SESSION,
             Self::UpdateCheckMinutes => keys::UPDATE_CHECK_MINUTES,
@@ -186,6 +194,7 @@ impl Field {
         match self {
             Self::NotifyOnStart => PrefWrite::NotifyOnStart(prefs.notify_on_start),
             Self::Desktop => PrefWrite::Desktop(prefs.desktop),
+            Self::LogTimestamps => PrefWrite::LogTimestamps(prefs.log_timestamps),
             Self::Dismissed => PrefWrite::Dismissed(prefs.dismissed.clone()),
             Self::StartWithSession => PrefWrite::StartWithSession(prefs.start_with_session),
             Self::UpdateCheckMinutes => PrefWrite::UpdateCheckMinutes(prefs.update_check_minutes),
@@ -202,6 +211,7 @@ impl Field {
 pub enum PrefWrite {
     NotifyOnStart(bool),
     Desktop(bool),
+    LogTimestamps(bool),
     Dismissed(String),
     StartWithSession(bool),
     /// The update-check interval; already normalized by the store.
@@ -218,6 +228,7 @@ impl PrefWrite {
         match self {
             Self::NotifyOnStart(_) => Field::NotifyOnStart,
             Self::Desktop(_) => Field::Desktop,
+            Self::LogTimestamps(_) => Field::LogTimestamps,
             Self::Dismissed(_) => Field::Dismissed,
             Self::StartWithSession(_) => Field::StartWithSession,
             Self::UpdateCheckMinutes(_) => Field::UpdateCheckMinutes,
@@ -241,6 +252,7 @@ impl PrefWrite {
         match self {
             Self::NotifyOnStart(value) => prefs.notify_on_start = *value,
             Self::Desktop(value) => prefs.desktop = *value,
+            Self::LogTimestamps(value) => prefs.log_timestamps = *value,
             Self::Dismissed(value) => prefs.dismissed.clone_from(value),
             Self::StartWithSession(value) => prefs.start_with_session = *value,
             Self::UpdateCheckMinutes(value) => prefs.update_check_minutes = *value,
@@ -254,6 +266,7 @@ impl PrefWrite {
         match self {
             Self::NotifyOnStart(value) => store.set_pref_notify_on_start(*value),
             Self::Desktop(value) => store.set_pref_desktop_notifications(*value),
+            Self::LogTimestamps(value) => store.set_pref_log_timestamps(*value),
             Self::Dismissed(value) => store.set_pref_dismissed_version(value),
             Self::StartWithSession(value) => store.set_pref_start_with_session(*value),
             Self::UpdateCheckMinutes(value) => {
@@ -275,7 +288,10 @@ impl PrefWrite {
         }
         let key = QString::from(self.key());
         match self {
-            Self::NotifyOnStart(value) | Self::Desktop(value) | Self::StartWithSession(value) => {
+            Self::NotifyOnStart(value)
+            | Self::Desktop(value)
+            | Self::LogTimestamps(value)
+            | Self::StartWithSession(value) => {
                 qobject::installed_set_pref_bool(owner, &key, *value);
             }
             Self::Dismissed(value) => {
@@ -326,6 +342,7 @@ pub fn bool_write(key: &str, value: bool) -> Option<PrefWrite> {
     match key {
         keys::NOTIFY_ON_START => Some(PrefWrite::NotifyOnStart(value)),
         keys::DESKTOP => Some(PrefWrite::Desktop(value)),
+        keys::LOG_TIMESTAMPS => Some(PrefWrite::LogTimestamps(value)),
         keys::START_WITH_SESSION => Some(PrefWrite::StartWithSession(value)),
         _ => None,
     }
@@ -374,6 +391,7 @@ pub struct PrefsBackendRust {
     owner: QObjectMutPtr,
     notify_on_start: bool,
     desktop_notifications: bool,
+    log_timestamps: bool,
     dismissed_version: QString,
     start_with_session: bool,
     update_check_minutes: i32,
@@ -405,6 +423,7 @@ impl Default for PrefsBackendRust {
             owner: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
             notify_on_start: true,
             desktop_notifications: true,
+            log_timestamps: false,
             dismissed_version: QString::from(""),
             start_with_session: true,
             update_check_minutes: DEFAULT_UPDATE_CHECK_MINUTES as i32,
@@ -428,6 +447,7 @@ impl PrefsBackendRust {
         Prefs {
             notify_on_start: self.notify_on_start,
             desktop: self.desktop_notifications,
+            log_timestamps: self.log_timestamps,
             dismissed: self.dismissed_version.to_string(),
             start_with_session: self.start_with_session,
             update_check_minutes: u32::try_from(self.update_check_minutes)
@@ -448,6 +468,7 @@ impl PrefsBackendRust {
         let changed = Moved {
             notify_on_start: self.notify_on_start != prefs.notify_on_start,
             desktop: self.desktop_notifications != prefs.desktop,
+            log_timestamps: self.log_timestamps != prefs.log_timestamps,
             dismissed: self.dismissed_version.to_string() != prefs.dismissed,
             start_with_session: self.start_with_session != prefs.start_with_session,
             update_check_minutes: self.update_check_minutes != prefs.update_check_minutes as i32,
@@ -462,6 +483,7 @@ impl PrefsBackendRust {
     fn set_from_prefs(&mut self, prefs: Prefs) {
         self.notify_on_start = prefs.notify_on_start;
         self.desktop_notifications = prefs.desktop;
+        self.log_timestamps = prefs.log_timestamps;
         self.dismissed_version = QString::from(prefs.dismissed.as_str());
         self.start_with_session = prefs.start_with_session;
         self.update_check_minutes = prefs.update_check_minutes as i32;
@@ -482,6 +504,7 @@ impl PrefsBackendRust {
 pub struct Moved {
     notify_on_start: bool,
     desktop: bool,
+    log_timestamps: bool,
     dismissed: bool,
     start_with_session: bool,
     update_check_minutes: bool,
@@ -517,6 +540,11 @@ impl qobject::PrefsBackend {
     /// Whether the announcement also goes through the desktop service.
     fn set_desktop_notifications(self: Pin<&mut Self>, value: bool) {
         self.write(PrefWrite::Desktop(value));
+    }
+
+    /// Whether the log shows timestamps.
+    fn set_log_timestamps(self: Pin<&mut Self>, value: bool) {
+        self.write(PrefWrite::LogTimestamps(value));
     }
 
     /// The update signature the user dismissed.
@@ -598,6 +626,7 @@ impl qobject::PrefsBackend {
         match write.field() {
             Field::NotifyOnStart => self.as_mut().notify_on_start_changed(),
             Field::Desktop => self.as_mut().desktop_notifications_changed(),
+            Field::LogTimestamps => self.as_mut().log_timestamps_changed(),
             Field::Dismissed => self.as_mut().dismissed_version_changed(),
             Field::StartWithSession => self.as_mut().start_with_session_changed(),
             Field::UpdateCheckMinutes => self.as_mut().update_check_minutes_changed(),
@@ -622,6 +651,9 @@ impl qobject::PrefsBackend {
         }
         if changed.desktop {
             self.as_mut().desktop_notifications_changed();
+        }
+        if changed.log_timestamps {
+            self.as_mut().log_timestamps_changed();
         }
         if changed.dismissed {
             self.as_mut().dismissed_version_changed();
@@ -683,6 +715,7 @@ mod tests {
             notified_at: 0,
             reminded: String::new(),
             offered_restart_version: String::new(),
+            log_timestamps: false,
             schema: 5,
         };
         let json = serde_json::to_string(&prefs).expect("serialise");
@@ -690,6 +723,7 @@ mod tests {
         assert!(json.contains("\"desktop\""));
         assert!(json.contains("\"dismissed\""));
         assert!(json.contains("\"startWithSession\""));
+        assert!(json.contains("\"logTimestamps\":false"));
 
         let mut backend = PrefsBackendRust::default();
         backend.set_from_prefs(decode_prefs(&json).expect("decode"));
@@ -698,6 +732,16 @@ mod tests {
         assert_eq!(backend.dismissed_version.to_string(), "sig-42");
         assert!(!backend.start_with_session);
         assert_eq!(backend.to_prefs(), prefs);
+    }
+
+    #[test]
+    fn log_timestamps_round_trip_through_the_backend_block() {
+        let mut prefs = Store::fresh().prefs;
+        prefs.log_timestamps = true;
+        let mut backend = PrefsBackendRust::default();
+        backend.set_from_prefs(prefs);
+        assert!(backend.log_timestamps);
+        assert!(backend.to_prefs().log_timestamps);
     }
 
     #[test]
@@ -715,6 +759,7 @@ mod tests {
             notified_at: 0,
             reminded: String::new(),
             offered_restart_version: String::new(),
+            log_timestamps: false,
             schema: 5,
         };
         let write = bool_write(keys::NOTIFY_ON_START, false).expect("known key");
@@ -728,6 +773,12 @@ mod tests {
         assert_eq!(write.key(), keys::DESKTOP);
         write.apply(&mut prefs);
         assert!(prefs.desktop);
+        assert!(!prefs.notify_on_start);
+
+        let write = bool_write(keys::LOG_TIMESTAMPS, true).expect("known key");
+        assert_eq!(write.key(), keys::LOG_TIMESTAMPS);
+        write.apply(&mut prefs);
+        assert!(prefs.log_timestamps);
         assert!(!prefs.notify_on_start);
     }
 
@@ -746,6 +797,7 @@ mod tests {
             notified_at: 0,
             reminded: String::new(),
             offered_restart_version: String::new(),
+            log_timestamps: false,
             schema: 5,
         };
         let write = string_write(keys::DISMISSED, "sig-7").expect("known key");
@@ -783,6 +835,7 @@ mod tests {
             notified_at: 0,
             reminded: String::new(),
             offered_restart_version: String::new(),
+            log_timestamps: false,
             schema: 5,
         };
         assert!(
@@ -820,6 +873,7 @@ mod tests {
             notified_at: 0,
             reminded: String::new(),
             offered_restart_version: String::new(),
+            log_timestamps: false,
             schema: 5,
         }
     }
@@ -875,26 +929,30 @@ mod tests {
         let writes = [
             PrefWrite::NotifyOnStart(false),
             PrefWrite::Desktop(true),
+            PrefWrite::LogTimestamps(true),
             PrefWrite::Dismissed("sig".to_string()),
             PrefWrite::StartWithSession(false),
         ];
         assert_eq!(writes[0].key(), "notifyOnStart");
         assert_eq!(writes[1].key(), "desktop");
-        assert_eq!(writes[2].key(), "dismissed");
-        assert_eq!(writes[3].key(), "startWithSession");
+        assert_eq!(writes[2].key(), "logTimestamps");
+        assert_eq!(writes[3].key(), "dismissed");
+        assert_eq!(writes[4].key(), "startWithSession");
 
         assert_eq!(writes[0].field(), Field::NotifyOnStart);
         assert_eq!(writes[1].field(), Field::Desktop);
-        assert_eq!(writes[2].field(), Field::Dismissed);
-        assert_eq!(writes[3].field(), Field::StartWithSession);
+        assert_eq!(writes[2].field(), Field::LogTimestamps);
+        assert_eq!(writes[3].field(), Field::Dismissed);
+        assert_eq!(writes[4].field(), Field::StartWithSession);
 
         assert_eq!(bool_write(writes[0].key(), false), Some(writes[0].clone()));
         assert_eq!(bool_write(writes[1].key(), true), Some(writes[1].clone()));
+        assert_eq!(bool_write(writes[2].key(), true), Some(writes[2].clone()));
         assert_eq!(
-            string_write(writes[2].key(), "sig"),
-            Some(writes[2].clone())
+            string_write(writes[3].key(), "sig"),
+            Some(writes[3].clone())
         );
-        assert_eq!(bool_write(writes[3].key(), false), Some(writes[3].clone()));
+        assert_eq!(bool_write(writes[4].key(), false), Some(writes[4].clone()));
     }
 
     #[test]

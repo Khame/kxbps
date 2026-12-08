@@ -1402,3 +1402,79 @@ mod button_guard {
         );
     }
 }
+
+/// Item 21: log drawer.
+#[cfg(test)]
+mod log_drawer_guard {
+    const DRAWER: &str = include_str!("../qml/components/LogDrawer.qml");
+    const MAIN: &str = include_str!("../qml/Main.qml");
+    const SETTINGS: &str = include_str!("../qml/views/SettingsView.qml");
+
+    #[test]
+    fn the_log_is_selectable_text() {
+        assert!(DRAWER.contains("QQC2.TextArea.flickable: QQC2.TextArea"));
+        assert!(DRAWER.contains("readOnly: true"));
+        assert!(DRAWER.contains("selectByMouse: true"));
+        assert!(DRAWER.contains("persistentSelection: true"));
+        assert!(DRAWER.contains("font.family: \"monospace\""));
+        assert!(DRAWER.contains("Kirigami.Theme.defaultFont.pointSize + 1"));
+        assert!(!DRAWER.contains("ListView"));
+        assert!(!DRAWER.contains("delegate:"));
+    }
+
+    #[test]
+    fn incoming_lines_keep_selection_and_scroll() {
+        assert!(DRAWER.contains("selectionStart"));
+        assert!(DRAWER.contains("selectionEnd"));
+        assert!(DRAWER.contains("logArea.select(Math.min(start, all.length)"));
+        assert!(DRAWER.contains("const atBottom"));
+        assert!(DRAWER.contains("logScroll.contentY = y"));
+        assert!(DRAWER.contains("Qt.callLater(function()"));
+        assert!(DRAWER.contains("joinedText(drawer.timestamps)"));
+    }
+
+    #[test]
+    fn strip_errors_reach_the_log() {
+        assert!(MAIN.contains("function logOwnSentence"));
+        assert!(MAIN.contains("\"kxbps: \" + text"));
+        assert!(MAIN.contains("root.showStripMessage(text, true)"));
+        assert!(MAIN.contains("root.showStripMessage(root.localErrorText(), true)"));
+        assert!(MAIN.contains("function onCheckErrorKeyChanged"));
+        assert!(MAIN.contains("root.logOwnSentence(root.checkText())"));
+    }
+
+    #[test]
+    fn a_local_error_is_logged_once() {
+        assert!(MAIN.contains("if (reason === \"local\")"));
+        assert!(MAIN.contains("// Local error already logged."));
+        assert!(MAIN.contains("root.stripMessageIsError = true\n            root.stripMessage = text\n            return"));
+    }
+
+    #[test]
+    fn a_failed_job_logs_its_sentence_once() {
+        assert!(MAIN.contains("function logJobError"));
+        assert!(MAIN.contains("if (job === null || !job.done || !job.failed)"));
+        assert!(MAIN.contains("root.logOwnSentence(root.jobLabel)"));
+        assert!(MAIN.contains("target: root.job"));
+        assert!(MAIN.contains("function onDoneChanged()"));
+        assert!(MAIN.contains("root.logJobError()"));
+    }
+
+    #[test]
+    fn the_log_timestamps_switch_is_wired() {
+        assert!(DRAWER.contains("property bool timestamps: false"));
+        assert!(DRAWER.contains("joinedText(drawer.timestamps)"));
+        assert!(MAIN.contains("timestamps: prefsBackend.logTimestamps"));
+        assert!(SETTINGS.contains("Show timestamps in the log"));
+        assert!(SETTINGS.contains("prefsBackend.logTimestamps = checked"));
+    }
+
+    #[test]
+    fn selection_blocks_queued_follow() {
+        assert!(DRAWER.contains("property int followToken"));
+        assert!(DRAWER.contains("const hasSelection = end > start"));
+        assert!(DRAWER.contains("atBottom && !hasSelection"));
+        assert!(DRAWER.contains("logArea.selectedText.length === 0"));
+        assert!(DRAWER.contains("token === logScroll.followToken"));
+    }
+}

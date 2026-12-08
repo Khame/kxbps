@@ -1443,6 +1443,10 @@ msgstr ""
 msgid "Show the %1 list"
 msgstr ""
 
+#: kxbps-qt/qml/views/SettingsView.qml:117
+msgid "Show timestamps in the log"
+msgstr ""
+
 #: kxbps-qt/qml/views/RepositoriesView.qml:83
 msgid "Signature uncertain"
 msgstr ""

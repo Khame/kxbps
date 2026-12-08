@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The collapsible, resizable `xbps` log below the status strip; lines are raw output,
-// untranslated except the header and state word.
+// Collapsible xbps log.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -16,28 +15,24 @@ Item {
     id: drawer
 
     property var job
-    /// The one session log: checks, probes, local staging and every job append
-    /// to it, so the drawer keeps the whole history of the window.
+    /// One session log.
     property var lines
+    property bool timestamps: false
     property bool expanded: false
-    // The height the user dragged to; collapsed and clamped by the properties
-    // below; not persisted.
+    // User-dragged height.
     property real expandedHeight: Kirigami.Units.gridUnit * 10
 
-    readonly property bool hasJob: job !== null
+    readonly property bool hasJob: job !== null && job !== undefined
     readonly property bool hasLines: lines !== null && lines !== undefined
                                      && lines.count > 0
-    // The bar is the action button plus one padding step above and below; the
-    // button is the same height as every other action, so the bar follows it.
+    // Header height follows button.
     readonly property real headerHeight: Kirigami.Units.gridUnit * 2.2
                                           + Kirigami.Units.smallSpacing * 2
-    // Collapsed, the drawer takes no room; the window's app bar carries the
-    // toggle.
+    // Collapsed takes no room.
     readonly property real collapsedHeight: 0
     readonly property real maximumHeight: Math.min(Kirigami.Units.gridUnit * 18,
                                                    (Window.window ? Window.window.height : Kirigami.Units.gridUnit * 36) * 0.6)
-    // The layout sizes the drawer from these, so the bar stays on screen when the window is
-    // too short for the log body; the body gives way, not the control.
+    // Header stays visible.
     Layout.minimumHeight: expanded ? headerHeight : 0
 
     readonly property string stateWord: {
@@ -56,8 +51,7 @@ Item {
     implicitHeight: expanded ? Math.max(headerHeight, Math.min(expandedHeight, maximumHeight))
                              : 0
 
-    // Dragging to the minimum leaves `expandedHeight` at the header height;
-    // expanding again restores a readable body, not just flips the flag.
+    // Restore readable body.
     function expand() {
         if (expandedHeight <= collapsedHeight) {
             expandedHeight = Kirigami.Units.gridUnit * 10
@@ -73,42 +67,39 @@ Item {
         }
     }
 
-    // What "copy" hands over: the lines the list shows, as text; the model has
-    // no change signal, so the text is read at the click.
+    // Copy all text.
     function copyText() {
         return drawer.lines === null || drawer.lines === undefined
-                ? "" : drawer.lines.joinedText()
+                ? "" : drawer.lines.joinedText(drawer.timestamps)
     }
+
+    onTimestampsChanged: if (logArea) logArea.syncText()
 
     QQC2.ItemDelegate {
         id: header
         anchors.left: parent.left
         anchors.right: parent.right
-        // The drawer grows upward from the bottom edge, so its bar belongs at
-        // that edge; the log opens above the control that opened it.
+        // Header sits at bottom edge.
         anchors.bottom: parent.bottom
         height: drawer.headerHeight
         visible: drawer.expanded
         leftPadding: Kirigami.Units.largeSpacing
         rightPadding: Kirigami.Units.largeSpacing
-        // The bar's height is the button plus these two steps; the style's
-        // padding was larger than the room left for the control.
+        // Header fits the button.
         topPadding: Kirigami.Units.smallSpacing
         bottomPadding: Kirigami.Units.smallSpacing
 
         Accessible.role: Accessible.Button
         Accessible.name: i18nd("kxbps", "Log")
 
-        // The drawer header is part of the log surface, not a raised control;
-        // the same flat row the sidebar uses.
+        // Flat header row.
         background: Rectangle {
             color: header.hovered
                    ? Tint.wash(Kirigami.Theme.highlightColor, Tint.hover)
                    : "transparent"
         }
 
-        // A single click toggles after the double-click interval, so a double
-        // click does not toggle twice.
+        // Avoid double toggle.
         onClicked: toggleTimer.restart()
         onDoubleClicked: {
             toggleTimer.stop()
@@ -140,8 +131,7 @@ Item {
                 caption: i18nd("kxbps", "Copy to clipboard")
                 icon.name: "edit-copy-symbolic"
                 visible: drawer.hasLines
-                // The drawer opens with no transaction behind it; the button
-                // must not take focus from the window when it appears.
+                // Keep focus on the window.
                 focusPolicy: Qt.TabFocus
                 activeFocusOnTab: true
                 onClicked: {
@@ -161,14 +151,12 @@ Item {
 
     Timer {
         id: toggleTimer
-        // The platform's own double-click window, so a single click does not
-        // fire a toggle mid-double-click.
+        // Platform double-click interval.
         interval: Qt.application.styleHints.mouseDoubleClickInterval
         onTriggered: drawer.toggleExpanded()
     }
 
-    // The resize handle on the top edge: dragging up shows more log, dragging
-    // down hides it; double-click the header to toggle.
+    // Resize handle.
     Rectangle {
         id: handle
         anchors.left: parent.left
@@ -193,7 +181,7 @@ Item {
             cursorShape: Qt.SizeVerCursor
             preventStealing: true
 
-            // Scene coordinates: the handle moves up as the drawer grows.
+            // Scene coordinates.
             property real startSceneY: 0
             property real startHeight: 0
 
@@ -206,8 +194,7 @@ Item {
                     return
                 }
                 const delta = dragArea.startSceneY - dragArea.mapToItem(null, mouse.x, mouse.y).y
-                // A click without movement must not open the drawer; only a
-                // drag up from the collapsed state does.
+                // Only drags open.
                 if (delta <= 0 && !drawer.expanded) {
                     return
                 }
@@ -228,8 +215,6 @@ Item {
         clip: true
         color: Kirigami.Theme.alternateBackgroundColor
 
-        // The drawer opens before any transaction ran; an inert control reads
-        // as broken, so it says why it is empty.
         QQC2.Label {
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.largeSpacing * 2
@@ -240,35 +225,79 @@ Item {
             wrapMode: Text.WordWrap
         }
 
-        ListView {
-            id: logList
+        Flickable {
+            id: logScroll
             anchors.fill: parent
             anchors.margins: Kirigami.Units.smallSpacing
             visible: drawer.hasLines
             clip: true
-            model: drawer.lines
+            flickableDirection: Flickable.VerticalFlick
+            boundsBehavior: Flickable.StopAtBounds
 
-            // Follows the last line until the user scrolls up, then stays put;
-            // scrolling back to the end resumes.
-            property bool follow: true
+            // Invalidates queued scroll.
+            property int followToken: 0
 
-            // An immediate scroll stops one line short; one event-loop turn is
-            // enough.
-            onCountChanged: Qt.callLater(logList.positionViewAtEnd)
-            onContentHeightChanged: if (logList.follow) Qt.callLater(logList.positionViewAtEnd)
-            onMovementEnded: logList.follow = logList.atYEnd
+            function scrollToEnd() {
+                contentY = Math.max(0, contentHeight - height)
+            }
 
-            delegate: QQC2.Label {
-                width: logList.width
-                text: model.line
+            QQC2.TextArea.flickable: QQC2.TextArea {
+                id: logArea
+                readOnly: true
+                selectByMouse: true
+                persistentSelection: true
+                wrapMode: TextEdit.Wrap
+                textFormat: TextEdit.PlainText
                 font.family: "monospace"
-                elide: Text.ElideRight
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize + 1
+                color: Kirigami.Theme.textColor
+                selectionColor: Kirigami.Theme.highlightColor
+                selectedTextColor: Kirigami.Theme.highlightedTextColor
+
+                // Keep selection and scroll.
+                function syncText() {
+                    const all = drawer.copyText()
+                    if (all === logArea.text) {
+                        return
+                    }
+                    const atBottom = logScroll.contentY + logScroll.height
+                                     >= logScroll.contentHeight - Kirigami.Units.smallSpacing
+                    const y = logScroll.contentY
+                    const start = logArea.selectionStart
+                    const end = logArea.selectionEnd
+                    const hasSelection = end > start
+                    logArea.text = all
+                    if (hasSelection) {
+                        logArea.select(Math.min(start, all.length),
+                                       Math.min(end, all.length))
+                    }
+                    logScroll.followToken += 1
+                    if (atBottom && !hasSelection) {
+                        const token = logScroll.followToken
+                        Qt.callLater(function() {
+                            if (token === logScroll.followToken
+                                    && logArea.selectedText.length === 0) {
+                                logScroll.scrollToEnd()
+                            }
+                        })
+                    } else {
+                        logScroll.contentY = y
+                    }
+                }
+
+                Component.onCompleted: syncText()
+
+                Connections {
+                    target: drawer.lines
+                    function onCountChanged() {
+                        logArea.syncText()
+                    }
+                }
             }
         }
     }
 
-    // QML has no clipboard API; a hidden TextEdit is what the About dialog uses
-    // for the same job.
+    // Hidden clipboard helper.
     TextEdit {
         id: logClipboard
         visible: false

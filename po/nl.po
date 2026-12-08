@@ -1538,6 +1538,10 @@ msgstr "Het xbps-logboek tonen of verbergen"
 msgid "Show the %1 list"
 msgstr "De lijst %1 tonen"
 
+#: kxbps-qt/qml/views/SettingsView.qml:117
+msgid "Show timestamps in the log"
+msgstr "Tijdstempels in het logboek tonen"
+
 #: kxbps-qt/qml/views/RepositoriesView.qml:83
 msgid "Signature uncertain"
 msgstr "Handtekening onzeker"

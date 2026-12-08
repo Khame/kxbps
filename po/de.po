@@ -1547,6 +1547,10 @@ msgstr "xbps-Protokoll ein- oder ausblenden"
 msgid "Show the %1 list"
 msgstr "Liste %1 anzeigen"
 
+#: kxbps-qt/qml/views/SettingsView.qml:117
+msgid "Show timestamps in the log"
+msgstr "Zeitstempel im Protokoll anzeigen"
+
 #: kxbps-qt/qml/views/RepositoriesView.qml:83
 msgid "Signature uncertain"
 msgstr "Signatur unsicher"

@@ -112,6 +112,23 @@ Item {
                 Layout.fillWidth: true
             }
 
+            QQC2.Switch {
+                id: logTimestampsSwitch
+                text: i18nd("kxbps", "Show timestamps in the log")
+                enabled: view.prefsBackend !== null
+                onToggled: {
+                    if (view.prefsBackend !== null) {
+                        view.prefsBackend.logTimestamps = checked
+                    }
+                }
+                Binding {
+                    target: logTimestampsSwitch
+                    property: "checked"
+                    value: view.prefsBackend !== null && view.prefsBackend.logTimestamps
+                    restoreMode: Binding.RestoreNone
+                }
+            }
+
             QQC2.ComboBox {
                 id: intervalCombo
                 Kirigami.FormData.label: i18nd("kxbps", "Check for updates:")
