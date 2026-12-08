@@ -13,8 +13,10 @@
 // Creates the mirror model as a child of `parent`, one row per core mirror.
 QObject *kxbps_create_mirror_model(QObject *parent);
 
-// Marks every row `running` with one `dataChanged`, so the view keeps its scroll
-// position when a batch starts.
+// Seeds rows from one snapshot.
+void kxbps_mirror_model_set_catalog(QObject *model, const QString &rowsJson);
+
+// Marks all rows running, no reset.
 void kxbps_mirror_model_set_all_running(QObject *model);
 
 // Same for the visible rows only: a hidden row must not stay on "probing".

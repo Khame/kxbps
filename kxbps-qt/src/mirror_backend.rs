@@ -17,9 +17,9 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QObjectMutPtr, QString, QStringList};
 use kxbps_core::mirror_config::{SYSTEM_CONFIG_PATH, check_base_url};
 use kxbps_core::{
-    DEFAULT_MIRROR, FetchOutcome, FetchSignals, MIRRORS, PROBE_TIMEOUT_MS, ProbeError,
-    REPO_MAX_BYTES, REPO_PROBE_TIMEOUT_MS, RepoApproval, RepoProbe, check_probe_url, measure,
-    probe_dir, probe_target, validate_repodata, verdict,
+    DEFAULT_MIRROR, FetchOutcome, FetchSignals, MirrorInfo, PROBE_TIMEOUT_MS, ProbeError,
+    REPO_MAX_BYTES, REPO_PROBE_TIMEOUT_MS, RepoApproval, RepoProbe, check_probe_url, load_catalog,
+    measure, probe_dir, probe_target, validate_repodata, verdict,
 };
 
 use crate::mirror_model::{STATE_FAIL, STATE_OK, STATE_RUNNING};
@@ -45,6 +45,9 @@ pub mod qobject {
 
         #[cxx_name = "kxbps_create_mirror_model"]
         fn create_mirror_model(parent: QObjectMutPtr) -> QObjectMutPtr;
+
+        #[cxx_name = "kxbps_mirror_model_set_catalog"]
+        fn mirror_model_set_catalog(model: QObjectMutPtr, rows_json: &QString);
 
         #[cxx_name = "kxbps_mirror_model_set_all_running"]
         fn mirror_model_set_all_running(model: QObjectMutPtr);
@@ -352,6 +355,8 @@ pub struct MirrorBackendRust {
     model: QObjectMutPtr,
     /// The installed backend, i.e. the owner of the store.
     owner: QObjectMutPtr,
+    /// Rows' catalogue: packaged file or fallback.
+    mirrors: Vec<MirrorInfo>,
     current_mirror: QString,
     /// The last probe verdict per URL; only an answered mirror may be applied.
     verdicts: ProbeVerdicts,
@@ -426,6 +431,7 @@ impl Default for MirrorBackendRust {
         Self {
             model: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
             owner: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
+            mirrors: Vec::new(),
             current_mirror: QString::from(""),
             verdicts: ProbeVerdicts::default(),
             probing: false,
@@ -494,8 +500,12 @@ impl cxx_qt::Initialize for qobject::MirrorBackend {
                 <qobject::MirrorBackend as Upcast<cxx_qt::QObject>>::upcast_ptr(&*self).cast_mut(),
             )
         };
+        let mirrors = load_catalog();
         let model = qobject::create_mirror_model(parent);
+        let rows_json = serde_json::to_string(&mirrors).unwrap_or_else(|_| String::from("[]"));
+        qobject::mirror_model_set_catalog(model, &QString::from(rows_json.as_str()));
         let data = Pin::get_mut(self.as_mut().rust_mut());
+        data.mirrors = mirrors;
         data.model = model;
     }
 }
@@ -521,7 +531,8 @@ impl qobject::MirrorBackend {
         let visible: Vec<usize> =
             serde_json::from_str(&qobject::mirror_model_visible_rows(model).to_string())
                 .unwrap_or_default();
-        let targets = row_targets(&visible);
+        let mirrors = self.mirrors.clone();
+        let targets = row_targets(&mirrors, &visible);
         if targets.is_empty() {
             self.log_line("no visible mirrors to check");
             return;
@@ -560,7 +571,7 @@ impl qobject::MirrorBackend {
                     stopped = true;
                     break;
                 }
-                let Some(outcome) = probe_url(handle, url) else {
+                let Some(outcome) = probe_url(handle, &url) else {
                     // Shutdown cancelled the request in flight.
                     stopped = true;
                     break;
@@ -591,8 +602,8 @@ impl qobject::MirrorBackend {
     /// Probes one mirror, for a row's own "refresh" action.
     fn probe_one(self: Pin<&mut Self>, url: &cxx_qt_lib::QString) {
         let url = url.to_string();
-        let Some(row) = row_of(&url) else {
-            // Not a listed mirror: there is no row to report into.
+        let Some(row) = row_of(&self.mirrors, &url) else {
+            // Unlisted URL has no row.
             return;
         };
         let model = self.model;
@@ -676,9 +687,8 @@ impl qobject::MirrorBackend {
         if url.is_empty() || self.current_mirror.to_string() == url {
             return;
         }
-        if !is_selectable_mirror(&url) {
-            // The helper answers such a URL with code 2, and the store must not
-            // remember a selection xbps could never use.
+        if !is_selectable_mirror(&self.mirrors, &url) {
+            // Refuse URL the helper would reject.
             {
                 let data = Pin::get_mut(self.as_mut().rust_mut());
                 data.current_mirror_error = QString::from("errorMirrorUrlRefused");
@@ -754,7 +764,7 @@ impl qobject::MirrorBackend {
         set_apply_refusal(self.as_mut(), "");
         let selected = self.current_mirror.to_string();
         if selected.is_empty()
-            || !is_selectable_mirror(&selected)
+            || !is_selectable_mirror(&self.mirrors, &selected)
             || !self.system.pending(&selected)
         {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
@@ -1065,13 +1075,17 @@ impl qobject::MirrorBackend {
     /// Remembers whether the last probe of `row` answered, so an unreachable
     /// mirror is never handed to the helper.
     fn record_probe_verdict(mut self: Pin<&mut Self>, row: i32, state_key: &cxx_qt_lib::QString) {
-        let Some(mirror) = usize::try_from(row).ok().and_then(|row| MIRRORS.get(row)) else {
+        let url = usize::try_from(row)
+            .ok()
+            .and_then(|row| self.mirrors.get(row))
+            .map(|mirror| mirror.url.clone());
+        let Some(url) = url else {
             return;
         };
         let answered = state_key.to_string() == STATE_OK;
         Pin::get_mut(self.as_mut().rust_mut())
             .verdicts
-            .record(mirror.url, answered);
+            .record(&url, answered);
     }
 
     /// Ends a batch that stopped before its last row (shutdown, teardown, or a newer
@@ -1106,12 +1120,15 @@ impl qobject::MirrorBackend {
 
     /// One request and its answer, in the shape the drawer shows commands.
     fn log_probe_result(&self, row: i32, state_key: &str, latency_ms: u32, error_key: &str) {
-        let Some(mirror) = usize::try_from(row).ok().and_then(|row| MIRRORS.get(row)) else {
+        let Some(mirror) = usize::try_from(row)
+            .ok()
+            .and_then(|row| self.mirrors.get(row))
+        else {
             return;
         };
         // The probe is one request: the command the log shows plus what came back.
         let request =
-            kxbps_core::format::logged_command(&[String::from("HEAD"), String::from(mirror.url)]);
+            kxbps_core::format::logged_command(&[String::from("HEAD"), String::from(&mirror.url)]);
         let line = if error_key.is_empty() {
             format!("{request} -> {}, {} ms", state_key, latency_ms)
         } else {
@@ -1157,24 +1174,23 @@ impl ProbeVerdicts {
     }
 }
 
-/// Row index of a mirror URL, `None` when the URL is not in the list.
-fn row_of(url: &str) -> Option<i32> {
-    MIRRORS
+/// Row index for URL.
+fn row_of(mirrors: &[MirrorInfo], url: &str) -> Option<i32> {
+    mirrors
         .iter()
         .position(|mirror| mirror.url == url)
         .and_then(|row| i32::try_from(row).ok())
 }
 
-/// Whether `url` may be selected, and later applied, as the system mirror.
-pub fn is_selectable_mirror(url: &str) -> bool {
-    // The helper refuses plain HTTP before writing, so the picker must not
-    // remember such a choice either.
+/// Whether URL may be selected.
+pub fn is_selectable_mirror(mirrors: &[MirrorInfo], url: &str) -> bool {
+    // Helper refuses plain HTTP.
     check_probe_url(url).is_ok()
-        && (MIRRORS.iter().any(|mirror| mirror.url == url) || check_base_url(url).is_ok())
+        && (mirrors.iter().any(|mirror| mirror.url == url) || check_base_url(url).is_ok())
 }
 
-/// How many results a batch over `targets` expects.
-fn batch_total(targets: &[(i32, &'static str)]) -> i32 {
+/// Expected batch result count.
+fn batch_total(targets: &[(i32, String)]) -> i32 {
     i32::try_from(targets.len()).unwrap_or(i32::MAX)
 }
 
@@ -1183,12 +1199,11 @@ fn batch_complete(finished: i32, total: i32) -> bool {
     finished >= total
 }
 
-/// The rows named by `visible`, with the URL each probes; row `i` is
-/// `MIRRORS[i]` by construction.
-fn row_targets(visible: &[usize]) -> Vec<(i32, &'static str)> {
+/// Visible rows with URLs; index is identity.
+fn row_targets(mirrors: &[MirrorInfo], visible: &[usize]) -> Vec<(i32, String)> {
     visible
         .iter()
-        .filter_map(|row| Some((i32::try_from(*row).ok()?, MIRRORS.get(*row)?.url)))
+        .filter_map(|row| Some((i32::try_from(*row).ok()?, mirrors.get(*row)?.url.clone())))
         .collect()
 }
 
@@ -1311,7 +1326,21 @@ pub fn helper_state(helper: &Path, policy: &Path) -> HelperState {
 mod tests {
     use super::*;
 
+    use crate::mirror_model::{MirrorModelRust, parse_catalog_json};
+    use kxbps_core::builtin_mirrors;
+    use kxbps_core::load_catalog_from;
     use kxbps_core::test_support::temp_dir;
+
+    const CATALOG_A: &str = "\
+Zulu|https://zulu.example/voidlinux/|EU|Zululand|1
+Alpha|https://alpha.example/voidlinux/|NA|Alphaland|2
+Mike|https://mike.example/voidlinux/|EU|Mikeland|2
+";
+
+    const CATALOG_B: &str = "\
+Delta|https://delta.example/voidlinux/|AS|Deltaland|1
+Epsilon|https://epsilon.example/voidlinux/|EU|Epsilonland|2
+";
 
     fn write(path: &Path, executable: bool) {
         std::fs::write(path, b"#!/bin/sh\nexit 0\n").expect("write");
@@ -1420,15 +1449,19 @@ mod tests {
     #[test]
     fn a_plain_http_mirror_cannot_be_selected() {
         assert!(
-            !is_selectable_mirror("http://ftp.dk.xemacs.org/voidlinux/"),
+            !is_selectable_mirror(builtin_mirrors(), "http://ftp.dk.xemacs.org/voidlinux/"),
             "the picker must not offer a URL the helper answers with code 2"
         );
         assert!(!is_selectable_mirror(
+            builtin_mirrors(),
             "http://ftp.debian.ru/mirrors/voidlinux/"
         ));
-        assert!(is_selectable_mirror("https://repo-default.voidlinux.org/"));
+        assert!(is_selectable_mirror(
+            builtin_mirrors(),
+            "https://repo-default.voidlinux.org/"
+        ));
         assert!(
-            is_selectable_mirror("https://mirror.example.org/voidlinux/"),
+            is_selectable_mirror(builtin_mirrors(), "https://mirror.example.org/voidlinux/"),
             "a well-formed HTTPS base outside the list stays selectable"
         );
     }
@@ -1450,17 +1483,66 @@ mod tests {
     }
 
     #[test]
+    fn one_catalogue_snapshot_keeps_rows_and_probe_targets_paired() {
+        let dir = temp_dir("catalog-snapshot");
+        let path = dir.join("mirrors.txt");
+        std::fs::write(&path, CATALOG_A).expect("write A");
+        let snapshot = load_catalog_from(std::slice::from_ref(&dir));
+        assert_eq!(snapshot.len(), 3);
+
+        let transferred =
+            parse_catalog_json(&serde_json::to_string(&snapshot).expect("serialise snapshot"));
+        assert_eq!(transferred, snapshot);
+
+        let mut model = MirrorModelRust::empty();
+        model.replace_catalog(&transferred);
+        assert_eq!(model.visible_rows(), [1, 2, 0]);
+
+        std::fs::write(&path, CATALOG_B).expect("replace B");
+        let later = load_catalog_from(std::slice::from_ref(&dir));
+        assert_eq!(later[0].url, "https://delta.example/voidlinux/");
+
+        let visible = model.visible_rows();
+        let targets = row_targets(&snapshot, &visible);
+        assert_eq!(targets.len(), visible.len());
+        for (row, url) in &targets {
+            assert_eq!(
+                model.row_at(*row).expect("model row").info.url.as_str(),
+                url.as_str()
+            );
+        }
+        assert!(
+            targets
+                .iter()
+                .all(|(_, url)| !url.contains("delta") && !url.contains("epsilon")),
+            "the model still shows catalogue A"
+        );
+
+        assert!(model.set_region_filter("EU"));
+        let visible = model.visible_rows();
+        assert_eq!(visible, [2, 0], "Mike then Zulu");
+        let targets = row_targets(&snapshot, &visible);
+        for (row, url) in &targets {
+            assert_eq!(
+                model.row_at(*row).expect("model row").info.url.as_str(),
+                url.as_str()
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn the_batch_covers_every_visible_row() {
-        let all: Vec<usize> = (0..MIRRORS.len()).collect();
-        let targets = row_targets(&all);
+        let all: Vec<usize> = (0..builtin_mirrors().len()).collect();
+        let targets = row_targets(builtin_mirrors(), &all);
         assert_eq!(targets.len(), 28);
         for (row, url) in &targets {
-            assert_eq!(MIRRORS[usize::try_from(*row).unwrap()].url, *url);
+            assert_eq!(builtin_mirrors()[usize::try_from(*row).unwrap()].url, *url);
         }
-        let plain_http: Vec<&str> = targets
+        let plain_http: Vec<String> = targets
             .iter()
             .filter(|(_, url)| check_probe_url(url).is_err())
-            .map(|(_, url)| *url)
+            .map(|(_, url)| url.clone())
             .collect();
         assert_eq!(
             plain_http,
@@ -1474,10 +1556,10 @@ mod tests {
 
     #[test]
     fn a_filtered_batch_finishes_after_its_own_rows() {
-        let all: Vec<usize> = (0..MIRRORS.len()).collect();
-        assert_eq!(batch_total(&row_targets(&all)), 28);
+        let all: Vec<usize> = (0..builtin_mirrors().len()).collect();
+        assert_eq!(batch_total(&row_targets(builtin_mirrors(), &all)), 28);
 
-        let europe = row_targets(&[2, 5, 7]);
+        let europe = row_targets(builtin_mirrors(), &[2, 5, 7]);
         let total = batch_total(&europe);
         assert_eq!(total, 3);
         assert!(
@@ -1492,33 +1574,36 @@ mod tests {
 
     #[test]
     fn a_filtered_batch_probes_only_the_rows_it_was_given() {
-        let targets = row_targets(&[2, 5]);
+        let targets = row_targets(builtin_mirrors(), &[2, 5]);
         assert_eq!(targets.len(), 2);
         assert_eq!(targets[0].0, 2);
         assert_eq!(targets[1].0, 5);
-        assert_eq!(targets[0].1, MIRRORS[2].url);
-        assert_eq!(targets[1].1, MIRRORS[5].url);
+        assert_eq!(targets[0].1, builtin_mirrors()[2].url);
+        assert_eq!(targets[1].1, builtin_mirrors()[5].url);
 
         assert!(
-            row_targets(&[]).is_empty(),
+            row_targets(builtin_mirrors(), &[]).is_empty(),
             "nothing visible, nothing probed"
         );
         assert!(
-            row_targets(&[999]).is_empty(),
+            row_targets(builtin_mirrors(), &[999]).is_empty(),
             "a row outside the list is dropped"
         );
     }
 
     #[test]
     fn a_url_maps_back_to_its_row() {
-        assert_eq!(row_of(DEFAULT_MIRROR), Some(0));
-        let row = row_of("http://ftp.debian.ru/mirrors/voidlinux/")
+        assert_eq!(row_of(builtin_mirrors(), DEFAULT_MIRROR), Some(0));
+        let row = row_of(builtin_mirrors(), "http://ftp.debian.ru/mirrors/voidlinux/")
             .expect("the URL is still in the list");
         assert_eq!(
-            MIRRORS[usize::try_from(row).unwrap()].url,
+            builtin_mirrors()[usize::try_from(row).unwrap()].url,
             "http://ftp.debian.ru/mirrors/voidlinux/"
         );
-        assert_eq!(row_of("https://not-a-mirror.example/"), None);
+        assert_eq!(
+            row_of(builtin_mirrors(), "https://not-a-mirror.example/"),
+            None
+        );
     }
 
     #[test]

@@ -1447,17 +1447,17 @@ mod tests {
 
     #[test]
     fn a_base_from_the_mirror_catalog_is_accepted_and_renders_the_same_current() {
-        for info in crate::mirrors::MIRRORS {
+        for info in crate::mirrors::builtin_mirrors() {
             if info.url.starts_with("http://") {
                 assert_eq!(
-                    apply_http_refusal(info.url),
+                    apply_http_refusal(&info.url),
                     Exit::UrlRefused,
                     "{}",
                     info.url
                 );
                 continue;
             }
-            let base = check_url(info.url).unwrap_or_else(|error| panic!("{}: {error}", info.url));
+            let base = check_url(&info.url).unwrap_or_else(|error| panic!("{}: {error}", info.url));
             assert_eq!(base, info.url, "{} keeps its exact spelling", info.url);
             let text = render_config(&base, "");
             assert!(

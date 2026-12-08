@@ -53,6 +53,11 @@ QObject *kxbps_create_mirror_model(QObject *parent)
     return new MirrorModel(parent);
 }
 
+void kxbps_mirror_model_set_catalog(QObject *model, const QString &rowsJson)
+{
+    static_cast<MirrorModel *>(model)->setCatalog(rowsJson);
+}
+
 void kxbps_mirror_model_set_all_running(QObject *model)
 {
     static_cast<MirrorModel *>(model)->setAllRunning();

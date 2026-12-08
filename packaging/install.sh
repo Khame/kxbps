@@ -130,6 +130,9 @@ install_file "$policy" 644 \
 install_file "$man_page" 644 \
     "$DESTDIR$PREFIX/share/man/man1/kxbps.1"
 
+# Mirror catalogue shipped as data.
+install_file "$here/mirrors.txt" 644 "$DESTDIR$PREFIX/share/kxbps/mirrors.txt"
+
 # Translations: one .mo per po/<lang>.po at the gettext path KI18n reads.
 if [ -d "$PO_DIR" ]; then
     for po in "$PO_DIR"/*.po; do

@@ -1,0 +1,30 @@
+# KXbps mirror catalogue: name|url|region|country|tier
+# Regions: EU, NA, AS, OC, SA, World. Blank lines and # comments are ignored.
+Default redirect|https://repo-default.voidlinux.org/|World||1
+Helsinki|https://repo-fi.voidlinux.org/|EU|Finland|1
+Frankfurt|https://repo-de.voidlinux.org/|EU|Germany|1
+Fastly Global CDN|https://repo-fastly.voidlinux.org/|World||1
+Chicago|https://mirrors.summithq.com/voidlinux/|NA|USA|1
+Cloudflare Global CDN|https://mirrors.cicku.me/voidlinux/|World||2
+China|https://mirror.nju.edu.cn/voidlinux/|AS|China|2
+Beijing|https://mirrors.bfsu.edu.cn/voidlinux/|AS|China|2
+Beijing|https://mirrors.tuna.tsinghua.edu.cn/voidlinux/|AS|China|2
+Singapore|https://mirror.freedif.org/voidlinux/|AS|Singapore|2
+South Korea|https://mirror.heigou.pe.kr/voidlinux/|AS|South Korea|2
+Denmark|http://ftp.dk.xemacs.org/voidlinux/|EU|Denmark|2
+Denmark|https://mirrors.dotsrc.org/voidlinux/|EU|Denmark|2
+Greece|https://ftp.cc.uoc.gr/mirrors/linux/voidlinux/|EU|Greece|2
+Italy|https://voidlinux.mirror.garr.it/|EU|Italy|2
+Warsaw|https://void.sakamoto.pl/|EU|Poland|2
+Russia|http://ftp.debian.ru/mirrors/voidlinux/|EU|Russia|2
+Russia|https://mirror.yandex.ru/mirrors/voidlinux/|EU|Russia|2
+Sweden|https://ftp.lysator.liu.se/pub/voidlinux/|EU|Sweden|2
+Sweden|https://mirror.accum.se/mirror/voidlinux/|EU|Sweden|2
+Bern|https://mirror.puzzle.ch/voidlinux/|EU|Switzerland|2
+Virginia|https://mirror.vofr.net/voidlinux/|NA|USA|2
+Michigan|https://mirrors.lug.mtu.edu/voidlinux/|NA|USA|2
+Montreal|https://void.tuxmirrors.xyz/|NA|Canada|2
+Canberra|https://mirror.aarnet.edu.au/pub/voidlinux/|OC|Australia|2
+Mirante do Paranapanema|https://void.voidbr.org/voidlinux/|SA|Brazil|2
+Cacoal|https://void.voidlinux.com.br/voidlinux/|SA|Brazil|2
+Quito|https://mirror.linux.ec/voidlinux/|SA|Ecuador|2

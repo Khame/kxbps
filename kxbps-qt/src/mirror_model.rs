@@ -9,7 +9,7 @@ use std::pin::Pin;
 use cxx_qt::CxxQtType;
 use cxx_qt::casting::Upcast;
 use cxx_qt_lib::{QString, QVariant};
-use kxbps_core::{MIRRORS, MirrorInfo, ProbeState, Region};
+use kxbps_core::{MirrorInfo, ProbeState, Region};
 use qobject::{QHash_i32_QByteArray, QObjectMutPtr};
 
 #[cxx_qt::bridge]
@@ -115,6 +115,9 @@ pub mod qobject {
         fn visible_rows_json(self: &MirrorModel) -> QString;
 
         fn finish_running(self: Pin<&mut MirrorModel>);
+
+        /// Seeds rows from one snapshot.
+        fn set_catalog(self: Pin<&mut MirrorModel>, rows_json: &QString);
 
         fn set_result(
             self: Pin<&mut MirrorModel>,
@@ -239,7 +242,7 @@ pub fn visible_order(
     filter: i32,
     region: &str,
 ) -> Vec<usize> {
-    let name_of = |row: usize| mirrors.get(row).map_or("", |info| info.name);
+    let name_of = |row: usize| mirrors.get(row).map_or("", |info| info.name.as_str());
     let mut order: Vec<usize> = (0..states.len())
         .filter(|row| passes_filter(&states[*row], filter))
         .filter(|row| {
@@ -269,6 +272,17 @@ pub fn visible_order(
     order
 }
 
+/// Rows from one catalogue snapshot.
+fn rows_from(mirrors: &[MirrorInfo]) -> Vec<MirrorRow> {
+    mirrors
+        .iter()
+        .map(|info| MirrorRow {
+            info: info.clone(),
+            state: ProbeState::Idle,
+        })
+        .collect()
+}
+
 /// Rust side of [`qobject::MirrorModel`].
 pub struct MirrorModelRust {
     rows: Vec<MirrorRow>,
@@ -285,20 +299,14 @@ pub struct MirrorModelRust {
 }
 
 impl MirrorModelRust {
-    /// The whole core mirror list, every row `idle`.
-    pub fn new() -> Self {
-        Self::with_mirrors(MIRRORS)
+    /// Empty model; backend seeds it.
+    pub fn empty() -> Self {
+        Self::with_mirrors(&[])
     }
 
     /// Builds rows from any list, so tests can use a short one.
     pub fn with_mirrors(mirrors: &[MirrorInfo]) -> Self {
-        let rows: Vec<MirrorRow> = mirrors
-            .iter()
-            .map(|info| MirrorRow {
-                info: *info,
-                state: ProbeState::Idle,
-            })
-            .collect();
+        let rows = rows_from(mirrors);
         let mut model = Self {
             count: i32::try_from(rows.len()).unwrap_or(i32::MAX),
             rows,
@@ -312,14 +320,21 @@ impl MirrorModelRust {
         model
     }
 
-    fn row_at(&self, row: i32) -> Option<&MirrorRow> {
+    /// Replaces rows from one snapshot.
+    pub fn replace_catalog(&mut self, mirrors: &[MirrorInfo]) {
+        self.rows = rows_from(mirrors);
+        self.count = i32::try_from(self.rows.len()).unwrap_or(i32::MAX);
+        self.display = self.compute_display();
+    }
+
+    pub(crate) fn row_at(&self, row: i32) -> Option<&MirrorRow> {
         usize::try_from(row).ok().and_then(|row| self.rows.get(row))
     }
 
     /// Recomputes the visible order from the current states.
     fn compute_display(&self) -> Vec<usize> {
         let states: Vec<ProbeState> = self.rows.iter().map(|row| row.state.clone()).collect();
-        let mirrors: Vec<MirrorInfo> = self.rows.iter().map(|row| row.info).collect();
+        let mirrors: Vec<MirrorInfo> = self.rows.iter().map(|row| row.info.clone()).collect();
         let region = self.region_filter.to_string();
         visible_order(
             &states,
@@ -474,7 +489,7 @@ impl MirrorModelRust {
 
 impl Default for MirrorModelRust {
     fn default() -> Self {
-        Self::new()
+        Self::empty()
     }
 }
 
@@ -495,7 +510,7 @@ impl cxx_qt::Constructor<(QObjectMutPtr,)> for qobject::MirrorModel {
     }
 
     fn new(_: Self::NewArguments) -> MirrorModelRust {
-        MirrorModelRust::new()
+        MirrorModelRust::empty()
     }
 }
 
@@ -520,10 +535,10 @@ impl qobject::MirrorModel {
             return cxx_qt_lib::QVariant::default();
         };
         match role {
-            role::NAME => text(row.info.name),
-            role::URL => text(row.info.url),
+            role::NAME => text(&row.info.name),
+            role::URL => text(&row.info.url),
             role::REGION => text(row.info.region.as_str()),
-            role::COUNTRY => text(row.info.country),
+            role::COUNTRY => text(&row.info.country),
             role::LATENCY_MS => integer(latency_of(&row.state)),
             role::STATE => text(state_name(&row.state)),
             role::ERROR_KEY => text(error_name(&row.state)),
@@ -603,7 +618,23 @@ impl qobject::MirrorModel {
         }
     }
 
-    /// One row's result, announced for that source row only.
+    /// Seeds rows from one snapshot.
+    fn set_catalog(mut self: Pin<&mut Self>, rows_json: &cxx_qt_lib::QString) {
+        let mirrors = parse_catalog_json(&rows_json.to_string());
+        let changed = {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            let before = data.count;
+            data.replace_catalog(&mirrors);
+            data.count != before
+        };
+        qobject::mirror_model_begin_reset(base(self.as_mut()));
+        qobject::mirror_model_end_reset(base(self.as_mut()));
+        if changed {
+            self.as_mut().count_changed();
+        }
+    }
+
+    /// Announces one row's result.
     fn set_result(
         mut self: Pin<&mut Self>,
         row: i32,
@@ -702,6 +733,11 @@ fn reset_visible(mut model: Pin<&mut qobject::QAbstractItemModel>, reset: bool, 
     }
 }
 
+/// Parses snapshot JSON from backend.
+pub(crate) fn parse_catalog_json(rows_json: &str) -> Vec<MirrorInfo> {
+    serde_json::from_str(rows_json).unwrap_or_default()
+}
+
 fn base(model: Pin<&mut qobject::MirrorModel>) -> Pin<&mut qobject::QAbstractItemModel> {
     <qobject::MirrorModel as Upcast<qobject::QAbstractItemModel>>::upcast_pin(model)
 }
@@ -757,22 +793,22 @@ fn integer(value: u32) -> QVariant {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kxbps_core::{DEFAULT_MIRROR, Region};
+    use kxbps_core::{DEFAULT_MIRROR, Region, builtin_mirrors};
 
     fn mirrors() -> Vec<MirrorInfo> {
         vec![
             MirrorInfo {
-                name: "Default redirect",
-                url: DEFAULT_MIRROR,
+                name: String::from("Default redirect"),
+                url: String::from(DEFAULT_MIRROR),
                 region: Region::World,
-                country: "",
+                country: String::from(""),
                 tier: 1,
             },
             MirrorInfo {
-                name: "Denmark",
-                url: "http://ftp.dk.xemacs.org/voidlinux/",
+                name: String::from("Denmark"),
+                url: String::from("http://ftp.dk.xemacs.org/voidlinux/"),
                 region: Region::Eu,
-                country: "Denmark",
+                country: String::from("Denmark"),
                 tier: 2,
             },
         ]
@@ -837,28 +873,34 @@ mod tests {
 
     #[test]
     fn rows_follow_the_core_mirror_list() {
-        let model = MirrorModelRust::new();
+        let model = MirrorModelRust::with_mirrors(builtin_mirrors());
         assert_eq!(
             model.count,
-            i32::try_from(MIRRORS.len()).unwrap(),
+            i32::try_from(builtin_mirrors().len()).unwrap(),
             "every core mirror is a row"
         );
-        for (row, mirror) in MIRRORS.iter().enumerate() {
+        for (row, mirror) in builtin_mirrors().iter().enumerate() {
             let entry = model.row_at(i32::try_from(row).unwrap()).unwrap();
-            assert_eq!(entry.info, *mirror, "row {row} is MIRRORS[{row}]");
+            assert_eq!(entry.info, *mirror, "row {row} is builtin_mirrors[{row}]");
             assert_eq!(entry.state, ProbeState::Idle);
         }
     }
 
     #[test]
     fn an_unprobed_list_sorts_by_name() {
-        // Before the first probe every row is `idle`, so the sort falls back to its
-        // name tie-break and the order is predictable.
-        let model = MirrorModelRust::new();
-        let names: Vec<&str> = model
+        // Idle rows sort by name.
+        let model = MirrorModelRust::with_mirrors(builtin_mirrors());
+        let names: Vec<String> = model
             .visible_rows()
             .into_iter()
-            .map(|row| model.row_at(i32::try_from(row).unwrap()).unwrap().info.name)
+            .map(|row| {
+                model
+                    .row_at(i32::try_from(row).unwrap())
+                    .unwrap()
+                    .info
+                    .name
+                    .clone()
+            })
             .collect();
         let mut sorted = names.clone();
         sorted.sort_unstable();
@@ -871,7 +913,7 @@ mod tests {
 
     #[test]
     fn a_probe_result_only_touches_its_row() {
-        let mut model = MirrorModelRust::new();
+        let mut model = MirrorModelRust::with_mirrors(builtin_mirrors());
         assert_eq!(
             model.assign(3, ProbeState::Ok { ms: 42 }),
             AssignOutcome::Reset,
@@ -894,7 +936,7 @@ mod tests {
 
     #[test]
     fn out_of_range_rows_are_ignored() {
-        let mut model = MirrorModelRust::new();
+        let mut model = MirrorModelRust::with_mirrors(builtin_mirrors());
         assert_eq!(
             model.assign(-1, ProbeState::Running),
             AssignOutcome::Unchanged
@@ -1009,24 +1051,24 @@ mod tests {
     fn ordered() -> Vec<MirrorInfo> {
         vec![
             MirrorInfo {
-                name: "Alpha",
-                url: "https://alpha.example/voidlinux/",
+                name: String::from("Alpha"),
+                url: String::from("https://alpha.example/voidlinux/"),
                 region: Region::Eu,
-                country: "Alpha",
+                country: String::from("Alpha"),
                 tier: 2,
             },
             MirrorInfo {
-                name: "Bravo",
-                url: "https://bravo.example/voidlinux/",
+                name: String::from("Bravo"),
+                url: String::from("https://bravo.example/voidlinux/"),
                 region: Region::Eu,
-                country: "Bravo",
+                country: String::from("Bravo"),
                 tier: 2,
             },
             MirrorInfo {
-                name: "Charlie",
-                url: "https://charlie.example/voidlinux/",
+                name: String::from("Charlie"),
+                url: String::from("https://charlie.example/voidlinux/"),
                 region: Region::Eu,
-                country: "Charlie",
+                country: String::from("Charlie"),
                 tier: 2,
             },
         ]
@@ -1037,7 +1079,14 @@ mod tests {
         model
             .visible_rows()
             .into_iter()
-            .map(|row| model.row_at(i32::try_from(row).unwrap()).unwrap().info.name)
+            .map(|row| {
+                model
+                    .row_at(i32::try_from(row).unwrap())
+                    .unwrap()
+                    .info
+                    .name
+                    .as_str()
+            })
             .collect()
     }
 
@@ -1070,24 +1119,24 @@ mod tests {
     fn equal_latencies_fall_back_to_name_then_to_the_source_index() {
         let mirrors = vec![
             MirrorInfo {
-                name: "Zulu",
-                url: "https://zulu.example/voidlinux/",
+                name: String::from("Zulu"),
+                url: String::from("https://zulu.example/voidlinux/"),
                 region: Region::Eu,
-                country: "Zulu",
+                country: String::from("Zulu"),
                 tier: 2,
             },
             MirrorInfo {
-                name: "Alpha",
-                url: "https://alpha-2.example/voidlinux/",
+                name: String::from("Alpha"),
+                url: String::from("https://alpha-2.example/voidlinux/"),
                 region: Region::Eu,
-                country: "Alpha",
+                country: String::from("Alpha"),
                 tier: 2,
             },
             MirrorInfo {
-                name: "Alpha",
-                url: "https://alpha-1.example/voidlinux/",
+                name: String::from("Alpha"),
+                url: String::from("https://alpha-1.example/voidlinux/"),
                 region: Region::Eu,
-                country: "Alpha",
+                country: String::from("Alpha"),
                 tier: 2,
             },
         ];

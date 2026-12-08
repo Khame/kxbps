@@ -45,7 +45,10 @@ pub use mirror_config::{
     check_base_url, check_repository_value, parse_repository_conf, read_config, render_config,
     revert, snapshot_previous, write_config_atomic,
 };
-pub use mirrors::{DEFAULT_MIRROR, MIRRORS, MirrorInfo, Region};
+pub use mirrors::{
+    CATALOG_FILE, CatalogError, DEFAULT_MIRROR, MirrorInfo, Region, builtin_mirrors, load_catalog,
+    load_catalog_from,
+};
 pub use plan::{
     Breaker, DryRunOutcome, EXIT_NOT_INSTALLED, EXIT_UNRESOLVED, already_installed_names,
     is_already_installed, is_not_installed, is_only_already_installed, items_from, lock_waited_on,
