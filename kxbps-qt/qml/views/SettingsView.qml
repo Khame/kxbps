@@ -19,14 +19,6 @@ Item {
     signal aboutRequested()
     signal cacheStarted(var startedJob)
 
-    // The question depends on the depth, so one dialog serves both buttons.
-    property bool deepClean: false
-
-    function cleanCache(deep) {
-        view.deepClean = deep
-        cacheConfirm.open()
-    }
-
     function autostartErrorText(key, arg) {
         switch (key) {
         case "errorAutostartNoPath":
@@ -273,76 +265,22 @@ Item {
             }
         }
 
-        Kirigami.Separator {
-            Layout.fillWidth: true
-        }
-
-        QQC2.Label {
-            text: i18nd("kxbps", "Cache")
-            font.bold: true
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.largeSpacing
-
-            ActionButton {
-                caption: i18nd("kxbps", "Outdated packages")
-                enabled: view.installedBackend !== null
-                onClicked: view.cleanCache(false)
-            }
-
-            ActionButton {
-                caption: i18nd("kxbps", "Everything")
-                enabled: view.installedBackend !== null
-                onClicked: view.cleanCache(true)
-            }
-
-            Item { Layout.fillWidth: true }
-        }
-
-        QQC2.Dialog {
-            id: cacheConfirm
-            title: i18nd("kxbps", "Clean the cache")
-            modal: true
-            anchors.centerIn: parent
-            footer: DialogFooter {
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                ActionButton {
-                    caption: i18nd("kxbps", "Cancel")
-                    onClicked: cacheConfirm.reject()
-                }
-
-                ActionButton {
-                    caption: i18nd("kxbps", "Apply")
-                    onClicked: cacheConfirm.accept()
-                }
-            }
-            onAccepted: {
-                const job = view.installedBackend.cleanCache(view.deepClean)
-                if (job !== null) {
-                    view.cacheStarted(job)
-                }
-            }
-
-            QQC2.Label {
-                width: Kirigami.Units.gridUnit * 24
-                wrapMode: Text.WordWrap
-                text: view.deepClean
-                      ? i18nd("kxbps", "Remove every cached package, installed or not?")
-                      : i18nd("kxbps", "Remove the cached packages no repository carries any more?")
-            }
-        }
-
         QQC2.Label {
             Layout.fillWidth: true
             text: i18nd("kxbps", "These settings are saved in the application's data directory and survive a restart.")
             color: Kirigami.Theme.disabledTextColor
             font: Kirigami.Theme.smallFont
             wrapMode: Text.WordWrap
+        }
+
+        Kirigami.Separator {
+            Layout.fillWidth: true
+        }
+
+        CacheSection {
+            Layout.fillWidth: true
+            installedBackend: view.installedBackend
+            onCacheStarted: (started) => view.cacheStarted(started)
         }
 
         Kirigami.Separator {

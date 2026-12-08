@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kxbps 0.13.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 23:00+0000\n"
+"POT-Creation-Date: 2026-12-05 14:06+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: English\n"
@@ -139,7 +139,7 @@ msgstr ""
 msgid "%1 can be updated again."
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:265
+#: kxbps-qt/qml/components/PlanDialog.qml:261
 msgid "%1 could not be started: %2"
 msgstr ""
 
@@ -149,7 +149,7 @@ msgid_plural "%1 days ago"
 msgstr[0] ""
 msgstr[1] ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:268
+#: kxbps-qt/qml/components/PlanDialog.qml:264
 msgid "%1 did not answer within %2 s."
 msgstr ""
 
@@ -157,7 +157,7 @@ msgstr ""
 msgid "%1 did not answer within %2 seconds."
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:271
+#: kxbps-qt/qml/components/PlanDialog.qml:267
 msgid "%1 exited with %2: %3"
 msgstr ""
 
@@ -211,7 +211,7 @@ msgstr ""
 msgid "%1 of %2 paths shown"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:578
+#: kxbps-qt/qml/components/PlanDialog.qml:563
 #: kxbps-qt/qml/views/PackagesView.qml:481
 msgid "%1 package"
 msgid_plural "%1 packages"
@@ -236,7 +236,7 @@ msgid_plural "%1 paths"
 msgstr[0] ""
 msgstr[1] ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:274
+#: kxbps-qt/qml/components/PlanDialog.qml:270
 msgid "%1 printed a line that cannot be read: %3 (line %2)"
 msgstr ""
 
@@ -271,7 +271,7 @@ msgid_plural "%1 search results"
 msgstr[0] ""
 msgstr[1] ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:394
+#: kxbps-qt/qml/components/PlanDialog.qml:390
 msgid "%1 unneeded dependency goes too"
 msgid_plural "%1 unneeded dependencies go too"
 msgstr[0] ""
@@ -318,11 +318,11 @@ msgid "A repository added here is written to %1 and read by xbps for every user.
 msgstr ""
 
 #: kxbps-qt/qml/components/AboutDialog.qml:32
-#: kxbps-qt/qml/views/SettingsView.qml:364
+#: kxbps-qt/qml/views/SettingsView.qml:302
 msgid "About KXbps"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:356
+#: kxbps-qt/qml/components/PlanDialog.qml:352
 msgid "Action"
 msgstr ""
 
@@ -348,21 +348,21 @@ msgstr ""
 msgid "Also in %1"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:386
+#: kxbps-qt/qml/components/PlanDialog.qml:382
 msgid "Also remove unneeded dependencies"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:51
+#: kxbps-qt/qml/views/SettingsView.qml:43
 msgid "Announce available updates on startup"
 msgstr ""
 
 #: kxbps-qt/qml/Main.qml:115 kxbps-qt/qml/Main.qml:441
-#: kxbps-qt/qml/components/PlanDialog.qml:565
+#: kxbps-qt/qml/components/PlanDialog.qml:550
 msgid "Another transaction is running"
 msgstr ""
 
-#: kxbps-qt/qml/Main.qml:1366 kxbps-qt/qml/components/PlanDialog.qml:608
-#: kxbps-qt/qml/views/SettingsView.qml:320
+#: kxbps-qt/qml/Main.qml:1366 kxbps-qt/qml/components/CacheSection.qml:231
+#: kxbps-qt/qml/components/PlanDialog.qml:593
 msgid "Apply"
 msgstr ""
 
@@ -429,7 +429,7 @@ msgstr ""
 msgid "Build: license, maintainer, architecture and the homepage, which opens in the browser."
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:281
+#: kxbps-qt/qml/components/CacheSection.qml:130
 msgid "Cache"
 msgstr ""
 
@@ -437,11 +437,19 @@ msgstr ""
 msgid "Cache cleaned."
 msgstr ""
 
+#: kxbps-qt/qml/components/CacheSection.qml:75
+msgid "Cache size: %1"
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:73
+msgid "Cache size: —"
+msgstr ""
+
 #: kxbps-qt/qml/components/BlockedDialog.qml:95
-#: kxbps-qt/qml/components/PlanDialog.qml:602
+#: kxbps-qt/qml/components/CacheSection.qml:226
+#: kxbps-qt/qml/components/PlanDialog.qml:587
 #: kxbps-qt/qml/components/StatusStrip.qml:141
 #: kxbps-qt/qml/views/RepositoriesView.qml:462
-#: kxbps-qt/qml/views/SettingsView.qml:315
 msgid "Cancel"
 msgstr ""
 
@@ -466,7 +474,7 @@ msgstr ""
 msgid "Check for updates"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:134
+#: kxbps-qt/qml/views/SettingsView.qml:126
 msgid "Check for updates:"
 msgstr ""
 
@@ -482,7 +490,7 @@ msgstr ""
 msgid "Checking for updates…"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:306
+#: kxbps-qt/qml/components/CacheSection.qml:217
 msgid "Clean the cache"
 msgstr ""
 
@@ -492,7 +500,7 @@ msgstr ""
 
 #: kxbps-qt/qml/components/AboutDialog.qml:255
 #: kxbps-qt/qml/components/PackageFilesDialog.qml:415
-#: kxbps-qt/qml/components/PlanDialog.qml:615
+#: kxbps-qt/qml/components/PlanDialog.qml:600
 msgid "Close"
 msgstr ""
 
@@ -517,7 +525,7 @@ msgid "Copy path"
 msgstr ""
 
 #: kxbps-qt/qml/components/AboutDialog.qml:181
-#: kxbps-qt/qml/components/LogDrawer.qml:159
+#: kxbps-qt/qml/components/LogDrawer.qml:148
 msgid "Copy to clipboard"
 msgstr ""
 
@@ -525,7 +533,7 @@ msgstr ""
 msgid "Copyright"
 msgstr ""
 
-#: kxbps-qt/qml/Main.qml:985 kxbps-qt/qml/components/PlanDialog.qml:278
+#: kxbps-qt/qml/Main.qml:985 kxbps-qt/qml/components/PlanDialog.qml:274
 msgid "Could not index the package file: %1"
 msgstr ""
 
@@ -541,6 +549,7 @@ msgstr ""
 msgid "Could not read %1 of %2 repositories (%3). Last successful check: %4."
 msgstr ""
 
+#: kxbps-qt/qml/components/CacheSection.qml:88
 #: kxbps-qt/qml/views/PackagesView.qml:443
 msgid "Could not read %1: %2"
 msgstr ""
@@ -551,6 +560,10 @@ msgstr ""
 
 #: kxbps-qt/qml/components/DetailsPane.qml:132
 msgid "Could not read the package: %1"
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:90
+msgid "Could not read the xbps configuration %1: %2"
 msgstr ""
 
 #: kxbps-qt/qml/views/MirrorsView.qml:376
@@ -577,11 +590,11 @@ msgstr ""
 msgid "Could not start the terminal."
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:35
+#: kxbps-qt/qml/views/SettingsView.qml:27
 msgid "Could not update the autostart entry: %1"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:33
+#: kxbps-qt/qml/views/SettingsView.qml:25
 msgid "Could not update the autostart entry: no configuration directory is known."
 msgstr ""
 
@@ -605,7 +618,7 @@ msgstr ""
 msgid "Could not write the xbps configuration: %1"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:228
+#: kxbps-qt/qml/views/SettingsView.qml:220
 msgid "Daily check:"
 msgstr ""
 
@@ -638,15 +651,15 @@ msgstr ""
 msgid "Details of %1"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:304
+#: kxbps-qt/qml/components/PlanDialog.qml:300
 msgid "Disk change: +%1"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:309
+#: kxbps-qt/qml/components/PlanDialog.qml:305
 msgid "Disk change: 0"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:307
+#: kxbps-qt/qml/components/PlanDialog.qml:303
 msgid "Disk change: −%1"
 msgstr ""
 
@@ -663,8 +676,16 @@ msgstr ""
 msgid "Download"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:584
+#: kxbps-qt/qml/components/PlanDialog.qml:569
 msgid "Download: %1"
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:137
+msgid "Downloaded package archives in %1. Removing them does not uninstall any package."
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:139
+msgid "Downloaded package archives in the xbps cache. Removing them does not uninstall any package."
 msgstr ""
 
 #: kxbps-qt/qml/Main.qml:86
@@ -679,36 +700,36 @@ msgstr ""
 msgid "Duration"
 msgstr ""
 
+#: kxbps-qt/qml/components/CacheSection.qml:209
+msgid "Estimates may change before the cleanup runs."
+msgstr ""
+
 #: kxbps-qt/qml/views/MirrorsView.qml:45
 msgid "Europe"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:167
+#: kxbps-qt/qml/views/SettingsView.qml:159
 msgid "Every 12 hours"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:169
+#: kxbps-qt/qml/views/SettingsView.qml:161
 msgid "Every 24 hours"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:163
+#: kxbps-qt/qml/views/SettingsView.qml:155
 msgid "Every 3 hours"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:159
+#: kxbps-qt/qml/views/SettingsView.qml:151
 msgid "Every 30 minutes"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:165
+#: kxbps-qt/qml/views/SettingsView.qml:157
 msgid "Every 6 hours"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:161
+#: kxbps-qt/qml/views/SettingsView.qml:153
 msgid "Every hour"
-msgstr ""
-
-#: kxbps-qt/qml/views/SettingsView.qml:296
-msgid "Everything"
 msgstr ""
 
 #: kxbps-qt/qml/views/PackagesView.qml:422
@@ -760,7 +781,7 @@ msgstr ""
 msgid "Held"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:293
+#: kxbps-qt/qml/components/PlanDialog.qml:289
 msgid "Held packages skipped: %1"
 msgstr ""
 
@@ -772,11 +793,11 @@ msgstr ""
 msgid "Help"
 msgstr ""
 
-#: kxbps-qt/qml/components/LogDrawer.qml:173
+#: kxbps-qt/qml/components/LogDrawer.qml:162
 msgid "Hide"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:518
+#: kxbps-qt/qml/components/PlanDialog.qml:514
 msgid "Hide the log"
 msgstr ""
 
@@ -788,7 +809,7 @@ msgstr ""
 msgid "Hold"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:235
+#: kxbps-qt/qml/views/SettingsView.qml:227
 msgid "Hour"
 msgstr ""
 
@@ -872,7 +893,7 @@ msgstr ""
 msgid "KXbps checks for updates on the schedule set in Settings: at a fixed interval, once a day at a set time, or only when you ask."
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:358
+#: kxbps-qt/qml/views/SettingsView.qml:296
 msgid "KXbps is a native KDE package manager for Void Linux. It reads and changes the system through xbps."
 msgstr ""
 
@@ -917,14 +938,14 @@ msgstr ""
 msgid "Loading the package list…"
 msgstr ""
 
-#: kxbps-qt/qml/components/LogDrawer.qml:121
-#: kxbps-qt/qml/components/LogDrawer.qml:147
+#: kxbps-qt/qml/components/LogDrawer.qml:110
+#: kxbps-qt/qml/components/LogDrawer.qml:136
 #: kxbps-qt/qml/components/StatusStrip.qml:148
 #: kxbps-qt/qml/components/StatusStrip.qml:149
 msgid "Log"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:116
+#: kxbps-qt/qml/views/SettingsView.qml:108
 msgid "Log:"
 msgstr ""
 
@@ -968,7 +989,13 @@ msgstr ""
 msgid "Marked: packages in the queue."
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:259
+#: kxbps-qt/qml/components/CacheSection.qml:48
+#: kxbps-qt/qml/components/CacheSection.qml:59
+#: kxbps-qt/qml/components/CacheSection.qml:70
+msgid "Measuring the cache…"
+msgstr ""
+
+#: kxbps-qt/qml/views/SettingsView.qml:251
 msgid "Minute"
 msgstr ""
 
@@ -993,11 +1020,11 @@ msgid "More"
 msgstr ""
 
 #: kxbps-qt/qml/components/BlockedDialog.qml:81
-#: kxbps-qt/qml/components/PlanDialog.qml:480
+#: kxbps-qt/qml/components/PlanDialog.qml:476
 msgid "Needed by: %1"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:173
+#: kxbps-qt/qml/views/SettingsView.qml:165
 msgid "Never (check manually)"
 msgstr ""
 
@@ -1049,6 +1076,10 @@ msgstr ""
 msgid "No repository is configured."
 msgstr ""
 
+#: kxbps-qt/qml/components/CacheSection.qml:53
+msgid "No repository offers them any more, or the cached file is damaged. About %1 will be freed."
+msgstr ""
+
 #: kxbps-qt/qml/components/MirrorDelegate.qml:108
 msgid "No response"
 msgstr ""
@@ -1069,7 +1100,7 @@ msgstr ""
 msgid "Not installed"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:263
+#: kxbps-qt/qml/components/PlanDialog.qml:259
 msgid "Not installed: %1"
 msgstr ""
 
@@ -1085,7 +1116,7 @@ msgstr ""
 msgid "Nothing depends on it"
 msgstr ""
 
-#: kxbps-qt/qml/components/LogDrawer.qml:250
+#: kxbps-qt/qml/components/LogDrawer.qml:239
 msgid "Nothing has run yet."
 msgstr ""
 
@@ -1113,7 +1144,7 @@ msgstr ""
 msgid "Notifications are optional. Settings can turn them off, and then only the tray icon reports."
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:50
+#: kxbps-qt/qml/views/SettingsView.qml:42
 msgid "Notifications:"
 msgstr ""
 
@@ -1134,11 +1165,11 @@ msgstr ""
 msgid "On hold"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:171
+#: kxbps-qt/qml/views/SettingsView.qml:163
 msgid "Once a day"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:180
+#: kxbps-qt/qml/views/SettingsView.qml:172
 msgid "Once a day at %1"
 msgstr ""
 
@@ -1179,11 +1210,11 @@ msgstr ""
 msgid "Orphans: packages installed as a dependency that nothing needs now."
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:290
+#: kxbps-qt/qml/components/CacheSection.qml:152
 msgid "Outdated packages"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:346
+#: kxbps-qt/qml/components/PlanDialog.qml:342
 #: kxbps-qt/qml/views/PackagesView.qml:622
 msgid "Package"
 msgstr ""
@@ -1202,6 +1233,10 @@ msgstr ""
 
 #: kxbps-qt/qml/Main.qml:406 kxbps-qt/qml/views/HistoryView.qml:317
 msgid "Packages"
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:170
+msgid "Packages not installed"
 msgstr ""
 
 #: kxbps-qt/qml/components/MirrorDelegate.qml:104
@@ -1310,10 +1345,6 @@ msgstr ""
 msgid "Remove %1 from the queue"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:335
-msgid "Remove every cached package, installed or not?"
-msgstr ""
-
 #: kxbps-qt/qml/components/DetailsPane.qml:91
 #: kxbps-qt/qml/components/QueueDelegate.qml:111
 msgid "Remove from the queue"
@@ -1325,8 +1356,20 @@ msgstr ""
 msgid "Remove repository"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:336
-msgid "Remove the cached packages no repository carries any more?"
+#: kxbps-qt/qml/components/CacheSection.qml:112
+msgid "Remove the archives of packages that are not installed, and any damaged ones? About %1 will be freed. Installed packages stay installed."
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:108
+msgid "Remove the archives of packages that are not installed, and any damaged ones? The size could not be measured. Installed packages stay installed."
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:113
+msgid "Remove the outdated archives no repository offers any more, and any damaged ones? About %1 will be freed. Installed packages stay installed."
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:109
+msgid "Remove the outdated archives no repository offers any more, and any damaged ones? The size could not be measured. Installed packages stay installed."
 msgstr ""
 
 #: kxbps-qt/qml/views/RepositoriesView.qml:420
@@ -1390,7 +1433,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:488
+#: kxbps-qt/qml/components/PlanDialog.qml:484
 msgid "Review packages blocking removal"
 msgstr ""
 
@@ -1441,7 +1484,7 @@ msgstr ""
 msgid "Settings set when KXbps checks for updates, whether it starts with the session and which notifications it shows."
 msgstr ""
 
-#: kxbps-qt/qml/components/LogDrawer.qml:173
+#: kxbps-qt/qml/components/LogDrawer.qml:162
 #: kxbps-qt/qml/views/PackagesView.qml:894
 msgid "Show"
 msgstr ""
@@ -1465,11 +1508,11 @@ msgstr ""
 msgid "Show the %1 list"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:519
+#: kxbps-qt/qml/components/PlanDialog.qml:515
 msgid "Show the log"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:117
+#: kxbps-qt/qml/views/SettingsView.qml:109
 msgid "Show timestamps in the log"
 msgstr ""
 
@@ -1481,7 +1524,7 @@ msgstr ""
 msgid "Signed"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:375
+#: kxbps-qt/qml/components/PlanDialog.qml:371
 #: kxbps-qt/qml/views/PackagesView.qml:680
 msgid "Size"
 msgstr ""
@@ -1490,7 +1533,7 @@ msgstr ""
 msgid "South America"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:89
+#: kxbps-qt/qml/views/SettingsView.qml:81
 msgid "Start with the session"
 msgstr ""
 
@@ -1498,7 +1541,7 @@ msgstr ""
 msgid "Start with the session writes an autostart entry. The other settings and the chosen mirror are saved in the data directory."
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:88
+#: kxbps-qt/qml/views/SettingsView.qml:80
 msgid "Startup:"
 msgstr ""
 
@@ -1542,7 +1585,7 @@ msgstr ""
 msgid "That file does not hold exactly one repository."
 msgstr ""
 
-#: kxbps-qt/qml/Main.qml:981 kxbps-qt/qml/components/PlanDialog.qml:280
+#: kxbps-qt/qml/Main.qml:981 kxbps-qt/qml/components/PlanDialog.qml:276
 msgid "That path is not a package file."
 msgstr ""
 
@@ -1552,6 +1595,14 @@ msgstr ""
 
 #: kxbps-qt/qml/views/HelpView.qml:78
 msgid "The button on this page is the real sync: it runs xbps-install -S through polkit, writes the indexes to disk and asks for the password. Every later read then sees the new packages, in this window and in a terminal."
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:98
+msgid "The cache changed while measuring %1; try again."
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:86
+msgid "The cache directory %1 does not exist."
 msgstr ""
 
 #: kxbps-qt/qml/views/HelpView.qml:76
@@ -1566,7 +1617,7 @@ msgstr ""
 msgid "The details pane"
 msgstr ""
 
-#: kxbps-qt/qml/Main.qml:1065 kxbps-qt/qml/components/PlanDialog.qml:508
+#: kxbps-qt/qml/Main.qml:1065 kxbps-qt/qml/components/PlanDialog.qml:504
 msgid "The dry run failed. See the log."
 msgstr ""
 
@@ -1574,7 +1625,7 @@ msgstr ""
 msgid "The dry run returned nothing that could be applied."
 msgstr ""
 
-#: kxbps-qt/qml/Main.qml:983 kxbps-qt/qml/components/PlanDialog.qml:282
+#: kxbps-qt/qml/Main.qml:983 kxbps-qt/qml/components/PlanDialog.qml:278
 msgid "The file name does not look like a package: %1"
 msgstr ""
 
@@ -1731,7 +1782,11 @@ msgstr ""
 msgid "The xbps log"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:342
+#: kxbps-qt/qml/components/CacheSection.qml:64
+msgid "Their exact version is not installed, or the cached file is damaged. About %1 will be freed."
+msgstr ""
+
+#: kxbps-qt/qml/views/SettingsView.qml:270
 msgid "These settings are saved in the application's data directory and survive a restart."
 msgstr ""
 
@@ -1818,7 +1873,7 @@ msgstr ""
 msgid "Upgradable: installed packages with a newer version in the repository."
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:68
+#: kxbps-qt/qml/views/SettingsView.qml:60
 msgid "Use desktop notifications"
 msgstr ""
 
@@ -1827,7 +1882,7 @@ msgid "Used libraries"
 msgstr ""
 
 #: kxbps-qt/qml/components/DetailsPane.qml:472
-#: kxbps-qt/qml/components/PlanDialog.qml:365
+#: kxbps-qt/qml/components/PlanDialog.qml:361
 msgid "Version"
 msgstr ""
 
@@ -1847,7 +1902,7 @@ msgstr ""
 msgid "What KXbps does"
 msgstr ""
 
-#: kxbps-qt/qml/views/SettingsView.qml:69
+#: kxbps-qt/qml/views/SettingsView.qml:61
 msgid "When off, only the tray icon shows available updates."
 msgstr ""
 
@@ -1887,7 +1942,11 @@ msgstr ""
 msgid "running"
 msgstr ""
 
-#: kxbps-qt/qml/components/PlanDialog.qml:261
+#: kxbps-qt/qml/components/CacheSection.qml:93
+msgid "xbps could not measure the cache (%1): %2"
+msgstr ""
+
+#: kxbps-qt/qml/components/PlanDialog.qml:257
 msgid "xbps does not know %1."
 msgstr ""
 
@@ -1905,6 +1964,10 @@ msgstr ""
 
 #: kxbps-qt/qml/Main.qml:718
 msgid "xbps packages (*.xbps)"
+msgstr ""
+
+#: kxbps-qt/qml/components/CacheSection.qml:96
+msgid "xbps printed an unexpected line: %1"
 msgstr ""
 
 #: kxbps-qt/qml/views/MirrorsView.qml:321

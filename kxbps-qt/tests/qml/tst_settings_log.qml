@@ -23,6 +23,15 @@ Item {
 
     QtObject {
         id: installed
+        property string cachePath: "/var/cache/xbps"
+        property string cacheTotal: ""
+        property string cacheOutdated: ""
+        property string cacheUninstalled: ""
+        property string cacheState: "idle"
+        property string cacheErrorKey: ""
+        property var cacheErrorArgs: []
+        function scanCache() {}
+        function cleanCache(deep) { return null }
     }
 
     SettingsView {

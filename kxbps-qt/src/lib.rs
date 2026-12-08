@@ -13,6 +13,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 
 pub mod autostart;
+pub mod cache_scan;
 pub mod cli;
 pub mod history_view;
 pub mod installed_backend;
@@ -1430,8 +1431,8 @@ mod button_guard {
             "components/PackageFilesDialog.qml",
             "components/PlanDialog.qml",
             "components/RestartDialog.qml",
+            "components/CacheSection.qml",
             "views/RepositoriesView.qml",
-            "views/SettingsView.qml",
         ] {
             let text = std::fs::read_to_string(root.join(name)).expect("read a dialog");
             assert!(

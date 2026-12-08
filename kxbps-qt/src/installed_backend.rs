@@ -177,6 +177,16 @@ pub mod qobject {
         #[qproperty(QList_QVariant, history_entries, READ, NOTIFY)]
         /// The history file existed and could not be read.
         #[qproperty(bool, history_broken, READ, CONSTANT)]
+        // Resolved path and formatted sizes.
+        #[qproperty(QString, cache_path, READ, NOTIFY)]
+        #[qproperty(QString, cache_total, READ, NOTIFY)]
+        #[qproperty(QString, cache_outdated, READ, NOTIFY)]
+        #[qproperty(QString, cache_uninstalled, READ, NOTIFY)]
+        // `idle`, `scanning`, `ready` or `error`.
+        #[qproperty(QString, cache_state, READ, NOTIFY)]
+        // Failed scan key and args.
+        #[qproperty(QString, cache_error_key, READ, NOTIFY)]
+        #[qproperty(QStringList, cache_error_args, READ, NOTIFY)]
         type InstalledBackend = super::InstalledBackendRust;
 
         #[qinvokable]
@@ -216,6 +226,10 @@ pub mod qobject {
         /// installed package needs.
         #[qinvokable]
         fn clean_cache(self: &InstalledBackend, deep: bool) -> QObjectMutPtr;
+
+        /// Measures without root.
+        #[qinvokable]
+        fn scan_cache(self: Pin<&mut InstalledBackend>);
 
         /// Records that the restart prompt was answered and closes it.
         #[qinvokable]
@@ -450,6 +464,18 @@ pub struct InstalledBackendRust {
     history: History,
     history_entries: cxx_qt_lib::QList<cxx_qt_lib::QVariant>,
     history_broken: bool,
+    /// The resolved xbps cache directory.
+    cache_path: QString,
+    /// Empty until first scan.
+    cache_total: QString,
+    cache_outdated: QString,
+    cache_uninstalled: QString,
+    /// `idle`, `scanning`, `ready` or `error`.
+    cache_state: QString,
+    cache_error_key: QString,
+    cache_error_args: QStringList,
+    /// One scan at a time; refreshes coalesce.
+    cache_scan: crate::cache_scan::ScanQueue,
 }
 
 impl Default for InstalledBackendRust {
@@ -495,6 +521,14 @@ impl Default for InstalledBackendRust {
             check_log: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
             running_pkgver: None,
             restart_version: QString::from(""),
+            cache_path: QString::from(""),
+            cache_total: QString::from(""),
+            cache_outdated: QString::from(""),
+            cache_uninstalled: QString::from(""),
+            cache_state: QString::from("idle"),
+            cache_error_key: QString::from(""),
+            cache_error_args: QStringList::default(),
+            cache_scan: crate::cache_scan::ScanQueue::default(),
         }
     }
 }
@@ -898,6 +932,105 @@ impl qobject::InstalledBackend {
             &QString::from(json.as_str()),
             self.check_log,
         )
+    }
+
+    /// Starts a scan or records a refresh.
+    fn scan_cache(mut self: Pin<&mut Self>) {
+        let start = {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.cache_scan.request()
+        };
+        if let Some(generation) = start {
+            self.as_mut().start_cache_scan(generation);
+        }
+    }
+
+    /// One worker per generation.
+    fn start_cache_scan(mut self: Pin<&mut Self>, generation: u64) {
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.cache_state = QString::from("scanning");
+            data.cache_error_key = QString::from("");
+            data.cache_error_args = QStringList::default();
+        }
+        self.as_mut().cache_state_changed();
+        self.as_mut().cache_error_key_changed();
+        self.as_mut().cache_error_args_changed();
+
+        let thread = self.qt_thread();
+        let invoke = self.invoke.clone();
+        std::thread::spawn(move || {
+            let (dir, result) = match crate::cache_scan::cache_dir() {
+                Ok(dir) => (Some(dir.clone()), crate::cache_scan::scan(&dir, &*invoke)),
+                Err(error) => (None, Err(crate::cache_scan::CacheError::Config(error))),
+            };
+            thread
+                .queue(move |backend| backend.finish_cache_scan(generation, dir, result))
+                .ok();
+        });
+    }
+
+    /// Publishes only the newest answer.
+    fn finish_cache_scan(
+        mut self: Pin<&mut Self>,
+        generation: u64,
+        dir: Option<std::path::PathBuf>,
+        result: Result<crate::cache_scan::CacheSizes, crate::cache_scan::CacheError>,
+    ) {
+        let step = {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.cache_scan.finish(generation)
+        };
+        match step {
+            crate::cache_scan::ScanStep::Stale => return,
+            // The refresh replaces this answer.
+            crate::cache_scan::ScanStep::Restart(next) => {
+                self.as_mut().start_cache_scan(next);
+                return;
+            }
+            crate::cache_scan::ScanStep::Publish => {}
+        }
+        let (total, outdated, uninstalled, state, key, args) = match result {
+            Ok(sizes) => (
+                crate::package_model::format_size(sizes.total),
+                crate::package_model::format_size(sizes.outdated),
+                crate::package_model::format_size(sizes.uninstalled),
+                String::from("ready"),
+                String::new(),
+                Vec::new(),
+            ),
+            Err(err) => (
+                String::new(),
+                String::new(),
+                String::new(),
+                String::from("error"),
+                err.key().to_owned(),
+                err.args(),
+            ),
+        };
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.cache_path = QString::from(
+                dir.map(|path| path.display().to_string())
+                    .unwrap_or_default(),
+            );
+            data.cache_total = QString::from(total);
+            data.cache_outdated = QString::from(outdated);
+            data.cache_uninstalled = QString::from(uninstalled);
+            data.cache_state = QString::from(state);
+            data.cache_error_key = QString::from(key);
+            data.cache_error_args = args
+                .iter()
+                .map(|arg| QString::from(arg.as_str()))
+                .collect::<QStringList>();
+        }
+        self.as_mut().cache_path_changed();
+        self.as_mut().cache_total_changed();
+        self.as_mut().cache_outdated_changed();
+        self.as_mut().cache_uninstalled_changed();
+        self.as_mut().cache_state_changed();
+        self.as_mut().cache_error_key_changed();
+        self.as_mut().cache_error_args_changed();
     }
 
     /// Called by `kxbps_installed_sync_landed`: the disk index moved, so the
