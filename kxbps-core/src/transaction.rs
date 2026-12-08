@@ -104,7 +104,6 @@ pub enum Transaction {
 }
 
 impl Transaction {
-    /// Transaction a uniform plan performs.
     pub fn for_items(items: &[PlanItem], recursive: bool) -> Option<Self> {
         if items.iter().any(|item| item.action != PlanAction::Remove) {
             Some(Self::Install)
@@ -115,15 +114,7 @@ impl Transaction {
         }
     }
 
-    /// The absolute path polkit authorizes.
-    pub fn program(self) -> &'static str {
-        match self {
-            Self::Install => XPBS_INSTALL_PATH,
-            Self::Remove { .. } => XPBS_REMOVE_PATH,
-        }
-    }
-
-    /// Polkit action id for this tool.
+    /// Polkit action id.
     pub fn action_id(self) -> &'static str {
         match self {
             Self::Install => "io.github.khame.kxbps.install",
@@ -136,7 +127,7 @@ impl Transaction {
         self.xbps_argv_with(pkgvers, None)
     }
 
-    /// Same argv with one local repository.
+    /// argv with one local repository.
     pub fn xbps_argv_with(self, pkgvers: &[String], repository: Option<&str>) -> Vec<String> {
         match self {
             Self::Install => install_xbps_argv(pkgvers, false, repository),
@@ -152,12 +143,12 @@ impl Transaction {
         }
     }
 
-    /// argv list with pkexec first.
+    /// argv with pkexec first.
     pub fn argv(self, pkgvers: &[String]) -> Vec<String> {
         self.argv_with(pkgvers, None)
     }
 
-    /// Same argv with one local repository.
+    /// argv with pkexec and a repository.
     pub fn argv_with(self, pkgvers: &[String], repository: Option<&str>) -> Vec<String> {
         let mut list = Vec::with_capacity(pkgvers.len() + 5);
         list.push(String::from(PKEXEC));
@@ -165,7 +156,7 @@ impl Transaction {
         list
     }
 
-    /// Command line for `kxbps --action`.
+    /// One line for the log.
     pub fn command_line(self, pkgvers: &[String]) -> String {
         crate::format::command_line(&self.argv(pkgvers))
     }
@@ -174,33 +165,31 @@ impl Transaction {
 /// One privileged process's allowed work.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Privileged {
-    /// `pkexec /usr/bin/xbps-install -S -y …`: one transaction tool.
-    Package(Transaction),
-    /// One authorization for a whole transaction plan; the helper runs the
-    /// plan's commands as root under this action.
+    /// Runs the plan under one action.
     Transaction(TransactionPlan),
-    /// `pkexec /usr/libexec/kxbps-mirror-apply <base>`: one base URL.
+    /// One base URL to switch to.
     Mirror(String),
-    /// `pkexec /usr/libexec/kxbps-repo-apply <verb> <value>`: one repository
-    /// file, added or removed.
-    Repo { verb: String, value: String },
-    /// A hold: `pkexec /usr/bin/xbps-pkgdb -m hold|unhold <name>`.
-    Hold { name: String, held: bool },
-    /// `pkexec /usr/bin/xbps-install -S`: fetch the repository indexes and write
-    /// them to disk; the only privileged run with no arguments.
+    /// One repository file, added or removed.
+    Repo {
+        verb: String,
+        value: String,
+    },
+    Hold {
+        name: String,
+        held: bool,
+    },
+    /// Fetch the indexes; no arguments.
     Sync,
-    /// `pkexec /usr/bin/xbps-remove -O`: drop cached packages; `-O` twice also
-    /// drops the ones no package needs any more.
-    CacheClean { deep: bool },
+    /// Drop cached packages; deep drops more.
+    CacheClean {
+        deep: bool,
+    },
 }
 
 impl Privileged {
-    /// The argv polkit runs, `pkexec` first; a package arm names the tool only.
+    /// The argv polkit runs.
     pub fn argv(&self) -> Vec<String> {
         match self {
-            Self::Package(transaction) => {
-                vec![String::from(PKEXEC), String::from(transaction.program())]
-            }
             Self::Transaction(plan) => vec![
                 String::from(PKEXEC),
                 String::from(TRANSACTION_APPLY_PATH),
@@ -243,11 +232,10 @@ impl Privileged {
         }
     }
 
-    /// The base URL of a mirror action; `None` for a package transaction.
+    /// The mirror action's base URL.
     pub fn mirror_base(&self) -> Option<&str> {
         match self {
-            Self::Package(_)
-            | Self::Repo { .. }
+            Self::Repo { .. }
             | Self::Hold { .. }
             | Self::Sync
             | Self::CacheClean { .. }
@@ -256,35 +244,32 @@ impl Privileged {
         }
     }
 
-    /// The polkit action id the policy file declares for this process.
+    /// The action id the policy declares.
     pub fn action_id(&self) -> &'static str {
         match self {
-            Self::Package(transaction) => transaction.action_id(),
             Self::Transaction(_) => TRANSACTION_ACTION_ID,
             Self::Mirror(_) => MIRROR_ACTION_ID,
             Self::Repo { .. } => REPO_ACTION_ID,
             Self::Hold { .. } => HOLD_ACTION_ID,
-            // The index sync writes `/var/db/xbps` with the install tool, so it
-            // reuses that action.
+            // Sync writes /var/db/xbps as install does.
             Self::Sync => "io.github.khame.kxbps.install",
-            // `-O` is the same tool the remove action annotates.
+            // Same tool as remove.
             Self::CacheClean { .. } => "io.github.khame.kxbps.remove",
         }
     }
 
-    /// The same argv, signed with the stable string the job log shows.
+    /// The argv as one log line.
     pub fn command_line(&self) -> String {
         crate::format::command_line(&self.argv())
     }
 }
 
-/// `pkexec /usr/bin/xbps-install -S -y [-f] <pkgvers>`. `-f` is what makes a
-/// reinstall a reinstall; without it xbps answers "already installed".
+/// Install argv; -f makes a reinstall.
 pub fn install_argv(pkgvers: &[String], force: bool) -> Vec<String> {
     install_argv_with(pkgvers, force, None)
 }
 
-/// The same argv, reading from one local repository as well.
+/// Install argv with a local repository.
 pub fn install_argv_with(pkgvers: &[String], force: bool, repository: Option<&str>) -> Vec<String> {
     let mut list = vec![String::from(PKEXEC)];
     list.extend(install_xbps_argv(pkgvers, force, repository));
@@ -294,15 +279,14 @@ pub fn install_argv_with(pkgvers: &[String], force: bool, repository: Option<&st
 fn install_xbps_argv(pkgvers: &[String], force: bool, repository: Option<&str>) -> Vec<String> {
     let mut list = Vec::with_capacity(pkgvers.len() + 6);
     list.push(String::from(XPBS_INSTALL_PATH));
-    // A local install reads the index the staging step just wrote, so it needs
-    // no sync and works offline; the configured repositories stay readable.
+    // Local install skips -S; works offline.
     if repository.is_none() {
         list.push(String::from("-S"));
     }
     if force {
         list.push(String::from("-f"));
     }
-    // The local repository a file install reads from; the configured ones stay.
+    // Local repo; configured ones stay readable.
     if let Some(dir) = repository {
         list.push(String::from("--repository"));
         list.push(dir.to_owned());
@@ -312,8 +296,7 @@ fn install_xbps_argv(pkgvers: &[String], force: bool, repository: Option<&str>) 
     list
 }
 
-/// The argv of one whole transaction plan: `pkexec /usr/libexec/kxbps-transaction-apply <plan-json>`.
-/// The plan JSON is the plan's commands; the helper runs them as root.
+/// The helper runs the plan as root.
 pub fn transaction_argv(plan: &TransactionPlan) -> Vec<String> {
     vec![
         String::from(PKEXEC),
@@ -322,13 +305,12 @@ pub fn transaction_argv(plan: &TransactionPlan) -> Vec<String> {
     ]
 }
 
-/// The argv of the mirror helper: `pkexec /usr/libexec/kxbps-mirror-apply <base>`.
-/// The base URL is one element; the helper validates it before any write.
+/// Mirror helper argv; one base URL.
 pub fn mirror_argv(base: &str) -> Vec<String> {
     mirror_argv_with(Path::new(MIRROR_APPLY_PATH), base)
 }
 
-/// The same argv with the helper a running binary must drive.
+/// Mirror argv with the built helper.
 pub fn mirror_argv_with(helper: &Path, base: &str) -> Vec<String> {
     vec![
         String::from(PKEXEC),
@@ -342,7 +324,7 @@ pub fn repo_argv(verb: &str, value: &str) -> Vec<String> {
     repo_argv_with(Path::new(REPO_APPLY_PATH), verb, value)
 }
 
-/// The same argv with the helper a running binary must drive.
+/// Repo argv with the built helper.
 pub fn repo_argv_with(helper: &Path, verb: &str, value: &str) -> Vec<String> {
     vec![
         String::from(PKEXEC),
@@ -352,8 +334,7 @@ pub fn repo_argv_with(helper: &Path, verb: &str, value: &str) -> Vec<String> {
     ]
 }
 
-/// The argv of one hold change: `pkexec /usr/bin/xbps-pkgdb -m hold|unhold`.
-/// `held` is the target state, so a double call cannot flip it back.
+/// Hold argv; held is the target state.
 pub fn hold_argv(name: &str, held: bool) -> Vec<String> {
     Privileged::Hold {
         name: name.to_owned(),
@@ -362,14 +343,12 @@ pub fn hold_argv(name: &str, held: bool) -> Vec<String> {
     .argv()
 }
 
-/// The argv of an index sync: `pkexec /usr/bin/xbps-install -S`. Read paths fetch
-/// into memory (`-M`), so the disk copy needs this: install action, no `-y`.
+/// Disk index sync; read paths use -M.
 pub fn sync_argv() -> Vec<String> {
     Privileged::Sync.argv()
 }
 
-/// The argv of one cache cleanup: `pkexec /usr/bin/xbps-remove -O`, twice for
-/// the deep form.
+/// Cache cleanup argv; deep runs twice.
 pub fn cache_clean_argv(deep: bool) -> Vec<String> {
     Privileged::CacheClean { deep }.argv()
 }
@@ -382,7 +361,7 @@ pub struct TransactionPlan {
 }
 
 impl TransactionPlan {
-    /// `None` for an empty plan, which has nothing to run.
+    /// None for an empty plan.
     pub fn for_items(
         items: &[PlanItem],
         recursive: bool,
@@ -411,8 +390,7 @@ impl TransactionPlan {
             })
             .collect();
         let mut commands = Vec::with_capacity(3);
-        // A forced install must not carry the plain list: `-f` would reinstall
-        // every package in it.
+        // -f would reinstall the plain list too.
         if !reinstalls.is_empty() {
             commands.push(install_argv_with(
                 &pkgvers_of(&reinstalls),
@@ -433,26 +411,24 @@ impl TransactionPlan {
         }
     }
 
-    /// The complete argv lists, each with pkexec in front, run in this order.
+    /// argv lists, run in this order.
     pub fn commands(&self) -> Vec<Vec<String>> {
         self.commands.clone()
     }
 
-    /// The plan as the transaction helper receives it.
+    /// The plan the helper receives.
     pub fn plan_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_else(|_| String::from("{}"))
     }
 }
 
-/// The package versions a plan hands to xbps: the target for an install, the
-/// installed one for a removal, the bare name when there is neither.
+/// pkgvers xbps gets; depends on the action.
 pub fn pkgvers(items: &[PlanItem]) -> Vec<String> {
     let borrowed: Vec<&PlanItem> = items.iter().collect();
     pkgvers_of(&borrowed)
 }
 
-/// The same list for a group of borrowed items, as the command builder holds
-/// them.
+/// pkgvers for borrowed items.
 fn pkgvers_of(items: &[&PlanItem]) -> Vec<String> {
     items
         .iter()
@@ -471,24 +447,23 @@ fn pkgvers_of(items: &[&PlanItem]) -> Vec<String> {
         .collect()
 }
 
-/// What a finished process means, as the UI reports it.
+/// The UI's reading of an exit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     /// Exit code 0.
     Success,
-    /// Exit code 126: the dialog was dismissed or polkit could not start the
-    /// program.
+    /// 126: dialog dismissed or polkit failed.
     DialogDismissed,
-    /// Exit code 127: the user is not authorized.
+    /// 127: not authorized.
     Denied,
-    /// Exit code -1: pkexec is missing or not executable.
+    /// -1: pkexec missing or not executable.
     PkexecMissing,
-    /// Any other code: xbps' own, passed through.
+    /// xbps' own code, passed through.
     XbpsFailed(i32),
 }
 
 impl Outcome {
-    /// Maps a process exit code; the code itself is never changed here.
+    /// Maps the code; never changes it.
     pub fn from_exit_code(code: i32) -> Self {
         match code {
             0 => Self::Success,
@@ -503,7 +478,7 @@ impl Outcome {
         self == Self::Success
     }
 
-    /// The translation key the job label shows; empty on success.
+    /// Job label key; empty on success.
     pub fn key(self) -> &'static str {
         match self {
             Self::Success => "",
@@ -514,7 +489,7 @@ impl Outcome {
         }
     }
 
-    /// The arguments for [`Self::key`]: none, or the xbps exit code.
+    /// key() args: none or the exit code.
     pub fn args(self) -> Vec<String> {
         match self {
             Self::XbpsFailed(code) => vec![code.to_string()],
@@ -541,8 +516,7 @@ mod tests {
         item
     }
 
-    /// The plan was read from memory (`-M`), but the transaction reads the disk
-    /// indexes: `-S` syncs first. A removal has no index to sync.
+    /// -S syncs disk indexes; removals skip it.
     #[test]
     fn an_install_transaction_syncs_the_indexes_before_it_installs() {
         let install = Transaction::Install.argv(&v(&["vim-9.2.1031_1"]));
@@ -555,8 +529,7 @@ mod tests {
         );
     }
 
-    /// A reinstall is an install with `-f`, which a plain plan must not carry, or
-    /// `-f` would reinstall both lists.
+    /// Reinstall is its own -f command.
     #[test]
     fn a_reinstall_is_its_own_forced_command() {
         let plan = TransactionPlan::for_items(
@@ -662,12 +635,7 @@ mod tests {
     }
 
     #[test]
-    fn the_tool_paths_are_the_ones_the_policy_annotates() {
-        assert_eq!(Transaction::Install.program(), "/usr/bin/xbps-install");
-        assert_eq!(
-            Transaction::Remove { recursive: false }.program(),
-            "/usr/bin/xbps-remove"
-        );
+    fn the_action_ids_are_the_ones_the_policy_annotates() {
         assert_eq!(
             Transaction::Install.action_id(),
             "io.github.khame.kxbps.install"
@@ -896,8 +864,7 @@ mod tests {
         );
     }
 
-    /// `-O` drops cached packages no repository carries; the second `-O` also
-    /// drops the ones no installed package needs. Both ride on the remove action.
+    /// -O drops cached; second -O drops more.
     #[test]
     fn a_cache_cleanup_is_xbps_remove_with_o() {
         assert_eq!(
@@ -955,7 +922,7 @@ mod tests {
         );
     }
 
-    /// `-R` is a removal flag; xbps-install must never get it.
+    /// -R is removal-only; never for install.
     #[test]
     fn a_recursive_mixed_plan_keeps_r_out_of_the_install_command() {
         let items = [
@@ -1059,18 +1026,6 @@ mod tests {
         let argv = Privileged::Mirror(String::from(base)).argv();
         assert_eq!(argv.len(), 3, "{argv:?}");
         assert_eq!(argv[2], base, "no shell ever sees this string");
-    }
-
-    #[test]
-    fn a_package_transaction_keeps_its_own_action_and_argv_shape() {
-        let privileged = Privileged::Package(Transaction::Install);
-        assert_eq!(
-            privileged.argv(),
-            ["pkexec", "/usr/bin/xbps-install"],
-            "the tool first; the packages come from the plan"
-        );
-        assert_eq!(privileged.action_id(), "io.github.khame.kxbps.install");
-        assert_eq!(privileged.mirror_base(), None);
     }
 
     #[test]
