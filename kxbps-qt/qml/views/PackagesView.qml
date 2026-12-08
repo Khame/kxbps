@@ -141,19 +141,26 @@ Item {
     // the header end before it, so the bar never covers a control or a number.
     readonly property real listScrollBarSpace: listBar.visible ? listBar.width : 0
 
-    // The details area at the bottom, open while a row is selected. Below
-    // 45 gu it would take the table's whole height, so it becomes the drawer.
-    readonly property bool detailsVisible: view.medium && view.selectedName.length > 0
+    // The pane sits to the right of the table while both fit: a 24–32 gu panel
+    // and a table that still keeps its columns. Below that the drawer takes over.
+    readonly property real detailsWidth: Math.max(Kirigami.Units.gridUnit * 24,
+                                                  Math.min(Kirigami.Units.gridUnit * 32,
+                                                           view.width * 0.36))
+    readonly property bool detailsBeside: view.width - view.detailsWidth
+                                          >= Kirigami.Units.gridUnit * 28
+    readonly property bool detailsVisible: view.detailsBeside && view.selectedName.length > 0
 
-    // The narrow form has no details area; the log strip's `Details` sibling
-    // opens the drawer instead.
-    readonly property bool narrowDetails: !view.medium && view.selectedName.length > 0
+    // The narrow form has no pane; the strip above the log opens the drawer.
+    readonly property bool narrowDetails: !view.detailsBeside && view.selectedName.length > 0
 
-    onDetailsVisibleChanged: {
+    onDetailsVisibleChanged: view.syncDetailsPlacement()
+    onDetailsBesideChanged: view.syncDetailsPlacement()
+
+    function syncDetailsPlacement() {
         if (view.narrowDetails) {
             detailsDrawer.open()
-        } else if (!view.medium && !detailsDrawer.opened) {
-            view.clearSelection()
+        } else if (detailsDrawer.opened) {
+            detailsDrawer.close()
         }
     }
 
@@ -525,9 +532,14 @@ Item {
         return i18ndp("kxbps", "%1 package", "%1 packages", count)
     }
 
-    ColumnLayout {
+    RowLayout {
         anchors.fill: parent
         spacing: 0
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
 
         // The list cannot read xbps itself: it holds no transport.
         Connections {
@@ -946,29 +958,8 @@ Item {
             }
         }
 
-        // The details of the selected row, under the table. The panels take
-        // height, not width, so the columns keep their sizes.
-        Kirigami.Separator {
-            Layout.fillWidth: true
-            visible: view.detailsVisible
-        }
-
-        DetailsPane {
-            visible: view.detailsVisible
-            Layout.fillWidth: true
-            // The pane's own height: as tall as its facts and actions need,
-            // capped inside the pane so a long dependency list scrolls.
-            Layout.preferredHeight: view.detailsVisible ? implicitHeight : 0
-            rowLayout: view.rowLayout
-            catalogBackend: view.catalogBackend
-            installedBackend: view.installedBackend
-            packageName: view.selectedPkgver
-            packageLabel: view.selectedName
-            onHoldStarted: (started) => view.holdStarted(started)
-        }
-
         // The narrow form's way into the facts, next to the log strip. It only
-        // exists below 45 gu, where the details area is gone.
+        // exists while the pane cannot sit beside the table.
         QQC2.ItemDelegate {
             Layout.fillWidth: true
             visible: view.narrowDetails
@@ -992,7 +983,29 @@ Item {
                 }
             }
         }
+        }
 
+        // The pane's own hairline: a Separator, so the line is the theme's
+        // `frameContrast` and not a colour of ours.
+        Kirigami.Separator {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 1
+            visible: view.detailsVisible
+        }
+
+        DetailsPane {
+            id: detailsPane
+            visible: view.detailsVisible
+            Layout.fillHeight: true
+            Layout.preferredWidth: view.detailsWidth
+            Layout.maximumWidth: view.detailsWidth
+            catalogBackend: view.catalogBackend
+            installedBackend: view.installedBackend
+            packageName: view.selectedPkgver
+            packageLabel: view.selectedName
+            onHoldStarted: (started) => view.holdStarted(started)
+            onCloseRequested: view.clearSelection()
+        }
     }
 
     // The narrow placement: the same facts, opened from the `Details` strip above the log.
@@ -1019,7 +1032,6 @@ Item {
         DetailsPane {
             width: detailsDrawer.width
             height: detailsDrawer.height
-            rowLayout: PackageDelegate.Narrow
             catalogBackend: view.catalogBackend
             installedBackend: view.installedBackend
             packageName: view.selectedPkgver

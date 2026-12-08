@@ -40,6 +40,13 @@ Kirigami.ApplicationWindow {
     // differ only by the model's filter.
     property string section: Sections.packages
 
+    // The pages that show records rather than a form: they take the View colour set,
+    // which is how Kirigami's own pages pick between the Base and the window colour.
+    readonly property bool dataPage: section === Sections.packages
+                                     || section === Sections.mirrors
+                                     || section === Sections.repositories
+                                     || section === Sections.history
+
     // The current or last finished job, kept until the next transaction starts so
     // the status strip and the log drawer stay readable afterwards.
     property var job: null
@@ -964,6 +971,15 @@ Kirigami.ApplicationWindow {
         // The page carries no header of its own: the window draws one toolbar, and a
         // second title would repeat what the selected sidebar row says.
 
+        // Kirigami's own rule: a page that lists records takes the View colour set and
+        // its Base background, a form page keeps the window's. The chrome around the
+        // page is always the window colour, so the two never merge.
+        Kirigami.Theme.colorSet: root.dataPage ? Kirigami.Theme.View : Kirigami.Theme.Window
+        Kirigami.Theme.inherit: false
+        background: Rectangle {
+            color: Kirigami.Theme.backgroundColor
+        }
+
         RowLayout {
             anchors.fill: parent
             spacing: 0
@@ -975,16 +991,19 @@ Kirigami.ApplicationWindow {
                 Layout.minimumWidth: Kirigami.Units.gridUnit * (root.narrow ? 10 : 12.5)
                 Layout.maximumWidth: Kirigami.Units.gridUnit * (root.narrow ? 10 : 12.5)
                 Layout.fillHeight: true
-                color: Kirigami.Theme.alternateBackgroundColor
+                // Chrome, not data: the window colour, so the sidebar reads as the
+                // frame around the recessed page.
+                Kirigami.Theme.colorSet: Kirigami.Theme.Window
+                Kirigami.Theme.inherit: false
+                color: Kirigami.Theme.backgroundColor
 
-                // The sidebar's right edge, a themed rectangle because a Separator is
-                // horizontal.
-                Rectangle {
+                // The sidebar's edge: a Separator draws its line from the theme's
+                // `frameContrast`, so the line follows any palette and stays quiet.
+                Kirigami.Separator {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: Kirigami.Units.smallSpacing / 2
-                    color: Kirigami.Theme.disabledTextColor
                 }
 
                 ColumnLayout {
@@ -1149,6 +1168,9 @@ Kirigami.ApplicationWindow {
                     visible: root.section === Sections.packages || root.section === Sections.mirrors
                     implicitHeight: toolbarLayout.implicitHeight
                                     + Kirigami.Units.smallSpacing * 2
+                    // The toolbar is chrome: the window colour, not the page's Base.
+                    Kirigami.Theme.colorSet: Kirigami.Theme.Window
+                    Kirigami.Theme.inherit: false
                     color: Kirigami.Theme.backgroundColor
 
                     Kirigami.Separator {

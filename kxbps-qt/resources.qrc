@@ -21,5 +21,7 @@
     <file alias="icons/actions/kxbps-log-symbolic.svg">../packaging/icons/actions/kxbps-log-symbolic.svg</file>
     <file alias="icons/actions/kxbps-history-symbolic.svg">../packaging/icons/actions/kxbps-history-symbolic.svg</file>
     <file alias="icons/actions/kxbps-coffee-symbolic.svg">../packaging/icons/actions/kxbps-coffee-symbolic.svg</file>
+    <file alias="icons/actions/kxbps-website-symbolic.svg">../packaging/icons/actions/kxbps-website-symbolic.svg</file>
+    <file alias="icons/actions/kxbps-remove-symbolic.svg">../packaging/icons/actions/kxbps-remove-symbolic.svg</file>
   </qresource>
 </RCC>

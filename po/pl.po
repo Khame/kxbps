@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kxbps 0.13.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 10:23+0000\n"
+"POT-Creation-Date: 2026-11-27 10:46+0000\n"
 "PO-Revision-Date: 2026-11-22 14:21+0000\n"
 "Last-Translator: KXbps translation contributors <khame.dev@protonmail.com>\n"
 "Language-Team: Polish\n"
@@ -163,7 +163,7 @@ msgstr[0] "%1 godzinę temu"
 msgstr[1] "%1 godziny temu"
 msgstr[2] "%1 godzin temu"
 
-#: kxbps-qt/qml/views/PackagesView.qml:519
+#: kxbps-qt/qml/views/PackagesView.qml:526
 msgid "%1 installed package"
 msgid_plural "%1 installed packages"
 msgstr[0] "%1 zainstalowany pakiet"
@@ -203,7 +203,7 @@ msgid "%1 of %2 paths shown"
 msgstr "%1 z %2 ścieżek"
 
 #: kxbps-qt/qml/components/PlanDialog.qml:514
-#: kxbps-qt/qml/views/PackagesView.qml:525
+#: kxbps-qt/qml/views/PackagesView.qml:532
 msgid "%1 package"
 msgid_plural "%1 packages"
 msgstr[0] "%1 pakiet"
@@ -239,7 +239,7 @@ msgstr "%1 wypisał wiersz, którego ta wersja nie rozumie (wiersz %2): %3"
 msgid "%1 printed a line xbps cannot be read from: %3 (line %2)"
 msgstr "%1 wypisał wiersz, którego nie da się odczytać: %3 (wiersz %2)"
 
-#: kxbps-qt/qml/views/PackagesView.qml:462
+#: kxbps-qt/qml/views/PackagesView.qml:469
 msgid "%1 printed no packages."
 msgstr "%1 nie wypisał żadnego pakietu."
 
@@ -247,8 +247,8 @@ msgstr "%1 nie wypisał żadnego pakietu."
 msgid "%1 printed nothing."
 msgstr "%1 nic nie wypisał."
 
-#: kxbps-qt/qml/views/PackagesView.qml:496
-#: kxbps-qt/qml/views/PackagesView.qml:523
+#: kxbps-qt/qml/views/PackagesView.qml:503
+#: kxbps-qt/qml/views/PackagesView.qml:530
 msgid "%1 queued package"
 msgid_plural "%1 queued packages"
 msgstr[0] "%1 pakiet w kolejce"
@@ -262,7 +262,7 @@ msgstr[0] "%1 repozytorium"
 msgstr[1] "%1 repozytoria"
 msgstr[2] "%1 repozytoriów"
 
-#: kxbps-qt/qml/views/PackagesView.qml:515
+#: kxbps-qt/qml/views/PackagesView.qml:522
 msgid "%1 search result"
 msgid_plural "%1 search results"
 msgstr[0] "%1 wynik wyszukiwania"
@@ -276,7 +276,7 @@ msgstr[0] "%1 niepotrzebna zależność zostanie też usunięta"
 msgstr[1] "%1 niepotrzebne zależności zostaną też usunięte"
 msgstr[2] "%1 niepotrzebnych zależności zostanie też usuniętych"
 
-#: kxbps-qt/qml/views/PackagesView.qml:521
+#: kxbps-qt/qml/views/PackagesView.qml:528
 msgid "%1 update"
 msgid_plural "%1 updates"
 msgstr[0] "%1 aktualizacja"
@@ -290,7 +290,7 @@ msgstr[0] "%1 dostępna aktualizacja"
 msgstr[1] "%1 dostępne aktualizacje"
 msgstr[2] "%1 dostępnych aktualizacji"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:247
+#: kxbps-qt/qml/components/DetailsPane.qml:102
 msgid "%1 → %2"
 msgstr "%1 → %2"
 
@@ -388,7 +388,7 @@ msgstr "Zastosuj w systemie"
 msgid "Apply to system needs the installed helper: run packaging/install.sh."
 msgstr "Zastosowanie w systemie wymaga zainstalowanego programu pomocniczego: uruchom packaging/install.sh."
 
-#: kxbps-qt/qml/components/DetailsPane.qml:300
+#: kxbps-qt/qml/components/DetailsPane.qml:577
 msgid "Architecture"
 msgstr "Architektura"
 
@@ -409,7 +409,7 @@ msgid "Authorisation"
 msgstr "Autoryzacja"
 
 #: kxbps-qt/qml/Main.qml:390 kxbps-qt/qml/Main.qml:777
-#: kxbps-qt/qml/views/PackagesView.qml:729
+#: kxbps-qt/qml/views/PackagesView.qml:741
 msgid "Available"
 msgstr "Dostępne"
 
@@ -420,10 +420,6 @@ msgstr "Dostępne: pakiety z repozytoriów, czytane od nowa przy starcie. Wpisyw
 #: kxbps-qt/qml/views/HelpView.qml:59
 msgid "Before anything is written, xbps runs a dry run. The plan shows the packages, the actions and the exact bytes to download and install."
 msgstr "Zanim cokolwiek zostanie zapisane, xbps wykonuje próbę na sucho. Plan pokazuje pakiety, działania oraz dokładną liczbę bajtów do pobrania i instalacji."
-
-#: kxbps-qt/qml/components/DetailsPane.qml:277
-msgid "Build"
-msgstr "Budowa"
 
 #: kxbps-qt/qml/views/HelpView.qml:49
 msgid "Build: license, maintainer, architecture and the homepage, which opens in the browser."
@@ -459,8 +455,8 @@ msgstr "Nie można usunąć"
 msgid "Check"
 msgstr "Sprawdź"
 
-#: kxbps-qt/qml/views/PackagesView.qml:938
-#: kxbps-qt/qml/views/PackagesView.qml:940
+#: kxbps-qt/qml/views/PackagesView.qml:950
+#: kxbps-qt/qml/views/PackagesView.qml:952
 msgid "Check for updates"
 msgstr "Sprawdź aktualizacje"
 
@@ -476,7 +472,7 @@ msgstr "Sprawdź serwery z listy"
 msgid "Check the mirror before applying it."
 msgstr "Sprawdź serwer lustrzany przed zastosowaniem."
 
-#: kxbps-qt/qml/Main.qml:941 kxbps-qt/qml/views/PackagesView.qml:937
+#: kxbps-qt/qml/Main.qml:941 kxbps-qt/qml/views/PackagesView.qml:949
 msgid "Checking for updates…"
 msgstr "Sprawdzanie aktualizacji…"
 
@@ -493,6 +489,10 @@ msgstr "Wyczyść wyszukiwanie, potem zaznaczenie"
 #: kxbps-qt/qml/components/PlanDialog.qml:301
 msgid "Close"
 msgstr "Zamknij"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:434
+msgid "Close the details"
+msgstr "Zamknij szczegóły"
 
 #: kxbps-qt/qml/views/HistoryView.qml:266
 msgid "Commands"
@@ -535,15 +535,15 @@ msgstr "Nie udało się otworzyć katalogu."
 msgid "Could not read %1 of %2 repositories (%3). Last successful check: %4."
 msgstr "Nie udało się odczytać %1 z %2 repozytoriów (%3). Ostatnie udane sprawdzenie: %4."
 
-#: kxbps-qt/qml/views/PackagesView.qml:483
+#: kxbps-qt/qml/views/PackagesView.qml:490
 msgid "Could not read %1: %2"
 msgstr "Nie udało się odczytać %1: %2"
 
-#: kxbps-qt/qml/views/PackagesView.qml:469
+#: kxbps-qt/qml/views/PackagesView.qml:476
 msgid "Could not read the installed packages: %1"
 msgstr "Nie udało się odczytać zainstalowanych pakietów: %1"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:106
+#: kxbps-qt/qml/components/DetailsPane.qml:126
 msgid "Could not read the package: %1"
 msgstr "Nie udało się odczytać pakietu: %1"
 
@@ -563,7 +563,7 @@ msgstr "Nie udało się uruchomić %1: %2"
 msgid "Could not run the query: %1"
 msgstr "Nie udało się wykonać zapytania: %1"
 
-#: kxbps-qt/qml/views/PackagesView.qml:485
+#: kxbps-qt/qml/views/PackagesView.qml:492
 msgid "Could not save the system state."
 msgstr "Nie udało się zapisać stanu systemu."
 
@@ -575,7 +575,7 @@ msgstr "Nie udało się uruchomić terminala."
 msgid "Could not write %1."
 msgstr "Nie udało się zapisać %1."
 
-#: kxbps-qt/qml/views/PackagesView.qml:481
+#: kxbps-qt/qml/views/PackagesView.qml:488
 msgid "Could not write %1: %2"
 msgstr "Nie udało się zapisać %1: %2"
 
@@ -599,7 +599,7 @@ msgstr "Codzienne sprawdzanie:"
 msgid "Date"
 msgstr "Data"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:351
+#: kxbps-qt/qml/components/DetailsPane.qml:608
 msgid "Dependencies"
 msgstr "Zależności"
 
@@ -607,20 +607,16 @@ msgstr "Zależności"
 msgid "Dependencies: Depends and Required by list the names xbps reports; an empty list says so."
 msgstr "Zależności: Wymaga i Wymagana przez wypisują nazwy podane przez xbps; pusta lista mówi o tym wprost."
 
-#: kxbps-qt/qml/components/DetailsPane.qml:259
+#: kxbps-qt/qml/components/DetailsPane.qml:110
 #: kxbps-qt/qml/components/PlanDialog.qml:147
 msgid "Dependency"
 msgstr "Zależność"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:357
-msgid "Depends"
-msgstr "Wymaga"
-
-#: kxbps-qt/qml/views/PackagesView.qml:705
+#: kxbps-qt/qml/views/PackagesView.qml:717
 msgid "Description"
 msgstr "Opis"
 
-#: kxbps-qt/qml/views/PackagesView.qml:983
+#: kxbps-qt/qml/views/PackagesView.qml:974
 msgid "Details of %1"
 msgstr "Szczegóły: %1"
 
@@ -644,7 +640,8 @@ msgstr "Wspieraj"
 msgid "Done"
 msgstr "Gotowe"
 
-#: kxbps-qt/qml/views/PackagesView.qml:767
+#: kxbps-qt/qml/components/DetailsPane.qml:519
+#: kxbps-qt/qml/views/PackagesView.qml:779
 msgid "Download"
 msgstr "Do pobrania"
 
@@ -696,12 +693,12 @@ msgstr "Co godzinę"
 msgid "Everything"
 msgstr "Wszystko"
 
-#: kxbps-qt/qml/views/PackagesView.qml:447
+#: kxbps-qt/qml/views/PackagesView.qml:454
 msgid "Everything is up to date."
 msgstr "Wszystko jest aktualne."
 
 #: kxbps-qt/qml/Main.qml:394 kxbps-qt/qml/Main.qml:779
-#: kxbps-qt/qml/components/DetailsPane.qml:258
+#: kxbps-qt/qml/components/DetailsPane.qml:109
 msgid "Explicit"
 msgstr "Ręczne"
 
@@ -718,11 +715,11 @@ msgstr "Niepowodzenie"
 msgid "File: %1"
 msgstr "Plik: %1"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:567
+#: kxbps-qt/qml/components/DetailsPane.qml:694
 msgid "Files"
 msgstr "Pliki"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:569
+#: kxbps-qt/qml/components/DetailsPane.qml:697
 msgid "Files of the package"
 msgstr "Pliki pakietu"
 
@@ -750,8 +747,7 @@ msgstr "Zakończono."
 msgid "Focus the package search"
 msgstr "Przejdź do wyszukiwania pakietów"
 
-#: kxbps-qt/qml/Main.qml:398 kxbps-qt/qml/components/DetailsPane.qml:263
-#: kxbps-qt/qml/components/DetailsPane.qml:264
+#: kxbps-qt/qml/Main.qml:398 kxbps-qt/qml/components/DetailsPane.qml:532
 #: kxbps-qt/qml/components/PackageDelegate.qml:216
 msgid "Held"
 msgstr "Zablokowana"
@@ -772,13 +768,9 @@ msgstr "Ukryj"
 msgid "History"
 msgstr "Historia"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:583
+#: kxbps-qt/qml/components/DetailsPane.qml:711
 msgid "Hold"
 msgstr "Zablokuj"
-
-#: kxbps-qt/qml/components/DetailsPane.qml:285
-msgid "Homepage"
-msgstr "Strona domowa"
 
 #: kxbps-qt/qml/views/SettingsView.qml:185
 msgid "Hour"
@@ -824,11 +816,11 @@ msgstr "Instalacja"
 
 #: kxbps-qt/qml/Main.qml:386 kxbps-qt/qml/Main.qml:775
 #: kxbps-qt/qml/components/PackageDelegate.qml:223
-#: kxbps-qt/qml/views/PackagesView.qml:717
+#: kxbps-qt/qml/views/PackagesView.qml:729
 msgid "Installed"
 msgstr "Zainstalowane"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:312
+#: kxbps-qt/qml/components/DetailsPane.qml:584
 msgid "Installed on"
 msgstr "Zainstalowano"
 
@@ -897,11 +889,11 @@ msgid "Libraries shared by KDE applications."
 msgstr "Biblioteki współdzielone przez aplikacje KDE."
 
 #: kxbps-qt/qml/components/AboutDialog.qml:129
-#: kxbps-qt/qml/components/DetailsPane.qml:280
+#: kxbps-qt/qml/components/DetailsPane.qml:572
 msgid "License"
 msgstr "Licencja"
 
-#: kxbps-qt/qml/views/PackagesView.qml:858
+#: kxbps-qt/qml/views/PackagesView.qml:870
 msgid "Loading the package list…"
 msgstr "Pobieranie listy pakietów…"
 
@@ -912,7 +904,7 @@ msgstr "Pobieranie listy pakietów…"
 msgid "Log"
 msgstr "Dziennik"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:294
+#: kxbps-qt/qml/components/DetailsPane.qml:567
 msgid "Maintainer"
 msgstr "Opiekun"
 
@@ -977,7 +969,7 @@ msgstr "Wymagana przez: %1"
 msgid "Never (check manually)"
 msgstr "Nigdy (sprawdzaj ręcznie)"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:377
+#: kxbps-qt/qml/components/DetailsPane.qml:628
 msgid "No dependencies"
 msgstr "Brak zależności"
 
@@ -993,15 +985,15 @@ msgstr "Brak serwerów lustrzanych."
 msgid "No network connection. The update list could not be refreshed; it is from the last successful check (%1)."
 msgstr "Brak połączenia z siecią. Nie udało się odświeżyć listy aktualizacji; pochodzi ona z ostatniego udanego sprawdzenia (%1)."
 
-#: kxbps-qt/qml/views/PackagesView.qml:453
+#: kxbps-qt/qml/views/PackagesView.qml:460
 msgid "No orphans."
 msgstr "Brak osieroconych pakietów."
 
-#: kxbps-qt/qml/views/PackagesView.qml:451
+#: kxbps-qt/qml/views/PackagesView.qml:458
 msgid "No package is on hold."
 msgstr "Żaden pakiet nie jest zablokowany."
 
-#: kxbps-qt/qml/views/PackagesView.qml:441
+#: kxbps-qt/qml/views/PackagesView.qml:448
 msgid "No package matches “%1”."
 msgstr "Żaden pakiet nie pasuje do „%1”."
 
@@ -1009,11 +1001,11 @@ msgstr "Żaden pakiet nie pasuje do „%1”."
 msgid "No package selected."
 msgstr "Nie wybrano pakietu."
 
-#: kxbps-qt/qml/views/PackagesView.qml:445
+#: kxbps-qt/qml/views/PackagesView.qml:452
 msgid "No packages installed."
 msgstr "Brak zainstalowanych pakietów."
 
-#: kxbps-qt/qml/views/PackagesView.qml:455
+#: kxbps-qt/qml/views/PackagesView.qml:462
 msgid "No packages."
 msgstr "Brak pakietów."
 
@@ -1041,13 +1033,11 @@ msgstr "Ameryka Północna"
 msgid "Not checked yet"
 msgstr "Jeszcze nie sprawdzano"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:264
+#: kxbps-qt/qml/components/DetailsPane.qml:532
 msgid "Not held"
 msgstr "Niezablokowana"
 
-#. A package that is not installed is neither explicit nor a
-#. dependency; `explicit` is simply false for it.
-#: kxbps-qt/qml/components/DetailsPane.qml:256
+#: kxbps-qt/qml/components/DetailsPane.qml:107
 msgid "Not installed"
 msgstr "Niezainstalowana"
 
@@ -1059,7 +1049,7 @@ msgstr "Niezainstalowane: %1"
 msgid "Not probed"
 msgstr "Niesprawdzony"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:405
+#: kxbps-qt/qml/components/DetailsPane.qml:659
 msgid "Nothing depends on it"
 msgstr "Nic od tego nie zależy"
 
@@ -1067,7 +1057,7 @@ msgstr "Nic od tego nie zależy"
 msgid "Nothing has run on this page yet."
 msgstr "Na tej stronie jeszcze nic się nie działo."
 
-#: kxbps-qt/qml/views/PackagesView.qml:449
+#: kxbps-qt/qml/views/PackagesView.qml:456
 msgid "Nothing marked. Add packages from the list."
 msgstr "Nic nie zaznaczono. Dodaj pakiety z listy."
 
@@ -1103,6 +1093,10 @@ msgstr "OK"
 msgid "Oceania"
 msgstr "Oceania"
 
+#: kxbps-qt/qml/components/DetailsPane.qml:525
+msgid "On disk"
+msgstr "Na dysku"
+
 #: kxbps-qt/qml/Main.qml:781
 msgid "On hold"
 msgstr "Zablokowane"
@@ -1135,7 +1129,7 @@ msgstr "Otwórz plik pakietu"
 msgid "Open the help page"
 msgstr "Otwórz stronę pomocy"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:257
+#: kxbps-qt/qml/components/DetailsPane.qml:108
 #: kxbps-qt/qml/components/PlanDialog.qml:151
 msgid "Orphan"
 msgstr "Osierocona"
@@ -1152,15 +1146,18 @@ msgstr "Osierocone: pakiety zainstalowane jako zależność, których nic już n
 msgid "Outdated packages"
 msgstr "Nieaktualne pakiety"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:242
 #: kxbps-qt/qml/components/PlanDialog.qml:331
-#: kxbps-qt/qml/views/PackagesView.qml:683
+#: kxbps-qt/qml/views/PackagesView.qml:695
 msgid "Package"
 msgstr "Pakiet"
 
 #: kxbps-qt/qml/components/PackageFilesDialog.qml:30
 msgid "Package files"
 msgstr "Pliki pakietu"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:550
+msgid "Package information"
+msgstr "Informacje o pakiecie"
 
 #: kxbps-qt/qml/views/HelpView.qml:48
 msgid "Package: version, state, hold and the repository it comes from. The version reads installed → available."
@@ -1182,6 +1179,11 @@ msgstr "Platforma: %1"
 msgid "Probing"
 msgstr "Sprawdzanie"
 
+#: kxbps-qt/qml/components/DetailsPane.qml:560
+#: kxbps-qt/qml/components/DetailsPane.qml:702
+msgid "Project page"
+msgstr "Strona projektu"
+
 #: kxbps-qt/qml/components/AboutDialog.qml:225
 msgid "Qt %1"
 msgstr "Qt %1"
@@ -1190,15 +1192,15 @@ msgstr "Qt %1"
 msgid "Queue"
 msgstr "Kolejka"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:82
+#: kxbps-qt/qml/components/DetailsPane.qml:90
 msgid "Queue installation"
 msgstr "Zaznacz do instalacji"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:81
+#: kxbps-qt/qml/components/DetailsPane.qml:89
 msgid "Queue removal"
 msgstr "Zaznacz do usunięcia"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:80
+#: kxbps-qt/qml/components/DetailsPane.qml:88
 msgid "Queue the update"
 msgstr "Zaznacz aktualizację"
 
@@ -1222,7 +1224,7 @@ msgstr "Odczyt repozytoriów…"
 msgid "Reading the plan…"
 msgstr "Odczytywanie planu…"
 
-#: kxbps-qt/qml/views/PackagesView.qml:510
+#: kxbps-qt/qml/views/PackagesView.qml:517
 msgid "Reading the repository list…"
 msgstr "Wczytywanie listy pakietów…"
 
@@ -1238,7 +1240,7 @@ msgstr "Odśwież"
 msgid "Region"
 msgstr "Region"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:575
+#: kxbps-qt/qml/components/DetailsPane.qml:727
 #: kxbps-qt/qml/components/PlanDialog.qml:136
 #: kxbps-qt/qml/components/QueueDelegate.qml:39
 #: kxbps-qt/qml/views/HistoryView.qml:75
@@ -1274,7 +1276,7 @@ msgstr "Usuń %1 z kolejki"
 msgid "Remove every cached package, installed or not?"
 msgstr "Usunąć wszystkie zapisane pakiety, zainstalowane i nie?"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:79
+#: kxbps-qt/qml/components/DetailsPane.qml:87
 #: kxbps-qt/qml/components/QueueDelegate.qml:113
 msgid "Remove from the queue"
 msgstr "Usuń z kolejki"
@@ -1325,7 +1327,7 @@ msgstr "Zgłoś błąd"
 msgid "Repositories"
 msgstr "Repozytoria"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:268
+#: kxbps-qt/qml/components/DetailsPane.qml:554
 msgid "Repository"
 msgstr "Repozytorium"
 
@@ -1345,7 +1347,7 @@ msgstr "Usunięto repozytorium %1."
 msgid "Requested"
 msgstr "Zażądana"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:386
+#: kxbps-qt/qml/components/DetailsPane.qml:640
 msgid "Required by"
 msgstr "Wymagana przez"
 
@@ -1377,12 +1379,12 @@ msgstr "Szukaj pakietów lub poleceń…"
 msgid "Search packages…"
 msgstr "Szukaj pakietów…"
 
-#: kxbps-qt/qml/views/PackagesView.qml:509
-#: kxbps-qt/qml/views/PackagesView.qml:857
+#: kxbps-qt/qml/views/PackagesView.qml:516
+#: kxbps-qt/qml/views/PackagesView.qml:869
 msgid "Searching the repositories…"
 msgstr "Szukanie w repozytoriach…"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:596
+#: kxbps-qt/qml/components/DetailsPane.qml:498
 msgid "Select a package to see its details."
 msgstr "Wybierz pakiet, aby zobaczyć jego szczegóły."
 
@@ -1409,7 +1411,7 @@ msgid "Settings holds the update schedule, the startup switch and the two notifi
 msgstr "Ustawienia zawierają harmonogram aktualizacji, przełącznik startu i dwa przełączniki powiadomień."
 
 #: kxbps-qt/qml/components/LogDrawer.qml:155
-#: kxbps-qt/qml/views/PackagesView.qml:989
+#: kxbps-qt/qml/views/PackagesView.qml:980
 msgid "Show"
 msgstr "Pokaż"
 
@@ -1440,9 +1442,8 @@ msgstr "Podpis niepewny"
 msgid "Signed"
 msgstr "Podpisane"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:320
 #: kxbps-qt/qml/components/PlanDialog.qml:360
-#: kxbps-qt/qml/views/PackagesView.qml:741
+#: kxbps-qt/qml/views/PackagesView.qml:753
 msgid "Size"
 msgstr "Rozmiar"
 
@@ -1462,12 +1463,11 @@ msgstr "Uruchamianie z sesją zapisuje wpis autostartu. Pozostałe przełącznik
 msgid "Startup:"
 msgstr "Uruchamianie:"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:253
 #: kxbps-qt/qml/views/MirrorsView.qml:234
 msgid "State"
 msgstr "Stan"
 
-#: kxbps-qt/qml/views/PackagesView.qml:503
+#: kxbps-qt/qml/views/PackagesView.qml:510
 msgid "Synchronising repository indexes…"
 msgstr "Synchronizuję indeksy repozytoriów…"
 
@@ -1478,10 +1478,6 @@ msgstr "Synchronizowanie indeksu repozytoriów…"
 #: kxbps-qt/qml/views/HelpView.qml:86
 msgid "Syncing the repository indexes writes the index files, so it asks for the password as well."
 msgstr "Synchronizacja indeksów repozytoriów zapisuje pliki indeksów, więc również pyta o hasło."
-
-#: kxbps-qt/qml/components/DetailsPane.qml:309
-msgid "System"
-msgstr "System"
 
 #: kxbps-qt/qml/Main.qml:898
 msgid "System is up to date"
@@ -1519,7 +1515,7 @@ msgstr "Przycisk na tej stronie to prawdziwa synchronizacja: uruchamia xbps-inst
 msgid "The check fetches the repository indexes into memory, so it needs no password and writes nothing. The Available list is refreshed the same way on the same clock, which is how a package added to a repository shows up without a sync."
 msgstr "Sprawdzenie pobiera indeksy repozytoriów do pamięci, więc nie wymaga hasła i niczego nie zapisuje. Lista Dostępne odświeża się tak samo i w tym samym rytmie, dzięki czemu pakiet dodany do repozytorium pojawia się bez synchronizacji."
 
-#: kxbps-qt/qml/views/PackagesView.qml:479
+#: kxbps-qt/qml/views/PackagesView.qml:486
 msgid "The data directory could not be located: neither XDG_DATA_HOME nor HOME is set."
 msgstr "Nie można ustalić katalogu danych: ani XDG_DATA_HOME, ani HOME nie jest ustawione."
 
@@ -1671,7 +1667,7 @@ msgstr "Transakcja nie powiodła się"
 msgid "Transaction plan"
 msgstr "Plan transakcji"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:583
+#: kxbps-qt/qml/components/DetailsPane.qml:711
 msgid "Unhold"
 msgstr "Odblokuj"
 
@@ -1725,7 +1721,7 @@ msgstr "Używaj powiadomień pulpitu"
 msgid "Used libraries"
 msgstr "Używane biblioteki"
 
-#: kxbps-qt/qml/components/DetailsPane.qml:245
+#: kxbps-qt/qml/components/DetailsPane.qml:513
 #: kxbps-qt/qml/components/PlanDialog.qml:350
 msgid "Version"
 msgstr "Wersja"
@@ -1733,6 +1729,10 @@ msgstr "Wersja"
 #: kxbps-qt/qml/components/AboutDialog.qml:87
 msgid "Version %1"
 msgstr "Wersja %1"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:531
+msgid "Version hold"
+msgstr "Blokada wersji"
 
 #: kxbps-qt/qml/Main.qml:80
 msgid "Waiting for authentication…"
@@ -1813,3 +1813,12 @@ msgstr "xbps je czyta, ale nie instaluje go żaden pakiet void-repo."
 #: kxbps-qt/qml/views/HelpView.qml:102
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps czyta konfigurację z /etc/xbps.d."
+
+#~ msgid "Build"
+#~ msgstr "Budowa"
+
+#~ msgid "Depends"
+#~ msgstr "Wymaga"
+
+#~ msgid "System"
+#~ msgstr "System"

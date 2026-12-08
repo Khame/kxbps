@@ -61,7 +61,10 @@ Rectangle {
         return checkMessage.length > 0 && checkIsError
     }
 
-    color: Kirigami.Theme.alternateBackgroundColor
+    // The status bar is chrome, like the toolbar and the sidebar.
+    Kirigami.Theme.colorSet: Kirigami.Theme.Window
+    Kirigami.Theme.inherit: false
+    color: Kirigami.Theme.backgroundColor
 
     Kirigami.Separator {
         anchors.left: parent.left

@@ -19,6 +19,8 @@ var repositories = "repositories"
 var help = "help"
 var settings = "settings"
 var coffee = "coffee"
+var website = "website"
+var remove = "remove"
 
 // Theme glyphs, set through `icon.name`; they live here so a toolbar and a row
 // cannot spell the same glyph differently.
