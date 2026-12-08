@@ -1,11 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The thin bar at the bottom: what the tool is doing and the way into the xbps
-// log; counts live in the page footer, so this bar answers one question only.
-//
-// A transaction owns the bar while it runs: progress, its sentence, a cancel
-// that exists only before xbps starts; afterwards it keeps the result.
+// The thin bar at the bottom: what the tool is doing and the way into the xbps log; counts
+// live in the page footer, so this bar answers one question only.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -128,9 +125,8 @@ Rectangle {
                 QQC2.Label {
                     text: i18nd("kxbps", "Log")
                     font: Kirigami.Theme.smallFont
-                    // The checked state only tints the background, so the text
-                    // keeps the strip's colour; on a dark strip
-                    // `highlightedTextColor` is the darker of the two.
+                    // The checked state only tints the background, so the text keeps the
+                    // strip's colour.
                     color: Kirigami.Theme.textColor
                 }
             }

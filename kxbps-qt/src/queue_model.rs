@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Pending transactions as a `QAbstractListModel`-shaped item model.
-//!
-//! CXX-Qt 0.10 has no `QAbstractListModel` wrapper, so this uses the same
-//! `#[base = QAbstractItemModel]` + C++ shim recipe as [`crate::package_model`]:
-//! a flat, single-column model with `Qt::UserRole`-based role ids.
 
 use std::pin::Pin;
 
@@ -119,9 +115,8 @@ pub const ROLES: [(i32, &str); 4] = [
     (role::SIZE, "size"),
 ];
 
-/// One queue row as the backend writes it: the action plus what the read knows
-/// about the version and the bytes it moves. A queued install of a package the
-/// machine does not hold has neither, and the row shows a dash.
+/// One queue row as the backend writes it: the action plus what the read knows about the
+/// version and the bytes it moves.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct QueueRow {
@@ -318,9 +313,8 @@ mod tests {
         );
     }
 
-    /// A plain `Vec<QueueItem>` JSON (the store's own shape) still parses: the
-    /// version and size default to empty, so an older file cannot break the
-    /// list.
+    /// A plain `Vec<QueueItem>` JSON (the store's own shape) still parses: the version and
+    /// size default to empty, so an older file cannot break the list.
     #[test]
     fn a_queue_without_versions_still_parses() {
         let model = QueueModelRust::new(r#"[{"name":"vim","action":"update"}]"#);

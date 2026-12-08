@@ -1,10 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! When to ask the repositories for updates. `xbps-install -un` reads the local
-//! index only; `xbps-install -M -un` fetches the indexes without writing. This
-//! module holds the pure decisions and leaves the clock, process and network to
-//! the Qt layer.
+//! When to ask the repositories for updates.
 
 use crate::xbps::UpdateEntry;
 
@@ -12,9 +9,6 @@ use crate::xbps::UpdateEntry;
 pub const AUTO_GAP_MS: i64 = 5 * 60 * 1000;
 
 /// Where the pending-update list came from.
-///
-/// Local is as old as the last repository sync; remote is as of `at`. Memory-only
-/// and never persisted.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum UpdatesOrigin {
     /// The read touched the local index only.
@@ -25,9 +19,6 @@ pub enum UpdatesOrigin {
 }
 
 /// Whether a check may start at `now`.
-///
-/// A check that never succeeded (`last == 0`) is due, and so is one stamped in
-/// the future: a clock that went backwards must not silence the check.
 pub fn is_due(last: i64, now: i64, gap_ms: i64) -> bool {
     if last <= 0 || last > now {
         return true;
@@ -45,9 +36,6 @@ pub fn daily_due(now_minute: u32, target_minute: u32, last_attempt_at: i64, now:
 }
 
 /// Whether a list read from the local index may replace the current one.
-///
-/// A remote list younger than `gap_ms` wins; no remote list, a stale one, or one
-/// stamped in the future yields to the local read.
 pub fn local_replaces(origin: UpdatesOrigin, now: i64, gap_ms: i64) -> bool {
     match origin {
         UpdatesOrigin::Local => true,
@@ -100,10 +88,6 @@ impl CheckStatus {
 }
 
 /// Whether a reachability reading means "no network".
-///
-/// `QNetworkInformation::Reachability` numbers, `-1` when no backend loaded.
-/// Only Disconnected is offline: a wrong "offline" would block a check that
-/// could have worked over a local mirror.
 pub fn is_offline(reachability: i32) -> bool {
     reachability == 1
 }
@@ -114,9 +98,6 @@ pub fn offline_key() -> &'static str {
 }
 
 /// The status sentence for one outcome.
-///
-/// `age` is the wording of the last successful check; never built here, because
-/// this module has no plural rules and no translations.
 pub fn check_status(outcome: &CheckOutcome, age: &str) -> CheckStatus {
     let arg = |value: &str| vec![value.to_owned()];
     match outcome {

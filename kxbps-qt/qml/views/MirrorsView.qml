@@ -2,18 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The mirror list and the repository state.
-//
-// Mirrors are the embedded 34-entry snapshot; refreshing the list from
-// `void-linux/xmirror` and editing repositories are later tasks. Both tabs are
-// read-only: the mirrors tab selects a mirror and, through the status strip,
-// offers to apply it; the repositories tab reports what xbps reports, from
-// `xbps-query -L` and the `.conf` files, and never invents a row.
-//
-// The two tabs answer two different questions. The mirrors tab is the app's
-// choice (`mirror.json`, `Selected`); the repositories tab is the system's
-// state (`/etc/xbps.d`, `/usr/share/xbps.d`). `In use` on the first tab and the
-// rows of the second come from the same read, `mirrorBackend.systemRepos` and
-// `mirrorBackend.systemMirror`.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -33,9 +21,8 @@ Item {
     readonly property real addressWidth: Kirigami.Units.gridUnit * 13
     readonly property real regionWidth: Kirigami.Units.gridUnit * 4
     readonly property real tierWidth: Kirigami.Units.gridUnit * 4
-    // The heading is a word, the values are numbers: at five grid units
-    // the Polish "Opóźnienie" was cut in half and the column drifted
-    // from the rows, which use this same width.
+    // The heading is a word, the values are numbers: at five grid units the Polish
+    // "Opóźnienie" was cut in half and the column drifted from the rows.
     readonly property real latencyWidth: Kirigami.Units.gridUnit * 7
     readonly property real stateWidth: Kirigami.Units.gridUnit * 13
     readonly property real countWidth: Kirigami.Units.gridUnit * 6
@@ -43,9 +30,6 @@ Item {
     readonly property real fileWidth: Kirigami.Units.gridUnit * 18
 
     // `xbps-query -L` plus the `.conf` files, as `{url, count, signed, file}`.
-    // Recomputed only when the backend re-reads, so `JSON.parse` never runs per
-    // binding evaluation. A value this view cannot parse is an empty list: a
-    // half-parsed repository table would claim a state xbps did not report.
     property var repos: []
     // The strip the scrollbar takes when it is visible. Rows and the header end
     // before it, so the state badge is never cut by the bar.
@@ -73,15 +57,11 @@ Item {
         return code
     }
 
-    // The regions the combo offers, in the model's order. `World` is dropped:
-    // its entry is the "Worldwide" one, which means every mirror rather than
-    // the handful tagged `World`.
+    // The regions the combo offers, in the model's order.
     readonly property var filterRegions: view.regionCodes.filter(code => code !== "World")
 
-    // One list, two kinds of filter: every region first, then "Worldwide",
-    // which clears the filter, then the one state worth isolating. "All" and
-    // "OK" are gone — no filter is the default, and two more entries only made
-    // the list longer without answering a question the user asks.
+    // One list, two kinds of filter: every region first, then "Worldwide", which clears the
+    // filter, then the one state worth isolating.
     function filterEntries() {
         const entries = []
         const regions = view.filterRegions
@@ -130,10 +110,8 @@ Item {
         return slash >= 0 ? rest.slice(0, slash) : rest
     }
 
-    // xbps reads repositories in `-L` order, lowering counts first; the number
-    // is how many packages the index holds, so a bigger one wins. `-1` is a
-    // count xbps could not read, not a small number, so it sorts last in both
-    // directions and never outranks a readable index.
+    // xbps reads repositories in `-L` order, lowering counts first; the number is how many
+    // packages the index holds, so a bigger one wins.
     function sortedRepos(list) {
         return list.slice().sort((a, b) => {
             const left = a.count < 0 ? -1 : a.count
@@ -160,9 +138,8 @@ Item {
         function onSystemReposChanged() {
             view.repos = Wire.array(view.mirrorBackend.systemRepos)
         }
-        // The first frame can bind before the backend's own read has answered;
-        // asking here keeps the tab from sitting on "No repositories." when a
-        // value is already in hand.
+            // The first frame can bind before the backend answers; asking here
+            // keeps the tab off "No repositories." when a value is in hand.
         function onSystemLoadingChanged() {
             if (!view.mirrorBackend.systemLoading) {
                 view.repos = Wire.array(view.mirrorBackend.systemRepos)
@@ -183,10 +160,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                // The header is a sibling of the list, not its `header`: an
-                // overlay header draws over the first row, which is how the
-                // latency and state headings ended up printed on a mirror's
-                // badges.
+                // The header is a sibling of the list, not its `header`: an overlay header
+                // draws over the first row.
                 Item {
                     id: mirrorHeader
                     anchors.left: parent.left
@@ -261,27 +236,14 @@ Item {
                             color: Kirigami.Theme.disabledTextColor
                         }
 
-                        // The sort is the model's, not a QML reorder: a row
-                        // keeps its mirror when the order changes, so a result
-                        // that arrives mid-sort still lands on the right row.
-                        // Last column: the number is what the sweep produces,
-                        // and the row's own facts come first.
-                        //
-                        // A label with a mouse area, like the package table's
-                        // sortable heading. Not a button: the style paints a tool
-                        // button's text inside its own background, where no
-                        // palette role reaches it (the heading came out bright
-                        // while the others are muted), draws a frame around a
-                        // word that is a heading, and its box is a pixel taller
-                        // than a label, which lifted this heading off the line
-                        // the others sit on.
+                        // The sort is the model's, not a QML reorder: a row keeps its
+                        // mirror when the order changes.
                         QQC2.Label {
                             Layout.preferredWidth: view.latencyWidth
                             Layout.minimumWidth: view.latencyWidth
                             Layout.maximumWidth: view.latencyWidth
-                            // "Ping", not "Latency": the column is the round
-                            // trip the probe measures, and `ping` is the command
-                            // that measures it. A command name, so not translated.
+                            // "Ping", not "Latency": the column is the round trip the probe
+                            // measures, and `ping` is the command that measures it.
                             text: "Ping "
                                   + (view.mirrorBackend.model.sortDescending ? "\u25BC" : "\u25B2")
                             font.bold: true
@@ -333,10 +295,7 @@ Item {
                 }
             }
 
-            // The table's footer: what the list shows, right under it. The
-            // window bar carries the tool's state, so numbers live next to the
-            // table that produced them — the same place the package table puts
-            // them.
+            // The table's footer: what the list shows, right under it.
             Kirigami.Separator {
                 Layout.fillWidth: true
             }
@@ -353,10 +312,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            // What xbps resolves from the configuration, tail included. The
-            // Address column names the mirror base, and two systems with the
-            // same mirror read a different repository when the tail differs
-            // (`musl`, `multilib/nonfree`), so the tail has to be on screen.
+            // What xbps resolves from the configuration, tail included.
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -370,9 +326,8 @@ Item {
                 elide: Text.ElideRight
             }
 
-            // A refused selection: the URL is not one the list offers or the
-            // helper would take. The backend names the key; it stays untranslated
-            // nowhere, so it is mapped here like every other key.
+            // A refused selection: the URL is not one the list offers or the helper would
+            // take.
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -384,9 +339,8 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            // The configuration itself could not be read: an unreadable file is
-            // a different claim from "the selection is local only", so it gets
-            // its own line instead of a guessed host.
+            // The configuration itself could not be read: an unreadable file is a different
+            // claim from "the selection is local only".
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -415,9 +369,8 @@ Item {
         return i18ndp("kxbps", "%1 mirror", "%1 mirrors", mirrorList.count)
     }
 
-    // The backend reports failures as a translation key plus its arguments, so
-    // the wording lives in the catalog and never in the C++ or the snapshot.
-    // An unknown key is shown as-is: a blank line would hide a real failure.
+    // The backend reports failures as a translation key plus its arguments, so the wording
+    // lives in the catalog and never in the C++ or the snapshot.
     function messageText(key, args) {
         const values = args === undefined || args === null ? [] : args
         switch (key) {

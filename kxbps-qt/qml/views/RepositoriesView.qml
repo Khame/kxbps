@@ -1,20 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The repositories xbps reads: one row each, in xbps's own order, then the
-// official extras that are not installed.
-//
-// The trailing control says where the row comes from. A repository a
-// `void-repo-*` package installs carries a switch, because turning it off means
-// removing that package. A `.conf` file under `/etc/xbps.d` carries the remove
-// button. The main repository carries neither: xbps without it installs
-// nothing, and the mirror page is where it changes.
-//
-// The switch never moves on its own click. `checked` is the backend's value and
-// `checkable` is off, so the knob moves when the re-read that follows the job
-// says the package is in; a cancelled password prompt therefore leaves the page
-// telling the truth. `pendingRow` names the row whose job runs, because a
-// switch that waits for root needs to say it is waiting.
+// The repositories xbps reads: one row each, in xbps's own order, then the official extras
+// that are not installed.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -54,9 +42,7 @@ Item {
         return row.extraId.length > 0 ? row.extraId : row.url
     }
 
-    // The official repositories keep the names Void gives them. A repository
-    // name is a name, like a package name: it stays untranslated, and
-    // capitalising it is what a list of names does.
+    // The official repositories keep the names Void gives them.
     function extraName(id) {
         switch (id) {
         case "debug":
@@ -357,11 +343,7 @@ Item {
                         color: view.signatureColor(modelData)
                     }
 
-                    // The package is the switch. `checked` is bound through a
-                    // `Binding` element, because a click assigns `checked`
-                    // itself and would kill a plain expression; the click puts
-                    // the knob back where the system says it is, and the
-                    // re-read after the job moves it.
+                    // The package is the switch.
                     QQC2.Switch {
                         id: extraSwitch
                         visible: repoRow.isExtra
@@ -439,10 +421,8 @@ Item {
         }
         onRejected: view.confirmRow = null
 
-        // Three lines, not one paragraph: the file, what happens to the
-        // repository, and the URL on its own so a long one wraps instead of
-        // pushing the dialog apart. A wider column leaves room for languages
-        // longer than Polish.
+        // Three lines, not one paragraph: the file, what happens to the repository, and the
+        // URL on its own so a long one wraps instead of pushing the dialog apart.
         ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
 

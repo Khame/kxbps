@@ -41,9 +41,6 @@ QString request_error(const QString &reason)
 }
 
 // Splits whatever arrived into whole lines and hands each one to `line`.
-//
-// A line can be split across two pipe reads, so the tail after the last newline
-// stays in `buffer`. Returns the decoded text for the final reply.
 QString take_chunk(const char *data, qint64 size, QString &buffer,
                    KxbpsLineFn line, void *lineEnv, bool &initial)
 {
@@ -181,9 +178,6 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
 namespace {
 
 // The two adapters that turn the bridge's `rust::Fn` back into a C callback.
-//
-// `env` is the address of the `rust::Fn` local in `kxbps_run_xbps_streaming`,
-// which outlives the call; nothing copies or decodes `rust::Fn` here.
 void bridge_line(const QString &text, void *env)
 {
     (*static_cast<rust::Fn<void(const QString &)> *>(env))(text);

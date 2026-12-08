@@ -2,13 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Bridge to `QNetworkInformation` through `src/network_shim.cpp`.
-//!
-//! The update check has to know whether a failed `xbps-install -M -un` means
-//! "the repositories are unreachable" or "the system is offline". xbps prints
-//! the same `Input/output error` and exits 0 either way, so Qt's platform
-//! backend is asked instead. Nothing here interprets the number:
-//! [`kxbps_core::update_check`] decides what `Disconnected` means, and the only
-//! value this module adds is "no backend", which is not the same as offline.
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -22,11 +15,8 @@ pub mod qobject {
     }
 }
 
-/// The reachability reading the backend takes, as `QNetworkInformation::
-/// Reachability` numbers: 0 Unknown, 1 Disconnected, 2 Local, 3 Site, 4 Online,
-/// `-1` when no backend loaded.
-///
-/// A function value rather than the shim call so a test can answer without Qt.
+/// The reachability reading the backend takes, as `QNetworkInformation:: Reachability`
+/// numbers: 0 Unknown, 1 Disconnected, 2 Local, 3 Site, 4 Online.
 pub type Reachability = dyn Fn() -> i32 + Send + Sync;
 
 /// The shared, cloneable form the backend stores.

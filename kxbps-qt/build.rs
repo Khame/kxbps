@@ -30,9 +30,8 @@ const QML_FILES: &[&str] = &[
     "qml/components/PlanDialog.qml",
     "qml/components/BlockedDialog.qml",
     "qml/components/AboutDialog.qml",
-    // The notification is the one component with an optional module import;
-    // `Main.qml` loads it through a `Loader` so a missing module costs the
-    // feature, not the window.
+    // The notification is the one optional module import; `Main.qml` loads
+    // it through a `Loader`, so a missing module costs the feature.
     "qml/components/Notifier.qml",
     // The shared sentence for a failed xbps read, rendered by the table, the
     // details pane and the files dialog.
@@ -145,8 +144,6 @@ fn main() {
     .cpp_file("src/tray_shim.cpp");
 
     // cxx-qt-build has no include helper, so the paths go through `cc::Build`.
-    // `src/` is needed too: `lib.rs` includes `k18n_shim.h` and the generated
-    // C++ sits in the build directory.
     let src_dir = format!("{manifest_dir}/src");
     let qt_include = qt_headers().unwrap_or_else(|| std::path::PathBuf::from("/usr/include/qt6"));
     let kf6_root = include_root(&qt_include);

@@ -2,29 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The details of the selected package, under the table.
-//
-// The page reads `catalogBackend.get(pkgver)` instead of the model row, because
-// QML cannot index a `QAbstractItemModel` by row number. The facts come from
-// xbps itself: the pane calls `requestFacts(pkgver)` when the selection moves,
-// and `factsRevision` says when the answer can be read. Both the dependencies
-// and the reverse dependencies are xbps' own lists (`-x` and `-X`), so nothing
-// here scans another list to guess them.
-//
-// The pane is a header, a body of two columns and one row of actions. The
-// header names the package and says what it is; the left column is a fact grid
-// where every row has the same shape — a muted label, then the value, both
-// left-aligned — and the right column holds the two xbps lists, one name per
-// token so a version constraint stays with its package. The action row is the
-// one place to act: the queue action on the left, where a destructive action
-// belongs, and the two look-up buttons on the right.
-//
-// Below the wide form the columns stack, which is the form the narrow drawer
-// shows.
-//
-// The queue button queues and unqueues, like the checkbox in the table: the
-// queue is the one place a transaction is decided, and Apply is the one place
-// it starts. A queued package offers the opposite gesture, read back from the
-// store.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -39,9 +16,8 @@ Item {
     property var installedBackend
     // The selected package as `name-version_revision`; empty closes the pane.
     property string packageName: ""
-    // The name without the version, for the title before the facts arrive: a
-    // `pkgver` cannot be split on "-", because names like `lib32-glibc` have
-    // hyphens of their own.
+    // The name without the version, for the title before the facts arrive: a `pkgver`
+    // cannot be split on "-", because names like `lib32-glibc` have hyphens of their own.
     property string packageLabel: ""
     // The row form of the table above. `Wide` lays the body out in two columns;
     // every narrower form stacks them.
@@ -70,9 +46,7 @@ Item {
     readonly property bool installed: pane.info.installed === true
     readonly property var dependents: pane.info.requiredBy !== undefined && pane.info.requiredBy.length > 0
                                      ? pane.info.requiredBy.split(", ") : []
-    // xbps hands the dependencies over as one comma-separated string. Split into
-    // tokens so each name keeps its own version constraint next to it and the
-    // list can wrap in columns instead of running as a paragraph.
+    // xbps hands the dependencies over as one comma-separated string.
     readonly property var dependsList: pane.info.depends !== undefined && pane.info.depends.length > 0
                                        ? pane.info.depends.split(", ") : []
     readonly property bool orphan: pane.installed && !pane.info.explicit && pane.dependents.length === 0
@@ -91,9 +65,7 @@ Item {
     readonly property string factsPkgver: pane.catalogBackend.factsPkgver
     readonly property bool factsReady: pane.factsPkgver === pane.packageName
 
-    // The action the queue already holds for this package, empty when it is
-    // not queued. `refreshToken` is the dependency: the store has no per-package
-    // signal, and every mutation bumps the revision.
+    // The action the queue already holds for this package, empty when it is not queued.
     readonly property string queuedAction: {
         pane.refreshToken
         return pane.installedBackend.queuedAction(pane.name)
@@ -114,9 +86,8 @@ Item {
 
     readonly property bool wideLayout: pane.rowLayout === 0
 
-    // The pane asks for the height its content needs, so no fact is cut in
-    // half and the table above is not pushed down by a fixed guess. A very long
-    // dependency list is capped and scrolls instead.
+    // The pane asks for the height its content needs, so no fact is cut in half and the
+    // table above is not pushed down by a fixed guess.
     readonly property real wantedHeight: headerRow.implicitHeight
                                         + body.implicitHeight
                                         + actions.implicitHeight
@@ -148,18 +119,15 @@ Item {
         // neither the installed nor the queue counter.
         function onStateRevisionChanged() {
             pane.refreshToken++
-            // The backend drops its cached facts when the installed records
-            // move — a hold changes one — so ask again for the package on
-            // screen; otherwise the pane keeps the state from before the click.
+            // The backend drops its cached facts when the installed records move — a hold
+            // changes one — so ask again for the package on screen.
             if (pane.packageName.length > 0 && pane.catalogBackend) {
                 pane.catalogBackend.requestFacts(pane.packageName)
             }
         }
     }
 
-    // One fact row: a muted label in a fixed column, then the value. Both are
-    // left-aligned, so every row starts at the same two places and the eye can
-    // run down the labels without crossing a ragged right edge.
+    // One fact row: a muted label in a fixed column, then the value.
     component Fact: RowLayout {
         id: fact
 
@@ -207,10 +175,8 @@ Item {
         }
     }
 
-    // A list of xbps names: monospace, one token per name, two aligned columns
-    // so the names line up with each other the way the facts on the left do.
-    // A positioner derives its own implicit size from the placed tokens, which
-    // is what the scroll body reads.
+    // A list of xbps names: monospace, one token per name, two aligned columns so the names
+    // line up with each other the way the facts on the left do.
     component NameGrid: Grid {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
@@ -309,9 +275,8 @@ Item {
 
         Fact {
             label: i18nd("kxbps", "Size")
-            // The download comes first: it is the number a reader needs before
-            // deciding, and the installed size is what the package takes on
-            // disk afterwards.
+            // The download comes first: it is the number a reader needs before deciding,
+            // and the installed size is what the package takes on disk afterwards.
             value: (pane.info.download !== undefined && pane.info.download !== ""
                     ? pane.info.download : "—")
                    + " → "
@@ -447,9 +412,8 @@ Item {
         anchors.topMargin: Kirigami.Units.smallSpacing
     }
 
-    // The scroll body: the facts and the lists are taller than the slot on a
-    // narrow window, and a plain layout would draw over the action row instead
-    // of scrolling. The scrollbar takes its own strip, or it covers the values.
+    // The scroll body: the facts and the lists are taller than the slot on a narrow window,
+    // and a plain layout would draw over the action row instead of scrolling.
     Flickable {
         id: bodyFlick
         anchors.left: parent.left
@@ -474,9 +438,7 @@ Item {
             width: bodyFlick.contentWidth
             spacing: Kirigami.Units.largeSpacing
 
-            // Two columns on a wide pane, one on a narrow one. The blocks are
-            // inline components, so both forms show the same content instead
-            // of a second copy that could drift.
+            // Two columns on a wide pane, one on a narrow one.
             RowLayout {
                 visible: pane.wideLayout
                 Layout.fillWidth: true
@@ -509,10 +471,8 @@ Item {
         }
     }
 
-    // The actions, pinned so a long dependency list scrolls under them instead
-    // of carrying them away. The queue action sits on the left, apart from the
-    // two buttons that only look something up: it is the one that changes what
-    // Apply will do, and it is the one that removes.
+    // The actions, pinned so a long dependency list scrolls under them instead of carrying
+    // them away.
     RowLayout {
         id: actions
         anchors.left: parent.left

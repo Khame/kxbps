@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // C++ helpers the CXX-Qt bridge cannot express.
-//
-// Protected `QAbstractItemModel` members are unreachable from Rust, and CXX-Qt
-// cannot construct a QObject, so the models are created here. No app logic.
 #pragma once
 
 #include <QtCore/QAbstractItemModel>

@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // C++ side of the mirror view: the model factory and the latency transport.
-//
-// `cxx-qt-lib` 0.10 has no `QNetworkAccessManager` binding, so the `HEAD` probe
-// runs here on the Rust worker thread under a local `QEventLoop`. Every rule
-// (plain HTTP, timeout, keys) comes from `kxbps_core::probe`.
 #pragma once
 
 #include <cstddef>
@@ -30,9 +26,8 @@ QString kxbps_mirror_model_visible_rows(QObject *model);
 // Returns rows a cancelled batch left `running` to `idle`.
 void kxbps_mirror_model_finish_running(QObject *model);
 
-// Writes one row's probe result and emits `dataChanged` for that row, or a reset
-// when the result moves it in the visible list. `row` is the source row, i.e.
-// the `MIRRORS` index; `stateKey` is `idle`/`running`/`ok`/`fail`.
+// Writes one row's probe result and emits `dataChanged` for that row, or a reset when the
+// result moves it in the visible list.
 void kxbps_mirror_model_set_result(QObject *model,
                                      int row,
                                      const QString &stateKey,
@@ -45,9 +40,6 @@ std::size_t kxbps_probe_batch_begin();
 void kxbps_probe_batch_end(std::size_t handle);
 
 // One `HEAD` request, blocked until the mirror answers or `timeoutMs` elapses.
-// Returns 0 when it answered (any status counts), 1 on timeout, 2 when nothing
-// answered (DNS, TLS, refused) and 3 when shutdown abandoned the request. A
-// handle of 0 reports 2 instead of crashing.
 int kxbps_probe_head(std::size_t handle, const QString &url, std::uint32_t timeoutMs);
 
 // True once the application is shutting down, polled between mirrors and inside

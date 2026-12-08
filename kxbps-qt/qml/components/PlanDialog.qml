@@ -2,14 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The confirmation surface for a resolved transaction plan.
-//
-// The plan is a C++-parented child of `InstalledBackend`: this dialog owns the
-// reference while it is open and releases it on close. Applying transfers the
-// job to `JobDialog`; a blocked plan transfers ownership to `BlockedDialog`.
-// Nothing here starts a transaction without a second click on Apply.
-//
-// A plan that carries only a notice or an error has no rows and no Apply: the
-// footer shrinks to a single Close button instead of offering a dead action.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -213,9 +205,8 @@ Kirigami.Dialog {
                                         : i18nd("kxbps", "Transaction plan")
     }
 
-    // The sentences are built from a plan the caller passes in, so the window
-    // can reuse them for the status strip when a silent dry run ends without a
-    // transaction. `noticeText()`/`errorText()` keep reading the open plan.
+    // The sentences are built from a plan the caller passes in, so the window can reuse
+    // them for the status strip when a silent dry run ends without a transaction.
     function noticeText() {
         return dialog.noticeTextFor(dialog.plan)
     }

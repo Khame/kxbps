@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The system repository configuration xbps reads: one file under
-//! `/etc/xbps.d`, written atomically with a backup, holding a repository URL.
+//! The system repository configuration xbps reads: one file under `/etc/xbps.d`
+//! holding a repository URL.
 //!
 //! ```
 //! use kxbps_core::mirror_config::parse_repository_conf;

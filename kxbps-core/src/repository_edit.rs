@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Adding and removing one repository file under `/etc/xbps.d`, the engine
-//! behind `kxbps-repo-apply`. Deliberately narrow: `https://` URLs only, files
-//! named `20-kxbps-<slug>.conf` with one `repository=` line, never the last
-//! repository left. The directory is injected so the tests need no root.
+//! Adding and removing one repository file under `/etc/xbps.d`, the engine behind `kxbps-
+//! repo-apply`.
 
 use std::fs;
 use std::io;
@@ -78,9 +76,6 @@ impl RepoError {
 }
 
 /// The URL exactly as xbps should read it, or [`RepoError::UrlRefused`].
-///
-/// Used verbatim: third-party repositories do not all end in `/current`, and a
-/// trailing slash is kept as typed.
 pub fn check_url(url: &str) -> Result<&str, RepoError> {
     let trimmed = url.trim();
     if trimmed != url || url.is_empty() {
@@ -103,11 +98,8 @@ pub fn check_url(url: &str) -> Result<&str, RepoError> {
     Ok(url)
 }
 
-/// The file name this helper uses for `url`: stable, readable and inside the
-/// prefix removal accepts.
-///
-/// Host plus whole path, because repositories on one host differ at the end:
-/// `…/current/multilib` and `…/current/nonfree`.
+/// The file name this helper uses for `url`: stable, readable and inside the prefix removal
+/// accepts.
 pub fn file_name(url: &str) -> String {
     let rest = url.trim_start_matches("https://");
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
@@ -149,9 +141,6 @@ pub fn content(url: &str) -> String {
 }
 
 /// Writes the file for `url`, or reports why it did not.
-///
-/// An existing file with the same content is success; any other existing file at
-/// that name is refused, because this helper did not write it.
 pub fn add(dir: &Path, url: &str) -> Result<PathBuf, RepoError> {
     let url = check_url(url)?;
     let path = dir.join(file_name(url));
@@ -173,19 +162,11 @@ pub fn add(dir: &Path, url: &str) -> Result<PathBuf, RepoError> {
 }
 
 /// Removes one `.conf` file under `dir`, named by its bare file name.
-///
-/// Any file holding a `repository=` line can go, whoever wrote it. A path
-/// component, a symlink, a non-regular file, a name not ending in `.conf` and a
-/// file without the line are refused, so this never deletes arbitrary files as
-/// root.
 pub fn remove(dir: &Path, file: &str) -> Result<(), RepoError> {
     remove_keeping(dir, &[], file)
 }
 
 /// [`remove`], counting the repositories that stay in `others` too.
-///
-/// The last repository is refused, because xbps with nothing to read is a broken
-/// system. `/usr/share/xbps.d` counts: a shipped repository still serves.
 pub fn remove_keeping(dir: &Path, others: &[&Path], file: &str) -> Result<(), RepoError> {
     if file.is_empty()
         || file == "."

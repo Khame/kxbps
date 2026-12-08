@@ -2,20 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The user guide, in the window and in the user's language.
-//
-// The README covers installation and building, and `man kxbps` covers the
-// command line; neither is translated. This page says what the program does
-// with the system, which is the part a user needs while the window is open.
-//
-// The whole text lives in `sections` below. Adding a section is adding one
-// object there, and `scripts/extract-i18n.sh` picks the new `i18nd` calls up
-// from the catalogs: no other file decides what this page says.
-//
-// The layout is a reading column, not a table: a measure narrow enough for the
-// eye to find the next line, a rule between sections, and a heading that stands
-// off its own text. The bullet list bolds the term before the colon, because
-// that term is what a reader scans for; the sentence after it stays ordinary
-// text.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -107,17 +93,12 @@ Item {
         }
     ]
 
-    // The measure. A line that runs the whole width of a maximized window is a
-    // line the eye loses its place in; 34 grid units is about ninety characters
-    // at the default font, and the page is centred in whatever room it has.
+    // The measure.
     readonly property real readingWidth:
         Math.min(parent.width - Kirigami.Units.largeSpacing * 2,
                  Kirigami.Units.gridUnit * 34)
 
-    // A bullet is "Term: the sentence that explains it". The term is what a
-    // reader scans for, so it is bold and keeps its colon; a bullet without one
-    // is drawn as plain text. The split is display only: the translation owns
-    // the whole sentence and may put the colon anywhere, or nowhere.
+    // A bullet is "Term: the sentence that explains it".
     function bulletHtml(text) {
         const at = text.indexOf(": ")
         if (at <= 0) {
@@ -126,9 +107,8 @@ Item {
         return "<b>" + escapeHtml(text.slice(0, at)) + "</b>: " + escapeHtml(text.slice(at + 2))
     }
 
-    // The strings are plain text, but `Text.StyledText` reads angle brackets as
-    // markup: a translation carrying `~/.local/share` is safe, one carrying a
-    // `<` is not, so everything that is not the bold tag is escaped.
+    // The strings are plain text, but `Text.StyledText` reads angle brackets as markup: a
+    // translation carrying `~/.local/share` is safe, one carrying a `<` is not.
     function escapeHtml(text) {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     }
@@ -177,9 +157,8 @@ Item {
                         wrapMode: Text.WordWrap
                     }
 
-                    // Paragraphs are one block with air between them; the block
-                    // itself starts tight under its heading, which is what makes
-                    // the heading read as belonging to it.
+                    // Paragraphs are one block with air between them; the block itself
+                    // starts tight under its heading.
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing * 2

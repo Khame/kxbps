@@ -2,20 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The list of files one package owns.
-//
-// `xbps-query -f` answers from the installed database and `-R -f` from the
-// repository index on disk, so the list exists for a package that is not
-// installed too, without a network round trip. The details pane has no room
-// for a list this long — some packages own thousands of paths — so it opens
-// here.
-//
-// The dialog is sized in grid units and capped against the window: it takes
-// most of the window, never all of it, and scales with the font. Every answer
-// comes from the backend's worker thread; nothing here invents a row while the
-// read is in flight.
-//
-// Actions need a path that exists: a repository package lists files the system
-// does not hold. Copying a path works either way, since it is only text.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -32,9 +18,7 @@ QQC2.Dialog {
     // The name without the version, for the heading.
     property string packageLabel: ""
 
-    // The rows the filter lets through. Recomputed when the backend answers or
-    // the filter changes, never on every `ListView` rebind: a package like
-    // linux-firmware has thousands of paths.
+    // The rows the filter lets through.
     property var shownFiles: []
 
     // Indices into `shownFiles`; the last one is the row the buttons act on.

@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The per-user autostart entry: `~/.config/autostart/io.github.khame.kxbps.desktop`.
-//!
-//! The app syncs it on start and on toggle; nothing needs privileges.
 
 use std::fs;
 use std::io;
@@ -16,8 +14,6 @@ pub const ENTRY_NAME: &str = "io.github.khame.kxbps.desktop";
 pub const ENTRY_EXEC: &str = "kxbps --tray";
 
 /// Writes the entry, or removes it, so the disk matches `enabled`.
-///
-/// A no-op write touches nothing; removing an absent file is a success.
 pub fn sync(enabled: bool, path: &Path) -> io::Result<()> {
     if enabled {
         write_entry(path)
@@ -26,9 +22,7 @@ pub fn sync(enabled: bool, path: &Path) -> io::Result<()> {
     }
 }
 
-/// Whether the desktop entry exists, i.e. whether a session start would run it.
-///
-/// Only existence is checked; an edited file is still the user's entry.
+/// Whether the desktop entry exists, i.e.
 pub fn is_enabled(path: &Path) -> bool {
     path.is_file()
 }
@@ -51,9 +45,6 @@ pub fn entry_contents() -> String {
 }
 
 /// Writes the entry under its own name, replacing an old copy atomically.
-///
-/// The parent directory is created first, and the temp file plus rename keeps a
-/// half-written entry from reaching the session's autostart reader.
 fn write_entry(path: &Path) -> io::Result<()> {
     let contents = entry_contents();
     if let Ok(existing) = fs::read_to_string(path)

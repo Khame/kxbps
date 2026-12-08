@@ -2,17 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // A click on the notification popup, delivered to the backend that sent it.
-//
-// The notification server reports a click as the `ActionInvoked(uint, QString)`
-// signal. `QDBusConnection::connect` needs a real slot for that, and a CXX-Qt
-// method is only `Q_INVOKABLE`, so this tiny QObject exists to own the slot:
-// moc runs over this header (cxx-qt-build does that for headers listed in
-// `build.rs`), and the slot forwards to the Rust method that decides whether
-// the id belongs to this process.
-//
-// Kept out of the bridge on purpose: the bridge has no slot support in CXX-Qt
-// 0.10, and a QML `Connections` element cannot bind to a signal that only
-// appears in a dynamic meta-object.
 
 #pragma once
 

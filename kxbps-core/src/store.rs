@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Persistent desktop state: the installed set, the transaction queue, the
-//! selected mirror and the user preferences, kept as JSON files under the XDG
-//! data home; the installed set is what `xbps-query -l` last said.
+//! Persistent desktop state: the installed set, the transaction queue, the selected mirror
+//! and the user preferences, kept as JSON files under the XDG data home.
 
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};

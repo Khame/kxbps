@@ -1,14 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The one desktop notification KXbps sends; whether to announce and the
-// reminder bookkeeping live in Rust, this file renders what Rust offered.
-//
-// The transport is `appBackend.notify` on `org.freedesktop.Notifications.Notify`;
-// the earlier `org.kde.notification` transport silently dropped unresolvable
-// events.
-//
-// Clicking the popup brings the window back via the backend's `default` action.
+    // The one desktop notification KXbps sends; whether to announce and the
+    // reminder bookkeeping live in Rust.
 
 import QtQuick
 import org.kde.ki18n 1.0
@@ -19,10 +13,8 @@ QtObject {
     property var installedBackend
     property var appBackend
 
-    // Offers one announcement, if the backend decides one is due; `visible` is
-    // the window's visibility, `startup` gates the start offer.
-    //
-    // Returns `first`, `reminder`, or "" when nothing was sent.
+    // Offers one announcement, if the backend decides one is due; `visible` is the window's
+    // visibility, `startup` gates the start offer.
     function consider(visible, startup) {
         if (installedBackend === null || appBackend === null) {
             return ""

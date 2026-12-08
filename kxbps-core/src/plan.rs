@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What a `-n` dry run reported, turned into plan steps: the one-line-per-package
-//! table plus the stderr lines explaining a refusal. The process is started by
-//! the Qt layer. Not a solver: order, versions and sizes are xbps' own answer.
+//! What a `-n` dry run reported, turned into plan steps: the one-line-per-package table
+//! plus the stderr lines explaining a refusal.
 
 use crate::types::{Blocked, PlanAction, PlanItem, PlanReason};
 use crate::xbps::{UpdateEntry, XbpsAction, XbpsError, parse_updates, split_pkgver};
@@ -62,10 +61,6 @@ impl DryRunOutcome {
 }
 
 /// Turns one dry run's output into plan steps and, for a removal, blockers.
-///
-/// `stdout` is parsed strictly; `stderr` only for refusal phrases, so an
-/// unrecognised line there is ignored. `requested` comes from the queue, so
-/// everything else xbps pulls in is a dependency.
 pub fn read_dry_run(
     run: DryRun,
     installed: &crate::types::InstalledMap,
@@ -86,9 +81,6 @@ pub fn read_dry_run(
 }
 
 /// The steps of an install/update dry run, in xbps' order.
-///
-/// A dependency xbps reports with action `update` is still an update, but its
-/// reason is [`PlanReason::Dependency`] unless the user named it.
 pub fn items_from(
     run: DryRun,
     installed: &crate::types::InstalledMap,
@@ -159,10 +151,6 @@ fn removal_reason(
 }
 
 /// The refusal lines of `xbps-remove -n`.
-///
-/// Each line reads `<pkgver> in transaction breaks installed pkg `<name>''.
-/// The installed name is bracketed, so an unmatched line (the `ERROR:` summary,
-/// anything else) is skipped.
 pub fn parse_breakers(stderr: &str) -> Vec<Breaker> {
     const MARKER: &str = " in transaction breaks installed pkg ";
     let mut out: Vec<Breaker> = Vec::new();
@@ -204,9 +192,6 @@ pub fn parse_breakers(stderr: &str) -> Vec<Breaker> {
 }
 
 /// Whether xbps reported a lock held by another process.
-///
-/// Taken from libxbps' own format strings: the run waits for the holder instead
-/// of failing, so a lock is a slow start, never an error.
 pub fn lock_waited_on(stderr: &str) -> bool {
     stderr.lines().any(|line| {
         let line = line.trim();
@@ -228,9 +213,6 @@ pub fn is_not_installed(stderr: &str) -> bool {
 }
 
 /// Whether stderr is xbps saying the package is already installed.
-///
-/// `xbps-install -n bash` exits **0** with an `ERROR:` line here; the transaction
-/// is simply empty.
 pub fn is_already_installed(stderr: &str) -> bool {
     stderr
         .lines()
@@ -238,9 +220,6 @@ pub fn is_already_installed(stderr: &str) -> bool {
 }
 
 /// Whether every non-empty stderr line is the already-installed notice.
-///
-/// An aborted transaction carries that sentence too, so a non-zero exit is a
-/// notice only when stderr says nothing else.
 pub fn is_only_already_installed(stderr: &str) -> bool {
     let mut noticed = false;
     for line in stderr
@@ -257,9 +236,6 @@ pub fn is_only_already_installed(stderr: &str) -> bool {
 }
 
 /// The names xbps reported as already installed, in output order.
-///
-/// Those queue entries install nothing, so they leave the queue instead of
-/// staying as rows that look queued and change nothing.
 pub fn already_installed_names(stderr: &str) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     for line in stderr.lines() {
@@ -285,9 +261,8 @@ pub fn already_installed_names(stderr: &str) -> Vec<String> {
 /// a real failure: the user named something that does not exist.
 pub fn missing_package(stderr: &str) -> Option<String> {
     for line in stderr.lines() {
-        // A line that does not carry the prefix says nothing about a missing
-        // package; it must not stop the search, because xbps writes warnings
-        // before the answer.
+        // A line that does not carry the prefix says nothing about a missing package; it
+        // must not stop the search, because xbps writes warnings before the answer.
         let Some(rest) = line
             .strip_prefix("ERROR: Package ")
             .or_else(|| line.strip_prefix("Package "))

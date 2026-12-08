@@ -1,9 +1,5 @@
-// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
-// SPDX-License-Identifier: GPL-3.0-or-later
-//
-// Buttons without an underlined mnemonic.
-// The style paints labels with `Qt::TextShowMnemonic`, so the `&` is drawn as an
-// underline and no font or style hint helps. The proxy drops the `&` it forwards.
+// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com> SPDX-
+// License-Identifier: GPL-3.0-or-later Buttons without an underlined mnemonic.
 
 #include "style_shim.h"
 

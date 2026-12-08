@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Synchronous runner for the xbps commands the read layer calls.
-//! `src/xbps_shim.cpp` runs one process; [`run`] takes that call as a closure, so
-//! tests use a fake. Non-zero exit codes are data; [`RunnerError`] is protocol failure.
 
 use serde::Deserialize;
 
@@ -81,8 +79,6 @@ pub fn updates_argv() -> Vec<String> {
 }
 
 /// `xbps-install -M -un`: pending updates against freshly fetched indexes.
-///
-/// `-M` downloads the indexes into memory and writes nothing; no root needed.
 pub fn updates_remote_argv() -> Vec<String> {
     argv(XPBS_INSTALL, &["-M", "-un"])
 }
@@ -92,18 +88,11 @@ pub fn updates_remote_argv() -> Vec<String> {
 pub const REMOTE_TIMEOUT_MS: u32 = 120_000;
 
 /// `xbps-query -Rs <pattern>`: repository search.
-///
-/// The pattern stays one argument even when it contains spaces; xbps never
-/// sees a shell.
 pub fn search_argv(pattern: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-Rs", pattern])
 }
 
-/// `xbps-query -M -Rs <pattern>`: the same search against freshly fetched
-/// indexes.
-///
-/// `-M` fetches the indexes into memory, so a package added since the last sync
-/// appears without root. It costs the network, so it runs on a clock, not every read.
+/// `xbps-query -M -Rs <pattern>`: the same search against freshly fetched indexes.
 pub fn remote_search_argv(pattern: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-M", "-Rs", pattern])
 }
@@ -140,10 +129,6 @@ pub fn required_by_argv(package: &str) -> Vec<String> {
 }
 
 /// `xbps-query -f <package>`: the files a package owns.
-///
-/// `-f` reads the installed database, so a package that is not installed has no
-/// list and xbps exits 2 silently. With `-R` the list comes from the on-disk
-/// repository index; no network involved.
 pub fn files_argv(package: &str, repository: bool) -> Vec<String> {
     if repository {
         argv(XPBS_QUERY, &["-R", "-f", package])
@@ -167,10 +152,8 @@ pub fn orphans_argv() -> Vec<String> {
     argv(XPBS_QUERY, &["-O"])
 }
 
-/// `xbps-query -p installed_size -s ''`: the installed size of every installed
-/// package in one take.
-///
-/// The empty pattern makes `-s` match every package.
+/// `xbps-query -p installed_size -s ''`: the installed size of every installed package in
+/// one take.
 pub fn installed_sizes_argv() -> Vec<String> {
     argv(XPBS_QUERY, &["-p", "installed_size", "-s", ""])
 }
@@ -205,9 +188,6 @@ pub fn decode_reply(reply: &str) -> Result<XbpsOutput, RunnerError> {
 }
 
 /// Runs one command through `invoke`, which stands in for the C++ shim.
-///
-/// `invoke` receives the encoded argv and the timeout and must return the
-/// shim's JSON.
 pub fn run(
     argv: &[String],
     timeout_ms: u32,

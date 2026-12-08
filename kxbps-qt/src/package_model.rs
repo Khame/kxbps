@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Read-only `QAbstractItemModel` over the installed records xbps reports.
-//!
-//! Filter and search changes only recompute `rows`; no record is cloned.
 
 use std::collections::{HashMap, HashSet};
 use std::pin::Pin;
@@ -116,10 +114,8 @@ pub mod qobject {
         fn set_sort(self: Pin<&mut PackageModel>, value: QString);
         fn set_sort_descending(self: Pin<&mut PackageModel>, value: bool);
 
-        /// A search asked for the repository hits of `pattern`.
-        ///
-        /// Held by whoever owns the list, answered through `setSearchResults`;
-        /// an empty pattern means the whole repository listing.
+        /// A search asked for the repository hits of `pattern`; an empty
+        /// pattern means the whole repository listing.
         #[qsignal]
         fn search_requested(self: Pin<&mut PackageModel>, pattern: QString);
 
@@ -154,8 +150,6 @@ pub mod qobject {
 }
 
 /// Role ids handed to `data()`; QML reads the names from [`ROLES`].
-///
-/// Ids start at `Qt::UserRole` (256); 0-255 belong to Qt.
 pub mod role {
     /// `Qt::UserRole`.
     const USER_ROLE: i32 = 256;
@@ -181,9 +175,6 @@ pub mod role {
 }
 
 /// Role ids and the names QML sees, in declaration order.
-///
-/// Shared by `data()` and `QueryBackend`; a `*Bytes` role is invalid when the
-/// size is unknown, never zero.
 pub const ROLES: [(i32, &str); 15] = [
     (role::NAME, "name"),
     (role::VERSION, "version"),
@@ -231,8 +222,6 @@ impl RowView<'_> {
 }
 
 /// Updates and orphans derived from one installed snapshot.
-///
-/// Shared by the model and `QueryBackend`, so `isUpdate` cannot mean two things.
 pub(crate) struct InstalledState {
     /// name -> version, for packages that have an update.
     pub(crate) update_to: HashMap<String, String>,
@@ -264,29 +253,21 @@ impl InstalledState {
 }
 
 /// Whether an empty search box on `filter` means the whole repository listing.
-///
-/// Only Available reads the repositories without a pattern.
 fn wants_repository_listing(filter: &str) -> bool {
     filter == "all"
 }
 
 /// The read a page asks for when the user enters it, if any.
-///
-/// The answer is the pattern: `Some("")` is the whole repository listing.
 pub(crate) fn listing_read_on_filter(filter: &str, search: &str) -> Option<String> {
     (wants_repository_listing(filter) && search.trim().is_empty()).then(String::new)
 }
 
 /// Whether an answer belongs on the page the user is looking at now.
-///
-/// A dropped answer must still settle the loading mark, or the next page waits.
 pub(crate) fn accepts_search_answer(filter: &str, search: &str) -> bool {
     !search.trim().is_empty() || wants_repository_listing(filter)
 }
 
 /// Whether one repository hit takes a row while the list filters by `filter`.
-///
-/// Installed must not surface repository hits that are not installed.
 fn search_hit_visible(
     filter: &str,
     installed: Option<&Inst>,
@@ -485,8 +466,6 @@ impl SearchRow {
     }
 
     /// The `RowView` this hit renders as, read against the live store.
-    ///
-    /// The tag only decides when the store does not know the name.
     fn view<'a>(&'a self, model: &'a PackageModelRust) -> RowView<'a> {
         let installed = model.installed.get(&self.name).or(self.tagged.as_ref());
         RowView {
@@ -550,12 +529,6 @@ struct RowFingerprint {
 
 impl PackageModelRust {
     /// Replaces the installed set, updates, orphans and queue in one commit.
-    ///
-    /// `installed` must be the map derived from `records`, so the descriptions
-    /// stay those of `xbps-query -l`.
-    ///
-    /// Returns `(rows_changed, new_rows, affected_rows)`: a moved visible set
-    /// means a reset, otherwise only rows whose fingerprint changed.
     pub(crate) fn snapshot(
         &mut self,
         records: Vec<InstalledPackage>,
@@ -598,9 +571,6 @@ impl PackageModelRust {
     }
 
     /// Applies a store change on top of the records the last read produced.
-    ///
-    /// Updates and orphans stay as read; only the installed set, its flags and
-    /// the queue move.
     pub(crate) fn store_state(
         &mut self,
         installed: InstalledMap,
@@ -695,9 +665,6 @@ impl PackageModelRust {
     }
 
     /// Recomputes the state derived from the installed snapshot.
-    ///
-    /// A held package stays in `updates` for the "held updates" note but never
-    /// shows in the Updates filter.
     fn refresh_derived(&mut self) {
         let held: HashSet<String> = self
             .installed
@@ -710,8 +677,6 @@ impl PackageModelRust {
     }
 
     /// Rebuilds the lowercase search cache in place.
-    ///
-    /// Called from `install` only, after the derived state is final.
     fn cache_lowercases(&mut self) {
         self.name_lower.clear();
         self.description_lower.clear();
@@ -725,9 +690,6 @@ impl PackageModelRust {
     }
 
     /// Visible rows for the current filter and search.
-    ///
-    /// Built fresh so a caller can compare first: an unchanged set must not
-    /// reset the model, or QML loses scroll position and selection.
     fn compute_rows(&self) -> Vec<u32> {
         // The name sort below relies on this: `snapshot` and `store_state`
         // both sort the records by name, so index order is name order.
@@ -787,8 +749,6 @@ impl PackageModelRust {
     }
 
     /// Replaces the three size maps.
-    ///
-    /// A failed size take ships an empty map, so rows report no size, not a stale one.
     fn set_sizes(
         &mut self,
         installed_sizes: HashMap<String, u64>,
@@ -801,8 +761,6 @@ impl PackageModelRust {
     }
 
     /// Commits `rows` as the visible set and keeps `count` in step.
-    ///
-    /// A snapshot landing after a search answer must keep counting the hits on screen.
     pub(crate) fn assign_rows(&mut self, rows: Vec<u32>) {
         self.rows = rows;
         self.count = self.visible_count();
@@ -819,8 +777,6 @@ impl PackageModelRust {
     }
 
     /// Recomputes `rows` and `count` in place, without resetting the model.
-    ///
-    /// Tests call this after poking the fields directly.
     #[cfg(test)]
     fn rebuild(&mut self) -> bool {
         let rows = self.compute_rows();
@@ -884,9 +840,8 @@ impl PackageModelRust {
         self.rebuild();
     }
 
-    /// Enters a filter page the way the Qt setter does, and answers with the
-    /// repository read that page asks for. `search_loading` is set only if a
-    /// request comes back.
+    /// Enters a filter page the way the Qt setter does, and answers with the repository
+    /// read that page asks for.
     #[cfg(test)]
     fn set_filter_and_report(&mut self, filter: &str) -> Option<String> {
         self.filter = QString::from(filter);
@@ -910,11 +865,8 @@ impl PackageModelRust {
         self.rows.iter().map(|row| self.name_of(row)).collect()
     }
 
-    /// Sets the search text and answers with the pattern the list must read
-    /// from the repositories, if any.
-    ///
-    /// An emptied pattern restores the filter's rows, and on Available asks for
-    /// the listing again. `None` means nothing to read.
+    /// Sets the search text and answers with the pattern the list must read from the
+    /// repositories, if any.
     #[cfg(test)]
     fn set_search_and_report(&mut self, text: &str) -> Option<String> {
         self.search = QString::from(text);
@@ -942,10 +894,8 @@ impl PackageModelRust {
         }
     }
 
-    /// Applies a repository answer the way `set_search_results` does; empty
-    /// `hits` with an error key is a failed read that keeps the pattern.
-    ///
-    /// The guard and the settled mark are the production ones.
+    /// Applies a repository answer the way `set_search_results` does; empty `hits` with an
+    /// error key is a failed read that keeps the pattern.
     #[cfg(test)]
     fn apply_search_results(&mut self, hits: &[kxbps_core::SearchHit], key: &str, _args: &[&str]) {
         if !accepts_search_answer(&self.filter.to_string(), &self.search.to_string()) {
@@ -1017,8 +967,6 @@ impl PackageModelRust {
     fn refresh_search_rows(&mut self) {}
 
     /// Answers `pattern` from the listing in memory, under the current filter.
-    ///
-    /// `false` means the caller should ask the repositories.
     fn apply_local_search(&mut self, pattern: &str) -> bool {
         if !is_plain_pattern(pattern) {
             return false;
@@ -1222,9 +1170,7 @@ impl qobject::PackageModel {
             return;
         }
         let pattern = value.to_string().trim().to_owned();
-        // An emptied field goes back to the filter's rows, with no read; a
-        // changed pattern asks the repositories and leaves the current rows in
-        // place until the answer lands.
+        // An emptied field goes back to the filter's rows, with no read.
         if pattern.is_empty() {
             let had_search = self.active_search.is_some();
             {
@@ -1273,9 +1219,6 @@ impl qobject::PackageModel {
     }
 
     /// Answers `pattern` from the listing already in memory.
-    ///
-    /// `false` when no listing was read or the pattern carries regex syntax, which
-    /// `xbps-query -Rs` reads as a regex, not as a substring.
     fn show_local_search(mut self: Pin<&mut Self>, pattern: &str) -> bool {
         let applied = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
@@ -1396,11 +1339,7 @@ impl qobject::PackageModel {
         self.as_mut().sort_descending_changed();
     }
 
-    /// Replaces the whole state from the backend, with the snapshot the read
-    /// layer took.
-    ///
-    /// `snapshot_json` is a [`crate::xbps_snapshot::Snapshot`]; the installed map is
-    /// derived from it. Not invokable from QML.
+    /// Replaces the whole state from the backend, with the snapshot the read layer took.
     fn set_snapshot(
         mut self: Pin<&mut Self>,
         snapshot_json: &cxx_qt_lib::QString,
@@ -1435,9 +1374,6 @@ impl qobject::PackageModel {
     }
 
     /// Replaces the installed and queue snapshots after a store mutation.
-    ///
-    /// Records, updates and orphans are kept. Only changed rows get `dataChanged`,
-    /// so selection and scroll position survive a transaction.
     fn set_state(
         mut self: Pin<&mut Self>,
         installed_json: &cxx_qt_lib::QString,
@@ -1490,9 +1426,6 @@ fn ranges(rows: &[i32]) -> Vec<(i32, i32)> {
 }
 
 /// Applies a property change and resets the model only if the visible set moved.
-///
-/// Rows are computed before committing, so an unchanged set costs one comparison
-/// instead of a reset that would drop scroll position and selection.
 fn apply_change(
     mut model: Pin<&mut qobject::PackageModel>,
     mutate: impl FnOnce(&mut PackageModelRust),
@@ -2240,9 +2173,8 @@ mod tests {
 
     #[test]
     fn sorting_uses_the_size_the_column_shows() {
-        // An update row shows the new version's size, so that is the sort key:
-        // curl's installed size is 1.2 MB but its update is 700 MB, which puts
-        // it above linux (500 MB) even though the old version is tiny.
+        // An update row shows the new version's size, so that is the sort key: curl's
+        // installed size is 1.2 MB but its update is 700 MB.
         let mut update = update("curl-8.17.0_1");
         update.installed_size = 700_000_000;
         update.download_size = 200_000_000;
@@ -2306,10 +2238,8 @@ mod tests {
             "descending by installed bytes"
         );
 
-        // The order belongs to the whole snapshot: a search keeps the relative
-        // order of the rows it keeps. "i" matches every fixture row (bash and
-        // curl through their descriptions); descending by size that is
-        // linux, bash, vim, curl.
+        // The order belongs to the whole snapshot: a search keeps the relative order of the
+        // rows it keeps.
         model.search = QString::from("i");
         model.rebuild();
         assert_eq!(model.visible_names(), vec!["linux", "bash", "vim", "curl"]);
@@ -2326,11 +2256,8 @@ mod tests {
 
     #[test]
     fn sorting_by_size_before_filtering_is_not_a_visible_rows_sort() {
-        // `ark` (5 MB) sorts last by name among the visible rows, and a
-        // visible-only sort that ran after filtering would have left it there.
-        // The full-list ascending sort puts it between curl (1.2 MB) and vim
-        // (2.2 MB). The query keeps ark and vim, whose relative order is the
-        // full-list one: vim after ark.
+        // `ark` (5 MB) sorts last by name among the visible rows, and a visible-only sort
+        // that ran after filtering would have left it there.
         let (mut installed_sizes, repo_installed, repo_download) = sizes();
         installed_sizes.insert("ark".to_owned(), 5_000_000);
         let mut model = PackageModelRust::default();
@@ -2423,9 +2350,8 @@ mod tests {
 
     #[test]
     fn name_order_is_the_snapshot_order_reversed_for_descending() {
-        // The records arrive name-sorted and the ascending path must not sort
-        // them again; descending reverses. Both must equal the full sort the
-        // code used to do, on the whole 1340-row set.
+        // The records arrive name-sorted and the ascending path must not sort them again;
+        // descending reverses.
         let mut model = scale_model(1340);
         let sorted = {
             let mut names: Vec<String> = model
@@ -2480,9 +2406,8 @@ mod tests {
 
     #[test]
     fn the_lowercase_cache_tracks_the_records_it_was_built_from() {
-        // The cache is indexed like `snapshot`: every record change that
-        // replaces the list must rebuild it, or a row would be tested against
-        // another row's text.
+        // The cache is indexed like `snapshot`: every record change that replaces the list
+        // must rebuild it, or a row would be tested against another row's text.
         let mut model = scale_model(3);
         set_filter(&mut model, "all");
         model.search = QString::from("package number 1");
@@ -2620,9 +2545,8 @@ mod tests {
 
     #[test]
     fn a_listing_answer_clears_the_loading_mark_and_sets_the_count() {
-        // The model enters `searchLoading` before it asks for the listing; the
-        // answer is the only thing that clears it. A cached answer goes through
-        // the same path, so this is also the cache-hit stop condition.
+        // The model enters `searchLoading` before it asks for the listing; the answer is
+        // the only thing that clears it.
         let mut model = model();
         set_filter(&mut model, "all");
         model.search_loading = true;
@@ -2646,9 +2570,8 @@ mod tests {
 
     #[test]
     fn an_answer_under_installed_with_an_empty_search_is_dropped_and_settles() {
-        // The read belonged to a page the user already left: applying it would
-        // put repository rows under a filter that does not show them, and
-        // leaving the loading mark set would strand the next page.
+        // The read belonged to a page the user already left: applying it would put
+        // repository rows under a filter that does not show them.
         let mut model = model();
         set_filter(&mut model, "installed");
         let before: Vec<String> = model
@@ -2673,9 +2596,8 @@ mod tests {
 
     #[test]
     fn available_asks_for_the_listing_every_time_the_page_is_entered() {
-        // The backend may answer from its cache, but the model may never assume
-        // it: every entry asks, and the loading mark exists only together with
-        // that request.
+        // The backend may answer from its cache, but the model may never assume it: every
+        // entry asks, and the loading mark exists only together with that request.
         let mut model = model();
         assert_eq!(
             model.set_filter_and_report("all"),
@@ -2858,9 +2780,8 @@ mod tests {
 
     #[test]
     fn installed_filter_plus_a_search_returns_only_installed_hits() {
-        // The search box is one box for packages, but it must not escape the
-        // filter: with Installed active, a repository hit that is not installed
-        // must not take a row, install action included.
+        // The search box is one box for packages, but it must not escape the filter: with
+        // Installed active, a repository hit that is not installed must not take a row.
         let mut model = model();
         set_filter(&mut model, "installed");
         model.set_search_and_report("vim");

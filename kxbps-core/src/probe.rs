@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Rules for mirror latency probing: the plain-HTTP guard, the measurement and
-//! the timeout. The request itself lives in `kxbps-qt` (no I/O, threads or
-//! sockets here). Errors are translation keys, never text.
+//! Rules for mirror latency probing: the plain-HTTP guard, the measurement and the timeout.
 
 use std::time::{Duration, Instant};
 
@@ -15,8 +13,6 @@ pub const PROBE_TIMEOUT_MS: u64 = 6500;
 pub const PROBE_TIMEOUT: Duration = Duration::from_millis(PROBE_TIMEOUT_MS);
 
 /// Why a probe could not produce a latency.
-///
-/// Carries no text: the Qt layer stores [`Self::key`] in `ProbeState::Fail`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ProbeError {
     /// Served over plain HTTP, refused without sending a request (a browser
@@ -61,9 +57,6 @@ pub fn check_probe_url(url: &str) -> Result<(), ProbeError> {
 }
 
 /// Milliseconds elapsed since `start`, rounded down and floored at 1.
-///
-/// Never `0`, so the UI never treats "0 ms" as a special case; saturates
-/// instead of wrapping.
 pub fn measure(start: Instant) -> u32 {
     let ms = u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX);
     ms.max(1)

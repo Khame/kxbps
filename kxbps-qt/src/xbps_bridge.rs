@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Bridge to the C++ `QProcess` runner in `src/xbps_shim.cpp`.
-//!
-//! One synchronous call: JSON argv in, JSON reply out, with a hard timeout; the
-//! transport wraps the shim and tests install a fake.
 
 use std::cell::RefCell;
 
@@ -52,8 +49,6 @@ thread_local! {
 }
 
 /// The function pointer handed to the shim: runs the installed line hook.
-///
-/// An empty slot drops the line rather than panicking across the FFI.
 fn line_trampoline(text: &QString) {
     let line = text.to_string();
     HOOKS.with_borrow(|hooks| {

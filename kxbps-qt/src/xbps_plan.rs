@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Plans read from xbps dry runs: what `xbps-install -n` / `xbps-remove -n`
-//! prints, not a second resolver. A dry run changes nothing and needs no root;
-//! every process call is injected, so tests never run xbps.
+//! Plans read from xbps dry runs, not a second resolver; every process call is
+//! injected, so tests never run xbps.
 
 use crate::xbps_runner::{READ_TIMEOUT_MS, REMOTE_TIMEOUT_MS, XPBS_INSTALL, XPBS_REMOVE, argv};
 use crate::xbps_snapshot::{Invoke, SnapshotError};
@@ -15,8 +14,6 @@ use kxbps_core::{
 use crate::plan_backend::{PlanPayload, keys as plan_keys};
 
 /// Why a plan could not be produced: the i18n key plus its `%1…` arguments.
-///
-/// The same shape as [`SnapshotError`]: QML owns the sentence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlanError {
     /// The package is not in any repository (`%1` = name).
@@ -50,10 +47,6 @@ impl PlanError {
 }
 
 /// `xbps-install -M -n <names>`: install or update exactly the named packages.
-///
-/// `-M` fetches the indexes into memory, like the update check. Without it a
-/// queued update unknown to the stale on-disk index comes back as `already
-/// installed` and the plan is empty while the window shows updates.
 pub fn install_argv(names: &[String], force: bool, repository: Option<&str>) -> Vec<String> {
     let mut args = Vec::new();
     // `-M` fetches the indexes into memory; a local install reads the index the
@@ -102,9 +95,6 @@ pub fn remove_argv(names: &[String], recursive: bool) -> Vec<String> {
 }
 
 /// The queue split into the three dry runs it needs.
-///
-/// Installs and updates to one run, reinstalls to one with `-f`, removals to one
-/// `xbps-remove -n`; an empty half never runs.
 pub fn queue_requests(
     queue: &[QueueItem],
     repository: Option<String>,
@@ -140,11 +130,6 @@ impl DryOutcome {
 }
 
 /// Runs one dry run through `invoke` and parses its answer.
-///
-/// Exit 19 with `in transaction breaks installed pkg` lines is the only source of
-/// `blocked`; exit 2 with `not found` is a failure, with `not currently
-/// installed` a notice; exit 0 with an `already installed` line or no rows is a
-/// notice.
 pub fn dry_run(
     request: &PlanRequest,
     installed: &InstalledMap,
@@ -252,9 +237,6 @@ pub fn dry_run(
 }
 
 /// The names xbps called already installed that the table does not carry.
-///
-/// `already installed` can mean "already in this transaction" (the name also
-/// appears as an `update` row), so only a name the plan leaves out is satisfied.
 fn satisfied_names(stderr: &str, items: &[kxbps_core::PlanItem]) -> Vec<String> {
     kxbps_core::already_installed_names(stderr)
         .into_iter()
@@ -281,8 +263,6 @@ fn parse_table(program: String, stdout: &str) -> Result<Vec<kxbps_core::UpdateEn
 }
 
 /// Plan payload for the transaction queue.
-///
-/// A blocked removal wins and discards the steps.
 pub fn queue_payload(
     installed: &InstalledMap,
     queue: &[QueueItem],
@@ -384,9 +364,6 @@ pub fn named_payload(
 }
 
 /// Plan payload for a removal, blocked list included.
-///
-/// `cascade` only changes the dialog's title: the dry run takes the whole list
-/// the user approved, and the dependents are whatever xbps refuses.
 pub fn remove_payload(
     installed: &InstalledMap,
     names: &[String],
@@ -425,9 +402,6 @@ pub fn remove_payload(
 }
 
 /// Keeps the first mention of each name and its position.
-///
-/// A queue may hold the same package twice without adjacency; asking once keeps
-/// the plan free of duplicates.
 fn precheck(request: &PlanRequest) -> PlanRequest {
     let mut request = request.clone();
     let mut seen = std::collections::HashSet::new();
@@ -474,9 +448,8 @@ mod tests {
         (invoke, seen)
     }
 
-    /// A plan read from the on-disk index would describe an older set: every
-    /// queued update comes back as "already installed". The dry runs must ask the
-    /// same index the check asked.
+    /// A plan read from the on-disk index would describe an older set: every queued update
+    /// comes back as "already installed".
     #[test]
     fn the_install_dry_runs_read_the_index_the_update_check_reads() {
         let names = vec!["hello".to_owned(), "vim".to_owned()];

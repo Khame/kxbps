@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The official Void repositories, as packages: each is a `void-repo-*` package
-//! dropping one `.conf` into `/usr/share/xbps.d`, and a same-named file in
-//! `/etc/xbps.d` shadows it. A repository kept alive otherwise gets a reason.
+//! The official Void repositories, as packages: each is a `void-repo-*` package dropping
+//! one `.conf` into `/usr/share/xbps.d`, and a same-named file in `/etc/xbps.d` shadows it.
 
 use serde::{Deserialize, Serialize};
 
@@ -49,9 +48,6 @@ pub struct RepoExtra {
 }
 
 /// The signature xbps reports for one URL: `signed`, `maybe` or `unsigned`.
-///
-/// `-L` prints `(RSA signed)`, `(RSA maybe-signed)` or `(unsigned)`; the badge
-/// names all three, because no badge would read as "signed".
 pub fn signature_of(listing: &str, url: &str) -> &'static str {
     let Some(line) = listing
         .lines()
@@ -69,10 +65,6 @@ pub fn signature_of(listing: &str, url: &str) -> &'static str {
 }
 
 /// The `/etc/xbps.d` files that name `url`, by bare name.
-///
-/// Two files with the same `repository=` line are one repository to xbps:
-/// removing one leaves the other, so the page names both instead of pretending
-/// the removal cleaned anything up.
 pub fn duplicates_for(url: &str, files: &[(String, String)]) -> Vec<String> {
     let needle = format!("repository={url}");
     files
@@ -85,9 +77,6 @@ pub fn duplicates_for(url: &str, files: &[(String, String)]) -> Vec<String> {
 }
 
 /// Whether `file` is the `.conf` the main repository is read from.
-///
-/// Never removed from the app: xbps with no main repository installs nothing.
-/// The page hides the button, and this rule refuses a call that skips the page.
 pub fn is_main_repository(config_path: &std::path::Path, file: &str) -> bool {
     config_path.file_name().and_then(|name| name.to_str()) == Some(file)
 }
@@ -116,8 +105,6 @@ fn file_name(path: &str) -> String {
 }
 
 /// The extras with their state, from `xbps-query -L` and the config files.
-///
-/// The tail identifies a repository: it survives a mirror change.
 pub fn extras_from(listing: &str, files: &[(String, String)]) -> Vec<RepoExtra> {
     let urls: Vec<(&str, bool)> = listing
         .lines()

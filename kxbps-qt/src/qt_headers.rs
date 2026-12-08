@@ -2,12 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Where the KF6 headers sit, shared by `build.rs` and its tests.
-//
-// The shims include them by bare name, so the compiler needs
-// `<prefix>/include/KF6/KI18n` and `.../KStatusNotifierItem`. Qt names its own
-// directory through `qmake -query QT_INSTALL_HEADERS`, which in a cross build
-// answers with the target sysroot; KF6 installs beside it, and no query names
-// it.
 
 /// The directory holding both `qt6/` and `KF6/`. Falls back to `/usr/include`
 /// when KF6 is not next to Qt.

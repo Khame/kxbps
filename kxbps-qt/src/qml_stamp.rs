@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // QML tree fingerprint, shared by `build.rs` and the binary.
-//
-// clippy and test run build.rs but do not relink, so a debug binary can carry
-// QML older than the tree. The hash lets it notice at startup.
 
 use std::path::{Path, PathBuf};
 

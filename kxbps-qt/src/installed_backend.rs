@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The installed database, the transaction queue and transaction planning.
-//! Owns the [`Store`], the single source of truth across restarts; plans are
-//! `xbps-install -n`/`xbps-remove -n` run on a worker thread, never computed.
 
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -197,9 +195,8 @@ pub mod qobject {
         #[qinvokable]
         fn toggle_hold(self: &InstalledBackend, name: &QString) -> QObjectMutPtr;
 
-        /// Fetches the repository indexes and writes them to disk through
-        /// `pkexec xbps-install -S`; reads fetch into memory only, so a new
-        /// repository package stays invisible to `xbps-query -Rs` until this.
+        /// Fetches the repository indexes and writes them to disk through `pkexec xbps-
+        /// install -S`; reads fetch into memory only.
         #[qinvokable]
         fn sync_indexes(self: &InstalledBackend) -> QObjectMutPtr;
 
@@ -210,7 +207,6 @@ pub mod qobject {
 
         // Every `open*` runs the dry run on a worker thread and answers through
         // `plan_ready` with a request id; only the newest request is shown.
-        /// Plans the transaction queue; answers with the request id.
         #[qinvokable]
         fn open_queue_plan(self: Pin<&mut InstalledBackend>, recursive: bool) -> u64;
 
@@ -310,10 +306,8 @@ pub mod qobject {
         #[qinvokable]
         fn release(self: &InstalledBackend, object: QObjectMutPtr);
 
-        // Offers one announcement if `crate::notification` allows it and records
-        // it; `{kind, count, signature}` as JSON, or empty when nothing is
-        // announced. A visible window defers to a later call; `startup` marks an
-        // offer the start switch gates.
+        // Offers one announcement if `crate::notification` allows it and records it;
+        // `{kind, count, signature}` as JSON, or empty when nothing is announced.
         #[qinvokable]
         fn take_announcement(
             self: Pin<&mut InstalledBackend>,
@@ -351,9 +345,7 @@ pub mod qobject {
         // not invokable.
         fn sync_landed(self: Pin<&mut InstalledBackend>);
 
-        // The mirror apply job reports through this owner. `unwatch` clears the
-        // raw address before the backend is torn down. Not invokable: QML starts
-        // the apply through `MirrorBackend.applySystemMirror`.
+        // The mirror apply job reports through this owner.
         fn watch_mirror_job(self: Pin<&mut InstalledBackend>, backend: QObjectMutPtr);
 
         fn mirror_job_landed(self: Pin<&mut InstalledBackend>);
@@ -510,8 +502,6 @@ impl cxx_qt::Initialize for qobject::InstalledBackend {
 
 impl InstalledBackendRust {
     /// Idempotent: a queued package keeps its entry.
-    /// Queues every orphan for removal; a name already queued keeps its
-    /// action.
     fn mark_orphans(&mut self) {
         let orphans: Vec<String> = self
             .snapshot
@@ -565,9 +555,8 @@ impl InstalledBackendRust {
         }
     }
 
-    /// Runs one update check and returns the status it produced, also stored
-    /// in `check_key`/`check_args`; only a successful remote read replaces the
-    /// list.
+    /// Runs one update check and returns the status it produced, also stored in
+    /// `check_key`/`check_args`; only a successful remote read replaces the list.
     #[cfg_attr(not(test), allow(dead_code))]
     fn run_check(&mut self, force: bool, now: i64) -> CheckStatus {
         let status = self.decide_and_check(force, now);
@@ -1483,9 +1472,8 @@ impl qobject::InstalledBackend {
         let applied = {
             let now = now_ms();
             let data = Pin::get_mut(self.as_mut().rust_mut());
-            // A fresh remote list outranks this read: the local index cannot
-            // see anything the check did not already see, so replacing it here
-            // would make the repositories look older than they are.
+            // A fresh remote list outranks this read: the local index cannot see anything
+            // the check did not already see.
             let keep_remote = !local_replaces(data.updates_origin, now, AUTO_GAP_MS);
             let result = match result {
                 Ok(mut snapshot) if keep_remote => {
@@ -1501,9 +1489,8 @@ impl qobject::InstalledBackend {
             applied
         };
         if applied {
-            // The installed set changed, and the next start shows it before a
-            // new read answers. A read that failed before anything was read
-            // leaves the file as it is.
+            // The installed set changed, and the next start shows it before a new read
+            // answers.
             save_store(self.as_mut());
         }
         refresh(self.as_mut());
@@ -1530,21 +1517,16 @@ impl qobject::InstalledBackend {
                 },
                 now,
             );
-            // The check that produced the list predates the transaction: it
-            // described packages that are installed now. A local read taken
-            // after it is newer information, so it must be allowed to replace
-            // the list instead of being dropped as older than the check.
+            // The check that produced the list predates the transaction: it described
+            // packages that are installed now.
             data.updates_origin = UpdatesOrigin::Local;
-            // The read is asynchronous; until it lands the snapshot is what
-            // the window shows, so the applied entries leave it now rather
-            // than surviving as rows that offer the same update again.
+            // The read is asynchronous; until it lands the snapshot is what the window
+            // shows.
             if let Some(snapshot) = data.snapshot.as_mut() {
                 drop_applied_updates(&mut snapshot.updates, &items);
             }
-            // `runJob` clears the dismissed-update preference once nothing is
-            // left to announce, so a later batch of updates is not swallowed.
-            // The list is the one the last read reported, minus the packages
-            // the user held since.
+            // `runJob` clears the dismissed-update preference once nothing is left to
+            // announce, so a later batch of updates is not swallowed.
             let pending = effective_updates(data.store.pending_updates(), &data.store.installed);
             if pending.is_empty() {
                 let signature = update_signature_of(&pending).to_string();
@@ -1563,9 +1545,7 @@ impl qobject::InstalledBackend {
             }
         }
         refresh(self.as_mut());
-        // The plan says what the transaction meant to do; only xbps says what
-        // it did. Without a fresh read the updated package stays on the
-        // updates list with its old version until the user refreshes by hand.
+        // The plan says what the transaction meant to do; only xbps says what it did.
         self.as_mut().reload();
     }
 
@@ -1580,10 +1560,6 @@ impl qobject::InstalledBackend {
 }
 
 /// Reads the repository count and then the fresh update list.
-///
-/// Runs on the worker thread: two processes, the second the network one. The
-/// count is only for the sentence, so a listing this version cannot read costs
-/// the number and not the check.
 fn check_remote(invoke: &crate::xbps_snapshot::Invoke) -> CheckAnswer {
     // The check is two commands: the repository count, then the update list.
     // Both print to the log, because both are xbps runs the user asked for.
@@ -1612,10 +1588,6 @@ fn check_remote(invoke: &crate::xbps_snapshot::Invoke) -> CheckAnswer {
 type CheckAnswer = (Result<Vec<UpdateEntry>, SnapshotError>, Vec<String>);
 
 /// What one `open*` asks the worker to plan, and how it becomes a payload.
-///
-/// The variants carry exactly what the dry runs need; the installed set, the
-/// installed set and the enabled repositories are copied at spawn time, so a plan
-/// always describes the system the queue was built against.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlanTask {
     /// Installs and updates first, then removals, as the queue asks.
@@ -1671,9 +1643,6 @@ impl PlanTask {
     }
 
     /// Runs the task's dry runs and returns the payload the dialog shows.
-    ///
-    /// Runs on the worker thread; every process call goes through `invoke`, so
-    /// this is testable without a GUI and the suite never starts xbps.
     pub fn run(
         &self,
         installed: &InstalledMap,
@@ -1697,19 +1666,12 @@ impl PlanTask {
 }
 
 /// What a finished plan reports back: the request it answers.
-///
-/// The title, its arguments and the user's names travel inside the payload, so
-/// QML builds the dialog from one object and nothing can disagree.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlanMeta {
     pub request: u64,
 }
 
 /// Plan payload for the transaction queue.
-///
-/// Installs and updates come from one `xbps-install -n`, removals from one
-/// `xbps-remove -n`. A blocked removal wins and discards the steps: the dialog
-/// must not offer Apply for a transaction xbps refuses.
 pub fn queue_payload(
     installed: &InstalledMap,
     queue: &[QueueItem],
@@ -1724,10 +1686,8 @@ pub fn queue_payload(
     if !missing.is_empty() {
         return PlanPayload::from_error(&xbps_plan::PlanError::NotInstalled(missing));
     }
-    // `xbps-install` upgrades a package the machine already holds, so an
-    // install of one is the same command as an update; the plan and the log
-    // must say "update". The rows queue the right action themselves, and this
-    // relabels what an older build may have left behind.
+    // `xbps-install` upgrades a package the machine already holds, so an install of one is
+    // the same command as an update; the plan and the log must say "update".
     let queue = installs_as_updates(queue, installed);
     if queue.is_empty() {
         return PlanPayload::notice(plan_keys::NOTICE_EMPTY_QUEUE);
@@ -1812,9 +1772,6 @@ pub fn named_payload(
 }
 
 /// Held packages that the queue actually wants to update.
-///
-/// [`held_updates_in`] returns every held package with a reported update; the
-/// note on a queue plan only concerns the ones the user queued.
 pub fn held_in_queue(
     updates: &[UpdateEntry],
     installed: &InstalledMap,
@@ -1850,9 +1807,8 @@ fn push_query_state(
     }
 }
 
-/// The queue as the model reads it: the action plus the version and the bytes
-/// the read knows about. A queued install of a package the machine does not
-/// hold has neither, and the row shows a dash instead of a guess.
+/// The queue as the model reads it: the action plus the version and the bytes the read
+/// knows about.
 fn queue_rows(store: &Store, snapshot: Option<&Snapshot>) -> Vec<crate::queue_model::QueueRow> {
     store
         .queue
@@ -1907,16 +1863,6 @@ fn state_json(store: &Store, snapshot: Option<&Snapshot>) -> (QString, QString, 
 }
 
 /// Puts a finished read into the store and remembers the snapshot itself.
-///
-/// A successful read keeps the install dates the store already knew and the
-/// queue; the snapshot keeps the updates and the orphans, which nothing else
-/// reports. A failed read empties the installed set, because rows from an
-/// earlier read no longer describe the system and a stale list reads as a
-/// healthy one; the caller shows the error key instead.
-///
-/// Returns whether the store holds a new installed set and should be saved: a
-/// successful read always does, a failed one only when it had something to
-/// empty.
 pub fn apply_read(
     store: &mut Store,
     snapshot: &mut Option<Snapshot>,
@@ -1945,14 +1891,7 @@ pub fn apply_read(
 }
 
 /// The pending-update fingerprint the notification decision compares against
-/// the dismissed marker.
-///
-/// The same expression `apply_plan` writes into `prefs.dismissed` when nothing
-/// is left, so the two can never disagree about which set the user saw: the
-/// effective updates (xbps' list minus the packages held in this window) hashed
-/// with FNV-1a. An empty set hashes to the same non-empty string every time;
-/// "nothing read yet" is an empty *store*, which this function reports as the
-/// empty string, so QML can tell "no signature" from "a signature of nothing".
+/// the dismissed marker: FNV-1a over the effective updates.
 fn pending_signature_of(store: &Store) -> String {
     let pending = effective_updates(store.pending_updates(), &store.installed);
     if pending.is_empty() && store.installed.is_empty() {
@@ -1962,34 +1901,16 @@ fn pending_signature_of(store: &Store) -> String {
 }
 
 /// Pushes everything a finished read produced into the models and counters.
-///
-/// This is the read path: a new snapshot was taken, so the model gets all of
-/// it — the records with their descriptions, the sizes, the updates and the
-/// orphans — and the list is rebuilt from xbps rather than from the store.
 fn refresh(mut self_: Pin<&mut qobject::InstalledBackend>) {
     refresh_models(self_.as_mut(), true)
 }
 
 /// Pushes a store-only change (a queue toggle, a hold) into the models.
-///
-/// No snapshot is shipped: nothing about xbps moved, so the model keeps the
-/// records, the descriptions and the derived update/orphan state it already
-/// has and only re-reads the installed map and the queue. Shipping the whole
-/// snapshot here would re-serialise and re-parse 1340 records through serde on
-/// every click for nothing.
-///
-/// `apply_plan_items` deliberately stays on [`refresh`]: a finished job may
-/// have changed what is installed, and `store_state` rebuilds records from the
-/// map without descriptions — the read path is the one that carries them.
 fn refresh_store(mut self_: Pin<&mut qobject::InstalledBackend>) {
     refresh_models(self_.as_mut(), false)
 }
 
 /// The shared body of [`refresh`] and [`refresh_store`].
-///
-/// `with_snapshot` decides whether the model receives the full snapshot push
-/// or the store-only one; every other step (counters, query façade, revision)
-/// is the same for both.
 fn refresh_models(mut self_: Pin<&mut qobject::InstalledBackend>, with_snapshot: bool) {
     let (
         installed_json,
@@ -2094,19 +2015,8 @@ fn next_revision(current: i32) -> i32 {
     current.wrapping_add(1)
 }
 
-/// Offers one announcement and records it, for [`qobject::InstalledBackend::take_announcement`].
-///
-/// The decision is [`crate::notification::announcement`]; this only turns it
-/// into the JSON QML renders and writes the bookkeeping the next call reads
-/// back. `None` writes nothing, so a deferred announcement (a visible window, a
-/// switch turned off) is offered again later instead of being lost.
-///
-/// The start switch gates the start offer, a deferred retry of it included, and
-/// the desktop switch gates the popups as a whole; a check the app runs while it
-/// is open is not gated by the start switch.
-///
-/// The payload carries keys, not sentences: QML picks the plural form, because
-/// the plural rule belongs to the translation.
+/// Offers one announcement and records it, for
+/// [`qobject::InstalledBackend::take_announcement`].
 fn take_announcement_with(store: &mut Store, now: i64, visible: bool, startup: bool) -> String {
     let signature = pending_signature_of(store);
     let count = effective_updates(store.pending_updates(), &store.installed).len();
@@ -2164,12 +2074,7 @@ fn save_store(mut self_: Pin<&mut qobject::InstalledBackend>) {
     }
 }
 
-/// Splits a [`StoreError`] into the key QML maps and the arguments of its
-/// sentence.
-///
-/// The `Display` text (a path glued to an OS or parser reason) is not
-/// translatable, so the window never sees it: this pair is what `error` and
-/// `errorArgs` carry. `Display` stays available for the log.
+/// Splits a [`StoreError`] into the key QML maps and the arguments of its sentence.
 fn store_error_parts(error: &StoreError) -> (String, Vec<String>) {
     (error.key().to_owned(), error.args())
 }
@@ -2362,9 +2267,8 @@ mod tests {
     use kxbps_core::{Inst, PlanAction, PlanReason, XbpsAction};
     use std::sync::{Arc, Mutex};
 
-    /// A store error becomes the key QML maps plus the arguments its sentence
-    /// takes, never the `Display` text: a failed save must not surface as an
-    /// untranslated English sentence in a Polish build.
+    /// A store error becomes the key QML maps plus the arguments its sentence takes, never
+    /// the `Display` text.
     #[test]
     fn a_save_error_reaches_qml_as_a_key_and_its_arguments() {
         let error = StoreError::Io {
@@ -2709,10 +2613,8 @@ mod tests {
         assert!(payload.items.is_empty());
     }
 
-    /// xbps names the queued packages it will not touch because the machine
-    /// already has them. The payload carries those names so the backend can
-    /// drop them from the queue; otherwise the row stays queued for ever and
-    /// Apply keeps saying there is nothing to do.
+    /// xbps names the queued packages it will not touch because the machine already has
+    /// them.
     #[test]
     fn a_queue_of_installed_packages_names_what_xbps_left_alone() {
         let installed = installed_set();
@@ -2737,9 +2639,8 @@ mod tests {
         assert_eq!(payload.satisfied, ["ark", "vim"]);
     }
 
-    /// The queue's Apply runs the dry run without a dialog, so a payload with
-    /// no steps must always carry the reason. QML shows a key it does not get
-    /// as nothing at all, and Apply would then look like a dead button.
+    /// The queue's Apply runs the dry run without a dialog, so a payload with no steps must
+    /// always carry the reason.
     #[test]
     fn a_payload_without_steps_always_names_why() {
         let installed = installed_set();
@@ -3293,9 +3194,8 @@ mod tests {
 
     #[test]
     fn a_held_update_leaves_the_signature() {
-        // The user held the only updatable package; the window offers nothing
-        // for update, so nothing may be announced. The held set still has its
-        // own fingerprint, which is what `apply_plan` compares the marker to.
+        // The user held the only updatable package; the window offers nothing for update,
+        // so nothing may be announced.
         let (mut store, _) = read_store();
         let before = pending_signature_of(&store);
         store.toggle_hold("vim");
@@ -3379,9 +3279,8 @@ mod tests {
         (store, snapshot)
     }
 
-    /// The announcement offer for one store at `now`, through the same
-    /// function the bridge method calls; the window is hidden, and it is the
-    /// offer a start makes.
+    /// The announcement offer for one store at `now`, through the same function the bridge
+    /// method calls; the window is hidden, and it is the offer a start makes.
     fn offer(store: &mut Store, now: i64) -> String {
         take_announcement_with(store, now, false, true)
     }
@@ -3399,9 +3298,8 @@ mod tests {
 
     #[test]
     fn a_set_is_announced_reminded_once_and_then_stays_silent() {
-        // The whole cycle the notifier promises: first popup, one reminder
-        // three hours later, nothing after that. The bookkeeping is written by
-        // the same call that offers the popup.
+        // The whole cycle the notifier promises: first popup, one reminder three hours
+        // later, nothing after that.
         const HOUR: i64 = 60 * 60 * 1000;
         let now = 1_700_000_000_000;
         let (mut store, _) = read_store();
@@ -3556,9 +3454,8 @@ mod tests {
 
     #[test]
     fn a_slow_read_leaves_the_previous_rows_in_place() {
-        // The worker answer has not arrived yet: the store still holds what the
-        // last read produced, so `refresh()` keeps showing those rows. This is
-        // the state a `loading` window renders, with no flash of an empty list.
+        // The worker answer has not arrived yet: the store still holds what the last read
+        // produced, so `refresh()` keeps showing those rows.
         let (store, snapshot) = read_store();
         assert_eq!(store.installed.len(), 3);
         assert_eq!(
@@ -3723,10 +3620,6 @@ mod tests {
     // ---- the fresh check (task 27) ----
 
     /// A transport that answers the fresh check and refuses every other read.
-    ///
-    /// The check is the only process these tests are allowed to ask for; a
-    /// `reload()` running beside it would make the count meaningless, so any
-    /// other argv panics.
     fn check_transport(remote: String) -> (SharedInvoke, Arc<Mutex<usize>>, Arc<Mutex<String>>) {
         let calls = Arc::new(Mutex::new(0usize));
         let last = Arc::new(Mutex::new(String::new()));

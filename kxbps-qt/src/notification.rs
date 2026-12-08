@@ -2,17 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Whether updates are announced, decided without Qt.
-//!
-//! The decision lives here without Qt; the popup itself lives in `Notifier.qml`,
-//! and one set is announced once, then reminded once.
 
 /// How long after the first announcement the one reminder goes out.
 pub const REMINDER_AFTER_MS: i64 = 3 * 60 * 60 * 1000;
 
-/// The floor between two first announcements, i.e. one day.
-///
-/// Without it a set that changes daily would pop up on every start; with it the
-/// tray icon carries the news for the rest of the day.
+/// The floor between two first announcements, i.e.
 pub const FIRST_NOTICE_FLOOR_MS: i64 = 24 * 60 * 60 * 1000;
 
 /// Which of the two popups this is.
@@ -25,8 +19,6 @@ pub enum Announcement {
 }
 
 /// What QML needs to build one notification; sentences live in `Notifier.qml`.
-///
-/// Only the kind and the count travel; the plural form is chosen by QML.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotificationPayload {
     pub kind: Announcement,
@@ -67,9 +59,6 @@ pub struct AnnounceState {
 }
 
 /// Decides which announcement, if any, this moment calls for.
-///
-/// The checks run cheapest first; the ones returning before any write leave the
-/// bookkeeping alone.
 pub fn announcement(state: &AnnounceState) -> Option<Announcement> {
     // Nothing to say: an empty set also cancels a pending reminder.
     if state.count == 0 || state.signature.is_empty() {

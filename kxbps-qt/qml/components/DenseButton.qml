@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A button that hugs its label; the Breeze style sizes from the grid unit, not
-// the text, which left a tall empty box with the font capped at 10 pt.
-// Buttons are flat; the window is a tool, so a framed chip on every toolbar
-// item is noise, not affordance, and the one accent action asks for a frame.
+// A button that hugs its label; the Breeze style sizes from the grid unit, not the text,
+// which left a tall empty box with the font capped at 10 pt.
 
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami

@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // C++ factories and forwarding helpers for the installed backend.
-//
-// CXX-Qt 0.10 cannot construct a QObject from Rust or call a generated method
-// through a bare `QObject*`, so child objects are created here and reached back
-// through these forwarders. No app logic.
 #pragma once
 
 #include <cstdint>
@@ -55,19 +51,10 @@ QObject *kxbps_installed_check_log(QObject *owner);
 // A fully populated plan dialog model, built from one JSON payload.
 QObject *kxbps_create_plan_backend(QObject *parent, const QString &payloadJson);
 
-// Whether the session has a system tray host. `Qt.labs.platform`'s
-// `SystemTrayIcon` wraps `QSystemTrayIcon`, which prints two Qt warnings when
-// created without a tray, so QML asks first.
+// Whether the session has a system tray host.
 bool kxbps_tray_available();
 
 // Hands one notification to the desktop's notification service.
-//
-// Calls `org.freedesktop.Notifications.Notify` directly: KNotification's
-// `sendEvent()` silently drops events whose component it cannot resolve.
-// `summary`, `body` and `action` arrive already translated from QML.
-//
-// One `default` action; the reply id is remembered and an `ActionInvoked` for it
-// calls `owner`'s `notificationActivated`.
 void kxbps_notify(const QString &summary,
                   const QString &body,
                   const QString &icon,
@@ -75,13 +62,6 @@ void kxbps_notify(const QString &summary,
                   QObject &owner);
 
 // Publishes the update count as the dock badge, or clears it when `count` is zero.
-//
-// `QGuiApplication::setBadgeNumber` sends the Unity `LauncherEntry.Update`
-// signal, which Plasma's task manager draws on the task button. A hidden
-// `--tray` instance has no task button, so the tray icon stays its indicator.
-//
-// `int64_t`, not `qint64`: cxx declares the Rust `i64` as `::std::int64_t`,
-// which is `long` on LP64.
 void kxbps_set_badge(int64_t count);
 
 // Connects `owner` to `ActionInvoked` once per process. Called right before the
@@ -107,9 +87,8 @@ void kxbps_installed_hold_landed(QObject *owner);
 // against the indexes xbps just wrote.
 void kxbps_installed_sync_landed(QObject *owner);
 
-// The privileged transaction has started: ask the store owner to stop any other
-// job, then take the single-transaction slot. Returns whether the process may be
-// spawned; `false` means another job is running.
+// The privileged transaction has started: ask the store owner to stop any other job, then
+// take the single-transaction slot.
 bool kxbps_job_begin(QObject *job);
 
 // The process exists: the job is no longer cancellable.
@@ -127,9 +106,8 @@ void kxbps_installed_unwatch_mirror_job(QObject *owner);
 // and re-reads the system state.
 void kxbps_mirror_apply_landed(QObject *backend);
 
-// One mirror apply ended, whatever its outcome: the store owner forwards it to
-// the mirror backend, which clears its busy flag and re-reads the mirror state.
-// A package transaction never calls this.
+// One mirror apply ended, whatever its outcome: the store owner forwards it to the mirror
+// backend, which clears its busy flag and re-reads the mirror state.
 void kxbps_installed_mirror_job_landed(QObject *owner);
 
 
@@ -141,9 +119,7 @@ void kxbps_query_backend_set_state(QObject *backend,
                                    const QString &updatesJson,
                                    const QString &orphansJson);
 
-// Schedules `object` for deletion on the next event-loop pass; null-safe. The
-// backend parents every child, but JavaScript never frees a QML-referenced one,
-// so a closed dialog must call this or the object outlives it.
+// Schedules `object` for deletion on the next event-loop pass; null-safe.
 void kxbps_release_object(QObject *object);
 
 // The selected mirror, persisted to `mirror.json` by the store owner.

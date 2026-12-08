@@ -6,10 +6,8 @@ use cxx_qt_lib_extras::QApplication;
 use std::env;
 
 fn main() {
-    // `--help` and `--version` are answered before Qt starts: they must work
-    // over ssh and without a display, and building the application to print a
-    // line of text would be the wrong order. Every other flag belongs to the
-    // window, which reads `Qt.application.arguments` itself.
+    // `--help` and `--version` are answered before Qt starts: they must work over ssh and
+    // without a display.
     match kxbps_qt::cli::parse(&std::env::args().collect::<Vec<_>>()) {
         kxbps_qt::cli::Cli::Help => {
             println!("{}", kxbps_qt::cli::usage());
@@ -28,10 +26,8 @@ fn main() {
         eprintln!("{hint}");
     }
 
-    // `QApplication`, not `QGuiApplication`: `Qt.labs.platform`'s
-    // `SystemTrayIcon` is backed by `QSystemTrayIcon` from Qt Widgets, and
-    // without a `QApplication` it aborts the process with
-    // "QWidget: Cannot create a QWidget without QApplication".
+    // `QApplication`, not `QGuiApplication`: `Qt.labs.platform`'s `SystemTrayIcon` is
+    // backed by `QSystemTrayIcon` from Qt Widgets.
     let mut app = QApplication::new();
     // Before the engine loads: Kirigami derives `gridUnit` from the font once,
     // and every row, icon and padding in the window follows it.

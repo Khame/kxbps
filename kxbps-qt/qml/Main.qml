@@ -45,9 +45,8 @@ Kirigami.ApplicationWindow {
     property var job: null
     property bool showJobResult: false
 
-    // The one sentence the status strip carries when a transaction never started:
-    // the direct queue path dry-runs without a dialog, so a refusal has nowhere
-    // else to appear. Empty means the strip shows only its counts.
+    // The one sentence the status strip carries when a transaction never started: the
+    // direct queue path dry-runs without a dialog, so a refusal has nowhere else to appear.
     property string stripMessage: ""
     property bool stripMessageIsError: false
 
@@ -435,9 +434,7 @@ Kirigami.ApplicationWindow {
     Connections {
         target: installedBackend
         function onQueueCountChanged() {
-            // The plan prunes entries xbps called already installed. That change
-            // belongs to the request in flight; discarding the answer would make
-            // the first Apply do nothing but shorten the queue.
+            // The plan prunes entries xbps called already installed.
             if (installedBackend.planPruning) {
                 return
             }
@@ -463,9 +460,7 @@ Kirigami.ApplicationWindow {
     // gates it, and a popup that went out closes the sequence.
     property bool startupOffer: true
 
-    // The notification tries once per start, when the first read answers. Neither
-    // `stateRevision` nor a Loader's `onLoaded` is the hook: both can fire early or
-    // miss entirely, so both callers call `updateStartNotified` instead.
+    // The notification tries once per start, when the first read answers.
     property bool startNotified: false
 
     // Why the last call was silent: the window was on screen, so the offer was
@@ -673,10 +668,7 @@ Kirigami.ApplicationWindow {
                     planDialog.showPlan(plan)
                     return
                 }
-                // Nothing to apply means no job. xbps either refused the dry
-                // run or found the queue already done; the strip is where the
-                // silent path says so, because a click that does nothing reads
-                // as a broken button.
+                // Nothing to apply means no job.
                 if (plan.errorKey.length > 0 || plan.noticeKey.length > 0
                         || plan.count === 0) {
                     root.showPlanMessage(plan)
@@ -1043,9 +1035,8 @@ Kirigami.ApplicationWindow {
                         anchors.bottomMargin: Kirigami.Units.smallSpacing
                         spacing: Kirigami.Units.smallSpacing
 
-                        // No menu button: navigation is the sidebar and every page
-                        // action sits on this toolbar. A button, not a tool button:
-                        // DenseButton keeps them at one height and one font step.
+                        // No menu button: navigation is the sidebar and every page action
+                        // sits on this toolbar.
                         DenseButton {
                             icon.name: Icons.refresh
                             text: i18nd("kxbps", "Refresh")
@@ -1230,11 +1221,8 @@ Kirigami.ApplicationWindow {
                     }
                 }
 
-                // The page's own title, kept as a single muted line so the
-                // toolbar stays one row and the table starts as high as it can.
-                // The band stays even when it has nothing to say: it separates
-                // the toolbar from the table. Counts belong to the page footer,
-                // not here.
+                // The page's own title, kept as a single muted line so the toolbar stays
+                // one row and the table starts as high as it can.
                 QQC2.Label {
                     Layout.fillWidth: true
                     Layout.leftMargin: Kirigami.Units.largeSpacing

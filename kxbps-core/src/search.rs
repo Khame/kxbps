@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Ordering of a repository search answer: exact name, then prefix matches,
-//! then the rest, keeping xbps' order inside each group (a reordering of the
-//! same lines, never a different set).
+//! Ordering of a repository search answer: exact name, then prefix matches, then the rest,
+//! keeping xbps' order inside each group (a reordering of the same lines.
 
 use crate::xbps::SearchHit;
 

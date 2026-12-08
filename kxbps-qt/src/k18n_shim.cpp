@@ -1,21 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// KI18n glue for QML.
-//
-// `import org.kde.ki18n` only registers the QML plugin; it does not define the
-// `i18n*`/`i18nd*` functions. Those are members of the localized context
-// object, so they only become available in QML once that object is installed in
-// the engine's root context.
-//
-// `KLocalizedContext` did that until KI18n 6.8 deprecated it in favour of
-// `KLocalization::setupLocalizedContext()`, which creates a
-// `KLocalizedQmlContext` and installs it. It also re-evaluates bindings when the
-// application language changes, which the old object did not.
-//
-// Declared in the CXX bridge (`src/lib.rs`) as
-//     fn setup_i18n(engine: Pin<&mut QQmlEngine>);
-// which cxx lowers to the `QQmlEngine &` parameter below.
+    // KI18n glue for QML: `import org.kde.ki18n` does not define the `i18n*`
+    // functions; `KLocalization::setupLocalizedContext()` installs them.
 
 #include <QQmlEngine>
 

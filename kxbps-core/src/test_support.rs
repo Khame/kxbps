@@ -23,9 +23,6 @@ fn unique(tag: &str) -> PathBuf {
 }
 
 /// A private directory under the system temp dir, removed on drop.
-///
-/// The crate has no `tempfile` dependency and must not gain one, so the name
-/// carries the process id plus a per-process counter.
 pub struct TempDir(PathBuf);
 
 impl TempDir {

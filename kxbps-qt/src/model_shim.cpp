@@ -11,12 +11,8 @@
 
 namespace {
 
-// `beginResetModel`, `endResetModel`, `createIndex`, `dataChanged`,
-// `beginInsertRows` and `endInsertRows` are protected members of
-// `QAbstractItemModel`, so they cannot be called on an arbitrary model from
-// outside. A class derived from the model may name them, and the resulting
-// pointer-to-member applies to any `QAbstractItemModel` — no downcast, so no
-// undefined behaviour, unlike the usual `static_cast` to a fake subclass.
+// `beginResetModel`, `endResetModel`, `createIndex`, `dataChanged`, `beginInsertRows` and
+// `endInsertRows` are protected members of `QAbstractItemModel`.
 struct ModelAccess : QAbstractItemModel
 {
     static void beginReset(QAbstractItemModel *model)

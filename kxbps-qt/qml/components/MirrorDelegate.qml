@@ -2,12 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // One mirror: the selection dot, server, country, region, latency and state.
-//
-// The row itself is the "Use" control; one source of truth for the selection
-// (`mirrorBackend.currentMirror`), no second checkbox.
-//
-// Two questions get two badges: `Selected` is the app's choice (the store's
-// `mirror.json`), `In use` what xbps resolves from `/etc/xbps.d/00-repository-main.conf`.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -40,9 +34,8 @@ QQC2.ItemDelegate {
     rightPadding: Kirigami.Units.largeSpacing
     topPadding: 0
     bottomPadding: 0
-    // No `highlighted`; the style paints it as a solid band, which turns one
-    // row into a stripe. The selection is the sidebar's tint, with an accent
-    // bar.
+    // No `highlighted`; the style paints it as a solid band, which turns one row into a
+    // stripe.
     background: Rectangle {
         color: delegate.selected
                ? Tint.wash(Kirigami.Theme.highlightColor, Tint.selection)
@@ -125,10 +118,8 @@ QQC2.ItemDelegate {
         RowLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            // A nested layout can only grow as far as its children allow, and an
-            // invisible child allows nothing: without this line a row with no
-            // country could not widen this cell, so its address, region, tier and
-            // state all jumped left by the width the cell failed to take.
+            // A nested layout can only grow as far as its children allow, and an invisible
+            // child allows nothing.
             Layout.maximumWidth: Number.POSITIVE_INFINITY
             spacing: Kirigami.Units.smallSpacing
 
@@ -138,9 +129,8 @@ QQC2.ItemDelegate {
                 elide: Text.ElideRight
             }
 
-            // The country sits right after the name, not against the column's
-            // right edge: pushed right it read as the first half of the region
-            // column, and the "Region" heading looked misaligned.
+            // The country sits right after the name, not against the column's right edge:
+            // pushed right it read as the first half of the region column.
             QQC2.Label {
                 Layout.fillWidth: true
                 text: model.country
@@ -151,9 +141,7 @@ QQC2.ItemDelegate {
             }
         }
 
-        // The address xbps would be pointed at. A place name does not identify a
-        // mirror — two rows can say "Beijing" — so the row carries the URL too,
-        // elided, with the whole string in a tooltip.
+        // The address xbps would be pointed at.
         QQC2.Label {
             Layout.preferredWidth: columns.addressWidth
             Layout.minimumWidth: columns.addressWidth

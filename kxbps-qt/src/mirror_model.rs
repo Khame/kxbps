@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The mirror list as a flat `QAbstractItemModel`, since CXX-Qt 0.10 has no
-//! list-model wrapper; same recipe as [`crate::package_model`]. Only the visible
-//! permutation changes; identity stays the source `MIRRORS` index.
+//! The mirror list as a flat `QAbstractItemModel`, since CXX-Qt 0.10 has no list-model
+//! wrapper; same recipe as [`crate::package_model`].
 
 use std::pin::Pin;
 
@@ -141,8 +140,6 @@ pub mod qobject {
 }
 
 /// Role ids handed to `data()`; QML reads the names from [`ROLES`].
-///
-/// Every id starts at `Qt::UserRole` (256); ids 0-255 belong to Qt.
 pub mod role {
     /// `Qt::UserRole`.
     const USER_ROLE: i32 = 256;
@@ -235,14 +232,6 @@ pub const fn passes_filter(state: &ProbeState, filter: i32) -> bool {
 }
 
 /// The visible order as a permutation of source rows.
-///
-/// Sort first, filter after, so a filter never changes what "fastest" means. Rows
-/// with a latency come first (ascending or descending); rows without one come
-/// last in both directions, since an unknown latency is neither fastest nor
-/// slowest, tie-broken by name then source index.
-///
-/// `states` and `mirrors` are parallel; a row past the end of `mirrors` takes an
-/// empty name instead of panicking.
 pub fn visible_order(
     states: &[ProbeState],
     mirrors: &[MirrorInfo],
@@ -418,10 +407,6 @@ impl MirrorModelRust {
     }
 
     /// Records one source row's probe result.
-    ///
-    /// A row that stays hidden and a visible row that keeps its place need only
-    /// `RowChanged`; entering or leaving the filter, or moving in the latency
-    /// order, needs a reset.
     pub fn assign(&mut self, row: i32, state: ProbeState) -> AssignOutcome {
         let Some(source) = usize::try_from(row)
             .ok()
@@ -450,9 +435,6 @@ impl MirrorModelRust {
     }
 
     /// Puts the visible rows into `running`; `false` when they all already were.
-    ///
-    /// A batch covers what the user sees: a row hidden by a filter would sit on
-    /// "probing" with nothing to finish it.
     pub fn mark_visible_running(&mut self) -> bool {
         let mut changed = false;
         for source in self.display.clone() {
@@ -575,9 +557,8 @@ impl qobject::MirrorModel {
         cxx_qt_lib::QModelIndex::default()
     }
 
-    /// Every row `running`, announced as one range over the visible rows so
-    /// nothing resets; `running` is neither `ok` nor `fail`, so under a state
-    /// filter the list legitimately shrinks and the caller gets a reset.
+    /// Every row `running`, announced as one range over the visible rows so nothing resets;
+    /// `running` is neither `ok` nor `fail`.
     fn visible_rows_json(&self) -> cxx_qt_lib::QString {
         cxx_qt_lib::QString::from(
             serde_json::to_string(&self.visible_rows()).unwrap_or_else(|_| String::from("[]")),
@@ -623,10 +604,6 @@ impl qobject::MirrorModel {
     }
 
     /// One row's result, announced for that source row only.
-    ///
-    /// `row` is the `MIRRORS` index, not a visible one: a result must reach the
-    /// mirror it measured. When the row crosses the filter or the latency order
-    /// changes, only a reset describes the new list.
     fn set_result(
         mut self: Pin<&mut Self>,
         row: i32,
@@ -674,9 +651,6 @@ impl qobject::MirrorModel {
     }
 
     /// Changes the region filter and resets when the visible list moved.
-    ///
-    /// The reset is not optional: without it the view keeps the rows it already
-    /// built, so a narrowed list paints the old count.
     fn set_region_filter(mut self: Pin<&mut Self>, value: &cxx_qt_lib::QString) {
         let text = value.to_string();
         let (changed, moved, rows) = {
@@ -715,11 +689,8 @@ impl qobject::MirrorModel {
     }
 }
 
-/// One model reset around a visible-set change, or a `dataChanged` over the
-/// whole visible range when only the row data moved.
-///
-/// `rows` comes from the caller: the base `QAbstractItemModel` does not expose
-/// this model's own `rowCount`.
+/// One model reset around a visible-set change, or a `dataChanged` over the whole visible
+/// range when only the row data moved.
 fn reset_visible(mut model: Pin<&mut qobject::QAbstractItemModel>, reset: bool, rows: i32) {
     if reset {
         qobject::mirror_model_begin_reset(model.as_mut());

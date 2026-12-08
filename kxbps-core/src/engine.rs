@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The parts of a transaction plan that xbps does not print: the totals, the
-//! installed map a finished plan leaves behind and the held-update note. Pure;
-//! plan entries are worded through [`crate::format`] translation keys.
+//! installed map it leaves behind and the held-update note.
 
 use crate::types::{Blocked, Inst, InstalledMap, PlanAction, PlanItem, PlanReason, Repos};
 use crate::xbps::UpdateEntry;
@@ -24,9 +23,6 @@ impl Plan {
 }
 
 /// Download and disk-size totals of a plan, in bytes.
-///
-/// `added` covers installs, updates and reinstalls; `removed` covers removals.
-/// The net delta belongs to the Qt/QML layer, not to the core.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PlanTotals {
     pub download: u64,
@@ -49,10 +45,6 @@ pub fn plan_totals(items: &[PlanItem]) -> PlanTotals {
 }
 
 /// The updates the application shows: what xbps reported, minus held packages.
-///
-/// A hold toggled in this window is only in the store until a transaction writes
-/// it, so it is filtered here. Only `xbps-query -H` can make an entry disappear
-/// from xbps' own answer.
 pub fn effective_updates(pending: &[UpdateEntry], installed: &InstalledMap) -> Vec<UpdateEntry> {
     pending
         .iter()
@@ -69,9 +61,6 @@ pub fn effective_updates(pending: &[UpdateEntry], installed: &InstalledMap) -> V
 }
 
 /// Only the `update` lines of a transaction.
-///
-/// A queue entry for an `install` line asks xbps to update a package the system
-/// does not hold; the dry-run plan keeps them, because it shows every step.
 pub fn pending_updates(entries: Vec<UpdateEntry>) -> Vec<UpdateEntry> {
     entries
         .into_iter()
@@ -100,9 +89,6 @@ pub fn held_updates_in(pending: &[UpdateEntry], installed: &InstalledMap) -> Vec
 }
 
 /// Applies a finished plan to the installed database.
-///
-/// Removed packages disappear, a requested package becomes explicit, an explicit
-/// flag and a hold survive, and `at` is `now` only for fresh installs.
 pub fn apply_installed(installed: &InstalledMap, plan: &[PlanItem], now: i64) -> InstalledMap {
     let mut next = installed.clone();
     for item in plan {
@@ -150,9 +136,6 @@ pub fn repos_from_installed(installed: &InstalledMap) -> Repos {
 }
 
 /// Stable fingerprint of a pending update list.
-///
-/// FNV-1a over the joined `name@to` text: `DefaultHasher` is randomly seeded and
-/// would change on every start.
 pub fn update_signature_of(pending: &[UpdateEntry]) -> u64 {
     signature_of(pending)
 }

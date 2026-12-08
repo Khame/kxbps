@@ -127,9 +127,8 @@ bool kxbps_tray_available()
 
 void kxbps_set_badge(int64_t count)
 {
-    // Qt owns the `com.canonical.Unity.LauncherEntry` signal, the object path and
-    // the `count-visible` flag Plasma reads. Zero clears the badge.
-    // `setBadgeNumber` is an instance slot, so it goes through the app object.
+    // Qt owns the `com.canonical.Unity.LauncherEntry` signal, the object path and the
+    // `count-visible` flag Plasma reads.
     if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
         app->setBadgeNumber(count);
     }

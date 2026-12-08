@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Helper behind "Apply to system", run as root by polkit with one base URL.
-//! The pipeline lives in [`kxbps_core::mirror_apply::Cli`]. Child commands get
-//! stdin on `/dev/null`, so a repository asking for a new key fails instead of
-//! waiting on a prompt nobody can answer.
 
 fn main() {
     let program = std::env::args_os()

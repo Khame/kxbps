@@ -1,11 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The collapsible, resizable `xbps` log below the status strip; lines are raw
-// output, untranslated except the header and state word.
-//
-// A plain Item and a MouseArea rather than `SplitView`: one split, handle
-// clamps to the window so the package list never disappears.
+// The collapsible, resizable `xbps` log below the status strip; lines are raw output,
+// untranslated except the header and state word.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -39,9 +36,8 @@ Item {
     readonly property real collapsedHeight: 0
     readonly property real maximumHeight: Math.min(Kirigami.Units.gridUnit * 18,
                                                    (Window.window ? Window.window.height : Kirigami.Units.gridUnit * 36) * 0.6)
-    // The layout sizes the drawer from these, so the bar stays on screen when
-    // the window is too short for the log body; the body gives way, not the
-    // control.
+    // The layout sizes the drawer from these, so the bar stays on screen when the window is
+    // too short for the log body; the body gives way, not the control.
     Layout.minimumHeight: expanded ? headerHeight : 0
 
     readonly property string stateWord: {
@@ -197,9 +193,7 @@ Item {
             cursorShape: Qt.SizeVerCursor
             preventStealing: true
 
-            // Scene coordinates: the handle moves up as the drawer grows, so
-            // comparing local `mouse.y` would move the edge at half the cursor's
-            // speed and detach it from the pointer.
+            // Scene coordinates: the handle moves up as the drawer grows.
             property real startSceneY: 0
             property real startHeight: 0
 

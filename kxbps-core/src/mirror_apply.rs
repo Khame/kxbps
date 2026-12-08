@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The engine behind `kxbps-mirror-apply`: refuse a bad URL (2), write the file
-//! with a backup (3), verify with `xbps-query -L` (4, reverting; 5 when the
-//! revert fails), then sync with `xbps-install -S` (6, keeping the file). The
-//! repository tail (`musl`) is kept. Paths and commands are injected for tests.
+//! The engine behind `kxbps-mirror-apply`: validate, write with a backup,
+//! verify, then sync; paths and commands are injected for tests.
 //!
 //! ```
 //! use kxbps_core::mirror_apply::{Exit, check_url};
@@ -99,11 +97,7 @@ pub fn check_url(url: &str) -> Result<String, String> {
 /// reason the job shows.
 pub type VerifyFn<'a> = dyn FnMut(&str) -> Result<(), String> + 'a;
 
-/// Fetches the indexes of the configured repositories. `Err` carries the
-/// reason the job shows.
-///
-/// `xbps-query` silently skips a repository without an index, so the sync shares
-/// the write's authorization: one password sets the mirror and makes it usable.
+/// Fetches the indexes of the configured repositories.
 pub type SyncFn<'a> = dyn FnMut() -> Result<(), String> + 'a;
 
 /// Everything one Apply touches, all of it outer-world state, so tests hand in a
@@ -139,10 +133,6 @@ impl ApplyResult {
 }
 
 /// True when `xbps-query -L` lists `url`, whatever index count it carries.
-///
-/// The count is ignored: a just-written repository has no index yet, so `-1` is
-/// expected. A malformed listing is a failure: an unreadable list confirms
-/// nothing.
 pub fn verify_repos(listing: &str, url: &str) -> Result<(), String> {
     let repos = parse_repos(listing).map_err(|error| error.to_string())?;
     match repos.iter().find(|repo| repo.url == url) {
@@ -152,10 +142,6 @@ pub fn verify_repos(listing: &str, url: &str) -> Result<(), String> {
 }
 
 /// Applies a mirror: validate, write, verify, revert on failure.
-///
-/// The URL is checked before any path is touched, so a refusal leaves no backup
-/// or temp file. The repository tail comes from the file being replaced, or from
-/// the packaged default.
 pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     let backup = Backup::path_for(&request.config_path);
     let base = match check_url(url) {
@@ -287,10 +273,6 @@ pub struct Cli {
 
 impl Cli {
     /// Parses the helper's arguments: exactly one base URL, nothing else.
-    ///
-    /// `--help` and no argument yield `url: None`, which [`Self::usage`]
-    /// explains; a second argument is the same as `None` so the helper never
-    /// guesses.
     pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Self {
         let mut values = args.into_iter();
         let url = values
@@ -353,9 +335,6 @@ fn run_verify(url: &str) -> Result<(), String> {
 }
 
 /// Runs `xbps-install -S`; `Err` is the one line the job shows.
-///
-/// `xbps-query` silently skips a repository without an index, so every path that
-/// writes a repository config calls this under the same authorization.
 pub fn sync_indexes() -> Result<(), String> {
     let output = Command::new(command_path(XBPS_INSTALL))
         .arg("-S")
@@ -396,9 +375,6 @@ pub fn config_path() -> &'static Path {
 pub use crate::mirror_config::SYSTEM_DEFAULT_PATH as SYSTEM_DEFAULT_CONFIG_PATH;
 
 /// The repository tail this system uses.
-///
-/// The file being replaced is the truth; the packaged default is the fallback
-/// (`musl` on a musl install). An unreadable pair means glibc (`""`).
 pub fn repository_tail(config_path: &Path, default_path: &Path) -> String {
     read_config(config_path)
         .or_else(|_| read_config(default_path))
@@ -407,9 +383,6 @@ pub fn repository_tail(config_path: &Path, default_path: &Path) -> String {
 }
 
 /// The production path of an xbps command.
-///
-/// `KXBPS_XBPS_BIN_DIR` lets a test point both commands at a fake script; unset,
-/// the absolute paths polkit authorizes are used.
 pub fn command_path(name: &str) -> String {
     match std::env::var_os("KXBPS_XBPS_BIN_DIR") {
         Some(dir) => {

@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A resolved transaction plan, ready for the confirm dialog.
-//!
-//! The plan crosses into C++ as one JSON payload that `applyPlan` replays; the
-//! dialog shows the steps that will later be applied. No user-facing text lives
-//! here, only translation keys.
 
 use crate::xbps_plan::PlanError;
 use cxx_qt_lib::{
@@ -70,8 +66,6 @@ pub mod qobject {
 }
 
 /// Translation keys the Qt layer emits instead of sentences.
-///
-/// QML owns the mapping; the same bare-camelCase style as the core probe key.
 pub mod keys {
     /// Title of the queue plan.
     pub const PLAN_QUEUE: &str = "planQueue";
@@ -132,10 +126,6 @@ impl PlanPayload {
     }
 
     /// A payload that only carries a planning failure as a translation key.
-    ///
-    /// The key and its arguments come from [`PlanError`], which turns a refused
-    /// dry run (a package xbps does not know, a disabled repository, a missing
-    /// xbps) into the same shape QML already renders.
     pub fn from_error(err: &PlanError) -> Self {
         Self {
             error_key: err.key().to_string(),

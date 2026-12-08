@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One entry of the navigation sidebar; a plain `QQC2.ItemDelegate` whose own
-// `highlighted` background uses the theme highlight, so selection follows the
-// palette in light and dark mode.
+// One entry of the navigation sidebar; a plain `QQC2.ItemDelegate` whose own `highlighted`
+// background uses the theme highlight.
 
 // The sidebar is navigation, not decoration; the row carries the icon, label
 // and counter a navigation row needs, and `compact` is the icon-less variant.

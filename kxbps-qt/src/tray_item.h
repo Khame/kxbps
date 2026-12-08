@@ -1,9 +1,5 @@
-// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
-// SPDX-License-Identifier: GPL-3.0-or-later
-//
-// The tray QObject itself. moc runs over this header (it is listed in
-// `build.rs`), which is what gives QML real signals to connect to. Only
-// `tray_shim.cpp` includes it.
+// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com> SPDX-
+// License-Identifier: GPL-3.0-or-later The tray QObject itself.
 
 #pragma once
 
@@ -30,10 +26,6 @@ inline QString icon_name(bool waiting)
 } // namespace kxbps_tray
 
 /// The tray icon and its two-entry context menu.
-///
-/// The window owns what the entries mean: `showRequested` and `quitRequested`
-/// are only requests. The update count is pushed from QML and changes the icon
-/// and the tooltip, which is what makes the panel say what the window says.
 class KxbpsTray : public QObject
 {
     Q_OBJECT
@@ -44,9 +36,8 @@ public:
         : QObject(parent)
         , m_item(new KStatusNotifierItem(QString::fromUtf8(kxbps_tray::ITEM_ID), this))
     {
-        // The standard Quit/Configure entries belong to an application with its
-        // own menu; this one has exactly two entries, and the window decides
-        // what they mean.
+        // The standard Quit/Configure entries belong to an application with its own menu;
+        // this one has exactly two entries, and the window decides what they mean.
         m_item->setStandardActionsEnabled(false);
         m_item->setCategory(KStatusNotifierItem::ApplicationStatus);
         m_item->setStatus(KStatusNotifierItem::Active);

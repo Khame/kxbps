@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The privileged transaction: one `pkexec` run of `xbps-install`/`xbps-remove`.
-//!
-//! The GUI never waits: it polls the job from a worker thread.
 
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -52,10 +50,6 @@ pub enum SlotAsk {
 }
 
 /// The state a job's `begin` leaves behind, and the handle its rollback reads.
-///
-/// The single-transaction slot is process-wide. `claimed` is set by
-/// `begin_transaction` on the GUI thread and cleared by `settle`, `rollback` or
-/// `release`. A false flag means releasing `RUNNING` is somebody else's business.
 #[derive(Debug, Default)]
 pub struct JobSlotState {
     claimed: AtomicBool,
@@ -83,9 +77,6 @@ impl JobSlotState {
 }
 
 /// Whether the slot still answers after a [`Job::begin`] that timed out.
-///
-/// `begin` queues `claim` on the GUI thread and waits `END_SLICE`. A timeout
-/// proves nothing about the queued closure, so the worker queues the rollback too.
 pub fn slot_survives(answer: SlotAsk) -> bool {
     answer == SlotAsk::Taken
 }
@@ -171,10 +162,6 @@ pub mod qobject {
         #[qproperty(bool, cancellable, READ, NOTIFY)]
         #[qproperty(QObjectMutPtr, lines, READ, CONSTANT)]
         /// The lines no `tick` has shown yet; QML reacts to its notification.
-        ///
-        /// Set on the job's thread while the worker runs, so the bridge reaches QML
-        /// with a queued connection; a burst costs one write, not one signal per line.
-        /// Whether the job waits for an xbps lock; read through [`lock_state`].
         #[qproperty(bool, waiting_for_lock, READ, NOTIFY)]
         #[qproperty(QList_QString, pending_lines, READ, NOTIFY)]
         type JobBackend = super::JobBackendRust;
@@ -197,9 +184,7 @@ pub mod qobject {
         /// The process exists: a cancel from here on is ignored.
         fn mark_spawned(self: Pin<&mut JobBackend>);
 
-        /// The GUI's 250 ms pass, called by `JobDialog.qml`. Appends what
-        /// arrived since the last pass, empties the queue and moves the bar; a
-        /// finished job answers without touching anything.
+        /// The GUI's 250 ms pass, called by `JobDialog.qml`.
         #[qinvokable]
         fn tick(self: Pin<&mut JobBackend>, elapsed_ms: i64) -> bool;
 
@@ -208,11 +193,6 @@ pub mod qobject {
         fn finish(self: Pin<&mut JobBackend>, outcome_json: &QString);
 
         /// Closes a job whose `begin` the worker never saw answered.
-        ///
-        /// The queued `begin_transaction` may still run after the worker gave up,
-        /// taking the slot and leaving the label on "Waiting for authentication…".
-        /// This runs right behind it and releases a claim the job took, so no later
-        /// transaction reports `jobBusy`. A finished or cancelled job is left as is.
         fn rollback_transaction(self: Pin<&mut JobBackend>);
     }
 
@@ -267,13 +247,8 @@ pub mod keys {
     pub const UNHOLD_DONE: &str = "unholdDone";
 }
 
-/// What the job thread needs: the plan the dialog was built from, or the one
-/// mirror to apply.
-///
-/// The payload is the binary interface between QML, the installed backend and
-/// the worker: every field is optional, so older payloads still decode. `items`
-/// non-empty is a package transaction; `mirror` names the mirror helper's base.
-/// A package transaction wins, so an old payload never becomes a mirror write.
+/// What the job thread needs: the plan the dialog was built from, or the one mirror to
+/// apply.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct JobPayload {
     #[serde(default)]
@@ -304,9 +279,6 @@ pub struct JobPayload {
 }
 
 /// One hold change: the package and the state it should end in.
-///
-/// `held` is the target state, not the current one, so a stale click cannot flip
-/// a package the user just released.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HoldRequest {
     pub name: String,
@@ -323,10 +295,6 @@ pub struct RepoRequest {
 
 impl JobPayload {
     /// The commands the worker runs for this payload, in order.
-    ///
-    /// A package plan keeps [`TransactionPlan::commands`], installs first. A mirror
-    /// payload is one `pkexec /usr/libexec/kxbps-mirror-apply <base>` command. A
-    /// payload with neither runs nothing.
     pub fn commands(&self) -> Vec<Vec<String>> {
         self.commands_with(&kxbps_core::transaction::HelperPaths::installed())
     }
@@ -458,11 +426,6 @@ pub fn hold_payload_json(name: &str, held: bool) -> String {
 }
 
 /// The payload JSON of one official-repository toggle.
-///
-/// On installs the package; off removes it after removing the `/etc` file of the
-/// same name that would otherwise keep the repository alive. The worker stops at
-/// the first non-zero command, so a failed file removal leaves the package
-/// installed and the switch where it was.
 pub fn repo_extra_payload_json(package: &str, shadow: &str, on: bool) -> String {
     let items = vec![PlanItem {
         name: package.to_owned(),
@@ -553,21 +516,6 @@ impl End {
 }
 
 /// What one exit code means for one kind of job.
-///
-/// A package transaction: `0` success, `126`/`127`/`-1` pkexec's own answers,
-/// anything else an xbps failure with its code as the argument.
-///
-/// The mirror helper's own codes (see [`kxbps_core::mirror_apply::Exit`])
-/// overlap pkexec's alphabet: `2`, `3`, `4` and `5` are the helper's refusals and
-/// failures. The mapping goes through
-/// The line a finished job appends to its log.
-///
-/// The subject is the value the job was given (a mirror URL, a repository file or
-/// a package name), so the line names what changed. A package plan reports a count.
-/// The verdict of a package transaction that also edits a repository file.
-///
-/// The helper runs first and the worker stops at the first non-zero code, so a
-/// helper code is the helper's answer; naming it beats a generic "xbps failed".
 fn plan_repo_verdict(code: i32, repo: &RepoRequest) -> Option<Verdict> {
     if code == 0 {
         return None;
@@ -577,10 +525,6 @@ fn plan_repo_verdict(code: i32, repo: &RepoRequest) -> Option<Verdict> {
 }
 
 /// Whether a finished job has to tell the page that started it.
-///
-/// A mirror apply, a repository edit and the official-extra transaction change
-/// what xbps reads, and the page that started them keeps a busy flag until told.
-/// The queue's plan, a hold, a sync and a cache cleanup reach the store another way.
 fn tells_the_page(kind: JobKind) -> bool {
     matches!(
         kind,
@@ -718,9 +662,6 @@ fn repo_verdict(code: i32, value: &str, remove: bool) -> Verdict {
 }
 
 /// The verdict of one `xbps-pkgdb` run.
-///
-/// `0` is success and the key names the direction, so the strip says "pinned" or
-/// "released". Everything else keeps the package-plan mapping.
 fn hold_verdict(code: i32, name: &str, held: bool) -> Verdict {
     if code == 0 {
         return Verdict {
@@ -774,12 +715,6 @@ fn mirror_verdict(code: i32, detail: &str, url: &str) -> Verdict {
 }
 
 /// The verdict of one documented helper failure.
-///
-/// Arguments follow the helper's own contract:
-/// - `errorMirrorUrlRefused` takes `%1` = the URL the helper refused, from
-///   [`Exit::args`], so a refusal names what was asked for.
-/// - `errorMirrorWrite`, `errorMirrorVerify` and `errorMirrorRevert` take `%1`
-///   = the helper's English sentence, which already names the path or the URL.
 fn mirror_failed(exit: Exit, code: i32, detail: &str, url: &str) -> Verdict {
     // The config is written and verified; only the index fetch failed, so the
     // job is not a failure.
@@ -871,9 +806,6 @@ fn busy_verdict() -> Verdict {
 }
 
 /// The lines the worker printed and no GUI pass has shown yet.
-///
-/// One queue serves both sides: `push` on the worker thread, `take_first` on the
-/// job's thread. A pass drains the queue into `pendingLines`.
 #[derive(Debug, Default)]
 pub struct LineRegistry {
     lines: Mutex<std::collections::VecDeque<String>>,
@@ -908,9 +840,6 @@ impl LineRegistry {
 type AfterShow = Box<dyn FnOnce(Pin<&mut qobject::JobBackend>) + Send>;
 
 /// A job the worker thread can drive without holding the QObject.
-///
-/// The job's thread is the only one that touches the QObject; every call here
-/// queues onto it, so the worker reaches the GUI only through its event loop.
 pub struct Job {
     thread: cxx_qt::CxxQtThread<qobject::JobBackend>,
     /// Set by `cancel` on the GUI thread.
@@ -947,11 +876,6 @@ impl Job {
     }
 
     /// Takes the single-transaction slot; `false` means no command may run.
-    ///
-    /// `false` covers both "another job owns it" and "the GUI never answered".
-    /// In the second case the queued `begin` can still run later, so this queues
-    /// the rollback right behind it: the job ends as busy or cancelled instead of
-    /// keeping the slot for the program's life.
     pub fn begin(&self) -> bool {
         let (tx, rx) = mpsc::channel();
         if self
@@ -986,9 +910,6 @@ impl Job {
     }
 
     /// Hands one line to the GUI's next pass.
-    ///
-    /// Text joins the registry and the job's thread publishes it once per burst:
-    /// `publishing` keeps a thousand-line burst to one queued closure.
     pub fn line(&self, line: &str) {
         self.lines.push(line);
         if self
@@ -1007,10 +928,6 @@ impl Job {
     }
 
     /// Shows the last lines, then runs `after` on the job's thread.
-    ///
-    /// Both callbacks are `Box<dyn FnOnce + Send>` because `qt_thread().queue`
-    /// needs a `Send` event: a caller's table of what to run next never leaves the
-    /// worker. `None` means the job is gone.
     fn show(&self, after: AfterShow) -> Option<()> {
         let (tx, rx) = mpsc::channel();
         let lines = Arc::clone(&self.lines);
@@ -1041,16 +958,6 @@ impl Job {
 }
 
 /// The worker thread: runs the plan's commands in order, then ends the job.
-///
-/// `run` is the transport, injected so the ordering rules are testable with a
-/// fake: it takes the argv, a "may I still start?" check, a spawn notification
-/// and a line callback, and returns the raw exit code. The real one is
-/// [`crate::xbps_bridge::run_streaming`], whose callbacks must be `'static`, so
-/// the job is shared through an `Arc`.
-///
-/// Installs, updates and reinstalls go in one `xbps-install`, then the removals in
-/// one `xbps-remove`. The first non-zero exit ends the sequence, because a removal
-/// after a failed install would drop packages the plan never added.
 pub fn pump<F>(job: Arc<Job>, commands: &[Vec<String>], mut run: F)
 where
     F: FnMut(
@@ -1244,9 +1151,6 @@ impl JobBackendRust {
 
 impl qobject::JobBackend {
     /// Asks the user to stop; only before the process exists.
-    ///
-    /// The worker sees the flag and either kills the process it spawned before
-    /// anything ran or never spawns. Once `cancellable` is `false` this is a no-op.
     fn cancel(self: Pin<&mut Self>) {
         if self.done || !self.cancellable {
             return;
@@ -1299,11 +1203,8 @@ impl qobject::JobBackend {
         set_label(self.as_mut(), keys::WORKING, "");
     }
 
-    /// Reads every line no pass has taken into `pendingLines`.
-    ///
-    /// The registry drops each entry as it is copied, so a line lives in memory
-    /// only until this pass. Assigning the property tells QML there is something new;
-    /// a pass with nothing to show does not touch it, so `tick` cannot ping-pong.
+    /// Reads every line no pass has taken into `pendingLines`; the registry
+    /// drops each entry as it is copied.
     fn publish_lines(mut self: Pin<&mut Self>, lines: &LineRegistry) {
         let mut shown = QList_QString::default();
         let mut lock_changed = false;
@@ -1343,10 +1244,6 @@ impl qobject::JobBackend {
     }
 
     /// The GUI's 250 ms pass: shows what arrived since the last one.
-    ///
-    /// Called by `JobDialog.qml` while the job runs, so lines land as xbps prints
-    /// them. A finished job still shows what is left and answers `true`, so a timer
-    /// that ticks once more cannot revive a closed job.
     fn tick(mut self: Pin<&mut Self>, elapsed_ms: i64) -> bool {
         self.as_mut().flush_pending();
         if self.done || self.cancellable {
@@ -1466,9 +1363,8 @@ impl qobject::JobBackend {
                 <qobject::JobBackend as Upcast<cxx_qt::QObject>>::upcast_ptr(&*self).cast_mut(),
             )
         };
-        // A package transaction shares the owner's log, so the copy and index
-        // lines of a local install stay above the transaction output; a job
-        // with no log to share builds its own.
+        // A package transaction shares the owner's log, so the copy and index lines of a
+        // local install stay above the transaction output.
         let lines = if log_model.as_ptr().is_null() {
             qobject::create_log_model(self_ptr)
         } else {
@@ -1590,9 +1486,8 @@ mod tests {
         .to_vec()
     }
 
-    /// On installs the package; off removes the shadowing `/etc` file first,
-    /// then the package. The worker stops at the first non-zero command, so a
-    /// failed file removal leaves the package installed.
+    /// On installs the package; off removes the shadowing `/etc` file first, then the
+    /// package.
     #[test]
     fn a_repo_toggle_installs_or_removes_the_package() {
         let on: JobPayload =
@@ -2122,9 +2017,8 @@ mod tests {
 
     #[test]
     fn an_unanswered_begin_leaves_the_slot_free_after_its_rollback() {
-        // The GUI's `begin` runs after the worker stopped waiting; the rollback
-        // that follows it must give the process-wide slot back, or every later
-        // transaction reports `jobBusy` for as long as the program runs.
+        // The GUI's `begin` runs after the worker stopped waiting; the rollback that
+        // follows it must give the process-wide slot back.
         let slot = JobSlotState::default();
         let running = AtomicBool::new(false);
         assert!(
@@ -2212,9 +2106,8 @@ mod tests {
         assert_eq!(seen, commands);
     }
 
-    /// The property an arriving line leaves behind: a lock line raises it, any
-    /// other line lowers it. This is what the property write compares against,
-    /// so a run of ordinary lines costs no notification at all.
+    /// The property an arriving line leaves behind: a lock line raises it, any other line
+    /// lowers it.
     #[test]
     fn a_lock_line_raises_the_waiting_flag_and_the_next_other_line_lowers_it() {
         let mut waiting = false;

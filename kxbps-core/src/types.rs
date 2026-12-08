@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Domain types shared by every KXbps layer.
-//!
-//! Mirrors `qxbps/src/lib/xbps/types.ts`, including the JSON spelling of every
-//! string union. No Qt, filesystem or network access.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

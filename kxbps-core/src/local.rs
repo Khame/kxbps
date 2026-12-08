@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Staging local binary packages in a private repository under the state dir.
-//!
-//! xbps installs a package by name from a repository, never by file path, so a
-//! `.xbps` is copied into `local-repo` and indexed with `xbps-rindex` first.
 
 use std::fmt;
 use std::fs;
@@ -51,9 +48,6 @@ impl fmt::Display for LocalError {
 impl std::error::Error for LocalError {}
 
 /// Parses `<name>-<version>_<revision>.<arch>.xbps` into name and pkgver.
-///
-/// The architecture may contain hyphens (`x86_64-musl`), so the split is made
-/// at the last dot before `.xbps` and then at the last hyphen before it.
 pub fn parse_binpkg_file_name(file_name: &str) -> Option<(String, String)> {
     let stem = file_name.strip_suffix(".xbps")?;
     let (pkgver, arch) = stem.rsplit_once('.')?;

@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The system half of the mirror view: what xbps actually uses.
-//
-// Plain functions over values (config text, `xbps-query -L` listing, `.conf`
-// files), so the rules are testable without a QObject, GUI or root.
 
 use std::path::Path;
 
@@ -25,11 +22,7 @@ pub const CONFIG_DIRS: &[&str] = &[
     kxbps_core::repository_edit::SYSTEM_CONFIG_DIR,
 ];
 
-/// The `systemRepos` wire value: a JSON array of
-/// `{url, count, signed, file, system}`.
-///
-/// `file` is the bare `.conf` name, empty when none names the URL; `system` says
-/// it lives in `/usr/share/xbps.d`. camelCase, like every snapshot.
+/// The `systemRepos` wire value: a JSON array of `{url, count, signed, file, system}`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemRepo {
@@ -41,9 +34,6 @@ pub struct SystemRepo {
 }
 
 /// Builds `systemRepos` from `xbps-query -L` and the config files.
-///
-/// The listing decides what xbps uses and in what order; the files only add the
-/// path, because `-L` prints URLs. An unreadable listing is an error.
 pub fn repos_from_listing(
     listing: &str,
     files: &[(String, String)],
@@ -88,9 +78,6 @@ pub enum RepoRowKind {
 }
 
 /// One row of the repositories page.
-///
-/// One row per repository: an official extra stands for the row its package
-/// writes, so a URL never appears twice.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoRow {
@@ -122,10 +109,8 @@ pub struct RepoRow {
     pub blocked_args: Vec<String>,
 }
 
-/// The rows of the repositories page: one per repository xbps reads, in its
-/// order, then the extras that are not installed.
-///
-/// A row whose URL is `current_url` is the main repository and has no control.
+/// The rows of the repositories page: one per repository xbps reads, in its order, then the
+/// extras that are not installed.
 pub fn repo_rows_from(
     repos: &[SystemRepo],
     extras: &[RepoExtra],
@@ -229,9 +214,6 @@ pub struct SystemState {
 
 impl SystemState {
     /// `pending` for a saved selection: the selection is not what xbps uses.
-    ///
-    /// `<base>` and `<base>current` are the same repository. An unreadable config
-    /// counts as pending, so the UI offers the apply. Both values end in one `/`.
     pub fn pending(&self, selected: &str) -> bool {
         if selected.is_empty() {
             return false;
@@ -296,9 +278,6 @@ pub fn system_state(
 }
 
 /// Every `.conf` file under `dirs`, as `(path, content)`, sorted by path.
-///
-/// Read as the invoking user: `/etc/xbps.d` is world-readable, so no root. An
-/// unreadable file is skipped with a log line.
 pub fn read_config_files(dirs: &[&str]) -> Vec<(String, String)> {
     let mut files = Vec::new();
     for dir in dirs {
@@ -322,9 +301,6 @@ pub fn read_config_files(dirs: &[&str]) -> Vec<(String, String)> {
 }
 
 /// Runs `xbps-query -L` through the read transport and answers its stdout.
-///
-/// Not parsed here: [`repos_from_listing`] does it once. A failed command answers
-/// an empty listing, logged, rather than invented rows.
 fn read_repo_listing(invoke: &Invoke) -> String {
     let argv = vec![
         String::from(crate::xbps_runner::XPBS_QUERY),
@@ -350,9 +326,6 @@ fn read_repo_listing(invoke: &Invoke) -> String {
 }
 
 /// The production read of the system half, all without root.
-///
-/// A missing `/etc` file is not an error: xbps falls back to the packaged
-/// `/usr/share/xbps.d/00-repository-main.conf`, and so does this read.
 pub fn read_system_state(config_path: &Path, invoke: &Invoke) -> SystemState {
     read_system_state_with(config_path, Path::new(SYSTEM_DEFAULT_PATH), invoke)
 }

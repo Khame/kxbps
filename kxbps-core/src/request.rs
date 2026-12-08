@@ -144,9 +144,6 @@ pub fn remove_names(queue: &[QueueItem]) -> Vec<String> {
 }
 
 /// Update entries the queue asks for packages that are not installed.
-///
-/// xbps has nothing to say here, so the queue is checked against the installed
-/// set and every missing name is reported at once.
 pub fn not_installed(queue: &[QueueItem], installed: &InstalledMap) -> Vec<String> {
     queue
         .iter()
@@ -155,9 +152,8 @@ pub fn not_installed(queue: &[QueueItem], installed: &InstalledMap) -> Vec<Strin
         .collect()
 }
 
-/// The queue with every install of an installed package turned into an update,
-/// because the label is what the plan and the log say. A second net for a queue
-/// file written by an older build.
+/// The queue with every install of an installed package turned into an update, because the
+/// label is what the plan and the log say.
 pub fn installs_as_updates(queue: &[QueueItem], installed: &InstalledMap) -> Vec<QueueItem> {
     queue
         .iter()

@@ -1,11 +1,5 @@
-// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
-// SPDX-License-Identifier: GPL-3.0-or-later
-//! A failed save reaches the window as a translation key, not as English.
-//!
-//! `StoreError`'s `Display` names paths and OS errors, which no translation
-//! catalog can carry. The UI therefore gets [`StoreError::key`] plus
-//! [`StoreError::args`] and builds the sentence itself; `Display` stays the
-//! technical form for the log.
+// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com> SPDX-
+// License-Identifier.
 
 use std::path::PathBuf;
 

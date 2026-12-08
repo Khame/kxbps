@@ -1,19 +1,5 @@
-// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
-// SPDX-License-Identifier: GPL-3.0-or-later
-//! What the window shows, driven end to end from captured xbps output.
-//!
-//! Every fixture under `tests/fixtures/xbps/` was captured from xbps 0.60.7 on
-//! Void Linux. This file feeds that text through the real parsers and the real
-//! domain functions, then checks the values the user reads: names, versions,
-//! counts, sizes and plan steps. Nothing here asserts on a private struct, so a
-//! refactor inside a module may not silently change what the window displays.
-//!
-//! The failure side of the same text is here too: an unparsable line, an empty
-//! listing and a lock held by another xbps process. Each must reach the stable
-//! answer the UI knows, not a panic and not a guess.
-//!
-//! No process is started and nothing privileged is touched: the transport lives
-//! in `kxbps-qt`, which is where a start failure is tested.
+// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com> SPDX-
+// License-Identifier: GPL-3.0-or-later What the window shows.
 
 use kxbps_core::xbps::{parse_property, parse_repos};
 use kxbps_core::{
@@ -42,9 +28,8 @@ fn the_installed_list_becomes_the_store_the_window_opens_with() {
     let store = store_of_fixtures();
 
     assert_eq!(store.len(), 6, "every package xbps listed is in the store");
-    // xbps splits `name-version` at the last hyphen, and the version may start
-    // with a digit or a letter; a split at the last dash before a digit would
-    // read this one as name `linux6.18` + version `headers-6.18.62_1`.
+    // xbps splits `name-version` at the last hyphen, and the version may start with a digit
+    // or a letter.
     assert_eq!(
         store
             .get("linux6.18-headers")
@@ -63,10 +48,7 @@ fn the_installed_list_becomes_the_store_the_window_opens_with() {
         Some("1.1.2_1")
     );
 
-    // `-m` is the only source of "the user asked for this". The capture has no
-    // overlap with the installed list, which is the honest case: a package the
-    // user asked for may have been removed since, and the store must not invent
-    // an entry for it.
+    // `-m` is the only source of "the user asked for this".
     let explicit: Vec<&str> = store
         .iter()
         .filter(|(_, inst)| inst.explicit)
@@ -229,9 +211,8 @@ fn a_dry_run_that_prints_nothing_is_an_empty_plan_not_an_error() {
 #[test]
 fn a_refused_removal_names_the_packages_that_need_the_target() {
     let store = store_of_fixtures();
-    // Captured wording of xbps 0.60.7: one refusal line per installed package,
-    // then xbps' own summary. `acpid` is not in the captured store, which is the
-    // real case too: the user removed something the store never listed.
+    // Captured wording of xbps 0.60.7: one refusal line per installed package, then xbps'
+    // own summary.
     let stderr = "\
 acpid-2.0.34_4 in transaction breaks installed pkg `base-system-0.114_2'
 acpid-2.0.34_4 in transaction breaks installed pkg `NetworkManager-1.58.1_2'
@@ -283,9 +264,8 @@ fn an_empty_installed_list_is_a_failure_not_an_empty_system() {
 
 #[test]
 fn a_lock_waited_on_is_recognised_as_a_lock_and_not_as_a_failure() {
-    // The real wording, from libxbps' format strings: a second xbps run waits
-    // for the holder instead of failing, so its output still carries a plan and
-    // the UI has to be able to say why the start was slow.
+    // The real wording, from libxbps' format strings: a second xbps run waits for the
+    // holder instead of failing.
     let database = "package database locked, waiting...\n";
     let repository = "repository locked: https://repo-de.voidlinux.org/current: waiting...\n";
     assert!(lock_waited_on(database), "the database lock is recognised");

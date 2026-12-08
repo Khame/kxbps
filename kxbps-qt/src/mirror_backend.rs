@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The mirror view's backend: the model, the selection and the probe batch.
-//! Probing runs on a `std::thread` with results queued back; a plain-HTTP mirror
-//! is refused before any request, so it never reaches the network.
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -22,8 +20,6 @@ use crate::mirror_model::{STATE_FAIL, STATE_OK, STATE_RUNNING};
 use crate::mirror_system::{SystemState, production_invoke, read_system_state};
 
 /// The one config file xbps' `current` repository comes from.
-///
-/// `mirror_config` owns the parser; a test can point this at a temporary file.
 pub const SYSTEM_CONFIG: &str = SYSTEM_CONFIG_PATH;
 
 #[cxx_qt::bridge]
@@ -101,9 +97,7 @@ pub mod qobject {
         #[cxx_name = "kxbps_installed_check_log"]
         fn installed_check_log(owner: QObjectMutPtr) -> QObjectMutPtr;
 
-        // The one entry point a mirror job is created through. A distinct shim
-        // name, not `kxbps_start_job`: two bridges declaring the same C++ function
-        // would emit the same `cxxbridge1$…` thunk twice and the linker refuses.
+        // The one entry point a mirror job is created through.
         #[cxx_name = "kxbps_start_mirror_job"]
         fn start_mirror_job(
             owner: QObjectMutPtr,
@@ -185,11 +179,8 @@ pub mod qobject {
         #[qinvokable]
         fn refresh_system(self: Pin<&mut MirrorBackend>);
 
-        /// Starts the privileged apply of the selected mirror and returns the job;
-        /// the caller shows it and `release()`s it.
-        ///
-        /// A null pointer means nothing to apply, a URL the helper would refuse,
-        /// or an apply already running.
+        /// Starts the privileged apply of the selected mirror; a null pointer
+        /// means nothing to apply, a refused URL or a running apply.
         #[qinvokable]
         fn apply_system_mirror(self: Pin<&mut MirrorBackend>) -> QObjectMutPtr;
 
@@ -212,9 +203,6 @@ pub mod qobject {
         ) -> QObjectMutPtr;
 
         /// The apply this backend started has ended, whatever its outcome.
-        ///
-        /// Called by the store owner on the GUI thread; not invokable, so QML
-        /// cannot claim a job is over while it runs. Re-reads the system half.
         fn finish_apply(self: Pin<&mut MirrorBackend>);
 
         /// Emitted once per batch, after the last row has its result.
@@ -225,9 +213,8 @@ pub mod qobject {
 
         fn set_current_mirror(self: Pin<&mut MirrorBackend>, value: QString);
 
-        // Called from the queued closures below; not invokable, because QML must
-        // not write a result the transport did not produce. The result crosses the
-        // bridge as three wire values, as a CXX-Qt signature can only name CXX types.
+        // Called from the queued closures below; not invokable, because QML must not write
+        // a result the transport did not produce.
         fn apply_probe_result(
             self: Pin<&mut MirrorBackend>,
             row: i32,
@@ -266,10 +253,8 @@ pub struct ProbeOutcome {
 }
 
 impl ProbeOutcome {
-    /// Maps the transport's return code onto a state; `None` when the request
-    /// was abandoned because the application is shutting down (code `3`).
-    ///
-    /// `0` — answered, `1` — the timer won, `2` — no answer (DNS, TLS, refused).
+    /// Maps the transport's return code onto a state; `None` when the request was abandoned
+    /// because the application is shutting down (code `3`).
     pub fn classify(code: i32, latency_ms: u32) -> Option<Self> {
         match code {
             0 => Some(Self {
@@ -302,12 +287,8 @@ impl ProbeOutcome {
     }
 }
 
-/// The apply slot's busy flag, as a value so both transitions are testable
-/// without a QObject.
-///
-/// A `pkexec` apply is one job at a time, and a refused creation must not turn
-/// the flag on. Every method returns whether the flag moved, i.e. whether the
-/// property signal is emitted.
+/// The apply slot's busy flag, as a value so both transitions are testable without a
+/// QObject.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ApplyState {
     busy: bool,
@@ -441,11 +422,8 @@ impl Default for MirrorBackendRust {
     }
 }
 
-/// Copies the system state and the selection into the QML-visible fields.
-///
-/// [`MirrorBackendRust::system`] and `current_mirror` stay the single source;
-/// these fields exist only because a `#[qproperty]` reads a plain field. Called
-/// before the change signals, so QML never sees a value the store does not have.
+/// Copies the system state and the selection into the QML-visible fields
+/// before the change signals.
 fn adopt_system(data: &mut MirrorBackendRust) {
     data.system_mirror = QString::from(data.system.system_mirror.as_str());
     data.system_repository = QString::from(data.system.current_url.as_str());
@@ -480,22 +458,13 @@ impl cxx_qt::Initialize for qobject::MirrorBackend {
 
 impl qobject::MirrorBackend {
     /// Probes every mirror on a worker thread.
-    ///
-    /// The GUI thread only marks the rows and starts the thread; results arrive
-    /// through `qt_thread().queue(...)` one row at a time, so the GUI keeps
-    /// running while the batch runs.
-    ///
-    /// The sweep stops early, leaving untouched rows alone, when a newer batch
-    /// takes over, when the backend is destroyed, or on shutdown: a closed window
-    /// must not keep a worker and its network manager alive behind a dead loop.
     fn probe_all(mut self: Pin<&mut Self>) {
         let model = self.model;
         if model.as_ptr().is_null() {
             return;
         }
-        // The batch covers what the filter leaves on screen: "check" on a list
-        // filtered to Europe must not spend a timeout on Asia. Read before marking,
-        // so a batch with nothing to do never leaves the list on "probing".
+        // The batch covers what the filter leaves on screen: "check" on a list filtered to
+        // Europe must not spend a timeout on Asia.
         let visible: Vec<usize> =
             serde_json::from_str(&qobject::mirror_model_visible_rows(model).to_string())
                 .unwrap_or_default();
@@ -567,9 +536,6 @@ impl qobject::MirrorBackend {
     }
 
     /// Probes one mirror, for a row's own "refresh" action.
-    ///
-    /// It never touches the batch counters: `finishedCount` describes a batch, and
-    /// a single probe next to one must not move it.
     fn probe_one(self: Pin<&mut Self>, url: &cxx_qt_lib::QString) {
         let url = url.to_string();
         let Some(row) = row_of(&url) else {
@@ -614,11 +580,6 @@ impl qobject::MirrorBackend {
     }
 
     /// Points the backend at the store owner and adopts its saved mirror.
-    ///
-    /// A null owner is the teardown path: the sweep stops instead of holding a
-    /// socket for a view that is going away, the old owner forgets this backend
-    /// (it holds the address, so a landing must not call a dead object), and the
-    /// last selection is kept for whoever binds next.
     fn set_owner(mut self: Pin<&mut Self>, value: QObjectMutPtr) {
         if value.as_ptr().is_null() {
             let old_owner = {
@@ -688,10 +649,6 @@ impl qobject::MirrorBackend {
     }
 
     /// Re-reads the system half on a worker thread.
-    ///
-    /// No root: `/etc/xbps.d` is world-readable and `xbps-query -L` only reads
-    /// the local database. Only the newest read may write, so a slow one cannot
-    /// overwrite a fresher answer.
     fn refresh_system(mut self: Pin<&mut Self>) {
         let generation = self.system_generation.fetch_add(1, Ordering::SeqCst) + 1;
         {
@@ -740,14 +697,6 @@ impl qobject::MirrorBackend {
     }
 
     /// Starts the privileged apply of the selected mirror.
-    ///
-    /// The JobBackend is a child of the store owner; the caller shows it and
-    /// `release()`s it when the dialog closes. A null pointer means nothing to
-    /// apply or a URL the helper would refuse with code 2.
-    ///
-    /// The single-transaction slot is the busy guard: a second Apply comes back as
-    /// `jobBusy`, and the store owner is told about the job so `finishApply` can
-    /// clear the state and re-read the system half when it ends.
     fn apply_system_mirror(mut self: Pin<&mut Self>) -> QObjectMutPtr {
         let selected = self.current_mirror.to_string();
         if selected.is_empty()
@@ -810,10 +759,6 @@ impl qobject::MirrorBackend {
     }
 
     /// Installs or removes one official repository package.
-    ///
-    /// Off also removes the `/etc` file that shadows the packaged one, in the same
-    /// job and before it: otherwise the repository stays configured and the switch
-    /// snaps back on.
     fn toggle_repo_extra(
         mut self: Pin<&mut Self>,
         id: &cxx_qt_lib::QString,
@@ -904,11 +849,6 @@ impl qobject::MirrorBackend {
     }
 
     /// Clears the apply state and re-reads the system half.
-    ///
-    /// Called on the GUI thread by the store owner's forwarder, whatever the
-    /// outcome: whatever the helper left in `/etc/xbps.d` is what `systemMirror`
-    /// and `pending` must show. The busy flag moves here too, so a failed apply
-    /// does not leave the button disabled.
     fn finish_apply(mut self: Pin<&mut Self>) {
         let moved = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
@@ -971,12 +911,8 @@ impl qobject::MirrorBackend {
         self.write_row(row, state_key, latency_ms, error_key);
     }
 
-    /// Ends a batch that stopped before its last row (shutdown, teardown, or a
-    /// newer batch).
-    ///
-    /// The generation guard keeps ownership honest: only the current batch resets
-    /// `probing` and returns its unanswered rows to `idle`, so a superseded batch
-    /// cannot re-enable a button the new batch disabled.
+    /// Ends a batch that stopped before its last row (shutdown, teardown, or a newer
+    /// batch).
     fn finish_cancelled(mut self: Pin<&mut Self>, batch: u64) {
         if self.batch.load(Ordering::SeqCst) != batch {
             return;
@@ -997,9 +933,6 @@ impl qobject::MirrorBackend {
     }
 
     /// Appends one raw line to the drawer's log, through the store owner.
-    ///
-    /// The mirror backend does not own a log: the drawer shows one model, owned by
-    /// the installed backend. Without an owner the line is dropped, not crashed on.
     fn log_line(&self, line: &str) {
         let owner = self.owner;
         if owner.as_ptr().is_null() {
@@ -1049,19 +982,11 @@ fn row_of(url: &str) -> Option<i32> {
 }
 
 /// Whether `url` may be selected, and later applied, as the system mirror.
-///
-/// Two shapes are accepted: one of the catalog entries in [`MIRRORS`], or any base
-/// URL the helper accepts: absolute `https://`, a host, one trailing `/`, no
-/// `/current`. The helper answers anything else with code 2, so the UI must not
-/// offer what it refuses.
 pub fn is_selectable_mirror(url: &str) -> bool {
     MIRRORS.iter().any(|mirror| mirror.url == url) || check_base_url(url).is_ok()
 }
 
 /// How many results a batch over `targets` expects.
-///
-/// The batch's own size, never the list's: a sweep filtered to Europe must finish
-/// after its European rows, or `probing` stays set and Apply stays disabled.
 fn batch_total(targets: &[(i32, &'static str)]) -> i32 {
     i32::try_from(targets.len()).unwrap_or(i32::MAX)
 }
@@ -1081,9 +1006,6 @@ fn row_targets(visible: &[usize]) -> Vec<(i32, &'static str)> {
 }
 
 /// Probes one URL: the core rule first, then the transport, then [`measure`].
-///
-/// Runs on the worker thread. `None` means shutdown abandoned the request, so
-/// there is nothing to report for that row.
 fn probe_url(handle: usize, url: &str) -> Option<ProbeOutcome> {
     if let Err(error) = check_probe_url(url) {
         // Never requested: the row says why instead.
@@ -1099,12 +1021,6 @@ fn probe_url(handle: usize, url: &str) -> Option<ProbeOutcome> {
 }
 
 /// The installed helper and the polkit action that authorizes it.
-///
-/// `packaging/install.sh` writes both; the policy's `exec.path` names the same
-/// helper. The check lives here, not in QML, because a missing helper is a fact
-/// about the system and the button must say why it is disabled before `pkexec`
-/// fails with a code nobody can act on. The core owns the path, because it builds
-/// the argv polkit runs.
 pub use kxbps_core::transaction::MIRROR_APPLY_PATH as HELPER_PATH;
 
 /// The repository helper polkit runs for the Repositories page.

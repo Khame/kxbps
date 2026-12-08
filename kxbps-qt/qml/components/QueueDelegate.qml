@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // One row of the queue: what Apply will do to one package.
-//
-// The row states the action, the version and the size it moves, so the queue
-// can be reviewed without opening anything. The × is the only control: it takes
-// the package out of the queue, the same gesture as unchecking it in the table.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -27,9 +23,8 @@ QQC2.ItemDelegate {
     // `queuedAction`: the two models describe the same store, not the same row.
     readonly property string packageQueuedAction: model.action === undefined ? "" : model.action
     readonly property bool removal: row.packageQueuedAction === "remove"
-    // The backend fills these from the read: the version the update would
-    // install, or the installed one a removal takes away, and the bytes the
-    // transaction moves. Empty means the read does not know, never zero.
+    // The backend fills these from the read: the version the update would install, or the
+    // installed one a removal takes away, and the bytes the transaction moves.
     readonly property string versionText: model.version !== undefined && model.version !== ""
                                            ? model.version : row.dash
     readonly property string sizeText: model.size !== undefined && model.size !== ""

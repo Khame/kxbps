@@ -29,10 +29,6 @@ impl ByteUnit {
 }
 
 /// Formats a byte count like the web app's `formatBytes`.
-///
-/// Returns the value and its unit; the value is already rounded to
-/// [`byte_decimals`], so QML can render `i18nd("kxbps", "%1 %2", value, unit)`.
-/// Negative values keep their sign, the magnitude picks the unit.
 pub fn format_bytes(n: i64) -> (f64, ByteUnit) {
     let value = n as f64;
     let abs = n.unsigned_abs();
@@ -75,8 +71,6 @@ fn round_to(value: f64, decimals: u8) -> f64 {
 }
 
 /// One argv as a dialog or log line shows it: the words joined by spaces.
-///
-/// Never quoted or escaped: xbps receives an argv, not a shell string.
 pub fn command_line(argv: &[String]) -> String {
     argv.join(" ")
 }

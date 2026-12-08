@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The mirror list the user picks from, and its regions: static data compiled
-//! in, in the web app's order (`mirrors.ts`, itself xmirror's `mirrors.yaml`
-//! plus `repo-default`). Two `http://` rows are kept because the web app has
-//! them, so [`crate::probe::check_probe_url`] always refuses those.
+//! The mirror list the user picks from, and its regions: static data compiled in, in the
+//! web app's order (`mirrors.ts`, itself xmirror's `mirrors.yaml` plus `repo-default`).
 
 use serde::Serialize;
 
@@ -62,9 +60,8 @@ pub struct MirrorInfo {
     pub region: Region,
     /// Country, empty when the mirror serves no single country.
     pub country: &'static str,
-    /// Tier from `mirrors.yaml`: `1` is run by the Void infrastructure team and
-    /// always current, `2` is a community mirror. `repo-default` carries `1`
-    /// because it redirects to a Tier 1 mirror.
+    /// Tier from `mirrors.yaml`: `1` is run by the Void infrastructure team and always
+    /// current, `2` is a community mirror.
     pub tier: u8,
 }
 

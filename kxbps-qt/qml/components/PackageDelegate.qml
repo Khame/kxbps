@@ -2,17 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // One package row of the installed-set table.
-//
-// A table row, not a card: the checkbox that marks the package for the queue,
-// the name, the description, and the numeric columns the tool is read for.
-// Nothing here starts a transaction — the checkbox only moves the package in or
-// out of the queue, and the toolbar's `Apply` is what opens the dry run, so a
-// stray click costs a marked row, never a package.
-//
-// The column widths come from the view, which draws the header from the same
-// values, so no label can push the next column out of line. `layout` picks the
-// form: `Wide` is every column, `Medium` folds the description under the name
-// and drops the download, `Narrow` drops the installed version and the sizes.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -43,14 +32,10 @@ QQC2.ItemDelegate {
     property bool showAvailable: true
     property real sizeWidth
     property real downloadWidth
-    // Driven by the selected package, not `ListView.currentIndex`: a filter
-    // change resets the model and would drop the current index while the
-    // details still describe the same package.
+    // Driven by the selected package, not `ListView.currentIndex`.
     property bool selected: false
 
-    // The row's own identity, as real properties. `model` is a context property
-    // injected into this file's bindings only: code outside the delegate reads
-    // `item.model` as undefined, so a click handler must not reach for it.
+    // The row's own identity, as real properties.
     readonly property string packageName: model.name === undefined ? "" : model.name
     readonly property string packageVersion: model.version === undefined ? "" : model.version
     readonly property string packageInstalledVersion: model.installedVersion === undefined ? ""
@@ -73,9 +58,8 @@ QQC2.ItemDelegate {
     readonly property bool installed: model.installedVersion !== ""
     readonly property bool isUpdate: model.isUpdate === true
     readonly property bool queued: model.queuedAction !== ""
-    // The row's own action: an update outranks "installed", which would pin the
-    // old version; installed with no update is a removal; not installed is an
-    // install.
+    // The row's own action: an update outranks "installed", which would pin the old
+    // version; installed with no update is a removal; not installed is an install.
     readonly property string actionToken: delegate.isUpdate ? "update"
                                           : (delegate.installed ? "remove" : "install")
     readonly property bool canQueue: delegate.actionToken.length > 0
@@ -92,9 +76,8 @@ QQC2.ItemDelegate {
         }
         return ""
     }
-    // A mixed list — the repository listing or a search — says which rows the
-    // machine already holds. On a filter whose every row is installed the
-    // column says it, and a pill on all of them would be noise.
+    // A mixed list — the repository listing or a search — says which rows the machine
+    // already holds.
     readonly property bool showInstalledState: {
         if (!delegate.installed || delegate.isUpdate || delegate.installedBackend === null
                 || delegate.installedBackend === undefined) {
@@ -176,9 +159,7 @@ QQC2.ItemDelegate {
             QQC2.CheckBox {
                 anchors.centerIn: parent
                 checked: delegate.queued
-                // Nothing to queue for a package the machine already holds, so
-                // the control is disabled rather than queueing a transaction
-                // xbps would refuse to act on.
+                // Nothing to queue for a package the machine already holds.
                 enabled: delegate.queued || delegate.canQueue
                 // The checkbox is the row's action, so its accessible name says
                 // what marking does, not just "select".

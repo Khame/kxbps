@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Query façade for QML: package facts, file lists, repository search answers.
-//!
-//! It answers from the snapshot the installed backend pushes, so its facts match
-//! a list row.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -439,18 +436,12 @@ impl qobject::QueryBackend {
     }
 
     /// Drops the cached listing; the next empty request reads the repositories again.
-    ///
-    /// The window calls this when the index may have moved (Refresh, end of a job).
     fn invalidate_list_search(mut self: Pin<&mut Self>) {
         let data = Pin::get_mut(self.as_mut().rust_mut());
         data.forget_listing();
     }
 
     /// Reads the hits against freshly fetched indexes.
-    ///
-    /// `xbps-query -M -Rs` downloads the indexes into memory and writes nothing. It
-    /// costs the network, so `force` is the manual button and the rest waits
-    /// `AUTO_GAP_MS`; one read at a time. A failure leaves the clock alone.
     fn refresh_list_search(mut self: Pin<&mut Self>, pattern: &cxx_qt_lib::QString, force: bool) {
         let pattern = pattern.to_string().trim().to_owned();
         let now = now_ms();
@@ -531,9 +522,6 @@ impl qobject::QueryBackend {
 }
 
 /// Whether two installed maps describe the same records.
-///
-/// Covers exactly the fields a fact read answers from; the install timestamp is
-/// left out.
 fn same_installed_records(left: &InstalledMap, right: &InstalledMap) -> bool {
     left.len() == right.len()
         && left.iter().all(|(name, before)| {
@@ -547,9 +535,6 @@ fn same_installed_records(left: &InstalledMap, right: &InstalledMap) -> bool {
 
 impl QueryBackendRust {
     /// Replaces the installed and queue snapshots with the store's own values.
-    ///
-    /// The cached facts go only when an installed record moved: a queue-only push
-    /// changes nothing a fact read answers from.
     fn apply_snapshot(
         &mut self,
         installed: InstalledMap,
@@ -627,8 +612,6 @@ impl QueryBackendRust {
     }
 
     /// Whether `pattern` needs a read: the list does not hold its answer.
-    ///
-    /// The comparison is on the trimmed text; the empty pattern has its own slot.
     fn needs_search(&self, pattern: &str) -> bool {
         self.answers.get(pattern).is_none()
     }
@@ -640,10 +623,6 @@ impl QueryBackendRust {
     }
 
     /// Drops the cached repository listing.
-    ///
-    /// Called when the repository index may have changed: the toolbar Refresh
-    /// and the end of a job. The next empty request reads the repositories and
-    /// stores the fresh answer. Typed answers are transient and stay.
     pub(crate) fn forget_listing(&mut self) {
         self.answers.forget_listing();
     }
@@ -663,17 +642,13 @@ impl QueryBackendRust {
         current.load(Ordering::SeqCst) == generation
     }
 
-    /// Runs one repository search for the list's search field and answers with the hits
-    /// as JSON. Always asks the repositories and ranks exact names first; the caller
-    /// runs it on a worker thread.
+    /// Runs one repository search for the list's search field and answers with the hits as
+    /// JSON.
     fn search_answer_json(&self, pattern: &str, source: SearchSource) -> QString {
         self.search_answer(pattern, source).0
     }
 
     /// [`Self::search_answer_json`], plus whether the read itself succeeded.
-    ///
-    /// The fresh listing needs the flag: a failed download must not stamp the
-    /// clock, or the page would sit on the old index for the whole gap.
     fn search_answer(&self, pattern: &str, source: SearchSource) -> (QString, bool) {
         let pattern = pattern.trim();
         let (error, mut hits) = match read_search(&*self.invoke, source, pattern) {
@@ -707,10 +682,8 @@ impl QueryBackendRust {
 
     /// Starts a read for `pkgver` unless its facts are cached or in flight.
     fn begin_facts(&mut self, pkgver: &str) -> Option<u64> {
-        // The pointer follows every request, cached or not: the pane reads
-        // `get()` only while `factsPkgver` is the package on screen, so a
-        // cached answer asked for again would otherwise stay hidden behind the
-        // package read last.
+        // The pointer follows every request, cached or not: the pane reads `get()` only
+        // while `factsPkgver` is the package on screen.
         self.facts_pkgver = QString::from(pkgver);
         if self.facts.contains_key(pkgver) || self.facts_pending.as_deref() == Some(pkgver) {
             return None;
@@ -720,9 +693,6 @@ impl QueryBackendRust {
     }
 
     /// Whether `-f` has to ask the repository index instead of the installed database.
-    ///
-    /// The exact pkgver decides, not the name: a repository version of an installed
-    /// package is not on the system.
     fn files_come_from_repository(&self, pkgver: &str) -> bool {
         let Some((name, version)) = split_pkgver(pkgver) else {
             return true;
@@ -877,8 +847,6 @@ fn args_of(err: &SnapshotError) -> QStringList {
 }
 
 /// The non-empty lines of an `xbps-query` output, in the order it printed them.
-///
-/// `-f` prints one path per line; a trailing newline is not an entry.
 fn output_lines(text: &str) -> QStringList {
     text.lines()
         .map(str::trim)
@@ -888,8 +856,6 @@ fn output_lines(text: &str) -> QStringList {
 }
 
 /// The hits of one list-search answer, in the shape `SearchHit` serialises.
-///
-/// The model deserialises the same type, so a hand-written `json!` cannot drift.
 fn hits_json(hits: &[kxbps_core::SearchHit]) -> Vec<serde_json::Value> {
     hits.iter()
         .filter_map(|hit| serde_json::to_value(hit).ok())
@@ -1155,10 +1121,6 @@ mod tests {
     }
 
     /// A backend that has read the system once and holds one cached package.
-    ///
-    /// The first push establishes the installed set, the way the first read
-    /// does; the facts are read after it, so the next push is the one under
-    /// test.
     fn backend_with_facts(pkgver: &str, installed: &InstalledMap) -> QueryBackendRust {
         let mut backend = QueryBackendRust::default();
         backend.apply_snapshot(installed.clone(), Vec::new(), Vec::new(), Vec::new());
@@ -1509,10 +1471,8 @@ mod tests {
 
     #[test]
     fn a_cached_listing_answers_the_second_request_with_the_stored_json() {
-        // The window sets `searchLoading` before it asks and only an answer
-        // clears it, so the backend may skip the read but never the answer.
-        // The stored JSON is exactly what `read_list_search` hands to
-        // `listSearchDone` on a cache hit.
+        // The window sets `searchLoading` before it asks and only an answer clears it, so
+        // the backend may skip the read but never the answer.
         let mut backend = QueryBackendRust::default();
         assert!(
             backend.needs_search(""),

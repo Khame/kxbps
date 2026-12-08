@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The command line, and the help it prints.
-//!
-//! `--help` and `--version` answer before `QApplication` exists, without a display.
-//!
-//! Nothing here is translated; the text goes to stdout with the command tokens.
 
 /// What the command line asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,9 +15,6 @@ pub enum Cli {
 }
 
 /// Reads the two flags this module answers.
-///
-/// `args` skips the program path; `--help` and `--version` win, every other
-/// argument goes to the window.
 pub fn parse(args: &[String]) -> Cli {
     for arg in args.iter().skip(1) {
         match arg.as_str() {
@@ -34,8 +27,6 @@ pub fn parse(args: &[String]) -> Cli {
 }
 
 /// The text `--help` prints.
-///
-/// It lists the window flags too, so they stay discoverable from the terminal.
 pub fn usage() -> String {
     [
         "KXbps — a native KDE package manager for Void Linux.",

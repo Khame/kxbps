@@ -2,16 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Settings: the preferences the store keeps, plus the About entry.
-//
-// The switches write through `PrefsBackend`, which owns no store of its own:
-// the installed backend is the only `Store` owner, and `PrefsBackend` forwards
-// every write to it. The autostart file follows `startWithSession` through
-// `Main.qml`, so this page never touches `~/.config/autostart`.
-//
-// `checked` is bound with a `Binding` element rather than a plain expression:
-// a `Switch` assigns `checked` itself on a click, which kills the binding. The
-// `Binding` survives that assignment and shows the store's value when the page
-// is opened again.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -105,17 +95,14 @@ Item {
                 id: intervalCombo
                 Kirigami.FormData.label: i18nd("kxbps", "Check for updates:")
                 enabled: view.prefsBackend !== null
-                // The minutes the store accepts, in the order the list shows
-                // them; the keys are compared with `updateCheckMinutes`, which
-                // the store already normalized to one of these.
+                // The minutes the store accepts, in the order the list shows them; the keys
+                // are compared with `updateCheckMinutes`.
                 readonly property var minutes: [30, 60, 180, 360, 720, 1440]
                 // The two schedules that are not an interval.
                 readonly property int dailyIndex: 6
                 readonly property int manualIndex: 7
-                // A sentence per entry, each its own `i18nd` call: gettext
-                // cannot follow a string built from a fragment, and the plural
-                // forms differ per language, so the labels are not derived from
-                // the number.
+                // A sentence per entry, each its own `i18nd` call: gettext cannot follow a
+                // string built from a fragment, and the plural forms differ per language.
                 function clockText() {
                     if (view.prefsBackend === null) {
                         return "08:00"
@@ -150,9 +137,8 @@ Item {
                 model: [labelText(0), labelText(1), labelText(2), labelText(3),
                         labelText(4), labelText(5), labelText(6), labelText(7)]
                 textRole: "modelData"
-                // Written on `activated` only: a binding that wrote back would
-                // save on every keyboard step through the list, and a click
-                // assigns `currentIndex` itself, which kills a plain binding.
+                // Written on `activated` only: a binding that wrote back would save on
+                // every keyboard step through the list.
                 onActivated: {
                     if (view.prefsBackend === null) {
                         return

@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! One consistent take of the system state, read through the xbps runner.
-//! Read-only commands answer in one go and are parsed by `kxbps-core`; the
-//! transport is the `Invoke` closure. All or nothing, except the size takes.
 
 use kxbps_core::{
     InstalledPackage, SearchHit, SizeEntry, UpdateEntry, XbpsError, parse_depends, parse_installed,
@@ -19,17 +17,11 @@ use crate::xbps_runner::{
     updates_remote_argv,
 };
 
-/// The injectable process transport: the encoded argv and the timeout go in,
-/// the shim's JSON reply comes out.
-///
-/// The backend stores one of these so every test can answer canned replies
-/// instead of running xbps; production installs [`crate::production_invoke`].
+/// The injectable process transport: the encoded argv and the timeout go in, the shim's
+/// JSON reply comes out.
 pub type Invoke = dyn Fn(&str, u32) -> String + Send + Sync;
 
 /// Everything the five read commands answered in one consistent take.
-///
-/// This is the wire format of the package model's state, so it serialises in
-/// camelCase like every snapshot that crosses a C++ shim.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -88,8 +80,6 @@ fn size_of(entries: &[SizeEntry], name: &str) -> Option<u64> {
 }
 
 /// Why a snapshot could not be taken, as an i18n key plus its arguments.
-///
-/// QML owns the translated sentence; command output stays untranslated.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SnapshotError {
     /// The process could not be started: xbps is missing or not executable.
@@ -109,9 +99,6 @@ pub enum SnapshotError {
         text: String,
     },
     /// A fresh check ran but at least one repository could not be read.
-    ///
-    /// `xbps-install -M -un` exits 0 for this, so only the stderr lines say it:
-    /// `failed` of `total` repositories failed, `detail` is the first line verbatim.
     Repositories {
         program: String,
         failed: usize,
@@ -139,9 +126,6 @@ impl SnapshotError {
     }
 
     /// The arguments of the translated sentence, in `%1…` order.
-    ///
-    /// `Start` and `Timeout` carry the program, never a path, so QML can name the
-    /// command without knowing where the system keeps it.
     pub fn args(&self) -> Vec<String> {
         match self {
             // A failed start reports its reason in stderr; so does a killed timeout.
@@ -204,9 +188,6 @@ impl std::fmt::Display for SnapshotError {
 impl std::error::Error for SnapshotError {}
 
 /// Runs one command through `invoke` and parses its stdout.
-///
-/// Everything that is not a clean exit with parsable output becomes a
-/// [`SnapshotError`]. A rejected line is also logged to stderr with its exact text.
 pub(crate) fn run_parsed<T>(
     argv: &[String],
     parse: fn(&str) -> Result<T, XbpsError>,
@@ -247,19 +228,6 @@ pub(crate) fn run_parsed<T>(
 }
 
 /// Reads the pending updates against freshly fetched repository indexes.
-///
-/// `xbps-install -M -un` downloads the indexes into memory, the only read that
-/// sees an update published since the last sync. It exits 0 even when a
-/// repository fails, so stderr decides: an `ERROR` line is one unreadable
-/// repository, and no list is trusted when one is missing. The first line is logged
-/// verbatim, because xbps' own wording is what a bug report needs.
-///
-/// `total` is the configured repository count, which the caller reads from `xbps-query -L`.
-/// One command's raw output, in the shape the log drawer shows: the command
-/// line first, then what xbps printed on each stream.
-///
-/// The two streams are appended rather than interleaved, because the shim collects
-/// them separately.
 pub fn command_lines(argv: &[String], output: &XbpsOutput) -> Vec<String> {
     let mut lines = vec![kxbps_core::format::logged_command(argv)];
     lines.extend(output.stdout.lines().map(str::to_owned));
@@ -283,8 +251,6 @@ pub fn read_remote_updates(
 }
 
 /// [`read_remote_updates`], plus the command and its output.
-///
-/// The drawer shows what xbps printed, so the lines travel with the answer.
 pub fn read_remote_updates_logged(invoke: &Invoke, total: usize) -> RemoteUpdates {
     let argv = updates_remote_argv();
     let output = match run(&argv, REMOTE_TIMEOUT_MS, invoke) {
@@ -366,15 +332,8 @@ fn judge_remote(
         })
 }
 
-/// Reads the whole system snapshot through `invoke`:
-/// `xbps-query -l`, `xbps-install -un`, `xbps-query -m`, `-H` and `-O`, plus
-/// the three bulk size takes.
-///
-/// The package lists are all or nothing: any failing command fails the
-/// snapshot. The size takes are the exception ([`read_sizes`]): a failed one
-/// leaves its list empty and logs why.
-///
-/// The result is sorted, so the wire format is stable and the model can diff it.
+/// Reads the whole system snapshot through `invoke`: `xbps-query -l`, `xbps-install -un`,
+/// `xbps-query -m`, `-H` and `-O`, plus the three bulk size takes.
 pub fn read_snapshot(invoke: &Invoke) -> Result<Snapshot, SnapshotError> {
     let mut installed = run_parsed(&installed_argv(), parse_installed, invoke)?;
     let mut updates = pending_updates(run_parsed(&updates_argv(), parse_updates, invoke)?);
@@ -400,10 +359,6 @@ pub fn read_snapshot(invoke: &Invoke) -> Result<Snapshot, SnapshotError> {
 }
 
 /// Runs one bulk size take, answering with an empty list when it fails.
-///
-/// A size is decoration next to the package list, so a failing or unparsable take
-/// is logged and dropped instead of failing the snapshot. An empty answer is not
-/// a failure: `-s ''` over an index that was never synced prints nothing, exits 0.
 fn read_sizes(argv: &[String], invoke: &Invoke) -> Vec<SizeEntry> {
     match run_parsed(argv, parse_size_list, invoke) {
         Ok(entries) => entries,
@@ -451,8 +406,6 @@ impl SearchSource {
 }
 
 /// Reads the hits of one pattern through `invoke`.
-///
-/// Empty output is a valid empty answer (a pattern that matches nothing).
 pub fn read_search(
     invoke: &Invoke,
     source: SearchSource,
@@ -462,10 +415,6 @@ pub fn read_search(
 }
 
 /// Runs one `xbps-query` take and answers with its output verbatim.
-///
-/// The Query page runs takes that are not a package list (`-x`, `-X`, `-f`, `-o`,
-/// `-p`), and a row invented from their lines would misrepresent them. A failing
-/// take is still a translated key.
 pub fn read_raw(invoke: &Invoke, command: &[String]) -> Result<RawOutput, SnapshotError> {
     let Some(program) = command.first().cloned() else {
         return Err(SnapshotError::Start {
@@ -528,9 +477,8 @@ const FACT_PROPERTIES: &[&str] = &[
     "install-date",
 ];
 
-/// The property list of the repository-mode answer, which also carries the
-/// download size the plain take cannot, and answers for a package that is not
-/// installed.
+/// The property list of the repository-mode answer, which also carries the download size
+/// the plain take cannot, and answers for a package that is not installed.
 const DOWNLOAD_PROPERTIES: &[&str] = &[
     "pkgver",
     "short_desc",
@@ -545,9 +493,7 @@ const DOWNLOAD_PROPERTIES: &[&str] = &[
     "architecture",
 ];
 
-/// What one package reports, from the `-p` takes and the two dependency
-/// lists. Every field is exactly what xbps printed; a take that could not
-/// answer leaves its fields empty rather than inventing them.
+/// What one package reports, from the `-p` takes and the two dependency lists.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackageFacts {
     pub installed: bool,
@@ -586,18 +532,8 @@ impl PackageFacts {
     }
 }
 
-/// Reads the facts of one package: the plain property take, the repository-mode
-/// take, and the two dependency lists. One package at a time, on selection.
-///
-/// The takes are not all-or-nothing, because xbps 0.60.7 answers differently
-/// depending on whether the package is installed:
-///
-/// - the plain take fails for a package that is not installed: that is an answer;
-/// - the dependency lists fail for any package the installed database does not know;
-/// - only when neither property take answers does the package not exist, which fails.
-///
-/// A property take that *does* answer must parse whole: a short or garbled
-/// answer is a format change and fails loudly.
+/// Reads the facts of one package: the two property takes and the dependency
+/// lists. The takes are not all-or-nothing:
 pub fn read_package(
     invoke: &Invoke,
     name: &str,
@@ -685,12 +621,8 @@ fn preferred(
     }
 }
 
-/// A property take that may legitimately fail: `None` when xbps rejected the
-/// package, the parsed map when it answered, and a loud error when the answer
-/// arrived but could not be understood.
-///
-/// A timeout or a program that never started is still an error: not an answer
-/// about the package.
+/// A property take that may legitimately fail: `None` when xbps rejected the package, the
+/// parsed map when it answered.
 fn optional_properties(
     invoke: &Invoke,
     argv: &[String],
@@ -764,10 +696,6 @@ fn output_error(argv: &[String], err: XbpsError) -> SnapshotError {
 }
 
 /// The transport every started worker thread shares.
-///
-/// The backend hands one transport to each worker thread, so it is stateless
-/// (encode an argv, call the shim) and `Send + Sync` costs nothing.
-/// Production installs the closure [`crate::production_invoke`] returns.
 pub type SharedInvoke = std::sync::Arc<Invoke>;
 
 #[cfg(test)]
@@ -958,9 +886,8 @@ mod tests {
         assert_eq!(*timeout, REMOTE_TIMEOUT_MS);
     }
 
-    /// The command an argv selects, as the fake's table spells it: the program is
-    /// dropped and every leading flag kept (`-R -p` and `-R` differ), plus the
-    /// property of a `-p` take. Patterns and pkgvers never enter the key.
+    /// The command an argv selects, as the fake's table spells it: the program is dropped
+    /// and every leading flag kept (`-R -p` and `-R` differ).
     fn command_key(argv: &[String]) -> String {
         let mut key: Vec<&str> = Vec::new();
         let mut property_next = false;
@@ -977,9 +904,8 @@ mod tests {
         key.join(" ")
     }
 
-    /// A transport that answers each request by the command its argv selects, so
-    /// one fake covers a whole read. An entry without a property matches any
-    /// property take of that shape.
+    /// A transport that answers each request by the command its argv selects, so one fake
+    /// covers a whole read.
     fn transport_by_mode(modes: Vec<(&str, String)>) -> impl Fn(&str, u32) -> String {
         move |request, _| {
             let argv: Vec<String> = serde_json::from_str(request).expect("request decodes");

@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Parsers for the xbps command output the read layer consumes; strict about
-//! every line, because xbps prints human-readable tables with no versioned
-//! interface. The runners live in `kxbps-qt`.
+//! Parsers for the xbps command output the read layer consumes; strict about every line,
+//! because xbps prints human-readable tables with no versioned interface.
 
 use serde::{Deserialize, Serialize};
 

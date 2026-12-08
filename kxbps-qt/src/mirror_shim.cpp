@@ -19,17 +19,13 @@
 
 namespace {
 
-// One manager per probe batch. Qt keeps the socket notifiers of a manager in
-// the thread that created it, so this object must live and die on the batch
-// thread — which is exactly what the Rust worker does.
+// One manager per probe batch.
 struct Prober
 {
     QNetworkAccessManager manager;
 };
 
-// Set by `QCoreApplication::aboutToQuit`. A batch is up to 34 sequential
-// requests, so without this a window closed mid-sweep would keep the worker (and
-// its manager) alive for minutes after the GUI thread has gone.
+// Set by `QCoreApplication::aboutToQuit`.
 std::atomic<bool> g_quitRequested{false};
 std::atomic<bool> g_quitHooked{false};
 
@@ -37,8 +33,6 @@ std::atomic<bool> g_quitHooked{false};
 constexpr int POLL_INTERVAL_MS = 50;
 
 // Connects the quit signal once, on the thread that starts the first batch.
-// `QObject::connect` is thread-safe and the lambda runs on the GUI thread, which
-// is where `aboutToQuit` is emitted.
 void hook_shutdown()
 {
     if (g_quitHooked.exchange(true)) {
