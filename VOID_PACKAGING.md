@@ -109,8 +109,8 @@ found`.
 `checkdepends="git python3"`: `cargo test` runs
 `packaging/void/test_verify_release.py` through `release_verification_contract`,
 and that suite creates throwaway git repositories. `xbps-src` installs check
-dependencies only for `./xbps-src check`; a plain `./xbps-src pkg` does not run
-the tests.
+dependencies whenever the check stage runs: `./xbps-src check`, `-Q`/`-K`, or
+`XBPS_CHECK_PKGS` set. A plain `./xbps-src pkg` does not run the tests.
 
 There is no `vlicense`: the Manual requires the license file in the package for
 AGPL, MIT, BSD, ISC, X11 and custom licenses, and this one is
