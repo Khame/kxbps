@@ -17,6 +17,7 @@ pub mod autostart;
 pub mod cli;
 pub mod history_view;
 pub mod installed_backend;
+pub mod instance;
 pub mod job_backend;
 pub mod log_model;
 pub mod mirror_backend;
@@ -117,7 +118,7 @@ pub mod qobject {
         include!("instance_shim.h");
 
         #[cxx_name = "kxbps_acquire_instance"]
-        fn acquire_instance(error: Pin<&mut QString>) -> i32;
+        fn acquire_instance(base: &QString, error: Pin<&mut QString>) -> i32;
 
         #[cxx_name = "kxbps_install_instance"]
         fn install_instance(engine: Pin<&mut QQmlEngine>);
@@ -126,7 +127,12 @@ pub mod qobject {
         fn start_instance();
 
         #[cxx_name = "kxbps_request_activation"]
-        fn request_activation(show: bool, timeout_ms: i32, error: Pin<&mut QString>) -> i32;
+        fn request_activation(
+            base: &QString,
+            show: bool,
+            timeout_ms: i32,
+            error: Pin<&mut QString>,
+        ) -> i32;
 
         #[cxx_name = "kxbps_test_quit_after"]
         fn test_quit_after(delay_ms: i32);
@@ -402,9 +408,9 @@ pub enum Ownership {
 }
 
 /// Takes the one-instance lock.
-pub fn acquire_instance() -> (Ownership, String) {
+pub fn acquire_instance(base: &str) -> (Ownership, String) {
     let mut error = QString::default();
-    let ownership = match qobject::acquire_instance(Pin::new(&mut error)) {
+    let ownership = match qobject::acquire_instance(&QString::from(base), Pin::new(&mut error)) {
         0 => Ownership::Acquired,
         1 => Ownership::Held,
         _ => Ownership::Failed,
@@ -425,9 +431,10 @@ pub fn start_instance() {
 }
 
 /// Asks the owner.
-pub fn request_activation(show: bool, timeout_ms: i32) -> Result<(), String> {
+pub fn request_activation(base: &str, show: bool, timeout_ms: i32) -> Result<(), String> {
     let mut error = QString::default();
-    match qobject::request_activation(show, timeout_ms, Pin::new(&mut error)) {
+    match qobject::request_activation(&QString::from(base), show, timeout_ms, Pin::new(&mut error))
+    {
         0 => Ok(()),
         _ => Err(error.to_string()),
     }

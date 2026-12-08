@@ -20,15 +20,25 @@ fn main() {
         kxbps_qt::cli::Cli::Run => {}
     }
 
+    let state_dir = match kxbps_core::data_dir() {
+        Ok(dir) => dir,
+        Err(error) => {
+            eprintln!("kxbps: cannot locate the state directory: {error}");
+            std::process::exit(1);
+        }
+    };
+    let base = kxbps_qt::instance::base(&state_dir);
+    let base = base.to_string_lossy().into_owned();
+
     // `QApplication`, not `QGuiApplication`: `Qt.labs.platform`'s `SystemTrayIcon` is
     // backed by `QSystemTrayIcon` from Qt Widgets.
     let mut app = QApplication::new();
 
-    match kxbps_qt::acquire_instance() {
+    match kxbps_qt::acquire_instance(&base) {
         (kxbps_qt::Ownership::Acquired, _) => {}
         (kxbps_qt::Ownership::Held, _) => {
             let show = !std::env::args().any(|arg| arg == "--tray");
-            if let Err(message) = kxbps_qt::request_activation(show, 2000) {
+            if let Err(message) = kxbps_qt::request_activation(&base, show, 2000) {
                 eprintln!("kxbps: another instance is running but did not answer: {message}");
             }
             return;

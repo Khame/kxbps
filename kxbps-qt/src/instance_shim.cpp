@@ -8,67 +8,35 @@
 #include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
-#include <QFile>
 #include <QFileInfo>
 #include <QLocalSocket>
 #include <QQmlContext>
 #include <QQmlEngine>
-#include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
 
-#include <unistd.h>
-
 namespace
 {
-QString instance_dir()
-{
-    const QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-    if (!runtime.isEmpty()) {
-        return runtime;
-    }
-    const QString fallback = QDir::tempPath() + QStringLiteral("/kxbps-%1").arg(::getuid());
-    const QFileInfo info(fallback);
-    if (info.exists()) {
-        if (!info.isDir() || info.ownerId() != ::getuid()) {
-            return QString();
-        }
-        QFile::setPermissions(fallback,
-                              QFileDevice::ReadOwner | QFileDevice::WriteOwner
-                                  | QFileDevice::ExeOwner);
-        return fallback;
-    }
-    if (!QDir().mkpath(fallback)) {
-        return QString();
-    }
-    QFile::setPermissions(fallback,
-                          QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
-    return fallback;
-}
-
-QString instance_path(const QString &suffix)
-{
-    const QString dir = instance_dir();
-    if (dir.isEmpty()) {
-        return QString();
-    }
-    return dir + QStringLiteral("/kxbps") + suffix;
-}
-
 KxbpsInstance *g_instance = nullptr;
 } // namespace
 
-KxbpsInstance::KxbpsInstance(QObject *parent)
+KxbpsInstance::KxbpsInstance(const QString &base, QObject *parent)
     : QObject(parent)
-    , m_lock(instance_path(QStringLiteral(".lock")))
+    , m_lock(base + QStringLiteral(".lock"))
     , m_server(this)
+    , m_socketName(base + QStringLiteral(".sock"))
 {
 }
 
 KxbpsInstance::Result KxbpsInstance::acquire(QString *error)
 {
     if (m_lock.fileName().isEmpty()) {
-        *error = QStringLiteral("no per-user runtime directory");
+        *error = QStringLiteral("no state directory");
+        return Failed;
+    }
+    const QString parent = QFileInfo(m_lock.fileName()).absolutePath();
+    if (!QDir().mkpath(parent)) {
+        *error = QStringLiteral("cannot create %1").arg(parent);
         return Failed;
     }
     if (m_lock.tryLock(0)) {
@@ -94,9 +62,13 @@ KxbpsInstance::Result KxbpsInstance::acquire(QString *error)
 
 bool KxbpsInstance::listen(QString *error)
 {
-    m_socketName = instance_path(QStringLiteral(".sock"));
     if (m_socketName.isEmpty()) {
-        *error = QStringLiteral("no per-user runtime directory");
+        *error = QStringLiteral("no state directory");
+        return false;
+    }
+    const QString parent = QFileInfo(m_socketName).absolutePath();
+    if (!QDir().mkpath(parent)) {
+        *error = QStringLiteral("cannot create %1").arg(parent);
         return false;
     }
     QLocalServer::removeServer(m_socketName);
@@ -137,10 +109,14 @@ void KxbpsInstance::readRequest(QLocalSocket *socket)
     socket->flush();
 }
 
-int kxbps_acquire_instance(QString &error)
+int kxbps_acquire_instance(const QString &base, QString &error)
 {
+    if (base.isEmpty()) {
+        error = QStringLiteral("no state directory");
+        return 2;
+    }
     if (!g_instance) {
-        g_instance = new KxbpsInstance(QCoreApplication::instance());
+        g_instance = new KxbpsInstance(base, QCoreApplication::instance());
     }
     return g_instance->acquire(&error);
 }
@@ -161,13 +137,13 @@ void kxbps_start_instance()
     }
 }
 
-int kxbps_request_activation(bool show, int timeout_ms, QString &error)
+int kxbps_request_activation(const QString &base, bool show, int timeout_ms, QString &error)
 {
-    const QString name = instance_path(QStringLiteral(".sock"));
-    if (name.isEmpty()) {
-        error = QStringLiteral("no per-user runtime directory");
+    if (base.isEmpty()) {
+        error = QStringLiteral("no state directory");
         return 1;
     }
+    const QString name = base + QStringLiteral(".sock");
 
     QLocalSocket socket;
     QElapsedTimer timer;

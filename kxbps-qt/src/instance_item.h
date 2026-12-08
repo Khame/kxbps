@@ -24,7 +24,7 @@ public:
         Failed,
     };
 
-    explicit KxbpsInstance(QObject *parent = nullptr);
+    explicit KxbpsInstance(const QString &base, QObject *parent = nullptr);
 
     Result acquire(QString *error);
     bool listen(QString *error);

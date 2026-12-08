@@ -10,7 +10,7 @@
 class QQmlEngine;
 
 /// Acquired=0, held=1, failed=2.
-int kxbps_acquire_instance(QString &error);
+int kxbps_acquire_instance(const QString &base, QString &error);
 
 /// Installs instanceBackend.
 void kxbps_install_instance(QQmlEngine &engine);
@@ -19,7 +19,7 @@ void kxbps_install_instance(QQmlEngine &engine);
 void kxbps_start_instance();
 
 /// 0 means handled.
-int kxbps_request_activation(bool show, int timeout_ms, QString &error);
+int kxbps_request_activation(const QString &base, bool show, int timeout_ms, QString &error);
 
 /// Test builds only.
 void kxbps_test_quit_after(int delay_ms);

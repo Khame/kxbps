@@ -22,14 +22,19 @@ struct Isolated {
 
 impl Isolated {
     fn new(tag: &str) -> Self {
-        let root =
-            std::env::temp_dir().join(format!("kxbps-instance-{}-{tag}", std::process::id()));
+        let base = match std::env::temp_dir().canonicalize() {
+            Ok(path) => path,
+            Err(_) => std::env::temp_dir(),
+        };
+        let root = base.join(format!("kxbps-instance-{}-{tag}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         for dir in ["data", "config", "cache", "runtime", "tmp"] {
             fs::create_dir_all(root.join(dir)).expect("state dir");
         }
-        fs::set_permissions(root.join("runtime"), fs::Permissions::from_mode(0o700))
-            .expect("runtime mode");
+        for dir in ["runtime", "tmp"] {
+            fs::set_permissions(root.join(dir), fs::Permissions::from_mode(0o700))
+                .expect("private dir");
+        }
         Self { root }
     }
 
@@ -41,6 +46,10 @@ impl Isolated {
         self.root.join("config")
     }
 
+    fn cache(&self) -> PathBuf {
+        self.root.join("cache")
+    }
+
     fn runtime(&self) -> PathBuf {
         self.root.join("runtime")
     }
@@ -49,12 +58,16 @@ impl Isolated {
         self.root.join("tmp")
     }
 
+    fn state(&self) -> PathBuf {
+        self.data().join("kxbps")
+    }
+
     fn lock(&self) -> PathBuf {
-        self.runtime().join("kxbps.lock")
+        self.data().join("kxbps.lock")
     }
 
     fn socket(&self) -> PathBuf {
-        self.runtime().join("kxbps.sock")
+        self.data().join("kxbps.sock")
     }
 }
 
@@ -69,27 +82,37 @@ fn command(dir: &Isolated) -> Command {
     cmd.env("QT_QPA_PLATFORM", "offscreen")
         .env("XDG_DATA_HOME", dir.data())
         .env("XDG_CONFIG_HOME", dir.config())
-        .env("XDG_CACHE_HOME", dir.root.join("cache"))
+        .env("XDG_CACHE_HOME", dir.cache())
         .env("XDG_RUNTIME_DIR", dir.runtime())
         .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
         .env_remove("KXBPS_TEST_QUIT_AFTER_MS");
     cmd
 }
 
-fn spawn(dir: &Isolated) -> ChildGuard {
+fn command_without_runtime(dir: &Isolated, tmp: &Path) -> Command {
     let mut cmd = command(dir);
+    cmd.env_remove("XDG_RUNTIME_DIR").env("TMPDIR", tmp);
+    cmd
+}
+
+fn spawn(dir: &Isolated) -> ChildGuard {
+    spawn_quiet(command(dir))
+}
+
+fn spawn_quiet(mut cmd: Command) -> ChildGuard {
     cmd.stdout(Stdio::null()).stderr(Stdio::null());
+    spawn_command(cmd)
+}
+
+fn spawn_command(mut cmd: Command) -> ChildGuard {
     ChildGuard(cmd.spawn().expect("start kxbps"))
 }
 
-fn spawn_with_state(runtime: &Isolated, state: &Isolated) -> ChildGuard {
-    let mut cmd = command(runtime);
-    cmd.env("XDG_DATA_HOME", state.data())
-        .env("XDG_CONFIG_HOME", state.config())
-        .env("XDG_CACHE_HOME", state.root.join("cache"))
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    ChildGuard(cmd.spawn().expect("start kxbps"))
+fn spawn_shared_config(data: &Isolated, config_cache: &Isolated) -> ChildGuard {
+    let mut cmd = command(data);
+    cmd.env("XDG_CONFIG_HOME", config_cache.config())
+        .env("XDG_CACHE_HOME", config_cache.cache());
+    spawn_quiet(cmd)
 }
 
 struct ChildGuard(Child);
@@ -153,11 +176,14 @@ fn snapshot(root: &Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
         entries.sort();
         for path in entries {
             let relative = path.strip_prefix(base).expect("inside root").to_path_buf();
-            if path.is_dir() {
+            let kind = fs::symlink_metadata(&path).expect("state kind").file_type();
+            if kind.is_dir() {
                 out.push((relative, None));
                 walk(base, &path, out);
-            } else {
+            } else if kind.is_file() {
                 out.push((relative, Some(fs::read(&path).expect("state bytes"))));
+            } else {
+                out.push((relative, None));
             }
         }
     }
@@ -179,6 +205,7 @@ fn a_second_launch_exits_and_asks_the_owner() {
     let dir = Isolated::new("second");
     let mut owner = spawn(&dir);
     assert!(wait_ready(&dir, READY), "owner never listened");
+    assert!(dir.lock().exists(), "the lock is not beside the state");
 
     let mut second = spawn(&dir);
     let status = wait_exit(second.child(), EXIT).expect("second did not exit");
@@ -193,10 +220,8 @@ fn a_duplicate_tray_launch_leaves_the_owner_alone() {
     assert!(wait_ready(&dir, READY), "owner never listened");
 
     let mut cmd = command(&dir);
-    cmd.arg("--tray")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    let mut second = ChildGuard(cmd.spawn().expect("start --tray"));
+    cmd.arg("--tray");
+    let mut second = spawn_quiet(cmd);
     let status = wait_exit(second.child(), EXIT).expect("--tray did not exit");
     assert_eq!(status.code(), Some(0));
     assert!(owner.alive(), "the owner exited");
@@ -204,22 +229,33 @@ fn a_duplicate_tray_launch_leaves_the_owner_alone() {
 
 #[test]
 fn a_second_launch_cannot_write_state() {
-    let owner_dir = Isolated::new("owner-state");
-    let sentinel = Isolated::new("second-state");
-    fs::write(sentinel.data().join("queue.json"), b"[]").expect("sentinel queue");
+    let shared = Isolated::new("shared-state");
+    let sentinel = Isolated::new("sentinel-state");
     fs::write(sentinel.config().join("keep"), b"keep").expect("sentinel config");
+    fs::write(sentinel.cache().join("keep"), b"keep").expect("sentinel cache");
     let before = snapshot(&sentinel.root);
 
-    let mut owner = spawn(&owner_dir);
-    assert!(wait_ready(&owner_dir, READY), "owner never listened");
+    let mut owner = spawn(&shared);
+    assert!(wait_ready(&shared, READY), "owner never listened");
+    std::thread::sleep(Duration::from_millis(1500));
+    let shared_before = snapshot(&shared.data());
 
-    let mut second = spawn_with_state(&owner_dir, &sentinel);
+    let mut second = spawn_shared_config(&shared, &sentinel);
     let status = wait_exit(second.child(), EXIT);
     if status.is_none() {
         let _ = second.child().kill();
         let _ = second.child().wait();
     }
-    assert_eq!(snapshot(&sentinel.root), before, "the second wrote state");
+    assert_eq!(
+        snapshot(&sentinel.root),
+        before,
+        "the second wrote config or cache"
+    );
+    assert_eq!(
+        snapshot(&shared.data()),
+        shared_before,
+        "the second wrote data"
+    );
     assert_eq!(status.expect("second did not exit").code(), Some(0));
     assert!(owner.alive(), "the owner exited");
 }
@@ -270,10 +306,8 @@ fn a_killed_owner_does_not_lock_out_the_next() {
 fn a_normal_exit_releases_the_lock() {
     let dir = Isolated::new("normal");
     let mut cmd = command(&dir);
-    cmd.env("KXBPS_TEST_QUIT_AFTER_MS", "1500")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    let mut owner = ChildGuard(cmd.spawn().expect("start kxbps"));
+    cmd.env("KXBPS_TEST_QUIT_AFTER_MS", "1500");
+    let mut owner = spawn_quiet(cmd);
     assert!(wait_ready(&dir, READY), "owner never listened");
 
     let status = wait_exit(owner.child(), EXIT).expect("owner did not quit");
@@ -302,9 +336,9 @@ fn help_and_version_work_with_a_running_owner() {
 }
 
 #[test]
-fn different_runtime_dirs_do_not_block() {
-    let first_dir = Isolated::new("user-a");
-    let second_dir = Isolated::new("user-b");
+fn different_state_dirs_do_not_block() {
+    let first_dir = Isolated::new("state-a");
+    let second_dir = Isolated::new("state-b");
     let mut first = spawn(&first_dir);
     let mut second = spawn(&second_dir);
     assert!(wait_ready(&first_dir, READY), "first never listened");
@@ -319,12 +353,13 @@ fn an_unusable_lock_path_is_fatal() {
     fs::create_dir(dir.lock()).expect("block the lock");
     let mut cmd = command(&dir);
     cmd.stdout(Stdio::null()).stderr(Stdio::piped());
-    let mut child = ChildGuard(cmd.spawn().expect("start kxbps"));
+    let mut child = spawn_command(cmd);
     let status = wait_exit(child.child(), EXIT).expect("kxbps ignored the bad lock");
     assert_eq!(status.code(), Some(1));
     let text = stderr_of(child.child());
     assert!(!text.is_empty(), "no message on stderr");
     assert!(!dir.socket().exists(), "the socket was created");
+    assert!(!dir.state().exists(), "the state dir was created");
 }
 
 #[test]
@@ -342,7 +377,7 @@ fn an_unresponsive_owner_is_not_bypassed() {
 
     let mut cmd = command(&dir);
     cmd.stdout(Stdio::null()).stderr(Stdio::piped());
-    let mut second = ChildGuard(cmd.spawn().expect("start kxbps"));
+    let mut second = spawn_command(cmd);
     let status = wait_exit(second.child(), EXIT).expect("the second did not exit");
     let text = stderr_of(second.child());
     assert_eq!(status.code(), Some(0));
@@ -362,60 +397,92 @@ fn the_activation_socket_answers_show_and_tray() {
 }
 
 #[test]
-fn the_fallback_directory_is_per_user() {
-    let dir = Isolated::new("fallback");
-    let mut cmd = command(&dir);
-    cmd.env_remove("XDG_RUNTIME_DIR")
-        .env("TMPDIR", dir.tmp())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    let mut owner = ChildGuard(cmd.spawn().expect("start kxbps"));
+fn a_set_runtime_does_not_hide_the_owner() {
+    let dir = Isolated::new("runtime-set");
+    let mut owner = spawn(&dir);
+    assert!(wait_ready(&dir, READY), "owner never listened");
 
-    let deadline = Instant::now() + READY;
-    let mut socket = None;
-    while Instant::now() < deadline && socket.is_none() {
-        if let Ok(entries) = fs::read_dir(dir.tmp()) {
-            for entry in entries.flatten() {
-                let candidate = entry.path().join("kxbps.sock");
-                if UnixStream::connect(&candidate).is_ok() {
-                    socket = Some(candidate);
-                }
-            }
-        }
-        if socket.is_none() {
-            std::thread::sleep(Duration::from_millis(50));
-        }
-    }
-    let socket = socket.expect("no fallback socket");
-    assert!(socket.starts_with(dir.tmp()), "socket escaped the fallback");
-    assert!(owner.alive(), "the owner exited");
-
-    let mut second = command(&dir);
-    second
-        .env_remove("XDG_RUNTIME_DIR")
-        .env("TMPDIR", dir.tmp())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    let mut second = ChildGuard(second.spawn().expect("start second"));
+    let mut cmd = command_without_runtime(&dir, &dir.tmp());
+    cmd.stdout(Stdio::null()).stderr(Stdio::null());
+    let mut second = spawn_command(cmd);
     let status = wait_exit(second.child(), EXIT).expect("second did not exit");
     assert_eq!(status.code(), Some(0));
     assert!(owner.alive(), "the owner exited");
 }
 
 #[test]
+fn an_unset_runtime_does_not_hide_the_owner() {
+    let dir = Isolated::new("runtime-unset");
+    let mut cmd = command_without_runtime(&dir, &dir.tmp());
+    cmd.stdout(Stdio::null()).stderr(Stdio::null());
+    let mut owner = spawn_command(cmd);
+    assert!(wait_ready(&dir, READY), "owner never listened");
+
+    let mut second = spawn(&dir);
+    let status = wait_exit(second.child(), EXIT).expect("second did not exit");
+    assert_eq!(status.code(), Some(0));
+    assert!(owner.alive(), "the owner exited");
+}
+
+#[test]
+fn two_runtime_dirs_do_not_split_ownership() {
+    let dir = Isolated::new("runtime-two");
+    let other = dir.root.join("runtime2");
+    fs::create_dir_all(&other).expect("second runtime");
+    fs::set_permissions(&other, fs::Permissions::from_mode(0o700)).expect("runtime mode");
+
+    let mut owner = spawn(&dir);
+    assert!(wait_ready(&dir, READY), "owner never listened");
+
+    let mut cmd = command(&dir);
+    cmd.env("XDG_RUNTIME_DIR", &other);
+    let mut second = spawn_quiet(cmd);
+    let status = wait_exit(second.child(), EXIT).expect("second did not exit");
+    assert_eq!(status.code(), Some(0));
+    assert!(owner.alive(), "the owner exited");
+}
+
+#[test]
+fn legacy_state_migrates_under_the_instance_lock() {
+    let dir = Isolated::new("legacy");
+    let legacy = dir.data().join("khaxbps");
+    fs::create_dir_all(&legacy).expect("legacy dir");
+    fs::write(
+        legacy.join("queue.json"),
+        b"[{\"name\":\"vim\",\"action\":\"install\"}]",
+    )
+    .expect("legacy queue");
+
+    let mut owner = spawn(&dir);
+    assert!(wait_ready(&dir, READY), "owner never listened");
+
+    let migrated = dir.state().join("queue.json");
+    let deadline = Instant::now() + READY;
+    while !migrated.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(migrated.exists(), "the legacy queue did not migrate");
+    assert!(
+        !legacy.join("queue.json").exists(),
+        "the legacy queue stayed"
+    );
+    assert!(owner.alive(), "the owner exited");
+}
+
+#[test]
 fn two_stores_lose_the_first_update() {
     let dir = Isolated::new("lost-update");
-    let mut first = Store::load_at(&dir.data()).expect("first store");
-    let mut second = Store::load_at(&dir.data()).expect("second store");
+    let mut first = Store::load_at(&dir.state()).expect("first store");
+    let mut second = Store::load_at(&dir.state()).expect("second store");
 
     first.prefs.daily_at = 123;
     first.prefs.dismissed = "sig-a".to_owned();
-    first.save_at(&dir.data()).expect("first save");
+    first.save_at(&dir.state()).expect("first save");
 
     second.toggle_queue("vim", QueueAction::Install);
-    second.save_at(&dir.data()).expect("second save");
+    second.save_at(&dir.state()).expect("second save");
 
-    let reloaded = Store::load_at(&dir.data()).expect("reload");
+    let reloaded = Store::load_at(&dir.state()).expect("reload");
     assert_eq!(reloaded.prefs.daily_at, 480, "the lost update returned");
     assert_eq!(reloaded.prefs.dismissed, "");
     assert_eq!(reloaded.queue.len(), 1);
