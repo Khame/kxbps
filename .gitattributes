@@ -1,10 +1,6 @@
 # Maintainer notes stay out.
 VOID_PACKAGING.md export-ignore
-packaging/void/* export-ignore
-# Test inputs.
-packaging/void/template -export-ignore
-packaging/void/verify-release.py -export-ignore
-packaging/void/test_verify_release.py -export-ignore
+packaging/void/prepare-local.py export-ignore
 
 # The CXX-Qt shims are C++ by construction. Linguist's extension heuristics
 # classify some headers as C, which puts a language in the bar that the tree
