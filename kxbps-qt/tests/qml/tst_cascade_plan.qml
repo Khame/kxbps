@@ -60,7 +60,10 @@ Item {
         id: blockedDialog
         installedBackend: backend
         onCascadeRequested: (names, recursive) => {
-            window.planPending = backend.openRemoveNames(names, true, recursive)
+            const request = backend.openRemoveNames(names, true, recursive)
+            if (request !== 0) {
+                window.planPending = request
+            }
         }
     }
 
@@ -186,6 +189,15 @@ Item {
             compare(backend.makePlanCalls, 0)
             compare(window.planPending, 8)
             verify(planDialog.plan === null)
+        }
+
+        function test_refused_cascade_keeps_the_active_request() {
+            window.planPending = 5
+            backend.nextRequest = 0
+            blockedDialog.showPlan(blockedPlan())
+            blockedDialog.cascade()
+            compare(backend.openRemoveCalls, 1)
+            compare(window.planPending, 5)
         }
 
         function test_error_plan_reaches_the_dialog_without_apply() {

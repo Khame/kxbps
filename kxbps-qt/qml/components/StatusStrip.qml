@@ -16,6 +16,8 @@ Rectangle {
 
     property var job
     property string jobLabel
+    // Dry run in flight.
+    property bool preparing: false
     // False once the queue is used again; the last transaction's result must
     // not outlive its state.
     property bool showResult: false
@@ -36,14 +38,19 @@ Rectangle {
     readonly property bool running: job !== null && !job.done
     readonly property bool resultVisible: !running && showResult && job !== null && job.done
 
-    // One sentence, by precedence: the job, its result, the reason nothing
-    // started, the last update check, or "Ready".
+    // Job, preparation, message, result, check.
     readonly property string statusText: {
-        if (running || resultVisible) {
+        if (running) {
             return bar.jobLabel
+        }
+        if (bar.preparing) {
+            return i18nd("kxbps", "Reading the plan…")
         }
         if (message.length > 0) {
             return message
+        }
+        if (resultVisible) {
+            return bar.jobLabel
         }
         if (checkMessage.length > 0) {
             return checkMessage
@@ -52,11 +59,17 @@ Rectangle {
     }
 
     readonly property bool statusIsError: {
-        if (running || resultVisible) {
+        if (running) {
             return job !== null && job.failed === true
+        }
+        if (bar.preparing) {
+            return false
         }
         if (message.length > 0) {
             return messageIsError
+        }
+        if (resultVisible) {
+            return job !== null && job.failed === true
         }
         return checkMessage.length > 0 && checkIsError
     }
@@ -84,6 +97,13 @@ Rectangle {
         anchors.topMargin: Kirigami.Units.smallSpacing
         anchors.bottomMargin: Kirigami.Units.smallSpacing
         spacing: Kirigami.Units.largeSpacing
+
+        QQC2.BusyIndicator {
+            visible: bar.preparing && !bar.running
+            running: visible
+            implicitWidth: Kirigami.Units.gridUnit * 1.5
+            implicitHeight: Kirigami.Units.gridUnit * 1.5
+        }
 
         QQC2.ProgressBar {
             visible: bar.running

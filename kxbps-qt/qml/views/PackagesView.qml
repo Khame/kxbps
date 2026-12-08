@@ -22,6 +22,8 @@ Item {
     property var catalogBackend
     // The current or last finished job: the log strip reports it.
     property var job
+    // The check yields to it.
+    property bool busy: false
 
     // The selected row, as the `name-version_revision` xbps prints.
     property string selectedName: ""
@@ -943,7 +945,7 @@ Item {
             }
 
             ActionButton {
-                enabled: !view.installedBackend.checking
+                enabled: !view.installedBackend.checking && !view.busy
                 icon.name: Icons.refresh
                 caption: view.installedBackend.checking
                          ? i18nd("kxbps", "Checking for updates…")

@@ -145,6 +145,8 @@ pub mod qobject {
         // otherwise.
         #[qproperty(QString, local_error, READ, NOTIFY)]
         #[qproperty(QStringList, local_error_args, READ, NOTIFY)]
+        // Why apply_plan returned null.
+        #[qproperty(QString, apply_refusal, READ, NOTIFY)]
         // Rows stay while a read is in flight; QML needs this to explain an
         // empty list.
         #[qproperty(bool, loading, READ, NOTIFY)]
@@ -405,6 +407,7 @@ pub struct InstalledBackendRust {
     read_error_args: QStringList,
     local_error: QString,
     local_error_args: QStringList,
+    apply_refusal: QString,
     loading: bool,
     plan_loading: bool,
     plan_pruning: bool,
@@ -470,6 +473,7 @@ impl Default for InstalledBackendRust {
             read_error_args: QStringList::default(),
             local_error: QString::from(""),
             local_error_args: QStringList::default(),
+            apply_refusal: QString::from(""),
             loading: false,
             plan_loading: false,
             plan_pruning: false,
@@ -709,6 +713,16 @@ impl InstalledBackendRust {
         }
         (now - last).to_string()
     }
+}
+
+/// Claims the one plan slot.
+fn begin_plan(data: &mut InstalledBackendRust) -> Option<u64> {
+    if data.plan_loading {
+        return None;
+    }
+    let request = data.plan_generation.fetch_add(1, Ordering::SeqCst) + 1;
+    data.plan_loading = true;
+    Some(request)
 }
 
 impl qobject::InstalledBackend {
@@ -1064,14 +1078,12 @@ impl qobject::InstalledBackend {
 
     /// The worker gets a copy; the answer returns through `qt_thread().queue`.
     fn start_plan(mut self: Pin<&mut Self>, task: PlanTask) -> u64 {
-        let request = self.plan_generation.fetch_add(1, Ordering::SeqCst) + 1;
+        let Some(request) = begin_plan(Pin::get_mut(self.as_mut().rust_mut())) else {
+            return 0;
+        };
         let current = Arc::clone(&self.plan_generation);
         let invoke = Arc::clone(&self.invoke);
         let installed = self.store.installed.clone();
-        {
-            let data = Pin::get_mut(self.as_mut().rust_mut());
-            data.plan_loading = true;
-        }
         self.as_mut().plan_loading_changed();
 
         let thread = self.qt_thread();
@@ -1159,10 +1171,17 @@ impl qobject::InstalledBackend {
     }
 
     fn apply_plan(mut self: Pin<&mut Self>, plan: QObjectMutPtr) -> QObjectMutPtr {
+        set_apply_refusal(self.as_mut(), "");
+        set_local_error(self.as_mut(), "", &[]);
+        if !crate::job_backend::slot_free() {
+            set_apply_refusal(self.as_mut(), "busy");
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        }
         let items_json = qobject::object_string_property(plan, &QString::from("itemsJson"));
         let items: Vec<PlanItem> =
             serde_json::from_str(&items_json.to_string()).unwrap_or_default();
         if items.is_empty() {
+            set_apply_refusal(self.as_mut(), "empty");
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         // The job must remove exactly what the dry run described.
@@ -1190,6 +1209,7 @@ impl qobject::InstalledBackend {
                 Ok(dir) => dir,
                 Err(error) => {
                     set_local_error(self.as_mut(), "errorLocalIndex", &[error.to_string()]);
+                    set_apply_refusal(self.as_mut(), "local");
                     return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
                 }
             };
@@ -1205,9 +1225,9 @@ impl qobject::InstalledBackend {
             self.as_mut().append_check_lines(&lines);
             if let Some((key, args)) = failure {
                 set_local_error(self.as_mut(), &key, &args);
+                set_apply_refusal(self.as_mut(), "local");
                 return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
             }
-            set_local_error(self.as_mut(), "", &[]);
             repository = Some(local_repo_dir(&dir).display().to_string());
         }
         let payload = JobPayload {
@@ -1217,11 +1237,15 @@ impl qobject::InstalledBackend {
             ..JobPayload::default()
         };
         let json = serde_json::to_string(&payload).unwrap_or_else(|_| String::from("{}"));
-        qobject::start_job(
+        let job = qobject::start_job(
             self.parent_ptr(),
             &QString::from(json.as_str()),
             self.check_log,
-        )
+        );
+        if job.as_ptr().is_null() {
+            set_apply_refusal(self.as_mut(), "busy");
+        }
+        job
     }
 
     fn is_installed(&self, name: &cxx_qt_lib::QString) -> bool {
@@ -2366,6 +2390,15 @@ fn local_names_among(queue: &[QueueItem], satisfied: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// Records why `apply_plan` returned null.
+fn set_apply_refusal(mut self_: Pin<&mut qobject::InstalledBackend>, reason: &str) {
+    {
+        let data = Pin::get_mut(self_.as_mut().rust_mut());
+        data.apply_refusal = QString::from(reason);
+    }
+    self_.as_mut().apply_refusal_changed();
+}
+
 /// Writes the local staging error and notifies QML.
 fn set_local_error(mut self_: Pin<&mut qobject::InstalledBackend>, key: &str, args: &[String]) {
     {
@@ -2501,6 +2534,23 @@ mod tests {
             action,
             source: None,
         }]
+    }
+
+    /// A second plan is refused.
+    #[test]
+    fn one_plan_is_admitted_at_a_time() {
+        let mut data = InstalledBackendRust::default();
+        assert_eq!(begin_plan(&mut data), Some(1));
+        assert!(data.plan_loading);
+        assert_eq!(begin_plan(&mut data), None);
+        assert_eq!(
+            data.plan_generation.load(Ordering::SeqCst),
+            1,
+            "a refused request must not replace the active id"
+        );
+        assert!(data.plan_loading, "the active plan keeps the slot");
+        data.plan_loading = false;
+        assert_eq!(begin_plan(&mut data), Some(2), "the slot is reusable");
     }
 
     fn update_entry(name: &str, version: &str) -> UpdateEntry {
@@ -2773,6 +2823,34 @@ mod tests {
                 .exists(),
             "nothing was copied before the plan is applied"
         );
+    }
+
+    #[test]
+    fn a_missing_local_source_is_a_local_failure() {
+        let store = kxbps_core::test_support::TempDir::new("qt-missing-local");
+        let source = store.path().join("missing.xbps");
+        let (invoke, seen) = one_answer(&ok_reply(""));
+        let mut lines = Vec::new();
+        let (key, args) = stage_package(store.path(), &source, &*invoke, &mut lines)
+            .expect_err("a missing source cannot be staged");
+        assert_eq!(key, "errorLocalNotFile");
+        assert!(args.is_empty());
+        assert!(lines.is_empty(), "nothing was copied or indexed");
+        assert!(seen.lock().expect("seen").is_empty(), "xbps did not run");
+    }
+
+    #[test]
+    fn a_failed_local_index_is_a_local_failure() {
+        let store = kxbps_core::test_support::TempDir::new("qt-index-failure");
+        let source = store.path().join("ark-25.08.0_1.x86_64.xbps");
+        std::fs::write(&source, b"xbps").expect("write package");
+        let (invoke, _) = one_answer(&exit_reply(1, "", "index broken\n"));
+        let mut lines = Vec::new();
+        let (key, args) = stage_package(store.path(), &source, &*invoke, &mut lines)
+            .expect_err("a failed index cannot be staged");
+        assert_eq!(key, "errorLocalIndex");
+        assert_eq!(args, ["index broken".to_owned()]);
+        assert!(lines.iter().any(|line| line.contains("xbps-rindex")));
     }
 
     #[test]

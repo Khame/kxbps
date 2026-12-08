@@ -18,9 +18,15 @@ Kirigami.Dialog {
     // showing an empty plan.
     property bool loading: false
     property string loadingText: ""
+    // The transaction slot is busy.
+    property bool busy: false
+    // Why Apply did not start.
+    property string refusalText: ""
 
     signal jobStarted(var startedJob)
     signal blockedRequested(var blockedPlan)
+    // Backend refused; window words it.
+    signal applyRefused(string reason)
     // The user changed the removal flag; the window runs a new dry run.
     signal replanRequested(var names, bool cascade, bool recursive, bool queue)
 
@@ -33,11 +39,14 @@ Kirigami.Dialog {
 
     function clearLoading() {
         loading = false
+        refusalText = ""
+        if (recursiveBox && plan !== null) {
+            recursiveBox.checked = plan.recursive
+        }
     }
 
-    // Apply exists only when there is something to apply; a blocked plan is
-    // handled by the button in the body, a notice or error by Close.
-    readonly property bool canApply: hasRows
+    // Apply needs a free slot.
+    readonly property bool canApply: hasRows && !dialog.loading && !dialog.busy
     readonly property bool showApplyFooter: hasRows || (plan !== null && plan.isBlocked)
 
     title: dialog.loading ? dialog.loadingText : dialog.titleText()
@@ -54,6 +63,7 @@ Kirigami.Dialog {
             return
         }
         loading = false
+        refusalText = ""
         if (value !== plan) {
             dialog.releasePlan()
         }
@@ -90,6 +100,7 @@ Kirigami.Dialog {
 
     function releasePlan() {
         loading = false
+        refusalText = ""
         if (plan === null) {
             return
         }
@@ -103,13 +114,16 @@ Kirigami.Dialog {
             return
         }
         const started = installedBackend.applyPlan(plan)
+        if (started === null) {
+            applyRefused(installedBackend.applyRefusal)
+            return
+        }
+        refusalText = ""
         const finished = plan
         plan = null
         installedBackend.release(finished)
         close()
-        if (started !== null) {
-            jobStarted(started)
-        }
+        jobStarted(started)
     }
 
     // Hand the blocked plan to the BlockedDialog without releasing it here:
@@ -346,6 +360,7 @@ Kirigami.Dialog {
         QQC2.CheckBox {
             id: recursiveBox
             visible: dialog.isRemoval
+            enabled: !dialog.loading
             text: i18nd("kxbps", "Also remove unneeded dependencies")
             Layout.topMargin: Kirigami.Units.smallSpacing
             onToggled: dialog.replan(checked)
@@ -483,6 +498,17 @@ Kirigami.Dialog {
             text: dialog.noteText()
             wrapMode: Text.WordWrap
             color: Kirigami.Theme.neutralTextColor
+        }
+
+        QQC2.Label {
+            visible: dialog.busy || dialog.refusalText.length > 0
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            text: dialog.busy
+                  ? i18nd("kxbps", "Another transaction is running")
+                  : dialog.refusalText
+            wrapMode: Text.WordWrap
+            color: Kirigami.Theme.negativeTextColor
         }
     }
 

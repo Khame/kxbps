@@ -55,6 +55,8 @@ Kirigami.ApplicationWindow {
     // A transaction owns the install set, so the keys that change state yield
     // while it runs; the navigation, search and log keys stay live.
     readonly property bool jobRunning: job !== null && !job.done
+    // One operation at a time.
+    readonly property bool operationRunning: installedBackend.planLoading || jobRunning
 
     // The one sentence the status strip carries when a transaction never started: the
     // direct queue path dry-runs without a dialog, so a refusal has nowhere else to appear.
@@ -477,8 +479,31 @@ Kirigami.ApplicationWindow {
 
     // Plans and jobs are C++-parented children of the backend. A plan is a dry run,
     // so it arrives through `onPlanReady`, dropped if a newer request superseded it.
-    function startJob(started) {
+    // Apply refusal sentence.
+    function refusalText(reason) {
+        switch (reason) {
+        case "busy":
+            return i18nd("kxbps", "Another transaction is running")
+        case "local":
+            return root.localErrorText()
+        case "empty":
+            return i18nd("kxbps", "The dry run returned nothing that could be applied.")
+        }
+        return ""
+    }
+
+    function showRefusal(reason) {
+        const text = root.refusalText(reason)
+        if (text.length === 0) {
+            return
+        }
+        root.stripMessageIsError = true
+        root.stripMessage = text
+    }
+
+    function startJob(started, refusal) {
         if (started === null) {
+            root.showRefusal(refusal)
             return
         }
         // The backend releases the previous job when it hands over the next.
@@ -501,6 +526,7 @@ Kirigami.ApplicationWindow {
             // A queue change invalidates the plan a dialog shows. The pending
             // request goes too: its answer must not reopen the dialog.
             root.planPending = 0
+            root.applyDirectly = false
             // The sentence described the queue the user just changed.
             root.stripMessage = ""
             if (planDialog.opened) {
@@ -620,7 +646,7 @@ Kirigami.ApplicationWindow {
                 required property var modelData
 
                 Shortcut {
-                    enabled: modelData.run !== undefined && !(root.jobRunning && modelData.busy === true)
+                    enabled: modelData.run !== undefined && !(root.operationRunning && modelData.busy === true)
                     sequences: [modelData.keys]
                     onActivated: modelData.run()
                 }
@@ -700,12 +726,22 @@ Kirigami.ApplicationWindow {
     PlanDialog {
         id: planDialog
         installedBackend: installedBackend
-        onJobStarted: (started) => root.startJob(started)
+        busy: root.jobRunning
+        onJobStarted: (started) => root.startJob(started, "")
+        onApplyRefused: (reason) => {
+            planDialog.refusalText = root.refusalText(reason)
+            root.showRefusal(reason)
+        }
         onBlockedRequested: (blockedPlan) => blockedDialog.showPlan(blockedPlan)
         onReplanRequested: (names, cascade, recursive, queue) => {
-            root.planPending = queue
+            const request = queue
                 ? installedBackend.openQueuePlan(recursive)
                 : installedBackend.openRemoveNames(names, cascade, recursive)
+            if (request !== 0) {
+                root.planPending = request
+            } else {
+                planDialog.clearLoading()
+            }
         }
     }
 
@@ -746,6 +782,7 @@ Kirigami.ApplicationWindow {
         target: planDialog
         function onClosed() {
             root.planPending = 0
+            root.applyDirectly = false
         }
     }
 
@@ -782,7 +819,7 @@ Kirigami.ApplicationWindow {
                 }
                 const started = installedBackend.applyPlan(plan)
                 installedBackend.release(plan)
-                root.startJob(started)
+                root.startJob(started, installedBackend.applyRefusal)
                 return
             }
             planDialog.showPlan(plan)
@@ -793,7 +830,10 @@ Kirigami.ApplicationWindow {
         id: blockedDialog
         installedBackend: installedBackend
         onCascadeRequested: (names, recursive) => {
-            root.planPending = installedBackend.openRemoveNames(names, true, recursive)
+            const request = installedBackend.openRemoveNames(names, true, recursive)
+            if (request !== 0) {
+                root.planPending = request
+            }
         }
     }
 
@@ -829,9 +869,8 @@ Kirigami.ApplicationWindow {
     // pkexec prompt is the confirmation and the drawer carries the helper's log.
     function applySystemMirror() {
         const started = mirrorBackend.applySystemMirror()
-        // Null means the slot refused it. The backend clears `applyBusy` and re-reads
-        // the system half, so the footer follows.
-        root.startJob(started)
+        // The backend names the reason.
+        root.startJob(started, mirrorBackend.applyRefusal)
     }
 
 
@@ -921,14 +960,19 @@ Kirigami.ApplicationWindow {
     // The queue, applied from the toolbar's Apply and the drawer's Review. Marking
     // is the confirmation, so the dry run is silent: the password prompt comes first.
     function reviewQueue() {
-        if (installedBackend.queueCount === 0) {
+        if (installedBackend.queueCount === 0 || root.operationRunning) {
             return
         }
         root.stripMessage = ""
         // A removal carries the `-R` choice, so it goes through the dialog;
         // everything else applies from the queue.
-        root.applyDirectly = installedBackend.queueRemoveCount() === 0
-        root.planPending = installedBackend.openQueuePlan(true)
+        const direct = installedBackend.queueRemoveCount() === 0
+        const request = installedBackend.openQueuePlan(true)
+        if (request === 0) {
+            return
+        }
+        root.applyDirectly = direct
+        root.planPending = request
     }
 
     // The age of the last successful check, in words; every failure sentence ends
@@ -1348,6 +1392,7 @@ Kirigami.ApplicationWindow {
                                 flat: false
                                 highlighted: installedBackend.queueCount > 0
                                 enabled: installedBackend.queueCount > 0
+                                         && !root.operationRunning
                                 onClicked: root.reviewQueue()
                             }
                         }
@@ -1485,9 +1530,10 @@ Kirigami.ApplicationWindow {
                         installedBackend: installedBackend
                         catalogBackend: catalogBackend
                         job: root.job
+                        busy: root.operationRunning
                         onSearchFieldRequested: toolbarSearch.forceActiveFocus()
-                        onHoldStarted: (started) => root.startJob(started)
-                        onSyncStarted: (started) => root.startJob(started)
+                        onHoldStarted: (started) => root.startJob(started, "busy")
+                        onSyncStarted: (started) => root.startJob(started, "busy")
                     }
 
                     MirrorsView {
@@ -1499,12 +1545,12 @@ Kirigami.ApplicationWindow {
                         prefsBackend: prefsBackend
                         installedBackend: installedBackend
                         onAboutRequested: aboutDialog.open()
-                        onCacheStarted: (started) => root.startJob(started)
+                        onCacheStarted: (started) => root.startJob(started, "busy")
                     }
 
                     RepositoriesView {
                         mirrorBackend: mirrorBackend
-                        onJobStarted: (started) => root.startJob(started)
+                        onJobStarted: (started) => root.startJob(started, "busy")
                     }
 
                     HelpView {
@@ -1520,6 +1566,7 @@ Kirigami.ApplicationWindow {
                     Layout.fillWidth: true
                     job: root.job
                     jobLabel: root.jobLabel
+                    preparing: installedBackend.planLoading
                     showResult: root.showJobResult
                     message: root.stripMessage
                     messageIsError: root.stripMessageIsError

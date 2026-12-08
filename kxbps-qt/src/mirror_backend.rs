@@ -145,6 +145,8 @@ pub mod qobject {
         /// The key of the last refused selection; empty when the last one was
         /// accepted. QML maps it with `i18nd()` and shows it next to the list.
         #[qproperty(QString, current_mirror_error, READ, NOTIFY)]
+        /// Mirror apply refusal reason.
+        #[qproperty(QString, apply_refusal, READ, NOTIFY)]
         /// The base URL `00-repository-main.conf` names; empty when unreadable.
         #[qproperty(QString, system_mirror, READ, NOTIFY)]
         /// The URL xbps resolves from that file, `<base>current[/<tail>]`, so the
@@ -380,6 +382,7 @@ pub struct MirrorBackendRust {
     /// The saved selection is not what xbps uses; see [`SystemState::pending`].
     pending: bool,
     current_mirror_error: QString,
+    apply_refusal: QString,
     system_loading: bool,
     /// The apply slot: one job at a time.
     apply_state: ApplyState,
@@ -443,6 +446,7 @@ impl Default for MirrorBackendRust {
             extras: Vec::new(),
             pending: false,
             current_mirror_error: QString::from(""),
+            apply_refusal: QString::from(""),
             system_loading: false,
             apply_state: ApplyState::default(),
             apply_busy: false,
@@ -497,6 +501,15 @@ impl cxx_qt::Initialize for qobject::MirrorBackend {
         let data = Pin::get_mut(self.as_mut().rust_mut());
         data.model = model;
     }
+}
+
+/// Mirror apply refusal reason.
+fn set_apply_refusal(mut self_: Pin<&mut qobject::MirrorBackend>, reason: &str) {
+    {
+        let data = Pin::get_mut(self_.as_mut().rust_mut());
+        data.apply_refusal = QString::from(reason);
+    }
+    self_.as_mut().apply_refusal_changed();
 }
 
 impl qobject::MirrorBackend {
@@ -741,6 +754,7 @@ impl qobject::MirrorBackend {
 
     /// Starts the privileged apply of the selected mirror.
     fn apply_system_mirror(mut self: Pin<&mut Self>) -> QObjectMutPtr {
+        set_apply_refusal(self.as_mut(), "");
         let selected = self.current_mirror.to_string();
         if selected.is_empty()
             || !is_selectable_mirror(&selected)
@@ -760,7 +774,11 @@ impl qobject::MirrorBackend {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         let owner = self.owner;
-        if owner.as_ptr().is_null() || !crate::job_backend::slot_free() {
+        if owner.as_ptr().is_null() {
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        }
+        if !crate::job_backend::slot_free() {
+            set_apply_refusal(self.as_mut(), "busy");
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         let payload = crate::job_backend::mirror_payload_json(&selected);
@@ -784,6 +802,7 @@ impl qobject::MirrorBackend {
             self.as_mut().apply_busy_changed();
         }
         if job.as_ptr().is_null() {
+            set_apply_refusal(self.as_mut(), "busy");
             return job;
         }
         // A job is created with its owner and has no other way back here: the owner
