@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Fixtures for this crate's tests, and for `kxbps-qt`'s behind `test-support`.
+//! Test fixtures shared with `kxbps-qt`.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -23,7 +23,7 @@ fn unique(tag: &str) -> PathBuf {
     path
 }
 
-/// A private directory under the system temp dir, removed on drop.
+/// Temp directory, removed on drop.
 pub struct TempDir(PathBuf);
 
 impl TempDir {
@@ -42,17 +42,17 @@ impl Drop for TempDir {
     }
 }
 
-/// The same directory without the drop, for the tests that clean up themselves.
+/// A temp directory without automatic cleanup.
 pub fn temp_dir(tag: &str) -> PathBuf {
     unique(tag)
 }
 
-/// One installed package, as the snapshot reads it.
+/// One installed package record.
 pub fn inst(version: &str, explicit: bool) -> Inst {
     inst_held(version, explicit, false)
 }
 
-/// The same, with the hold state the caller names.
+/// The same, with a chosen hold state.
 pub fn inst_held(version: &str, explicit: bool, held: bool) -> Inst {
     Inst {
         version: version.to_owned(),
@@ -63,7 +63,7 @@ pub fn inst_held(version: &str, explicit: bool, held: bool) -> Inst {
     }
 }
 
-/// The same, with the state the caller names.
+/// The same, with a chosen state.
 pub fn inst_state(version: &str, state: InstallState) -> Inst {
     Inst {
         version: version.to_owned(),

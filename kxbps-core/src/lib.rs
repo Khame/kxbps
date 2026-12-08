@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Core logic for KXbps: xbps interaction, models and data types.
+//! Core logic for KXbps.
 
 pub mod engine;
 pub mod file_actions;

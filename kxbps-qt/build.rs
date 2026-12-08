@@ -1,14 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Shared with the binary, which uses the same hash to tell when it is older
-// than the QML on disk.
+// The same hash the binary checks.
 include!("src/qml_stamp.rs");
-// Shared with the binary's tests: where KF6 keeps its headers next to Qt's.
+// KF6 header path, shared with the tests.
 include!("src/qt_headers.rs");
 
-/// Every QML file the module carries. A missing entry fails the build instead
-/// of the window.
+/// Every QML file the module carries.
 const QML_FILES: &[&str] = &[
     "qml/Main.qml",
     "qml/views/PackagesView.qml",
@@ -35,16 +33,13 @@ const QML_FILES: &[&str] = &[
     "qml/components/BlockedDialog.qml",
     "qml/components/AboutDialog.qml",
     "qml/components/RestartDialog.qml",
-    // The notification is the one optional module import; `Main.qml` loads
-    // it through a `Loader`, so a missing module costs the feature.
+    // The optional notification module import.
     "qml/components/Notifier.qml",
-    // The shared sentence for a failed xbps read, rendered by the table, the
-    // details pane and the files dialog.
+    // Shared failure sentence for xbps reads.
     "qml/components/XbpsErrors.qml",
 ];
 
-/// Qt's header directory as this build sees it: `/usr/include/qt6` natively,
-/// `<sysroot>/usr/include/qt6` when `QMAKE` points at a cross wrapper.
+/// Qt's header directory for this build.
 fn qt_headers() -> Option<std::path::PathBuf> {
     let qmake = std::env::var("QMAKE").unwrap_or_else(|_| "/usr/lib/qt6/bin/qmake6".to_owned());
     let output = std::process::Command::new(qmake)
@@ -74,39 +69,32 @@ fn main() {
         panic!("QML files missing from build.rs: {}", unlisted.join(", "));
     }
 
-    // clippy and test re-run this script without relinking, so the binary can
-    // carry QML older than the tree it appears to run.
+    // Clippy reruns this script without relinking.
     if let Some((hash, _)) = qml_tree_hash(&qml_dir) {
         println!("cargo:rustc-env=KXBPS_QML_DIR={}", qml_dir.display());
         println!("cargo:rustc-env=KXBPS_QML_HASH={hash}");
     }
 
-    // `qrc` only watches the `.qrc` itself; without these lines a replaced icon
-    // would not trigger a rebuild.
+    // A replaced icon triggers a rebuild.
     println!("cargo:rerun-if-changed=../packaging/icons/app/kxbps.svg");
     println!("cargo:rerun-if-changed=../packaging/icons/app/kxbps-updates.svg");
     println!("cargo:rerun-if-changed=../packaging/icons/actions");
-    // Cargo watches only the paths named below once any rerun-if-changed is
-    // emitted; without the directory a QML edit changed nothing in the binary.
+    // QML edits must reach the binary.
     println!("cargo:rerun-if-changed=qml");
     println!("cargo:rerun-if-changed=build.rs");
 
-    // Installs KI18n's `KLocalizedContext` on the engine root context, which is
-    // what makes `i18nd()` callable in QML.
+    // Makes `i18nd()` work in QML.
     let builder = cxx_qt_build::CxxQtBuilder::new_qml_module(
         cxx_qt_build::QmlModule::new("org.kde.kxbps").qml_files(QML_FILES),
     )
     .qt_module("Network")
-    // Notifications go straight to `org.freedesktop.Notifications`; the
-    // KNotification module dropped the event silently.
+    // Notifications go straight to D-Bus.
     .qt_module("DBus")
-    // KStatusNotifierItem owns a `QMenu` it exports over D-Bus and never shows.
+    // The tray menu lives over D-Bus.
     .qt_module("Widgets")
-    // The icon's single source is `packaging/`; the alias puts it under the QML
-    // module path, `qrc:/qt/qml/org/kde/kxbps/icons/kxbps.svg`.
+    // The icon comes from `packaging/`.
     .qrc("resources.qrc")
-    // Every file with a `#[cxx_qt::bridge]` module. They must stay flat in
-    // `src/` (cxx-qt-build 0.10 panics otherwise).
+    // Bridge files stay flat in `src/`.
     .files([
         "src/lib.rs",
         "src/package_model.rs",
@@ -124,48 +112,42 @@ fn main() {
     ])
     // `QFile` access to the protected `QAbstractItemModel` members.
     .cpp_file("src/k18n_shim.cpp")
-    // The About page's Qt/KDE versions and platform name.
+    // Versions and platform name for About.
     .cpp_file("src/about_shim.cpp")
     // Desktop fixed font.
     .cpp_file("src/font_shim.cpp")
-    // Keeps the desktop style from underlining button mnemonics.
+    // No underlines on button mnemonics.
     .cpp_file("src/style_shim.cpp")
     .cpp_file("src/appearance_shim.cpp")
     .cpp_file("src/model_shim.cpp")
-    // The mirror model's factory and its `QNetworkAccessManager` transport,
-    // which cxx-qt-lib 0.10 does not bind.
+    // The mirror model and network transport.
     .cpp_file("src/mirror_shim.cpp")
-    // Child-object factories and the forwarders Rust needs to call a generated
-    // method through a `QObject*`.
+    // Child factories and QObject forwarders.
     .cpp_file("src/backend_shim.cpp")
-    // The read-only xbps runner: one `QProcess` per call, explicit argv, hard
-    // timeout, driven from a worker thread.
+    // The read-only xbps runner.
     .cpp_file("src/xbps_shim.cpp")
-    // `QNetworkInformation` has no cxx-qt-lib binding, and xbps cannot tell a
-    // DNS failure from an empty answer.
+    // No QNetworkInformation binding in cxx-qt-lib.
     .cpp_file("src/network_shim.cpp")
-    // The notification click slot; CXX-Qt 0.10 cannot declare one in Rust.
+    // The notification click slot, C++ side.
     .cpp_file("src/notification_watcher.h")
-    // The tray: StatusNotifierItem with a D-Bus menu, no widget popup, so
-    // Wayland has nothing to grab.
+    // The tray over D-Bus, no popup.
     .cpp_file("src/tray_item.h")
     .cpp_file("src/tray_shim.cpp")
     // One lock and socket.
     .cpp_file("src/instance_item.h")
     .cpp_file("src/instance_shim.cpp");
 
-    // cxx-qt-build has no include helper, so the paths go through `cc::Build`.
+    // Include paths go through `cc::Build`.
     let src_dir = format!("{manifest_dir}/src");
     let qt_include = qt_headers().unwrap_or_else(|| std::path::PathBuf::from("/usr/include/qt6"));
     let kf6_root = include_root(&qt_include);
     let builder = unsafe {
         builder.cc_builder(move |cc| {
             cc.include(kf6_root.join("KF6/KI18n"));
-            // KF6 6.32 moved `KLocalizedQmlContext` to the KI18nQml module.
+            // KF6 6.32: `KLocalizedQmlContext` lives in KI18nQml.
             cc.include(kf6_root.join("KF6/KI18nQml"));
             cc.include(kf6_root.join("KF6/KStatusNotifierItem"));
-            // `qqmlintegration.h` lives in Qt's integration module; the include
-            // list CXX-Qt assembles does not carry it.
+            // Add Qt's integration include ourselves.
             cc.include(qt_include.join("QtQmlIntegration"));
             cc.include(&src_dir);
         })
@@ -173,12 +155,11 @@ fn main() {
 
     builder.build();
 
-    // Neither library comes in through the Qt module list.
+    // Not in the Qt module list.
     println!("cargo:rustc-link-lib=KF6I18nQml");
     println!("cargo:rustc-link-lib=KF6I18n");
     println!("cargo:rustc-link-lib=KF6StatusNotifierItem");
 
-    // Cargo applies cxx-qt-build's `rustc-link-lib` to the library unit only, so
-    // the binary would miss the module initializer without this link arg.
+    // The binary needs this link too.
     println!("cargo:rustc-link-arg=-lkxbps-qt-cxxqt-generated");
 }

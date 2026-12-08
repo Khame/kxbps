@@ -526,7 +526,7 @@ mod settled_job_guard {
     }
 }
 
-/// Item 33: one operation.
+/// One operation at a time while applying.
 #[cfg(test)]
 mod plan_busy_guard {
     const MAIN: &str = include_str!("../qml/Main.qml");
@@ -802,7 +802,7 @@ mod plan_busy_guard {
     }
 }
 
-/// Item 28: stable combo model.
+/// The schedule combo keeps its entries stable.
 #[cfg(test)]
 mod schedule_combo_guard {
     const SETTINGS: &str = include_str!("../qml/views/SettingsView.qml");
@@ -832,7 +832,7 @@ mod schedule_combo_guard {
     }
 }
 
-/// Item 29: history navigation.
+/// History detail scrolling and keyboard navigation.
 #[cfg(test)]
 mod history_navigation_guard {
     const VIEW: &str = include_str!("../qml/views/HistoryView.qml");
@@ -1555,7 +1555,7 @@ mod button_guard {
     }
 }
 
-/// Item 21: log drawer.
+/// The log drawer opens on failures.
 #[cfg(test)]
 mod log_drawer_guard {
     const DRAWER: &str = include_str!("../qml/components/LogDrawer.qml");
@@ -1659,7 +1659,7 @@ mod log_drawer_guard {
     }
 }
 
-/// Item 23: the desktop's fonts.
+/// Content text uses the desktop font size.
 #[cfg(test)]
 mod font_guard {
     use std::path::{Path, PathBuf};

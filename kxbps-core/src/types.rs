@@ -8,15 +8,15 @@ use std::collections::HashMap;
 
 use crate::xbps::InstallState;
 
-/// One entry of the installed-package database (`xbps-query -l`).
+/// One installed package record.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Inst {
     pub version: String,
     /// The state xbps printed.
     pub state: InstallState,
-    /// Installed on purpose rather than pulled in as a dependency.
+    /// Requested by the user, not a dependency.
     pub explicit: bool,
-    /// Pinned by the user, so updates must not touch it.
+    /// Held back from updates by the user.
     pub held: bool,
     /// Install timestamp, Unix epoch milliseconds.
     pub at: i64,
@@ -25,7 +25,7 @@ pub struct Inst {
 /// Installed packages keyed by package name.
 pub type InstalledMap = HashMap<String, Inst>;
 
-/// Which optional repositories are enabled (`/etc/xbps.d` config files).
+/// Optional repositories enabled in `/etc/xbps.d`.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Repos {
     pub nonfree: bool,
@@ -43,18 +43,17 @@ pub enum QueueAction {
     Reinstall,
 }
 
-/// A queued operation, before it is resolved into a [`PlanItem`].
+/// A queued operation, not yet planned.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct QueueItem {
     pub name: String,
     pub action: QueueAction,
-    /// The `.xbps` file this item installs from, when it is not a repository
-    /// package. Absent in every file written before local installs existed.
+    /// The local `.xbps` file, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<std::path::PathBuf>,
 }
 
-/// Operation a planned transaction will perform on one package.
+/// The action planned for one package.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum PlanAction {
@@ -64,7 +63,7 @@ pub enum PlanAction {
     Reinstall,
 }
 
-/// Why a package ended up in the transaction plan.
+/// Why the package is in the plan.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "lowercase")]
 pub enum PlanReason {
@@ -72,7 +71,7 @@ pub enum PlanReason {
     Requested,
     /// Pulled in to satisfy a dependency.
     Dependency,
-    /// Removed because nothing depends on it any more.
+    /// No longer needed by anything.
     Reverse,
     /// Removed because it is orphaned.
     Orphan,
@@ -92,7 +91,7 @@ pub struct PlanItem {
     pub size: u64,
 }
 
-/// A package that cannot be removed because other packages need it.
+/// Something still depends on this package.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Blocked {
@@ -122,8 +121,7 @@ pub enum ListFilter {
     Queued,
 }
 
-/// Currently open modal dialog. Tagged by `kind` because QML switches on
-/// `dialog.kind`.
+/// The open modal dialog.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum DialogState {
@@ -134,7 +132,7 @@ pub enum DialogState {
         #[serde(skip_serializing_if = "Option::is_none")]
         note: Option<String>,
     },
-    /// Removal refused because other packages depend on the selection.
+    /// Other packages still depend on the selection.
     Blocked {
         blocked: Vec<Blocked>,
         names: Vec<String>,
@@ -204,7 +202,7 @@ impl<'de> Deserialize<'de> for Appearance {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Prefs {
-    /// Applies to the start-up check only; in-session checks announce anyway.
+    /// Start-up announcements only; checks still announce.
     pub notify_on_start: bool,
     pub desktop: bool,
     /// System, Light or Dark.
@@ -213,41 +211,37 @@ pub struct Prefs {
     /// Show log timestamps.
     #[serde(default)]
     pub log_timestamps: bool,
-    /// Dismissed notification key, empty when nothing was dismissed.
+    /// The dismissed update signature.
     #[serde(default)]
     pub dismissed: String,
-    /// Autostart in `~/.config/autostart`, managed by the Qt layer. Defaults to
-    /// `true` so older `prefs.json` files start with the notifier on.
+    /// Start with the session; defaults on.
     #[serde(default = "default_start_with_session")]
     pub start_with_session: bool,
-    /// Update check interval in minutes, always one of [`UPDATE_INTERVALS`]
-    /// because [`normalize_interval`] runs on load.
+    /// Check interval, normalized on load.
     #[serde(default = "default_update_check_minutes")]
     pub update_check_minutes: u32,
-    /// How the check is scheduled; an older file reads as an interval.
+    /// The schedule; older files use intervals.
     #[serde(default)]
     pub schedule: CheckSchedule,
-    /// The local time a daily check runs, in minutes since midnight.
+    /// Daily check time, minutes after midnight.
     #[serde(default = "default_daily_at")]
     pub daily_at: u32,
-    /// Last successful update check, epoch milliseconds; `0` means never.
+    /// Last successful check; 0 means never.
     #[serde(default)]
     pub last_check_at: i64,
-    /// Last check that started, successful or not; `0` means never.
+    /// Last check attempt; 0 means never.
     #[serde(default)]
     pub last_attempt_at: i64,
-    /// First announcement of the current set, epoch milliseconds; `0` means
-    /// never. The reminder and the 24 h cap between announcements count from it.
+    /// First announcement of this update set.
     #[serde(default)]
     pub notified_at: i64,
-    /// Update signature the reminder was delivered for, empty when none.
+    /// The reminded update signature.
     #[serde(default)]
     pub reminded: String,
-    /// The installed version the restart prompt was answered for, empty when none.
+    /// Version the restart prompt answered for.
     #[serde(default)]
     pub offered_restart_version: String,
-    /// `5` means `desktop` is the single notification switch and the reminder
-    /// bookkeeping exists.
+    /// Schema 5: desktop switch, reminder bookkeeping.
     #[serde(default)]
     pub schema: u32,
 }
@@ -257,7 +251,7 @@ fn default_start_with_session() -> bool {
     true
 }
 
-/// The intervals the settings page offers, in minutes.
+/// Update intervals offered in Settings.
 pub const UPDATE_INTERVALS: [u32; 6] = [30, 60, 180, 360, 720, 1440];
 
 /// The default of [`Prefs::daily_at`]: 08:00.
@@ -265,7 +259,7 @@ fn default_daily_at() -> u32 {
     8 * 60
 }
 
-/// `minutes` when it is a time of day, otherwise 08:00.
+/// Clamps to a valid time of day.
 pub fn normalize_daily_at(minutes: u32) -> u32 {
     if minutes < 24 * 60 {
         minutes
@@ -282,8 +276,7 @@ fn default_update_check_minutes() -> u32 {
 /// Six hours.
 pub const DEFAULT_UPDATE_CHECK_MINUTES: u32 = 360;
 
-/// `minutes` when it is one of [`UPDATE_INTERVALS`], otherwise the default.
-/// Applied on load and on write so the timer never holds an unlisted value.
+/// Clamps to an offered interval.
 pub fn normalize_interval(minutes: u32) -> u32 {
     if UPDATE_INTERVALS.contains(&minutes) {
         minutes
@@ -308,8 +301,7 @@ mod tests {
 
     #[test]
     fn a_prefs_block_without_the_new_key_starts_with_autostart_on() {
-        // A file without `startWithSession` reads as on; the older optional
-        // fields must not fail the block.
+        // Old files still load with defaults.
         let prefs: Prefs =
             serde_json::from_str(r#"{"notifyOnStart":false,"desktop":true,"dismissed":"7"}"#)
                 .expect("the old block still reads");
@@ -325,7 +317,7 @@ mod tests {
 
     #[test]
     fn a_prefs_block_without_the_interval_keys_checks_every_six_hours() {
-        // A file without either key reads as six hours, never checked.
+        // Missing keys: six hours, never checked.
         let prefs: Prefs = serde_json::from_str(
             r#"{"notifyOnStart":true,"desktop":true,"dismissed":"","startWithSession":true}"#,
         )
@@ -377,7 +369,7 @@ mod tests {
         for minutes in UPDATE_INTERVALS {
             assert_eq!(normalize_interval(minutes), minutes, "{minutes} is offered");
         }
-        // Values outside the list fall back to the default.
+        // Unlisted values use the default.
         for minutes in [0, 45, 361, 1441, u32::MAX] {
             assert_eq!(normalize_interval(minutes), 360, "{minutes} is not offered");
         }
@@ -412,7 +404,7 @@ mod tests {
 
     #[test]
     fn the_announcement_bookkeeping_defaults_to_empty_for_older_files() {
-        // A prefs file written before the reminder existed has neither key.
+        // Older files have neither reminder key.
         let prefs: Prefs = serde_json::from_str(
             r#"{"notifyOnStart":true,"desktop":true,"dismissed":"s","startWithSession":true}"#,
         )

@@ -128,8 +128,7 @@ QObject *kxbps_start_job(QObject *owner, const QString &payloadJson, QObject *lo
 
 QObject *kxbps_start_mirror_job(QObject *owner, const QString &payloadJson, QObject *logModel)
 {
-    // A distinct name for the mirror view: two Rust bridges cannot both declare
-    // `kxbps_start_job` without emitting the same CXX thunk twice.
+    // Distinct name avoids duplicate CXX thunks.
     return kxbps_start_job(owner, payloadJson, logModel);
 }
 
@@ -140,8 +139,7 @@ bool kxbps_tray_available()
 
 void kxbps_set_badge(int64_t count)
 {
-    // Qt owns the `com.canonical.Unity.LauncherEntry` signal, the object path and the
-    // `count-visible` flag Plasma reads.
+    // Unity launcher signal, object path and flag.
     if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
         app->setBadgeNumber(count);
     }
@@ -153,8 +151,7 @@ void kxbps_notify(const QString &summary,
                   const QString &action,
                   QObject &owner)
 {
-    // Sent without waiting: blocking the GUI thread on a hung notification server
-    // would freeze the window. `desktop-entry` groups the popup under KXbps.
+    // Non-blocking notification; grouped under KXbps.
     QDBusMessage message = QDBusMessage::createMethodCall(
         QStringLiteral("org.freedesktop.Notifications"),
         QStringLiteral("/org/freedesktop/Notifications"),
@@ -163,19 +160,18 @@ void kxbps_notify(const QString &summary,
     QVariantMap hints;
     hints.insert(QStringLiteral("desktop-entry"),
                  QStringLiteral("io.github.khame.kxbps"));
-    // One button; clicking the body also activates `default`.
+    // One button; body activates default.
     message << QStringLiteral("KXbps") << 0u << icon << summary << body
             << QStringList{QStringLiteral("default"), action}
             << hints << 10000;
-    // Set up right before the first popup, when the service is certainly there.
+    // Set up before first popup.
     kxbps_notification_watch_actions(owner);
     QDBusPendingCall call = QDBusConnection::sessionBus().asyncCall(message);
     auto *watcher = new QDBusPendingCallWatcher(call, &owner);
     QObject::connect(watcher,
                      &QDBusPendingCallWatcher::finished,
                      &owner, [owner = &owner](QDBusPendingCallWatcher *finished) {
-                         // The id ties an `ActionInvoked` to its popup; empty when
-                         // the reply failed, which no action can match.
+                         // Action id; empty when reply failed.
                          const QDBusPendingReply<uint> reply = *finished;
                          finished->deleteLater();
                          QString id;
@@ -191,7 +187,7 @@ void kxbps_notify(const QString &summary,
 
 void kxbps_notification_watch_actions(QObject &owner)
 {
-    // Once per process: a second watcher would deliver every click twice.
+    // One watcher per process; avoids double clicks.
     static QObject *watched = nullptr;
     if (watched != nullptr) {
         return;

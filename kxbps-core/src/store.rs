@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Persistent desktop state: the installed set, the transaction queue, the selected mirror
-//! and the user preferences, kept as JSON files under the XDG data home.
+//! Desktop state kept as JSON files.
 
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
@@ -19,26 +18,23 @@ use crate::types::{
 };
 use crate::xbps::{InstalledPackage, UpdateEntry};
 
-/// Mirror used until the user picks another one; defined once in
-/// [`crate::mirrors`] so the store and the list cannot disagree.
+/// Default mirror, shared with the list.
 pub use crate::mirrors::DEFAULT_MIRROR;
 
 /// Directory created below the XDG data home.
 const DATA_DIR: &str = "kxbps";
-/// Directory used by versions before the `kxbps` rename; [`migrate_legacy`]
-/// moves the state files out of it.
+/// Data directory of the old name.
 const LEGACY_DATA_DIR: &str = "khaxbps";
 const QUEUE_FILE: &str = "queue.json";
 const PREFS_FILE: &str = "prefs.json";
 const MIRROR_FILE: &str = "mirror.json";
-/// The state files this module owns; the installed set comes from xbps instead.
+/// Files this module writes.
 const STATE_FILES: [&str; 3] = [QUEUE_FILE, PREFS_FILE, MIRROR_FILE];
 
 /// Failures of the state files.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
-    /// Neither `XDG_DATA_HOME` nor `HOME` is set, so there is nowhere to persist
-    /// to.
+    /// No data directory can be found.
     #[error("cannot locate the data directory: XDG_DATA_HOME and HOME are unset")]
     NoDataDir,
     #[error("{path}: {source}")]
@@ -63,8 +59,7 @@ pub enum StoreError {
 }
 
 impl StoreError {
-    /// The i18n key the window maps to a sentence; the `Display` text names
-    /// paths and OS errors, which a catalog cannot carry.
+    /// Key QML turns into a sentence.
     pub fn key(&self) -> &'static str {
         match self {
             Self::NoDataDir => "errorStoreNoDataDir",
@@ -74,8 +69,7 @@ impl StoreError {
         }
     }
 
-    /// The arguments of the translated sentence, in `%1…` order; a write or
-    /// format error names the file and the reason.
+    /// Arguments for the sentence, in order.
     pub fn args(&self) -> Vec<String> {
         match self {
             Self::NoDataDir => Vec::new(),
@@ -86,24 +80,22 @@ impl StoreError {
     }
 }
 
-/// On-disk shape of `mirror.json`; an object so it can grow without a format break.
+/// On-disk shape of `mirror.json`.
 #[derive(Serialize, serde::Deserialize)]
 struct MirrorFile {
     url: String,
 }
 
-/// The persisted slice of the UI state; the installed set is a cache of what
-/// xbps last reported, never a source of truth.
+/// The UI state that is saved.
 #[derive(Debug)]
 pub struct Store {
     pub installed: InstalledMap,
     pub queue: Vec<QueueItem>,
     pub mirror: String,
     pub prefs: Prefs,
-    /// When the repository index was last refreshed, epoch milliseconds.
-    /// Memory-only, like the web app's `syncedAt`.
+    /// Last index refresh, epoch milliseconds.
     pub synced_at: Option<i64>,
-    /// The pending updates xbps reported; memory-only, like `synced_at`.
+    /// Pending updates; memory-only, like `synced_at`.
     updates: Vec<UpdateEntry>,
     dirty: bool,
     /// First unreadable state file.
@@ -112,8 +104,7 @@ pub struct Store {
     unpreserved: Vec<(&'static str, String)>,
 }
 
-/// Equality over the persisted concerns only; transient and bookkeeping fields
-/// are excluded so a round-trip test can compare loaded and saved stores.
+/// Compares only the persisted fields.
 impl PartialEq for Store {
     fn eq(&self, other: &Self) -> bool {
         self.installed == other.installed
@@ -125,7 +116,7 @@ impl PartialEq for Store {
 
 impl Eq for Store {}
 
-/// The web app's default preferences (`store.ts`, initial state).
+/// Default preferences for a fresh store.
 fn default_prefs() -> Prefs {
     Prefs {
         notify_on_start: true,
@@ -146,14 +137,12 @@ fn default_prefs() -> Prefs {
     }
 }
 
-/// `$XDG_DATA_HOME/kxbps`, or `$HOME/.local/share/kxbps` when the variable is
-/// unset, empty or relative (the XDG spec says to ignore relative paths).
+/// `$XDG_DATA_HOME/kxbps`, or the home fallback.
 pub fn data_dir() -> Result<PathBuf, StoreError> {
     Ok(xdg_data_home()?.join(DATA_DIR))
 }
 
-/// The XDG data home, resolved once for both the current and the legacy
-/// directory so they cannot disagree about where to look.
+/// The XDG data home, resolved once.
 fn xdg_data_home() -> Result<PathBuf, StoreError> {
     if let Some(dir) = std::env::var_os("XDG_DATA_HOME") {
         let dir = PathBuf::from(dir);
@@ -167,14 +156,13 @@ fn xdg_data_home() -> Result<PathBuf, StoreError> {
     Ok(PathBuf::from(home).join(".local").join("share"))
 }
 
-/// The pre-rename `khaxbps` data directory, resolved through the same XDG rules
-/// as [`data_dir`]; `None` when there is no data home.
+/// Old `khaxbps` directory, if any.
 fn legacy_data_dir() -> Option<PathBuf> {
     xdg_data_home().ok().map(|dir| dir.join(LEGACY_DATA_DIR))
 }
 
 impl Store {
-    /// An empty store: nothing is installed until xbps says so.
+    /// An empty store; xbps fills it.
     pub fn fresh() -> Self {
         Store {
             installed: InstalledMap::new(),
@@ -189,16 +177,15 @@ impl Store {
         }
     }
 
-    /// Loads the store from the XDG data directory.
+    /// Loads the store from disk.
     pub fn load() -> Result<Self, StoreError> {
         let dir = data_dir()?;
-        // `load_at` creates the directory, so its existence check never fires.
+        // `load_at` creates the directory first.
         migrate_legacy(&dir);
         Self::load_at(&dir)
     }
 
-    /// Loads the store from `dir`, creating it if needed. The installed set
-    /// starts empty and the Qt layer fills it from xbps right after this.
+    /// Loads the store from dir.
     pub fn load_at(dir: &Path) -> Result<Self, StoreError> {
         ensure_dir(dir)?;
         let mut store = Store::fresh();
@@ -217,19 +204,17 @@ impl Store {
                 store.prefs = prefs;
                 let mut migrated = false;
                 if store.prefs.schema < 2 {
-                    // Version 1 kept the desktop switch off; version 2 defaults it on.
+                    // Version 2 turns desktop notifications on.
                     store.prefs.desktop = true;
                     migrated = true;
                 }
                 if store.prefs.schema < 4 {
-                    // Version 4 clears the delivered marker: sets marked without a
-                    // popup ever appearing are offered once more.
+                    // Version 4 re-offers sets marked delivered.
                     store.prefs.dismissed = String::new();
                     migrated = true;
                 }
                 if store.prefs.schema < 5 {
-                    // Version 5 mirrors `notifyOnStart` into `desktop`: while it was
-                    // the only switch, an off value also turned the popups off.
+                    // Version 5 splits the notification switch.
                     if !store.prefs.notify_on_start {
                         store.prefs.desktop = false;
                     }
@@ -281,14 +266,12 @@ impl Store {
         self.unpreserved.iter().any(|(name, _)| *name == file)
     }
 
-    /// Writes every concern to the XDG data directory.
+    /// Saves every state file.
     pub fn save(&mut self) -> Result<(), StoreError> {
         self.save_at(&data_dir()?)
     }
 
-    /// Writes every concern to `dir`, creating it if needed; each file is
-    /// replaced atomically, so a halfway failure leaves no half-written file.
-    /// Unpreserved files are left alone.
+    /// Saves every file into dir, atomically.
     pub fn save_at(&mut self, dir: &Path) -> Result<(), StoreError> {
         ensure_dir(dir)?;
         let refusal = self
@@ -320,13 +303,12 @@ impl Store {
         Ok(())
     }
 
-    /// Whether a change since the last save is still waiting to be written.
+    /// Whether unsaved changes are waiting.
     pub fn is_dirty(&self) -> bool {
         self.dirty
     }
 
-    /// Queues `action` for `name`, or unqueues it when already queued with the
-    /// same action.
+    /// Queues `action`, or removes the same one.
     pub fn toggle_queue(&mut self, name: &str, action: QueueAction) {
         let already = self
             .queue
@@ -343,8 +325,7 @@ impl Store {
         self.dirty = true;
     }
 
-    /// Queues a local install; `source` is the user's file, copied when the plan
-    /// is applied.
+    /// Queues a local file; copied on apply.
     pub fn queue_local_install(&mut self, name: &str, source: PathBuf) {
         self.queue.retain(|item| item.name != name);
         self.queue.push(QueueItem {
@@ -361,13 +342,13 @@ impl Store {
         self.dirty = true;
     }
 
-    /// Drops the queued operation for `name`, whichever action it had.
+    /// Drops whatever is queued for `name`.
     pub fn remove_queued(&mut self, name: &str) {
         self.queue.retain(|item| item.name != name);
         self.dirty = true;
     }
 
-    /// Selects the mirror the next transaction and probe use.
+    /// Selects the mirror for the next run.
     pub fn set_mirror(&mut self, url: &str) {
         self.mirror = url.to_string();
         self.dirty = true;
@@ -379,15 +360,13 @@ impl Store {
         self.dirty = true;
     }
 
-    /// Whether updates should be announced when the window opens; the
-    /// start-time switch in Settings gates it, a running check announces anyway.
+    /// Announce updates when the window opens.
     pub fn set_pref_notify_on_start(&mut self, on: bool) {
         self.prefs.notify_on_start = on;
         self.dirty = true;
     }
 
-    /// Whether the announcement should also go through the desktop
-    /// notification service.
+    /// Also announce through desktop notifications.
     pub fn set_pref_desktop_notifications(&mut self, on: bool) {
         self.prefs.desktop = on;
         self.dirty = true;
@@ -421,8 +400,7 @@ impl Store {
         self.dirty = true;
     }
 
-    /// How often to check for updates, in minutes, returning whether the stored
-    /// value changed. The value is normalized first, so `45` stores the default.
+    /// Stores a normalized check interval.
     pub fn set_pref_update_check_minutes(&mut self, minutes: u32) -> bool {
         let minutes = crate::types::normalize_interval(minutes);
         if self.prefs.update_check_minutes == minutes {
@@ -443,7 +421,7 @@ impl Store {
         true
     }
 
-    /// The local time a daily check runs, in minutes since midnight.
+    /// Daily check time, minutes after midnight.
     pub fn set_pref_daily_at(&mut self, minutes: u32) -> bool {
         let minutes = crate::types::normalize_daily_at(minutes);
         if self.prefs.daily_at == minutes {
@@ -454,7 +432,7 @@ impl Store {
         true
     }
 
-    /// When the last check started, successful or not; `0` means never.
+    /// Last check attempt; 0 means never.
     pub fn set_pref_last_attempt_at(&mut self, at: i64) -> bool {
         if self.prefs.last_attempt_at == at {
             return false;
@@ -464,7 +442,7 @@ impl Store {
         true
     }
 
-    /// The installed version the restart prompt was answered for.
+    /// Version the restart prompt answered for.
     pub fn set_pref_offered_restart_version(&mut self, version: &str) -> bool {
         if self.prefs.offered_restart_version == version {
             return false;
@@ -474,8 +452,7 @@ impl Store {
         true
     }
 
-    /// When the last update check succeeded, in epoch milliseconds; `0` means
-    /// never. Returns whether the stored value changed.
+    /// Last successful check; 0 means never.
     pub fn set_pref_last_check_at(&mut self, at: i64) -> bool {
         if self.prefs.last_check_at == at {
             return false;
@@ -485,8 +462,7 @@ impl Store {
         true
     }
 
-    /// When the current set was first announced, in epoch milliseconds; the
-    /// reminder and the 24 h cap are measured from it. Returns changed.
+    /// First announcement of this update set.
     pub fn set_pref_notified_at(&mut self, at: i64) -> bool {
         if self.prefs.notified_at == at {
             return false;
@@ -496,8 +472,7 @@ impl Store {
         true
     }
 
-    /// The set the one reminder went out for; a set matching it is never
-    /// reminded again. Returns whether the stored value changed.
+    /// The reminded update signature.
     pub fn set_pref_reminded_version(&mut self, signature: &str) -> bool {
         if self.prefs.reminded == signature {
             return false;
@@ -507,8 +482,7 @@ impl Store {
         true
     }
 
-    /// Pins or unpins an installed package, returning whether it is now held;
-    /// returns `false` for a package that is not installed.
+    /// Toggles hold; false when not installed.
     pub fn toggle_hold(&mut self, name: &str) -> bool {
         let Some(inst) = self.installed.get_mut(name) else {
             return false;
@@ -519,8 +493,7 @@ impl Store {
         held
     }
 
-    /// Applies a finished transaction: the installed database is rewritten, the
-    /// touched queue entries leave it and `synced_at` moves to `now`.
+    /// Applies a finished transaction.
     pub fn apply_plan(&mut self, plan: &Plan, now: i64) {
         if plan.items.is_empty() {
             return;
@@ -529,21 +502,19 @@ impl Store {
         let applied: HashSet<&str> = plan.items.iter().map(|item| item.name.as_str()).collect();
         self.queue
             .retain(|item| !applied.contains(item.name.as_str()));
-        // The transaction installed what the list still called pending; keeping
-        // the entry would queue the update again.
+        // Applied updates leave the pending list.
         crate::engine::drop_applied_updates(&mut self.updates, &plan.items);
         self.synced_at = Some(now);
         self.dirty = true;
     }
 
-    /// Forgets the user's choices and the cached system state; the desktop
-    /// switch is the one value the web app keeps across a reset.
+    /// Clears everything but appearance and desktop.
     pub fn reset(&mut self) {
         self.installed.clear();
         self.updates.clear();
         self.queue.clear();
         self.mirror = DEFAULT_MIRROR.to_string();
-        // Built from `default_prefs`; the desktop switch survives a reset.
+        // Appearance and desktop survive.
         self.prefs = Prefs {
             desktop: self.prefs.desktop,
             appearance: self.prefs.appearance,
@@ -553,8 +524,7 @@ impl Store {
         self.dirty = true;
     }
 
-    /// Replaces the installed set with what xbps reports for the system; the
-    /// pending-update list is kept as well.
+    /// Replaces the package list from xbps.
     pub fn apply_snapshot(
         &mut self,
         records: &[InstalledPackage],
@@ -573,21 +543,19 @@ impl Store {
         &self.updates
     }
 
-    /// Replaces the pending-update list with one a check just fetched; only
-    /// the list moves.
+    /// Replaces the pending updates from a check.
     pub fn replace_updates(&mut self, updates: Vec<UpdateEntry>) {
         self.updates = updates;
         self.dirty = true;
     }
 
-    /// The pending update of `name`, if there is one.
+    /// The pending update of `name`.
     pub fn update_of(&self, name: &str) -> Option<&UpdateEntry> {
         self.updates.iter().find(|entry| entry.name == name)
     }
 }
 
-/// Builds the installed map from the snapshot the read layer took; `at` keeps
-/// the install date of a package the store already knew.
+/// Builds the map from a snapshot.
 pub fn installed_map(
     records: &[InstalledPackage],
     explicit: &[String],
@@ -613,8 +581,7 @@ pub fn installed_map(
         .collect()
 }
 
-/// Moves the pre-rename state files into the current data directory; every
-/// error is swallowed and the store starts empty.
+/// Moves old state files into place.
 fn migrate_legacy(new_dir: &Path) {
     let Some(old_dir) = legacy_data_dir() else {
         return;
@@ -622,10 +589,9 @@ fn migrate_legacy(new_dir: &Path) {
     migrate_legacy_at(new_dir, &old_dir);
 }
 
-/// [`migrate_legacy`] against an explicit pair of directories, so tests can
-/// drive it with temp paths; copies each state file before removing it.
+/// [`migrate_legacy`] with explicit directories.
 fn migrate_legacy_at(new_dir: &Path, old_dir: &Path) {
-    // A new directory that already exists wins; it must not be overwritten.
+    // An existing new directory is kept.
     if !old_dir.is_dir() || new_dir.exists() {
         return;
     }
@@ -641,8 +607,7 @@ fn migrate_legacy_at(new_dir: &Path, old_dir: &Path) {
     }
 }
 
-/// Creates `dir` if it does not exist yet and keeps it private (0700); the mode
-/// is enforced on every load and save, not only when created.
+/// Creates `dir` private, mode 0700.
 pub(crate) fn ensure_dir(dir: &Path) -> Result<(), StoreError> {
     if !dir.is_dir() {
         fs::create_dir_all(dir).map_err(|source| StoreError::Io {
@@ -650,8 +615,7 @@ pub(crate) fn ensure_dir(dir: &Path) -> Result<(), StoreError> {
             source,
         })?;
     }
-    // Failing to tighten a directory we do not own is not worth an error: the
-    // save below reports the real problem if the directory is unusable.
+    // Ownership failures are ignored here.
     let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
     Ok(())
 }
@@ -756,8 +720,7 @@ pub(crate) fn write_json<T: Serialize>(
     write_atomic(&path, &bytes)
 }
 
-/// Writes `bytes` to `path` through `<path>.tmp`, so the target is replaced in
-/// one `rename` and never seen half-written; a failed write removes the temp.
+/// Atomic write through a temporary file.
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
     let mut tmp_name = path.as_os_str().to_os_string();
     tmp_name.push(".tmp");
@@ -786,8 +749,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
     })
 }
 
-/// Flushes the directory entry changes (`create`, `rename`) of `dir` to disk;
-/// without it a crash shortly after a save can roll the rename back.
+/// Makes renames survive a crash.
 fn sync_dir(dir: &Path) -> std::io::Result<()> {
     File::open(dir)?.sync_all()
 }
@@ -800,7 +762,7 @@ mod tests {
 
     use crate::test_support::TempDir;
 
-    /// `EINVAL` as Linux numbers it; the crate has no `libc` dependency.
+    /// `EINVAL`, without a `libc` dependency.
     const EINVAL: i32 = 22;
 
     /// Resets the injection on drop.
@@ -834,7 +796,7 @@ mod tests {
         names
     }
 
-    /// One installed entry, as the Qt layer would have cached it after a read.
+    /// One cached installed entry.
     fn put(store: &mut Store, name: &str, version: &str, explicit: bool, at: i64) {
         store.installed.insert(
             name.to_string(),
@@ -905,7 +867,7 @@ mod tests {
             vec!["mirror.json", "prefs.json", "queue.json"]
         );
 
-        // A second save replaces the files in place, still without litter.
+        // A second save leaves no litter.
         store.set_mirror("https://mirror.example/void/");
         store.save_at(dir.path()).expect("second save");
         assert_eq!(file_names(dir.path()).len(), 3);
@@ -928,8 +890,7 @@ mod tests {
         assert_eq!(file_names(dir.path()).len(), 3, "no .tmp litter");
     }
 
-    /// The `at` from a crash cannot be simulated here, so a test can only check
-    /// that a real directory syncs and that a refusal propagates.
+    /// Checks that a real directory syncs.
     #[test]
     fn sync_dir_succeeds_on_a_real_directory_and_propagates_a_refusal() {
         let dir = TempDir::new("syncdir");
@@ -946,8 +907,7 @@ mod tests {
 
     #[test]
     fn a_failing_write_leaves_no_tmp_behind() {
-        // The target's parent does not exist, so the write fails and the `.tmp`
-        // must not survive it.
+        // Failed writes leave no temp file.
         let dir = TempDir::new("write-fail");
         let target = dir.path().join("missing-dir").join("queue.json");
 
@@ -1225,7 +1185,7 @@ mod tests {
             schema: 5,
         };
         write_json(dir.path(), PREFS_FILE, &prefs).expect("seed prefs");
-        // A writer that died before its rename leaves a truncated temp file.
+        // Dead writers leave stale temp files.
         let stale = dir.path().join(format!("{PREFS_FILE}.tmp"));
         fs::write(&stale, b"{\"notifyOn").expect("stale tmp");
 
@@ -1238,8 +1198,7 @@ mod tests {
 
     #[test]
     fn a_prefs_file_from_before_autostart_starts_with_it_on() {
-        // A prefs file from before the key existed starts with autostart on; a
-        // file that says `false` keeps it off.
+        // Older files default autostart on.
         let dir = TempDir::new("prefs-default");
         fs::write(
             dir.path().join(PREFS_FILE),
@@ -1290,7 +1249,7 @@ mod tests {
 
     #[test]
     fn a_prefs_file_with_the_removed_minimize_switch_still_loads() {
-        // The retired `minimizeToTray` key is dropped; older files still load.
+        // The retired `minimizeToTray` key is dropped.
         let (dir, mut store, path) = load_seeded(
             "prefs-no-minimize",
             br#"{"schema":5,"notifyOnStart":false,"desktop":true,"dismissed":"kept","startWithSession":false,"minimizeToTray":true,"updateCheckMinutes":60}"#,
@@ -1330,8 +1289,7 @@ mod tests {
         assert_eq!(reloaded.prefs.offered_restart_version, "0.13.1_1");
     }
 
-    /// Seeds `prefs.json` with `json` and returns the directory plus the loaded
-    /// store; the migrations all start from a hand-written file.
+    /// Seeds `prefs.json` from a hand-written file.
     fn load_seeded(label: &str, json: &[u8]) -> (TempDir, Store, std::path::PathBuf) {
         let dir = TempDir::new(label);
         let path = dir.path().join(PREFS_FILE);
@@ -1342,8 +1300,7 @@ mod tests {
 
     #[test]
     fn a_schema_four_file_with_the_announcement_off_keeps_notifications_off() {
-        // Version 5 moved `notifyOnStart` into `desktop`; an off announcement
-        // must not turn the popup on.
+        // An off announcement keeps popups off.
         let (_dir, store, path) = load_seeded(
             "prefs-v5-off",
             br#"{"schema":4,"notifyOnStart":false,"desktop":true,"dismissed":"kept","startWithSession":true}"#,
@@ -1375,7 +1332,7 @@ mod tests {
             "the retired key is still read so older files load"
         );
 
-        // The migrated version is written once and never again.
+        // The migrated version is written once.
         let after = fs::read(dir.path().join(PREFS_FILE)).expect("read prefs");
         let _ = Store::load_at(dir.path()).expect("reload");
         assert_eq!(
@@ -1427,8 +1384,7 @@ mod tests {
 
     #[test]
     fn a_version_one_prefs_file_is_migrated_to_desktop_notifications_on() {
-        // A file from before the schema version had no `schema` key and kept the
-        // desktop switch off.
+        // Old files had no `schema` key.
         let dir = TempDir::new("prefs-migrate");
         fs::write(
             dir.path().join(PREFS_FILE),
@@ -1503,8 +1459,7 @@ mod tests {
 
     #[test]
     fn a_version_three_prefs_file_clears_the_delivered_marker_once() {
-        // The v3 notifier marked a set delivered while KNotification dropped the
-        // popup; the migration offers that set again.
+        // Version 3 marked lost popups as sent.
         let dir = TempDir::new("prefs-v3-migrate");
         let path = dir.path().join(PREFS_FILE);
         fs::write(
@@ -1557,11 +1512,11 @@ mod tests {
         let mode = |path: &Path| fs::metadata(path).expect("metadata").permissions().mode() & 0o777;
         assert_eq!(mode(&target), 0o755, "precondition: world-readable");
 
-        // Loading is enough: the directory is tightened before anything is read.
+        // Loading tightens the directory first.
         let mut store = Store::load_at(&target).expect("load");
         assert_eq!(mode(&target), 0o700, "load_at tightens an existing dir");
 
-        // Saving tightens it again if something loosened it in the meantime.
+        // Saving tightens it again.
         fs::set_permissions(&target, fs::Permissions::from_mode(0o750)).expect("loosen again");
         store.save_at(&target).expect("save");
         assert_eq!(mode(&target), 0o700, "save_at tightens an existing dir");
@@ -1603,7 +1558,7 @@ mod tests {
             "the legacy directory itself is left in place"
         );
 
-        // Idempotent: with the new directory in place, a second run is a no-op.
+        // A second run changes nothing.
         migrate_legacy_at(&new_dir, &old_dir);
         for (name, bytes) in &contents {
             assert_eq!(
@@ -1637,8 +1592,7 @@ mod tests {
         );
     }
 
-    /// The old installed database is not part of the migration: the installed set
-    /// comes from xbps, and a stale file must not come back with it.
+    /// The old package list stays behind.
     #[test]
     fn migrate_legacy_leaves_the_old_installed_file_behind() {
         let root = TempDir::new("migrate-installed");
@@ -1725,7 +1679,7 @@ mod tests {
             }]
         );
 
-        // A different action replaces the entry and moves it to the end.
+        // A different action replaces it.
         store.toggle_queue("htop", QueueAction::Install);
         assert_eq!(
             store.queue,
@@ -1865,7 +1819,7 @@ mod tests {
     #[test]
     fn an_old_prefs_file_loads_with_the_interval_default() {
         let dir = TempDir::new("old-prefs-interval");
-        // Exactly the block written before the interval keys existed.
+        // The block written before interval keys.
         let old = br#"{"schema":4,"notifyOnStart":true,"desktop":false,"dismissed":"kept","startWithSession":false}"#;
         fs::write(dir.path().join(PREFS_FILE), old).expect("seed prefs");
 
@@ -1893,8 +1847,7 @@ mod tests {
             "the same value reports no change, so nothing is saved again"
         );
 
-        // An unoffered value lands on the default; the flag reports the stored
-        // value, not the passed one.
+        // The flag reports the stored value.
         assert!(store.set_pref_update_check_minutes(45));
         assert_eq!(store.prefs.update_check_minutes, 360);
     }
@@ -2023,7 +1976,7 @@ mod tests {
         assert!(!store.toggle_hold("definitely-not-installed"));
     }
 
-    /// One installed record as `xbps-query -l` printed it.
+    /// One `xbps-query -l` record.
     fn record(pkgver: &str) -> InstalledPackage {
         let (name, version) = crate::xbps::split_pkgver(pkgver).expect("pkgver splits");
         InstalledPackage {
@@ -2050,7 +2003,7 @@ mod tests {
         }
     }
 
-    /// A check replaced the list: only the list moves.
+    /// A check replaced the list only.
     #[test]
     fn replace_updates_touches_only_the_pending_list() {
         let mut store = Store::fresh();

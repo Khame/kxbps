@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The engine behind `kxbps-mirror-apply`: validate, write with a backup,
-//! verify, then sync; paths and commands are injected for tests.
+//! Mirror helper: validate, write, verify, sync.
 //!
 //! ```
 //! use kxbps_core::mirror_apply::{Exit, check_url};
@@ -23,37 +22,31 @@ use crate::mirror_config::{
 use crate::probe::{ProbeError, check_probe_url};
 use crate::xbps::parse_repos;
 
-/// The helper's exit code: what the job shows and what the caller maps to a
-/// message. Numbers are the documented contract, not an internal detail.
+/// Helper exit code: documented contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Exit {
     /// Written and verified.
     Ok = 0,
-    /// The URL was refused before any write: plain HTTP, malformed, or not a
-    /// base URL.
+    /// URL refused before any write.
     UrlRefused = 2,
-    /// The configuration could not be written (including a symlinked target).
+    /// Configuration could not be written.
     WriteFailed = 3,
-    /// `xbps-query -L` does not list the new URL, and the previous file was
-    /// restored.
+    /// New URL missing from xbps-query -L.
     VerifyFailed = 4,
-    /// The verification failed and the revert failed too.
+    /// Verification and revert both failed.
     VerifyAndRevertFailed = 5,
-    /// The configuration is written and verified, but `xbps-install -S` failed
-    /// or the new repository did not deliver its index: the previous file is
-    /// restored, because a mirror that cannot deliver an index is not a working
-    /// repository.
+    /// Sync failed; previous file restored.
     SyncFailed = 6,
 }
 
 impl Exit {
-    /// The documented code as a process exit status.
+    /// Documented code as exit status.
     pub const fn code(self) -> i32 {
         self as i32
     }
 
-    /// The reverse mapping; `None` for a code this helper never returns.
+    /// Reverse mapping; None when unknown.
     pub const fn from_code(code: i32) -> Option<Self> {
         match code {
             0 => Some(Self::Ok),
@@ -66,7 +59,7 @@ impl Exit {
         }
     }
 
-    /// Stable translation key for the UI; empty on success.
+    /// Translation key; empty on success.
     pub const fn key(self) -> &'static str {
         match self {
             Self::Ok => "",
@@ -78,8 +71,7 @@ impl Exit {
         }
     }
 
-    /// The arguments for [`Self::key`]; the URL for a refusal, nothing for
-    /// the rest, whose detail the job attaches from the helper's stderr.
+    /// Key arguments; URL for refusal.
     pub fn args(self, url: &str) -> Vec<String> {
         match self {
             Self::UrlRefused => vec![url.to_owned()],
@@ -88,7 +80,7 @@ impl Exit {
     }
 }
 
-/// A base URL accepted by the helper, normalised to one trailing `/`.
+/// Accepted base URL, trailing slash.
 pub fn check_url(url: &str) -> Result<String, String> {
     if let Err(ProbeError::PlainHttp) = check_probe_url(url) {
         return Err(String::from("plain HTTP is not allowed"));
@@ -96,8 +88,7 @@ pub fn check_url(url: &str) -> Result<String, String> {
     check_base_url(url).map_err(|error| error.reason_text().to_owned())
 }
 
-/// Verifies one URL against the `xbps-query -L` listing. `Err` carries the
-/// reason the job shows.
+/// Verifies URL against xbps-query -L.
 pub type VerifyFn<'a> = dyn FnMut(&str) -> Result<(), String> + 'a;
 
 /// Fetches the indexes of the configured repositories.
@@ -109,29 +100,27 @@ pub type CheckFn<'a> = dyn FnMut(&str) -> Result<(), String> + 'a;
 /// Bounds one index check.
 pub const INDEX_CHECK_TIMEOUT_MS: u64 = 60_000;
 
-/// Everything one Apply touches, all of it outer-world state, so tests hand in a
-/// temporary directory and closures instead of root and xbps.
+/// Everything one Apply touches; injected for tests.
 pub struct ApplyRequest<'a> {
     pub config_path: PathBuf,
-    /// The packaged default, read only when `config_path` is missing or
-    /// unreadable: it names the repository tail of this system (`musl`).
+    /// Packaged default; names repository tail.
     pub system_default_path: PathBuf,
     pub verify: Box<VerifyFn<'a>>,
     pub sync: Box<SyncFn<'a>>,
     pub check: Box<CheckFn<'a>>,
 }
 
-/// What one Apply did, for the report and the job label.
+/// What one Apply did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApplyResult {
     pub exit: Exit,
     /// The URL xbps now resolves, `<base>current`.
     pub url: String,
-    /// The normalised base that was written; empty when the URL was refused.
+    /// Normalised base written; empty when refused.
     pub base: String,
-    /// The backup path, whether or not a backup was needed.
+    /// Backup path, needed or not.
     pub backup: PathBuf,
-    /// The last failure reason, in English, for the job's stderr tail.
+    /// Last failure reason, for stderr.
     pub detail: String,
 }
 
@@ -142,7 +131,7 @@ impl ApplyResult {
     }
 }
 
-/// True when `xbps-query -L` lists `url`, whatever index count it carries.
+/// Whether xbps-query -L lists URL.
 pub fn verify_repos(listing: &str, url: &str) -> Result<(), String> {
     let repos = parse_repos(listing).map_err(|error| error.to_string())?;
     match repos.iter().find(|repo| repo.url == url) {
@@ -151,7 +140,7 @@ pub fn verify_repos(listing: &str, url: &str) -> Result<(), String> {
     }
 }
 
-/// Applies a mirror: validate, write, verify, revert on failure.
+/// Applies: validate, write, verify, revert on failure.
 pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     let backup = Backup::path_for(&request.config_path);
     let base = match check_url(url) {
@@ -183,8 +172,7 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     let content = render_config(&base, &tail);
     if let Err(error) = write_config_atomic(&request.config_path, content.as_bytes(), Backup::Keep)
     {
-        // A write that failed halfway leaves nothing behind; a failed backup has
-        // already been reported.
+        // Failed write leaves nothing behind.
         return ApplyResult {
             exit: Exit::WriteFailed,
             url: current,
@@ -198,9 +186,7 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
         return revert_after(Exit::VerifyFailed, previous, current, base, backup, detail);
     }
 
-    // The file is correct, so a failed sync is the last step: the mirror
-    // answered `xbps-query -L` but could not deliver an index, and the previous
-    // configuration goes back so xbps keeps a repository it can read.
+    // Sync failed; restore previous configuration.
     if let Err(detail) = (request.sync)() {
         return revert_after(Exit::SyncFailed, previous, current, base, backup, detail);
     }
@@ -217,8 +203,7 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     }
 }
 
-/// The failure path after the write: revert, then report `exit`, or 5 when the
-/// revert failed too.
+/// Reverts after failure; 5 when revert fails.
 fn revert_after(
     exit: Exit,
     previous: Previous,
@@ -243,7 +228,7 @@ fn revert_after(
     }
 }
 
-/// One English sentence describing a configuration error and its path.
+/// English sentence for a configuration error.
 pub fn describe(error: &ConfigError) -> String {
     match error {
         ConfigError::Parse { line, .. } => {
@@ -258,12 +243,12 @@ pub fn describe(error: &ConfigError) -> String {
     }
 }
 
-/// The argv of the verification command: `xbps-query -L`.
+/// Verification argv: xbps-query -L.
 pub fn verify_argv() -> Vec<String> {
     vec![String::from(XBPS_QUERY), String::from("-L")]
 }
 
-/// The argv of the sync command: `xbps-install -S`.
+/// Sync argv: xbps-install -S.
 pub fn sync_argv() -> Vec<String> {
     vec![String::from(XBPS_INSTALL), String::from("-S")]
 }
@@ -274,7 +259,7 @@ pub const XBPS_QUERY: &str = "/usr/bin/xbps-query";
 /// The absolute path of `xbps-install`.
 pub const XBPS_INSTALL: &str = "/usr/bin/xbps-install";
 
-/// The production entry point: one base URL argument, the real commands.
+/// Production entry: one URL, real commands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cli {
     pub config_path: PathBuf,
@@ -283,7 +268,7 @@ pub struct Cli {
 }
 
 impl Cli {
-    /// Parses the helper's arguments: exactly one base URL, nothing else.
+    /// Parses exactly one base URL.
     pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Self {
         let mut values = args.into_iter();
         let url = values
@@ -298,12 +283,12 @@ impl Cli {
         }
     }
 
-    /// A short English usage line, printed on a refused argument list.
+    /// English usage line for bad arguments.
     pub fn usage(program: &str) -> String {
         format!("usage: {program} <https://mirror.example/>")
     }
 
-    /// Runs the real pipeline; polkit is what makes this process root.
+    /// Runs the real pipeline; polkit grants root.
     pub fn run(self) -> ApplyResult {
         let Some(url) = self.url else {
             return ApplyResult {
@@ -327,7 +312,7 @@ impl Cli {
     }
 }
 
-/// Runs `xbps-query -L` and checks the new URL is listed.
+/// Runs xbps-query -L and checks URL.
 fn run_verify(url: &str) -> Result<(), String> {
     let output = Command::new(command_path(XBPS_QUERY))
         .arg("-L")
@@ -402,7 +387,7 @@ fn status_text(status: &ExitStatus) -> String {
     }
 }
 
-/// Requires a successful query and the URL's index.
+/// Requires successful query and index.
 fn require_index(output: &Output, url: &str, command: &str) -> Result<(), String> {
     if !output.status.success() {
         let stderr = last_line(&String::from_utf8_lossy(&output.stderr));
@@ -493,7 +478,7 @@ fn run_query(argv: &[String], timeout_ms: u64) -> Result<Output, String> {
     })
 }
 
-/// Runs `xbps-install -S`; `Err` is the one line the job shows.
+/// Runs xbps-install -S; Err is one line.
 pub fn sync_indexes() -> Result<(), String> {
     let output = Command::new(command_path(XBPS_INSTALL))
         .arg("-S")
@@ -510,7 +495,7 @@ pub fn sync_indexes() -> Result<(), String> {
     }
 }
 
-/// The last non-empty line of a command's stderr, for a job label.
+/// Last non-empty stderr line.
 pub fn last_line(text: &str) -> String {
     text.lines()
         .map(str::trim)
@@ -519,18 +504,15 @@ pub fn last_line(text: &str) -> String {
         .to_owned()
 }
 
-/// Where the helper's binary lives; polkit authorizes this exact path. The
-/// string is owned by [`crate::transaction`], which builds the argv.
+/// Helper path authorized by polkit.
 pub use crate::transaction::MIRROR_APPLY_PATH as HELPER_PATH;
 
-/// The config path a test or the helper writes, kept here so the binary stays a
-/// thin `main`.
+/// Config path kept for a thin main.
 pub fn config_path() -> &'static Path {
     Path::new(crate::mirror_config::SYSTEM_CONFIG_PATH)
 }
 
-/// The packaged default repository file, read for the tail only when the
-/// administrator's file is missing or unreadable.
+/// Packaged default, read for the tail.
 pub use crate::mirror_config::SYSTEM_DEFAULT_PATH as SYSTEM_DEFAULT_CONFIG_PATH;
 
 /// The repository tail this system uses.
@@ -569,7 +551,7 @@ mod tests {
         format!("{count} {url} (RSA signed)\n")
     }
 
-    /// A happy-path request: `-L` lists the new URL.
+    /// Happy path: -L lists the URL.
     fn request<'a>(config_path: &Path) -> ApplyRequest<'a> {
         ApplyRequest {
             config_path: config_path.to_path_buf(),
@@ -586,7 +568,7 @@ mod tests {
         }
     }
 
-    /// A packaged default that does not exist, so the fixture alone decides.
+    /// Packaged default absent; fixture decides.
     fn default_beside(config_path: &Path) -> PathBuf {
         config_path
             .parent()
@@ -594,7 +576,7 @@ mod tests {
             .join("00-repository-main.packaged.conf")
     }
 
-    /// Turns the target into a symlink once, so the revert cannot restore it.
+    /// Target becomes a symlink once.
     fn break_revert(path: &Path) {
         fs::remove_file(path).expect("remove the written file");
         symlink("/nonexistent", path).expect("symlink in the way");
@@ -1106,8 +1088,7 @@ mod tests {
         let path = dir.join("00-repository-main.conf");
         fs::write(&path, MAIN).expect("fixture");
         let mut request = request(&path);
-        // The verification fails, and it leaves a symlink in the target's place
-        // so the revert cannot put the previous bytes back.
+        // Verification fails and leaves a symlink.
         let target = path.clone();
         request.verify = Box::new(move |_| {
             break_revert(&target);
@@ -1239,7 +1220,7 @@ mod tests {
         assert_eq!(refused.url, "", "nothing was attempted");
     }
 
-    /// A CLI over a private config path, so `run` never touches `/etc`.
+    /// CLI over a private path; never /etc.
     fn cli_over(config_path: &Path, url: Option<&str>) -> Cli {
         Cli {
             config_path: config_path.to_path_buf(),
@@ -1378,8 +1359,7 @@ mod tests {
 
     #[test]
     fn a_failed_verify_ends_on_a_documented_code_and_leaves_no_config() {
-        // The fake fails the way a real `xbps-query -L` does with an unreadable
-        // database: a non-zero exit and one stderr line.
+        // Fake fails like an unreadable database.
         let dir = tempdir("cli-verify-fail");
         let path = dir.join("00-repository-main.conf");
         let script = "#!/bin/sh\ncase \"$1\" in\n  -L) echo 'xbps-query: database locked' >&2; exit 1 ;;\n  *) exit 9 ;;\nesac\n";
@@ -1401,8 +1381,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// Writes one executable script under both xbps names, so either command
-    /// reaches it; `body` is the whole script.
+    /// Writes one script under both xbps names.
     fn write_fake_xbps(dir: &Path, body: &str) -> PathBuf {
         let bin = dir.join("bin");
         fs::create_dir_all(&bin).expect("bin dir");
@@ -1414,17 +1393,16 @@ mod tests {
         bin
     }
 
-    /// The lock every test that sets `KXBPS_XBPS_BIN_DIR` holds.
+    /// Lock for KXBPS_XBPS_BIN_DIR tests.
     static BIN_DIR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    /// Runs `body` with both xbps commands answered by `bin/fake-xbps`.
+    /// Runs body with fake xbps commands.
     fn with_fake_xbps<T>(bin: &Path, body: impl FnOnce() -> T) -> T {
         let guard = BIN_DIR_LOCK
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
         let saved = std::env::var_os("KXBPS_XBPS_BIN_DIR");
-        // SAFETY: the lock above is the only access to this variable in the whole
-        // suite, so no other thread reads it while it points at a test directory.
+        // SAFETY: lock guards this variable.
         let bin = bin.to_path_buf();
         unsafe { std::env::set_var("KXBPS_XBPS_BIN_DIR", &bin) };
         let answer = body();

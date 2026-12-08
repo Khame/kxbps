@@ -16,29 +16,27 @@ Item {
 
     property var mirrorBackend
 
-    // Column widths, shared by the heading and every row: one number per
-    // column, or the heading drifts off the values it names.
+
+    // Column widths shared by header and rows.
     readonly property real addressWidth: Kirigami.Units.gridUnit * 13
     readonly property real regionWidth: Kirigami.Units.gridUnit * 4
     readonly property real tierWidth: Kirigami.Units.gridUnit * 4
-    // The heading is a word, the values are numbers: at five grid units the Polish
-    // "Opóźnienie" was cut in half and the column drifted from the rows.
+    // Five units cut Polish "Opóźnienie".
     readonly property real latencyWidth: Kirigami.Units.gridUnit * 7
     readonly property real stateWidth: Kirigami.Units.gridUnit * 13
     readonly property real countWidth: Kirigami.Units.gridUnit * 6
     readonly property real signatureWidth: Kirigami.Units.gridUnit * 8
     readonly property real fileWidth: Kirigami.Units.gridUnit * 18
 
-    // `xbps-query -L` plus the `.conf` files, as `{url, count, signed, file}`.
+    // Repository rows from xbps-query -L.
     property var repos: []
-    // The strip the scrollbar takes when it is visible. Rows and the header end
-    // before it, so the state badge is never cut by the bar.
+    // Scrollbar strip; keeps badge uncut.
     readonly property real mirrorScrollBarSpace: mirrorBar.visible ? mirrorBar.width : 0
 
-    // The region codes the model knows, as the JSON array it publishes.
+    // Region codes published as JSON.
     readonly property var regionCodes: Wire.array(view.mirrorBackend.model.regionCodes)
 
-    // Region codes are data; the words are UI copy.
+    // Region codes are data, not copy.
     function regionLabel(code) {
         switch (code) {
         case "EU":
@@ -57,11 +55,10 @@ Item {
         return code
     }
 
-    // The regions the combo offers, in the model's order.
+    // Combo regions in model order.
     readonly property var filterRegions: view.regionCodes.filter(code => code !== "World")
 
-    // One list, two kinds of filter: every region first, then "Worldwide", which clears the
-    // filter, then the one state worth isolating.
+    // Regions, Worldwide, then Failed filter.
     function filterEntries() {
         const entries = []
         const regions = view.filterRegions
@@ -73,7 +70,7 @@ Item {
         return entries
     }
 
-    // The index of the entry the model currently describes.
+    // Index of the current filter entry.
     readonly property int filterIndex: {
         const model = view.mirrorBackend.model
         const regions = view.filterRegions
@@ -94,7 +91,7 @@ Item {
             model.filter = 0
             model.regionFilter = regions[index]
         } else if (index === regions.length) {
-            // "Worldwide": every mirror, not only the ones tagged `World`.
+            // Worldwide means every mirror.
             model.filter = 0
             model.regionFilter = ""
         } else {
@@ -103,15 +100,14 @@ Item {
         }
     }
 
-    // The host of a URL, for the footer sentence; `/` marks the last one.
+    // URL host for footer sentence.
     function hostOf(url) {
         let rest = url.indexOf("://") >= 0 ? url.slice(url.indexOf("://") + 3) : url
         const slash = rest.indexOf("/")
         return slash >= 0 ? rest.slice(0, slash) : rest
     }
 
-    // xbps reads repositories in `-L` order, lowering counts first; the number is how many
-    // packages the index holds, so a bigger one wins.
+    // Lower count wins in -L order.
     function sortedRepos(list) {
         return list.slice().sort((a, b) => {
             const left = a.count < 0 ? -1 : a.count
@@ -126,8 +122,7 @@ Item {
     onMirrorBackendChanged: repos = Wire.array(mirrorBackend ? mirrorBackend.systemRepos : "[]")
     Component.onCompleted: {
         repos = Wire.array(mirrorBackend ? mirrorBackend.systemRepos : "[]")
-        // Europe first: the list is 34 rows long and the nearest mirrors are
-        // the ones a user picks. "Worldwide" in the combo clears it again.
+        // Europe first: nearest mirrors are likely.
         if (mirrorBackend && mirrorBackend.model.regionFilter.length === 0) {
             mirrorBackend.model.regionFilter = "EU"
         }
@@ -138,8 +133,7 @@ Item {
         function onSystemReposChanged() {
             view.repos = Wire.array(view.mirrorBackend.systemRepos)
         }
-            // The first frame can bind before the backend answers; asking here
-            // keeps the tab off "No repositories." when a value is in hand.
+            // Refresh repos once backend answers.
         function onSystemLoadingChanged() {
             if (!view.mirrorBackend.systemLoading) {
                 view.repos = Wire.array(view.mirrorBackend.systemRepos)
@@ -160,8 +154,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                // The header is a sibling of the list, not its `header`: an overlay header
-                // draws over the first row.
+                // Header sibling, not list overlay.
                 Item {
                     id: mirrorHeader
                     anchors.left: parent.left
@@ -182,8 +175,7 @@ Item {
 
                     RowLayout {
                         anchors.fill: parent
-                        // The same gutter the rows use, or the headings sit one
-                        // step to the left of the columns they name.
+                        // Same gutter as the rows.
                         anchors.leftMargin: Kirigami.Units.gridUnit * 2
                         anchors.rightMargin: Kirigami.Units.largeSpacing
                                              + view.mirrorScrollBarSpace
@@ -220,8 +212,7 @@ Item {
                             Layout.preferredWidth: view.tierWidth
                             Layout.minimumWidth: view.tierWidth
                             Layout.maximumWidth: view.tierWidth
-                            // Not translated: "Tier" is the word `xmirror`
-                            // prints, a Void term like the region codes.
+                            // "Tier" is an xmirror term.
                             text: "Tier"
                             font.bold: true
                             color: Kirigami.Theme.disabledTextColor
@@ -236,14 +227,12 @@ Item {
                             color: Kirigami.Theme.disabledTextColor
                         }
 
-                        // The sort is the model's, not a QML reorder: a row keeps its
-                        // mirror when the order changes.
+                        // Sort belongs to the model.
                         QQC2.Label {
                             Layout.preferredWidth: view.latencyWidth
                             Layout.minimumWidth: view.latencyWidth
                             Layout.maximumWidth: view.latencyWidth
-                            // "Ping", not "Latency": the column is the round trip the probe
-                            // measures, and `ping` is the command that measures it.
+                            // Ping is the measured round trip.
                             text: "Ping "
                                   + (view.mirrorBackend.model.sortDescending ? "\u25BC" : "\u25B2")
                             font.bold: true
@@ -284,8 +273,7 @@ Item {
 
                 QQC2.Label {
                     anchors.centerIn: parent
-                    // The list's own count, not the model's: `count` is the
-                    // snapshot size and does not move with a filter.
+                    // List count, not snapshot size.
                     visible: mirrorList.count === 0
                     text: view.mirrorBackend.model.filter === 0
                           && view.mirrorBackend.model.regionFilter.length === 0
@@ -295,7 +283,7 @@ Item {
                 }
             }
 
-            // The table's footer: what the list shows, right under it.
+            // Footer: what the list shows.
             Kirigami.Separator {
                 Layout.fillWidth: true
             }
@@ -311,7 +299,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            // What xbps resolves from the configuration, tail included.
+            // URL xbps resolves, tail included.
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -325,8 +313,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            // A refused selection: the URL is not one the list offers or the helper would
-            // take.
+            // Refused selection: URL not allowed.
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -337,8 +324,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            // The configuration itself could not be read: an unreadable file is a different
-            // claim from "the selection is local only".
+            // Configuration unreadable, not local-only.
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -354,20 +340,17 @@ Item {
 
     }
 
-    // The table's own footer: the count of what the list shows, or the sweep's
-    // progress while it runs. Same wording shape as the package table's.
+    // Footer count or sweep progress.
     function footerText() {
         if (view.mirrorBackend.probing) {
-            // The batch covers the visible rows, so the total is the list's
-            // count, not the snapshot size.
+            // Batch total covers visible rows.
             return i18nd("kxbps", "%1 of %2 mirrors probed",
                          view.mirrorBackend.finishedCount, mirrorList.count)
         }
         return i18ndp("kxbps", "%1 mirror", "%1 mirrors", mirrorList.count)
     }
 
-    // The backend reports failures as a translation key plus its arguments, so the wording
-    // lives in the catalog and never in the C++ or the snapshot.
+    // Backend sends key plus arguments.
     function messageText(key, args) {
         const values = args === undefined || args === null ? [] : args
         switch (key) {

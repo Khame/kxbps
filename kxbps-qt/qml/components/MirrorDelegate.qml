@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One mirror: the selection dot, server, country, region, latency and state.
+// One mirror row.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -14,28 +14,23 @@ QQC2.ItemDelegate {
     id: delegate
 
     property var mirrorBackend
-    /// The view, which owns the column widths; heading and rows read the same
-    /// numbers.
+    /// View owns column widths.
     property var columns
 
     readonly property bool selected: model.url === mirrorBackend.currentMirror
-    // Both sides are base URLs ending in one `/`, the shape the store files
-    // keep, so equality is the backend's `pending()` comparison.
+    // Base URLs end in one slash.
     readonly property bool inUse: mirrorBackend.systemMirror.length > 0
                                   && model.url === mirrorBackend.systemMirror
 
-    // The same row height as the package table: one line of text per row, so a
-    // list of mirrors reads as a table.
+    // Same row height as package table.
     height: Kirigami.Units.gridUnit * 2
     implicitHeight: height
-    // A gutter as wide as the package table's checkbox cell; a mirror row has
-    // no checkbox, so the server name would start at the window edge.
+    // Gutter matches package checkbox cell.
     leftPadding: Kirigami.Units.gridUnit * 2
     rightPadding: Kirigami.Units.largeSpacing
     topPadding: 0
     bottomPadding: 0
-    // No `highlighted`; the style paints it as a solid band, which turns one row into a
-    // stripe.
+    // No highlight band across row.
     background: Rectangle {
         color: delegate.selected
                ? Tint.wash(Kirigami.Theme.highlightColor, Tint.selection)
@@ -43,8 +38,7 @@ QQC2.ItemDelegate {
                   ? Tint.wash(Kirigami.Theme.highlightColor, Tint.hover)
                   : "transparent")
 
-        // The accent of the chosen mirror, on the leading edge; it sits in the
-        // background, not the layout, so it cannot shift columns.
+        // Accent bar on leading edge.
         Rectangle {
             visible: delegate.selected
             anchors.left: parent.left
@@ -54,8 +48,7 @@ QQC2.ItemDelegate {
             color: Kirigami.Theme.highlightColor
         }
 
-        // The hairline between rows, from the theme, as the package table
-        // draws it.
+        // Theme hairline between rows.
         Kirigami.Separator {
             anchors.left: parent.left
             anchors.right: parent.right
@@ -68,8 +61,7 @@ QQC2.ItemDelegate {
                      ? i18nd("kxbps", "%1, %2", model.name, model.country)
                      : model.name
     Accessible.checked: delegate.selected
-    // The badges and the state are painted next to the row, so a screen reader
-    // reads them as one item with it.
+    // Badges read with the row.
     Accessible.description: {
         let parts = []
         if (delegate.selected) {
@@ -82,8 +74,7 @@ QQC2.ItemDelegate {
         return parts.join(", ")
     }
 
-    // A row is a selection, not a transaction; the toolbar's `Apply to system`
-    // changes the machine, so a stray click cannot point xbps elsewhere.
+    // Row selects; Apply changes machine.
     onClicked: mirrorBackend.currentMirror = model.url
 
     function latencyText(state, ms) {
@@ -113,13 +104,11 @@ QQC2.ItemDelegate {
     contentItem: RowLayout {
         spacing: Kirigami.Units.largeSpacing
 
-        // Server and country on one line; the name takes what it needs and the
-        // country follows in the muted step, like a package row's description.
+        // Name and country on one line.
         RowLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            // A nested layout can only grow as far as its children allow, and an invisible
-            // child allows nothing.
+            // Nested layout grows with children.
             Layout.maximumWidth: Number.POSITIVE_INFINITY
             spacing: Kirigami.Units.smallSpacing
 
@@ -129,8 +118,7 @@ QQC2.ItemDelegate {
                 elide: Text.ElideRight
             }
 
-            // The country sits right after the name, not against the column's right edge:
-            // pushed right it read as the first half of the region column.
+            // Country follows name, not right edge.
             QQC2.Label {
                 Layout.fillWidth: true
                 text: model.country
@@ -169,8 +157,7 @@ QQC2.ItemDelegate {
             color: Kirigami.Theme.disabledTextColor
         }
 
-        // `T1` / `T2`, the same token `xmirror` prints: tier 1 is run by the Void
-        // infrastructure team, tier 2 is a community mirror.
+        // Tier token, same as xmirror.
         QQC2.Label {
             Layout.preferredWidth: columns.tierWidth
             Layout.minimumWidth: columns.tierWidth
@@ -192,8 +179,7 @@ QQC2.ItemDelegate {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Kirigami.Units.smallSpacing
 
-                // The state first: "not probed" is what the row says about
-                // itself, and the two badges are extra facts about it.
+                // State first, then badges.
                 Rectangle {
                     implicitWidth: stateLabel.implicitWidth + Kirigami.Units.smallSpacing * 2
                     implicitHeight: stateLabel.implicitHeight + Kirigami.Units.smallSpacing
@@ -230,10 +216,9 @@ QQC2.ItemDelegate {
             }
         }
 
-        // Last column: what the sweep measured, next to the state that says
-        // whether the number means anything.
+        // Measured latency beside state.
         QQC2.Label {
-            // The same width the heading asks for, or the two columns drift.
+            // Width matches the heading.
             Layout.preferredWidth: columns.latencyWidth
             Layout.minimumWidth: columns.latencyWidth
             Layout.maximumWidth: columns.latencyWidth

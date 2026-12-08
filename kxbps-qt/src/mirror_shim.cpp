@@ -30,10 +30,10 @@ struct Prober
 std::atomic<bool> g_quitRequested{false};
 std::atomic<bool> g_quitHooked{false};
 
-// How often a blocked request looks at the shutdown flag.
+// Shutdown poll interval.
 constexpr int POLL_INTERVAL_MS = 50;
 
-// Connects the quit signal once, on the thread that starts the first batch.
+// Connects quit signal once.
 void hook_shutdown()
 {
     if (g_quitHooked.exchange(true)) {
@@ -103,8 +103,7 @@ void kxbps_probe_batch_end(std::size_t handle)
     if (!handle) {
         return;
     }
-    // Replies are deleted through `deleteLater`, so flush the deferred deletes
-    // before the manager they belong to goes away.
+    // Flush deferred deletes before manager.
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     delete reinterpret_cast<Prober *>(handle);
 }
@@ -116,19 +115,17 @@ int kxbps_probe_head(std::size_t handle, const QString &url, std::uint32_t timeo
         return 2;
     }
     if (g_quitRequested.load()) {
-        // Shutting down: do not open a socket at all.
+        // Shutting down; no socket.
         return 3;
     }
 
     QNetworkRequest request{QUrl(url)};
-    // A mirror that redirects to another HTTPS host is fine; one that would
-    // downgrade to plain HTTP is refused by Qt, like a browser.
+    // HTTPS redirects fine; downgrade refused.
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("kxbps/0.1"));
     const int timeout = static_cast<int>(qMin<std::uint32_t>(timeoutMs, 60000));
-    // Total budget is the timer below; this only stops a socket that stalls
-    // without ever finishing.
+    // Timer enforces total budget.
     request.setTransferTimeout(timeout);
 
     QNetworkReply *reply = prober->manager.head(request);
@@ -141,7 +138,7 @@ int kxbps_probe_head(std::size_t handle, const QString &url, std::uint32_t timeo
     timer.setSingleShot(true);
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
     QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
-    // Shutdown must not wait for the slowest mirror.
+    // Shutdown skips slowest mirror.
     QTimer poll;
     poll.setInterval(POLL_INTERVAL_MS);
     QObject::connect(&poll, &QTimer::timeout, &loop, [&loop]() {
@@ -163,14 +160,13 @@ int kxbps_probe_head(std::size_t handle, const QString &url, std::uint32_t timeo
 
     int result = 2;
     if (!reply->isFinished()) {
-        // The timer won: the mirror did not answer in time.
+        // Timer won; mirror timed out.
         result = 1;
     } else if (reply->error() == QNetworkReply::OperationCanceledError
                || reply->error() == QNetworkReply::TimeoutError) {
         result = 1;
     } else if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid()) {
-        // Any HTTP status is an answer: the web app's `fetch` resolves on a 404
-        // as well, so only a failure to reach the mirror is an error here.
+        // Any HTTP status is an answer.
         result = 0;
     }
 
@@ -197,7 +193,7 @@ int kxbps_probe_repodata(std::size_t handle, const QString &url, std::uint32_t t
         return 1;
     }
     if (g_quitRequested.load()) {
-        // Shutting down: do not open a socket at all.
+        // Shutting down; no socket.
         flags = kShutdown;
         return 0;
     }
@@ -208,14 +204,12 @@ int kxbps_probe_repodata(std::size_t handle, const QString &url, std::uint32_t t
     }
 
     QNetworkRequest request{QUrl(url)};
-    // A mirror that redirects to another HTTPS host is fine; one that would
-    // downgrade to plain HTTP is refused by Qt, like a browser.
+    // HTTPS redirects fine; downgrade refused.
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("kxbps/0.1"));
     const int timeout = static_cast<int>(qMin<std::uint32_t>(timeoutMs, 120000));
-    // Total budget is the timer below; this only stops a socket that stalls
-    // without ever finishing.
+    // Timer enforces total budget.
     request.setTransferTimeout(timeout);
 
     QNetworkReply *reply = prober->manager.get(request);

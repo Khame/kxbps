@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Settings: the preferences the store keeps, plus the About entry.
+// Preferences and About.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -193,16 +193,14 @@ Item {
                 id: intervalCombo
                 Kirigami.FormData.label: i18nd("kxbps", "Check for updates:")
                 enabled: view.prefsBackend !== null
-                // The minutes the store accepts, in the order the list shows them; the keys
-                // are compared with `updateCheckMinutes`.
+                // Minute choices; keys compared with updateCheckMinutes.
                 readonly property var minutes: [30, 60, 180, 360, 720, 1440]
-                // The two schedules that are not an interval.
+                // The non-interval schedules.
                 readonly property int dailyIndex: 6
                 readonly property int manualIndex: 7
                 // Reasserts index after rebuild.
                 property int modelRevision: 0
-                // A sentence per entry, each its own `i18nd` call: gettext cannot follow a
-                // string built from a fragment, and the plural forms differ per language.
+                // Each entry is its own `i18nd` call.
                 function clockText() {
                     if (view.prefsBackend === null) {
                         return "08:00"
@@ -246,8 +244,7 @@ Item {
                 textRole: "modelData"
                 displayText: displayLabel(currentIndex)
                 onModelChanged: modelRevision += 1
-                // Written on `activated` only: a binding that wrote back would save on
-                // every keyboard step through the list.
+                // Write on `activated`, not every step.
                 onActivated: (index) => {
                     if (view.prefsBackend === null) {
                         return

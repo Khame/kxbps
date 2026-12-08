@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The Settings preferences: three values that survive a restart.
+//! Settings preferences that survive a restart.
 
 use std::pin::Pin;
 
@@ -19,8 +19,7 @@ pub mod qobject {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
 
-        // The store lives in the installed backend, so the preferences are read
-        // and written through it instead of a second `Store`.
+        // Preferences go through the installed backend.
         include!("backend_shim.h");
 
         #[cxx_name = "kxbps_installed_prefs"]
@@ -77,8 +76,7 @@ pub mod qobject {
             WRITE = set_dismissed_version,
             NOTIFY
         )]
-        // Whether the Qt layer keeps an autostart entry for this app; the file is
-        // written by `crate::autostart`, not the store, and `Main.qml` syncs it.
+        // Start with the session (Qt autostart).
         #[qproperty(
             bool,
             start_with_session,
@@ -86,8 +84,7 @@ pub mod qobject {
             WRITE = set_start_with_session,
             NOTIFY
         )]
-        // How often the app checks for updates, in minutes; the store normalizes
-        // it to one of `UPDATE_INTERVALS`.
+        // Check interval; the store normalizes it.
         #[qproperty(
             i32,
             update_check_minutes,
@@ -95,7 +92,7 @@ pub mod qobject {
             WRITE = set_update_check_minutes,
             NOTIFY
         )]
-        // How the update check is scheduled: `interval`, `daily` or `manual`.
+        // The check schedule.
         #[qproperty(
             QString,
             check_schedule,
@@ -103,7 +100,7 @@ pub mod qobject {
             WRITE = set_check_schedule,
             NOTIFY
         )]
-        // The local time a daily check runs, in minutes since midnight.
+        // Daily check time, minutes after midnight.
         #[qproperty(i32, daily_at, READ, WRITE = set_daily_at, NOTIFY)]
         // Last autostart failure.
         #[qproperty(QString, autostart_error_key, READ, NOTIFY)]
@@ -130,7 +127,7 @@ pub mod qobject {
 
         fn set_daily_at(self: Pin<&mut PrefsBackend>, value: i32);
 
-        // Writes or removes the autostart entry so the file matches the preference.
+        // Syncs the autostart file.
         #[qinvokable]
         fn sync_autostart(self: Pin<&mut PrefsBackend>);
     }
@@ -139,12 +136,11 @@ pub mod qobject {
 }
 
 impl cxx_qt::Initialize for qobject::PrefsBackend {
-    /// Nothing to initialise; the owner is attached by QML afterwards.
+    /// The owner arrives later from QML.
     fn initialize(self: Pin<&mut Self>) {}
 }
 
-/// The keys the preferences cross the store boundary with; they are the camelCase
-/// field names of `Prefs`, i.e. what `prefs.json` holds.
+/// The camelCase keys of `prefs.json`.
 pub mod keys {
     /// Announce updates when the window opens.
     pub const NOTIFY_ON_START: &str = "notifyOnStart";
@@ -158,15 +154,15 @@ pub mod keys {
     pub const DISMISSED: &str = "dismissed";
     /// Start with the session (the autostart entry).
     pub const START_WITH_SESSION: &str = "startWithSession";
-    /// How often to check for updates, in minutes.
+    /// Check interval, in minutes.
     pub const UPDATE_CHECK_MINUTES: &str = "updateCheckMinutes";
     /// How the check is scheduled.
     pub const CHECK_SCHEDULE: &str = "schedule";
-    /// The daily check time, in minutes since midnight.
+    /// Daily check time, minutes after midnight.
     pub const DAILY_AT: &str = "dailyAt";
 }
 
-/// The string a schedule crosses the bridge with.
+/// A schedule as a string.
 pub fn schedule_key(schedule: CheckSchedule) -> &'static str {
     match schedule {
         CheckSchedule::Interval => "interval",
@@ -175,7 +171,7 @@ pub fn schedule_key(schedule: CheckSchedule) -> &'static str {
     }
 }
 
-/// The schedule a string names; an unknown value is the interval.
+/// Reads a schedule; unknown means interval.
 pub fn schedule_of(value: &str) -> CheckSchedule {
     match value {
         "daily" => CheckSchedule::Daily,
@@ -184,7 +180,7 @@ pub fn schedule_of(value: &str) -> CheckSchedule {
     }
 }
 
-/// One of the persisted preferences, i.e. one `prefs.json` key.
+/// One persisted preference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Field {
     NotifyOnStart,
@@ -214,7 +210,7 @@ impl Field {
         }
     }
 
-    /// The write that would reproduce the value `prefs` holds for this field.
+    /// The write matching the stored value.
     fn current(self, prefs: &Prefs) -> PrefWrite {
         match self {
             Self::NotifyOnStart => PrefWrite::NotifyOnStart(prefs.notify_on_start),
@@ -232,7 +228,7 @@ impl Field {
     }
 }
 
-/// One preference write, decoded from the key QML sent.
+/// One write decoded from QML.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PrefWrite {
     NotifyOnStart(bool),
@@ -242,11 +238,11 @@ pub enum PrefWrite {
     Appearance(Appearance),
     Dismissed(String),
     StartWithSession(bool),
-    /// The update-check interval; already normalized by the store.
+    /// Check interval, already normalized.
     UpdateCheckMinutes(u32),
     /// The schedule, as `interval`, `daily` or `manual`.
     CheckSchedule(String),
-    /// The daily check time, in minutes since midnight.
+    /// Daily check time, minutes after midnight.
     DailyAt(u32),
 }
 
@@ -276,7 +272,7 @@ impl PrefWrite {
         self.field().current(prefs) == *self
     }
 
-    /// Applies the write to a plain block; used by the backend and the tests.
+    /// Applies the write to `Prefs`.
     pub fn apply(&self, prefs: &mut Prefs) {
         match self {
             Self::NotifyOnStart(value) => prefs.notify_on_start = *value,
@@ -291,7 +287,7 @@ impl PrefWrite {
         }
     }
 
-    /// Applies the write through the store, which marks itself dirty.
+    /// Applies the write through the store.
     pub fn apply_to_store(&self, store: &mut Store) {
         match self {
             Self::NotifyOnStart(value) => store.set_pref_notify_on_start(*value),
@@ -314,7 +310,7 @@ impl PrefWrite {
         }
     }
 
-    /// Sends the write to the store owner; a missing owner is a no-op.
+    /// Sends the write to the owner.
     fn forward(&self, owner: QObjectMutPtr) {
         if owner.as_ptr().is_null() {
             return;
@@ -349,19 +345,18 @@ impl PrefWrite {
     }
 }
 
-/// What one preference write should do, after comparing cache and store.
+/// What a write should do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Decision {
-    /// The store does not hold the value: apply it and save.
+    /// Apply the write and save.
     Apply,
-    /// The store already holds the value but the cache does not match the
-    /// store: adopt the store block and notify, without saving.
+    /// Adopt the store block without saving.
     Adopt,
-    /// The cache and the store agree: nothing to do.
+    /// Cache and store agree.
     Skip,
 }
 
-/// Decides how a write relates to the cache and the store.
+/// Compares the write with both copies.
 pub fn decide(write: &PrefWrite, cache: &Prefs, store: &Prefs) -> Decision {
     if !write.is_noop(store) {
         Decision::Apply
@@ -372,7 +367,7 @@ pub fn decide(write: &PrefWrite, cache: &Prefs, store: &Prefs) -> Decision {
     }
 }
 
-/// Decodes a bool write, `None` for a key that is not a bool preference.
+/// Decodes a bool key, or `None`.
 pub fn bool_write(key: &str, value: bool) -> Option<PrefWrite> {
     match key {
         keys::NOTIFY_ON_START => Some(PrefWrite::NotifyOnStart(value)),
@@ -383,7 +378,7 @@ pub fn bool_write(key: &str, value: bool) -> Option<PrefWrite> {
     }
 }
 
-/// Decodes a string write, `None` for a key that is not a string preference.
+/// Decodes a string key, or `None`.
 pub fn string_write(key: &str, value: &str) -> Option<PrefWrite> {
     match key {
         keys::DISMISSED => Some(PrefWrite::Dismissed(value.to_string())),
@@ -399,8 +394,7 @@ pub fn string_write(key: &str, value: &str) -> Option<PrefWrite> {
     }
 }
 
-/// Decodes an integer write, `None` for an unknown key or a value no integer preference can
-/// hold.
+/// Decodes an integer key, or `None`.
 pub fn int_write(key: &str, value: i32) -> Option<PrefWrite> {
     let value = u32::try_from(value).ok()?;
     match key {
@@ -410,12 +404,12 @@ pub fn int_write(key: &str, value: i32) -> Option<PrefWrite> {
     }
 }
 
-/// Decodes the `Prefs` JSON the store owner hands over.
+/// Decodes the JSON the owner sends.
 pub fn decode_prefs(json: &str) -> Option<Prefs> {
     serde_json::from_str(json).ok()
 }
 
-/// Applies a write to the store when it changes something.
+/// Applies a write that changes something.
 pub fn apply_to_store_if_changed(write: &PrefWrite, store: &mut Store) -> bool {
     if write.is_noop(&store.prefs) {
         return false;
@@ -426,7 +420,7 @@ pub fn apply_to_store_if_changed(write: &PrefWrite, store: &mut Store) -> bool {
 
 /// Rust side of [`qobject::PrefsBackend`].
 pub struct PrefsBackendRust {
-    /// The installed backend, i.e. the owner of the store.
+    /// The backend that owns the store.
     owner: QObjectMutPtr,
     notify_on_start: bool,
     desktop_notifications: bool,
@@ -437,15 +431,14 @@ pub struct PrefsBackendRust {
     update_check_minutes: i32,
     check_schedule: QString,
     daily_at: i32,
-    /// The last check time is carried through; the notifier writes it, this
-    /// backend keeps a copy so its block equals the store's.
+    /// Carried through so blocks stay equal.
     last_check_at: i64,
-    /// The last attempt, successful or not, carried through like the above.
+    /// Carried through like the last check.
     last_attempt_at: i64,
-    /// The announcement bookkeeping, carried through for the same reason.
+    /// Announcement bookkeeping, carried through.
     notified_at: i64,
     reminded: QString,
-    /// The restart answer, carried through like the above.
+    /// The restart answer, carried through.
     offered_restart_version: String,
     /// The schema version of the mirrored block.
     schema: u32,
@@ -460,8 +453,7 @@ pub struct PrefsBackendRust {
 }
 
 impl Default for PrefsBackendRust {
-    /// The store's defaults, so a backend before an owner is attached shows the
-    /// first save's values.
+    /// Store defaults before an owner arrives.
     fn default() -> Self {
         Self {
             owner: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
@@ -489,7 +481,7 @@ impl Default for PrefsBackendRust {
 }
 
 impl PrefsBackendRust {
-    /// The persisted fields as the block the store persists.
+    /// The persisted fields as a block.
     fn to_prefs(&self) -> Prefs {
         Prefs {
             notify_on_start: self.notify_on_start,
@@ -511,7 +503,7 @@ impl PrefsBackendRust {
         }
     }
 
-    /// Adopts a block read from the store, returning which fields moved.
+    /// Adopts a store block; reports moves.
     fn adopt(&mut self, prefs: Prefs) -> Moved {
         let changed = Moved {
             notify_on_start: self.notify_on_start != prefs.notify_on_start,
@@ -548,8 +540,7 @@ impl PrefsBackendRust {
     }
 }
 
-/// Which preference properties moved in one call, so each signal fires at most
-/// once and only for a value that changed.
+/// Which properties moved, for signalling.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Moved {
     notify_on_start: bool,
@@ -564,7 +555,7 @@ pub struct Moved {
 }
 
 impl qobject::PrefsBackend {
-    /// Points the backend at the store owner and adopts its saved block.
+    /// Attaches the owner, adopts the block.
     fn set_owner(mut self: Pin<&mut Self>, value: QObjectMutPtr) {
         let loaded = if value.as_ptr().is_null() {
             None
@@ -587,12 +578,12 @@ impl qobject::PrefsBackend {
         }
     }
 
-    /// Whether updates are announced when the window opens.
+    /// Announce updates at start-up.
     fn set_notify_on_start(self: Pin<&mut Self>, value: bool) {
         self.write(PrefWrite::NotifyOnStart(value));
     }
 
-    /// Whether the announcement also goes through the desktop service.
+    /// Also announce through the desktop service.
     fn set_desktop_notifications(self: Pin<&mut Self>, value: bool) {
         self.write(PrefWrite::Desktop(value));
     }
@@ -619,12 +610,12 @@ impl qobject::PrefsBackend {
         self.write(PrefWrite::Dismissed(value.to_string()));
     }
 
-    /// Whether the Qt layer keeps an autostart entry for this app.
+    /// Start with the session (autostart).
     fn set_start_with_session(self: Pin<&mut Self>, value: bool) {
         self.write(PrefWrite::StartWithSession(value));
     }
 
-    /// How often to check for updates, in minutes.
+    /// Check interval, in minutes.
     fn set_update_check_minutes(self: Pin<&mut Self>, value: i32) {
         let Some(write) = int_write(keys::UPDATE_CHECK_MINUTES, value) else {
             return;
@@ -640,7 +631,7 @@ impl qobject::PrefsBackend {
         self.write(write);
     }
 
-    /// The local time a daily check runs, in minutes since midnight.
+    /// Daily check time, minutes after midnight.
     fn set_daily_at(self: Pin<&mut Self>, value: i32) {
         let Some(write) = int_write(keys::DAILY_AT, value) else {
             return;
@@ -655,7 +646,7 @@ impl qobject::PrefsBackend {
         set_autostart_error(self.as_mut(), &key, &arg);
     }
 
-    /// Persists one write, then notifies the property that owns it.
+    /// Saves one write, then notifies.
     fn write(self: Pin<&mut Self>, write: PrefWrite) {
         let cache = self.to_prefs();
         if !write.is_noop(&cache) {
@@ -672,8 +663,7 @@ impl qobject::PrefsBackend {
         }
     }
 
-    /// The block the store currently holds; `None` when no owner is attached or
-    /// the owner cannot answer with a complete block.
+    /// The store block, or `None`.
     fn store_prefs(&self) -> Option<Prefs> {
         if self.owner.as_ptr().is_null() {
             return None;
@@ -681,7 +671,7 @@ impl qobject::PrefsBackend {
         decode_prefs(&qobject::installed_prefs(self.owner).to_string())
     }
 
-    /// Writes the value into the cache, forwards it to the store and notifies.
+    /// Updates cache, forwards to store, notifies.
     fn apply_and_save(mut self: Pin<&mut Self>, write: PrefWrite) {
         {
             let data = Pin::get_mut(self.as_mut().rust_mut());
@@ -703,7 +693,7 @@ impl qobject::PrefsBackend {
         }
     }
 
-    /// Takes the store block over the cache without writing anything.
+    /// Adopts the store block without saving.
     fn adopt_only(mut self: Pin<&mut Self>, store: Prefs) {
         let changed = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
@@ -716,7 +706,7 @@ impl qobject::PrefsBackend {
         }
     }
 
-    /// Emits the property signals for the fields that moved.
+    /// Emits signals for the moved fields.
     fn notify_changed(mut self: Pin<&mut Self>, changed: Moved) {
         if changed.notify_on_start {
             self.as_mut().notify_on_start_changed();
@@ -803,8 +793,7 @@ mod tests {
 
     #[test]
     fn the_default_block_matches_the_store() {
-        // The backend is created before an owner exists, so its initial values must be the
-        // ones the store would write.
+        // The defaults must match the store.
         let store = Store::fresh();
         let backend = PrefsBackendRust::default();
         assert_eq!(backend.to_prefs(), store.prefs);
@@ -992,8 +981,7 @@ mod tests {
 
     #[test]
     fn an_unknown_key_is_ignored() {
-        // The caller returns before touching the store, so an unknown key
-        // cannot cause a save.
+        // An unknown key never saves.
         assert_eq!(bool_write("nope", true), None);
         assert_eq!(string_write("nope", "x"), None);
         // The two kinds are not interchangeable.
@@ -1074,11 +1062,11 @@ mod tests {
         assert!(prefs.notify_on_start, "the sibling values are untouched");
         assert!(prefs.start_with_session);
 
-        // A negative number is not a duration: QML hands over an `int`.
+        // A negative duration is refused.
         assert_eq!(int_write(keys::UPDATE_CHECK_MINUTES, -1), None);
         assert_eq!(int_write(keys::UPDATE_CHECK_MINUTES, i32::MIN), None);
 
-        // The int key is not a bool or a string key, and vice versa.
+        // Key types do not overlap.
         assert_eq!(bool_write(keys::UPDATE_CHECK_MINUTES, true), None);
         assert_eq!(string_write(keys::UPDATE_CHECK_MINUTES, "1"), None);
         assert_eq!(int_write(keys::NOTIFY_ON_START, 1), None);
@@ -1090,17 +1078,16 @@ mod tests {
         let cache = store.prefs.clone();
         let write = int_write(keys::UPDATE_CHECK_MINUTES, 60).expect("known key");
 
-        // The store holds 360, the write asks for 60.
+        // Store holds 360, QML asks 60.
         assert_eq!(decide(&write, &cache, &store.prefs), Decision::Apply);
         assert!(apply_to_store_if_changed(&write, &mut store));
         assert_eq!(store.prefs.update_check_minutes, 60);
 
-        // The same write again is a no-op while the cache shows the value.
+        // The same write changes nothing.
         assert_eq!(decide(&write, &cache, &store.prefs), Decision::Adopt);
         assert!(!apply_to_store_if_changed(&write, &mut store));
 
-        // A cache that already shows the write, with a store that moved
-        // underneath it (reset), has to write again.
+        // After a reset, write again.
         let stale = cache.clone();
         store.reset();
         assert_eq!(decide(&write, &stale, &store.prefs), Decision::Apply);
@@ -1108,8 +1095,7 @@ mod tests {
 
     #[test]
     fn every_property_maps_to_its_own_store_key() {
-        // The key a property writes must decode back to the same field, so a
-        // copy-paste between setters cannot silently persist to a neighbour.
+        // Keys decode back to their own field.
         let writes = [
             PrefWrite::NotifyOnStart(false),
             PrefWrite::Desktop(true),
@@ -1167,8 +1153,7 @@ mod tests {
 
     #[test]
     fn a_store_that_moved_forces_the_write_through() {
-        // Reset emptied the store while the cache still shows the dismissed signature: the
-        // cache calls the write a no-op.
+        // Reset emptied the store; write again.
         let cache = block(true, false, "sig-A");
         let store = block(true, false, "");
         let write = string_write(keys::DISMISSED, "sig-A").expect("known key");
@@ -1178,8 +1163,7 @@ mod tests {
 
     #[test]
     fn a_store_that_already_holds_the_value_is_adopted_without_a_save() {
-        // Another writer moved the store to the value QML is about to write,
-        // and the cache is stale on another field: adopt, do not save.
+        // Another writer moved the store; adopt.
         let cache = block(true, false, "");
         let store = block(true, false, "sig-A");
         let write = string_write(keys::DISMISSED, "sig-A").expect("known key");
@@ -1195,8 +1179,7 @@ mod tests {
 
     #[test]
     fn a_store_that_already_holds_the_value_is_not_changed() {
-        // This is the rule `InstalledBackend::setPrefBool|String` applies: the
-        // `false` answers mean "do not save".
+        // Same rule as InstalledBackend setters.
         let mut store = Store::fresh();
         let same = bool_write(keys::NOTIFY_ON_START, true).expect("known key");
         assert!(!apply_to_store_if_changed(&same, &mut store), "no save");

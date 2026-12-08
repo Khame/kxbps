@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The repositories xbps reads: one row each, in xbps's own order, then the official extras
-// that are not installed.
+// Repositories xbps reads, plus extras.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -17,8 +16,7 @@ Item {
 
     property var mirrorBackend
 
-    // The job the window has to keep, like every other transaction: the backend
-    // releases the previous one when it hands over the next.
+    // Current privileged job; backend releases previous.
     signal jobStarted(var startedJob)
 
     readonly property var rows: Wire.array(mirrorBackend ? mirrorBackend.repoRows : "[]")
@@ -28,9 +26,9 @@ Item {
     readonly property string repoProbeKey: mirrorBackend !== null ? mirrorBackend.repoProbeKey : ""
     readonly property string repoProbeUrl: mirrorBackend !== null ? mirrorBackend.repoProbeUrl : ""
     readonly property bool ready: mirrorBackend !== null && mirrorBackend.repoHelperReady
-    // The row whose privileged job is running; its second line says so.
+    // Row whose privileged job runs.
     property string pendingRow: ""
-    // The file the removal dialog is asking about; null when it is closed.
+    // File pending removal; null when closed.
     property var confirmRow: null
     property string newUrl: ""
 
@@ -40,12 +38,12 @@ Item {
         }
     }
 
-    // A repository is one row: an extra is named by its id, a file by its URL.
+    // One row: extra id or file URL.
     function rowKey(row) {
         return row.extraId.length > 0 ? row.extraId : row.url
     }
 
-    // The official repositories keep the names Void gives them.
+    // Official repositories keep Void names.
     function extraName(id) {
         switch (id) {
         case "debug":
@@ -60,14 +58,12 @@ Item {
         return id
     }
 
-    // An official repository is named; every other row is a URL and nothing
-    // else, so the name is what the eye lands on and the URL follows under it.
+    // Official named; others show URL.
     function title(row) {
         return row.kind === "extra" ? view.extraName(row.extraId) : row.url
     }
 
-    // The URL xbps reads, the file that defines it, or the package that would
-    // install it — whichever this row actually has.
+    // URL, defining file, or package.
     function subtitle(row) {
         if (row.kind === "extra") {
             return row.url.length > 0 ? row.url : row.package
@@ -105,8 +101,7 @@ Item {
                : i18nd("kxbps", "Installing…")
     }
 
-    // Why this row has no switch. A blocked row is not a broken row: it is a
-    // repository some other file keeps alive, and the sentence names that file.
+    // Why row has no switch.
     function blockedText(row) {
         switch (row.blockedKey) {
         case "extraBlockedUnpackaged":
@@ -119,8 +114,7 @@ Item {
         return ""
     }
 
-    // Installing needs no helper; removing runs it only when a file has to go
-    // with the package, which the backend reports as `needsHelper`.
+    // Install needs no helper; removal may.
     function switchEnabled(row) {
         return !view.busy && !view.repoProbeBusy && row.blockedKey.length === 0
                && (view.ready || !row.inUse || !row.needsHelper)
@@ -203,8 +197,7 @@ Item {
         }
     }
 
-    // The one sentence for a missing privileged half, chosen by the key the
-    // backend sent. A disabled button with no reason is the bug this names.
+    // Sentence for missing privileged half.
     function helperText(key) {
         switch (key) {
         case "errorMirrorHelperMissing":
@@ -223,8 +216,7 @@ Item {
         anchors.fill: parent
         spacing: 0
 
-        // The add form: one URL, one button. The helper decides what is valid,
-        // so the field does not pretend to parse what xbps accepts.
+        // Add form: URL plus button.
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -236,8 +228,7 @@ Item {
             QQC2.TextField {
                 id: urlField
                 Layout.fillWidth: true
-                // An example URL, not copy: a translated host would point the
-                // user at a repository that does not exist.
+                // Example URL, never translated.
                 placeholderText: "https://repo.example.org/current"
                 text: view.newUrl
                 enabled: view.ready && !view.busy && !view.repoProbeBusy
@@ -368,8 +359,7 @@ Item {
                         }
                     }
 
-                    // Two files naming one URL: the row says which other file
-                    // keeps the repository alive after this one goes.
+                    // Two files naming one URL.
                     QQC2.Label {
                         visible: modelData.duplicates.length > 0
                         text: i18nd("kxbps", "Also in %1", modelData.duplicates.join(", "))
@@ -406,8 +396,7 @@ Item {
                         }
                     }
 
-                    // A file under /etc/xbps.d can be removed; the main
-                    // repository cannot, and says why.
+                    // Main repository cannot be removed.
                     ActionButton {
                         iconOnly: true
                         visible: repoRow.isFile
@@ -446,8 +435,7 @@ Item {
         }
     }
 
-    // A removal names the file and the URL before polkit asks for a password:
-    // the file may be one the user wrote by hand.
+    // Removal names file and URL.
     QQC2.Dialog {
         id: removeConfirm
         title: i18nd("kxbps", "Remove repository")
@@ -476,8 +464,7 @@ Item {
         }
         onRejected: view.confirmRow = null
 
-        // Three lines, not one paragraph: the file, what happens to the repository, and the
-        // URL on its own so a long one wraps instead of pushing the dialog apart.
+        // Three lines: file, effect, URL.
         ColumnLayout {
             spacing: Kirigami.Units.smallSpacing
 
