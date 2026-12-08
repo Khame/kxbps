@@ -88,6 +88,38 @@ def undocumented(depends: list[str]) -> list[str]:
     return [name for name in depends if name not in text]
 
 
+def policy_helpers() -> set[str]:
+    text = (ROOT / "packaging/io.github.khame.kxbps.policy").read_text(encoding="utf-8")
+    return set(
+        re.findall(
+            r'<annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/([^<]+)</annotate>',
+            text,
+        )
+    )
+
+
+def installer_helpers() -> set[str]:
+    text = (ROOT / "packaging/install.sh").read_text(encoding="utf-8")
+    return set(re.findall(r'"\$DESTDIR\$LIBEXECDIR/([^"]+)"', text))
+
+
+def template_helpers(path: Path) -> set[str]:
+    text = path.read_text(encoding="utf-8")
+    return {
+        Path(source).name
+        for source in re.findall(r"^\s*vinstall (\S+) 755 usr/libexec$", text, re.MULTILINE)
+    }
+
+
+def check_helpers(label: str, installed: set[str], expected: set[str]) -> None:
+    if installed != expected:
+        fail(
+            f"{label}: {', '.join(sorted(installed)) or 'none'}, "
+            f"expected {', '.join(sorted(expected))}"
+        )
+    print(f"ok   {label}: {len(expected)} helpers")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--void-packages", help="a void-packages checkout with srcpkgs/kxbps")
@@ -112,6 +144,11 @@ def main() -> int:
         fail(f"INSTALL.md does not name: {', '.join(missing)}")
     print(f"ok   INSTALL.md names every template dependency: {len(depends)} packages")
 
+    helpers = policy_helpers()
+    if not helpers:
+        fail("the policy names no /usr/libexec helper")
+    check_helpers("install.sh helpers", installer_helpers(), helpers)
+
     if args.tarball:
         tarball = Path(args.tarball)
         if not tarball.is_file():
@@ -127,6 +164,7 @@ def main() -> int:
         copy = Path(args.void_packages) / "srcpkgs/kxbps/template"
         if not copy.is_file():
             fail(f"{copy} does not exist")
+        check_helpers("void-packages helpers", template_helpers(copy), helpers)
         other = template_values(copy)
         check("void-packages version", other["version"], values["version"])
         check("void-packages revision", other["revision"], values["revision"])
