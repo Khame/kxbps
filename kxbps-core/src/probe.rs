@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Rules for probing a mirror and for checking a repository index before the
-//! privileged write: the plain-HTTP guard, the timeouts, the verdict a
-//! transport answer earns and the one-use approval the write requires.
+//! Probe rules and verdicts.
 
 use std::fs;
 use std::io;
@@ -14,45 +12,41 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::mirror_apply::XBPS_QUERY;
 
-/// Time a single probe may take before it counts as [`ProbeError::Timeout`];
-/// the Qt side passes it to its timer.
+/// Mirror probe timeout, ms.
 pub const PROBE_TIMEOUT_MS: u64 = 6500;
 
-/// [`PROBE_TIMEOUT_MS`] as a [`Duration`], for timers that want one.
+/// Same, as Duration.
 pub const PROBE_TIMEOUT: Duration = Duration::from_millis(PROBE_TIMEOUT_MS);
 
-/// Time one repository index may take to download. The index is a few
-/// megabytes, so this is far longer than a mirror latency probe.
+/// Index download timeout, ms.
 pub const REPO_PROBE_TIMEOUT_MS: u64 = 20_000;
 
-/// Time `xbps-query` may spend reading the downloaded index.
+/// Validation timeout, ms.
 pub const REPO_VALIDATE_TIMEOUT_MS: u64 = 60_000;
 
-/// The largest index a probe accepts. A real index is a few megabytes; this
-/// only stops a server that streams without end.
+/// Largest accepted index.
 pub const REPO_MAX_BYTES: u64 = 256 * 1024 * 1024;
 
-/// The flag bits `kxbps_probe_repodata` sets on its `flags` out-parameter.
+/// Shim flag bits.
 pub const FETCH_FINISHED: i32 = 1;
 pub const FETCH_TIMEOUT: i32 = 2;
 pub const FETCH_TOO_LARGE: i32 = 4;
 pub const FETCH_WRITE_FAILED: i32 = 8;
 pub const FETCH_SHUTDOWN: i32 = 16;
 
-/// Why a probe could not produce a latency.
+/// Probe failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ProbeError {
-    /// Served over plain HTTP, refused without sending a request (a browser
-    /// blocks it on an HTTPS page).
+    /// Plain HTTP.
     PlainHttp,
-    /// No answer within [`PROBE_TIMEOUT_MS`].
+    /// No answer.
     Timeout,
-    /// The request failed for any other reason (DNS, TLS, connection refused).
+    /// Transport failure.
     NoResponse,
 }
 
 impl ProbeError {
-    /// Stable translation key for QML; never shown to the user as is.
+    /// QML key.
     pub const fn key(self) -> &'static str {
         match self {
             Self::PlainHttp => "plainHttp",
@@ -62,12 +56,7 @@ impl ProbeError {
     }
 }
 
-/// Checks a mirror URL against the probe rules before any request is made.
-///
-/// An `http://` URL is rejected with [`ProbeError::PlainHttp`]; anything else
-/// is left for the transport to try.
-///
-/// # Examples
+/// Rejects plain HTTP.
 ///
 /// ```
 /// use kxbps_core::probe::{ProbeError, check_probe_url};
@@ -83,34 +72,33 @@ pub fn check_probe_url(url: &str) -> Result<(), ProbeError> {
     }
 }
 
-/// Milliseconds elapsed since `start`, rounded down and floored at 1.
+/// Elapsed ms, min 1.
 pub fn measure(start: Instant) -> u32 {
     let ms = u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX);
     ms.max(1)
 }
 
-/// The verdict a repository probe reached, from one
-/// `<base>/<arch>-repodata` request and the check of its body.
+/// Repository verdict.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RepoProbe {
-    /// xbps reads the downloaded index as a repository.
+    /// xbps reads it.
     Ok,
-    /// No answer within [`REPO_PROBE_TIMEOUT_MS`].
+    /// No answer.
     Timeout,
-    /// The request failed for any other reason (DNS, TLS, connection refused).
+    /// Transport failure.
     NoResponse,
-    /// The application is shutting down; nothing to report and nothing to write.
+    /// App shutting down.
     Shutdown,
-    /// The endpoint answered, but not with HTTP 200.
+    /// Not HTTP 200.
     HttpStatus,
-    /// The body is not an index xbps can read, whatever its compression.
+    /// Not an index.
     NotRepo,
-    /// The probe could not run: no temporary file, or no `xbps-query`.
+    /// Probe could not run.
     Internal,
 }
 
 impl RepoProbe {
-    /// The translation key for QML; empty when there is nothing to say.
+    /// QML key.
     pub const fn key(self) -> &'static str {
         match self {
             Self::Ok | Self::Shutdown => "",
@@ -123,45 +111,44 @@ impl RepoProbe {
     }
 }
 
-/// What the transport did with the index request, before the body is checked.
+/// Transport outcome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FetchOutcome {
-    /// A 200 answer, fully written; the body still has to parse as an index.
+    /// 200, body written.
     Downloaded,
-    /// No complete answer within the timeout.
+    /// No complete answer.
     Timeout,
-    /// No reply and no HTTP status.
+    /// No reply.
     NoResponse,
-    /// The application is shutting down.
+    /// App shutting down.
     Shutdown,
-    /// An HTTP status other than 200.
+    /// Status not 200.
     HttpStatus,
-    /// The body grew past [`REPO_MAX_BYTES`].
+    /// Body too large.
     TooLarge,
-    /// The body could not be written to the temporary file.
+    /// Write failed.
     Io,
 }
 
-/// What the transport reported about one index request. The shim fills it from
-/// Qt's reply; every decision lives here so it can be tested without a socket.
+/// Raw reply facts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct FetchSignals {
-    /// The reply reached its end; an error still counts as an end.
+    /// Reply ended.
     pub finished: bool,
-    /// Qt reported a timeout or a cancellation.
+    /// Timeout or cancel.
     pub timeout: bool,
-    /// The body grew past [`REPO_MAX_BYTES`].
+    /// Body too large.
     pub too_large: bool,
-    /// The body could not be written to the temporary file.
+    /// Write failed.
     pub write_failed: bool,
-    /// The application is shutting down.
+    /// App shutting down.
     pub shutdown: bool,
-    /// The HTTP status; `0` when the reply carried none.
+    /// HTTP status, 0 none.
     pub status: i32,
 }
 
 impl FetchSignals {
-    /// Reads the two values the shim returns: the HTTP status and the flags.
+    /// Reads status and flags.
     pub const fn from_flags(status: i32, flags: i32) -> Self {
         Self {
             finished: flags & FETCH_FINISHED != 0,
@@ -173,9 +160,7 @@ impl FetchSignals {
         }
     }
 
-    /// The outcome the signals earn. A 200 status alone is not enough: the
-    /// body must have arrived, so a server that sends headers and then stalls
-    /// is a timeout, not a bad repository.
+    /// Signals to outcome.
     pub const fn outcome(self) -> FetchOutcome {
         if self.shutdown {
             return FetchOutcome::Shutdown;
@@ -199,7 +184,7 @@ impl FetchSignals {
     }
 }
 
-/// The verdict a transport outcome earns once the body is checked.
+/// Outcome to verdict.
 pub const fn verdict(outcome: FetchOutcome, index_valid: bool) -> RepoProbe {
     match outcome {
         FetchOutcome::Downloaded if index_valid => RepoProbe::Ok,
@@ -212,25 +197,17 @@ pub const fn verdict(outcome: FetchOutcome, index_valid: bool) -> RepoProbe {
     }
 }
 
-/// Whether `xbps-query` reads `<arch>-repodata` in `dir` as a repository.
-///
-/// This is the same parser the privileged write will rely on, so every
-/// compression xbps accepts (none, gzip, bzip2, xz, lz4, zstd) passes, while a
-/// truncated file, a foreign body or a compression signature without an index
-/// does not. `-i` ignores the configured repositories, so only `dir` answers.
+/// Real xbps parse.
 pub fn validate_repodata(dir: &Path, arch: &str) -> bool {
     if !dir.join(format!("{arch}-repodata")).is_file() {
         return false;
     }
-    // An empty root keeps the check away from the installed database: a
-    // concurrent `xbps-install` holds its lock, and that is not a verdict.
+    // Empty root: no database.
     let root = dir.join("root");
     if fs::create_dir_all(&root).is_err() {
         return false;
     }
-    // The absolute path, not `command_path`: that helper reads
-    // `KXBPS_XBPS_BIN_DIR`, which the mirror tests rewrite under their own
-    // lock, and a probe running beside them must not pick up their fake binary.
+    // Not command_path: test hook.
     let Ok(mut child) = Command::new(XBPS_QUERY)
         .arg("-i")
         .arg("-r")
@@ -262,7 +239,7 @@ pub fn validate_repodata(dir: &Path, arch: &str) -> bool {
     }
 }
 
-/// A fresh directory for one downloaded index; the caller removes it.
+/// Fresh temp directory.
 pub fn probe_dir() -> io::Result<PathBuf> {
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
     let nanos = SystemTime::now()
@@ -278,40 +255,36 @@ pub fn probe_dir() -> io::Result<PathBuf> {
     Ok(path)
 }
 
-/// The one approval a successful probe grants: exactly one URL, spent by one
-/// write. The backend keeps it; QML only reads whether one exists.
+/// One-use write approval.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RepoApproval {
     url: Option<String>,
 }
 
 impl RepoApproval {
-    /// Records the URL a probe approved.
+    /// Records the URL.
     pub fn grant(&mut self, url: &str) {
         self.url = Some(url.to_owned());
     }
 
-    /// Drops the approval, after a refusal or a spent write.
+    /// Drops it.
     pub fn revoke(&mut self) {
         self.url = None;
     }
 
-    /// Whether a write may run at all.
+    /// Any left?
     pub fn granted(&self) -> bool {
         self.url.is_some()
     }
 
-    /// Spends the approval: true only for the URL the probe approved, and only
-    /// once. A different URL spends it too, so a stale grant cannot be reused.
+    /// Spends it once.
     pub fn take(&mut self, url: &str) -> bool {
         let approved = self.url.take();
         approved.as_deref() == Some(url)
     }
 }
 
-/// Runs `start` for `url` only when a probe approved exactly this URL and no
-/// other job holds the slot. A busy slot leaves the approval for a later try; a
-/// refused or already spent approval starts nothing.
+/// Approved URL, free slot.
 pub fn start_approved_write(
     approval: &mut RepoApproval,
     busy: bool,
@@ -327,8 +300,7 @@ pub fn start_approved_write(
     start(url)
 }
 
-/// The repository path xbps reads for a base URL and the native architecture:
-/// `<base>/<arch>-repodata`, the file a repository answers with.
+/// Repodata URL.
 pub fn probe_target(url: &str, arch: &str) -> String {
     format!("{}/{}-repodata", url.trim_end_matches('/'), arch)
 }
@@ -339,15 +311,13 @@ mod tests {
 
     use crate::test_support::temp_dir;
 
-    /// A valid index needs both plists; an empty dictionary is enough for
-    /// xbps to open it, and `stage.plist` is optional.
+    /// Valid empty index.
     const EMPTY_INDEX: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict></dict></plist>
 "#;
 
-    /// Writes `<arch>-repodata` in `dir`: a tar with an empty index, compressed
-    /// as `compression` names.
+    /// Writes repodata fixture.
     fn write_index(dir: &Path, arch: &str, compression: &str) -> PathBuf {
         fs::write(dir.join("index.plist"), EMPTY_INDEX).expect("index.plist");
         fs::write(dir.join("index-meta.plist"), EMPTY_INDEX).expect("index-meta.plist");
@@ -408,8 +378,7 @@ mod tests {
     #[test]
     fn latency_rounds_down_to_whole_milliseconds() {
         let start = Instant::now() - Duration::from_millis(250);
-        // The call itself costs microseconds, so allow slack instead of
-        // pinning 250 exactly.
+        // Allow timing slack.
         let ms = measure(start);
         assert!((250..=260).contains(&ms), "expected ~250 ms, got {ms}");
     }
@@ -436,8 +405,7 @@ mod tests {
 
     #[test]
     fn non_http_schemes_pass_the_rule() {
-        // Only the plain-HTTP guard is checked here; the transport decides
-        // whether it can speak a scheme.
+        // Transport decides the scheme.
         assert_eq!(check_probe_url("ftp://mirror.example/"), Ok(()));
         assert_eq!(check_probe_url("mirror.example"), Ok(()));
     }
@@ -472,7 +440,7 @@ mod tests {
         assert_eq!(outcome(200, FETCH_FINISHED), FetchOutcome::Downloaded);
         assert_eq!(outcome(404, FETCH_FINISHED), FetchOutcome::HttpStatus);
         assert_eq!(outcome(0, FETCH_FINISHED), FetchOutcome::NoResponse);
-        // 200 headers, then the body stops: the timer, not the status, decides.
+        // 200, then stall: timeout.
         assert_eq!(outcome(200, 0), FetchOutcome::Timeout);
         assert_eq!(
             outcome(200, FETCH_FINISHED | FETCH_TIMEOUT),

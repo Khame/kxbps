@@ -185,11 +185,11 @@ pub mod qobject {
         #[qproperty(QString, repo_helper_path, READ, CONSTANT)]
         #[qproperty(QString, repo_helper_error_key, READ, CONSTANT)]
         #[qproperty(bool, repo_probe_busy, READ, NOTIFY)]
-        /// Translation key of the last verdict; empty when the repository may be written.
+        /// Last verdict key.
         #[qproperty(QString, repo_probe_key, READ, NOTIFY)]
-        /// The URL that verdict belongs to, so a refusal names what was not written.
+        /// Verdict URL.
         #[qproperty(QString, repo_probe_url, READ, NOTIFY)]
-        /// A probe approved exactly `repoProbeUrl`; the write spends it once.
+        /// One-use approval.
         #[qproperty(bool, repo_probe_ok, READ, NOTIFY)]
         type MirrorBackend = super::MirrorBackendRust;
 
@@ -213,8 +213,7 @@ pub mod qobject {
         #[qinvokable]
         fn add_repository(self: Pin<&mut MirrorBackend>, url: &QString) -> QObjectMutPtr;
 
-        /// Probes one manually added repository before the privileged write; the
-        /// verdict lands in `repoProbeKey` and only an `Ok` sets `repoProbeOk`.
+        /// Probe; `Ok` sets it.
         #[qinvokable]
         fn probe_repository(self: Pin<&mut MirrorBackend>, url: &QString);
 
@@ -389,9 +388,9 @@ pub struct MirrorBackendRust {
     repo_probe_busy: bool,
     repo_probe_key: QString,
     repo_probe_url: QString,
-    /// `repo_approval.granted()`, because a `#[qproperty]` reads a plain field.
+    /// For the qproperty.
     repo_probe_ok: bool,
-    /// The one-use approval a successful probe grants the privileged write.
+    /// One-use approval.
     repo_approval: RepoApproval,
     /// The helper and its polkit action are both on disk; see [`helper_state`].
     /// Read once, because the answer cannot change without a reinstall.
@@ -806,9 +805,7 @@ impl qobject::MirrorBackend {
             std::mem::take(&mut data.repo_approval)
         };
         let mut job = unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
-        // The privileged write runs only for the URL a probe approved, and only
-        // when no other job holds the slot: a probe that finishes during a
-        // delete must not replace the job the window is following.
+        // Approved URL, free slot.
         let started = start_approved_write(&mut approval, busy, &value, |url| {
             job = self.as_mut().start_repo_job("add", url);
             !job.as_ptr().is_null()
@@ -826,9 +823,7 @@ impl qobject::MirrorBackend {
         }
     }
 
-    /// Probes one manually added repository before the privileged write. The
-    /// verdict and the URL it belongs to land together, so a refusal names the
-    /// address the user typed.
+    /// Probe; verdict names URL.
     fn probe_repository(mut self: Pin<&mut Self>, url: &cxx_qt_lib::QString) {
         let url = url.to_string();
         {
@@ -1204,8 +1199,7 @@ fn probe_url(handle: usize, url: &str) -> Option<ProbeOutcome> {
     ProbeOutcome::classify(code, measure(start))
 }
 
-/// The architecture the native repository index is named for, from the system
-/// helper: `xbps-uhelper arch` prints the configured XBPS architecture.
+/// `xbps-uhelper arch`.
 fn repo_arch() -> String {
     let arch = std::process::Command::new("xbps-uhelper")
         .arg("arch")
@@ -1216,9 +1210,7 @@ fn repo_arch() -> String {
     arch.unwrap_or_else(|| std::env::consts::ARCH.to_owned())
 }
 
-/// One repository probe: download `<arch>-repodata`, then let the same parser
-/// xbps will use decide whether it is a repository. The caller has already run
-/// the core plain-HTTP rule.
+/// One repo probe.
 fn repo_probe(url: &str, handle: usize) -> Option<RepoProbe> {
     let arch = repo_arch();
     let dir = match probe_dir() {

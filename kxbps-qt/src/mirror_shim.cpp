@@ -178,8 +178,7 @@ int kxbps_probe_repodata(std::size_t handle, const QString &url, std::uint32_t t
                          const QString &sink, std::uint64_t maxBytes,
                          std::int32_t &status, std::int32_t &flags)
 {
-    // The bits the Rust side reads; keep them in step with
-    // `kxbps-core/src/probe.rs`.
+    // See probe.rs.
     constexpr std::int32_t kFinished = 1;
     constexpr std::int32_t kTimeout = 2;
     constexpr std::int32_t kTooLarge = 4;
@@ -221,7 +220,7 @@ int kxbps_probe_repodata(std::size_t handle, const QString &url, std::uint32_t t
 
     std::int32_t bits = 0;
     std::uint64_t written = 0;
-    // The body is written as it arrives: the whole index never sits in memory.
+    // Streamed to the file.
     auto writeChunk = [&](const QByteArray &chunk) {
         if (bits & (kTooLarge | kWriteFailed)) {
             return;
@@ -250,7 +249,7 @@ int kxbps_probe_repodata(std::size_t handle, const QString &url, std::uint32_t t
     });
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
     QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
-    // Shutdown must not wait for the slowest repository.
+    // Do not wait on shutdown.
     QTimer poll;
     poll.setInterval(POLL_INTERVAL_MS);
     QObject::connect(&poll, &QTimer::timeout, &loop, [&loop]() {
@@ -268,7 +267,7 @@ int kxbps_probe_repodata(std::size_t handle, const QString &url, std::uint32_t t
         bits |= kShutdown;
     }
     if (reply->isFinished()) {
-        // Whatever arrived between the last `readyRead` and the end.
+        // Flush the tail.
         writeChunk(reply->readAll());
         bits |= kFinished;
     }

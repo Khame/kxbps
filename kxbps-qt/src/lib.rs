@@ -445,9 +445,7 @@ mod settled_job_guard {
     }
 }
 
-/// The repository probe's two halves must agree: every key the backend can emit
-/// has a sentence, and the privileged write is gated by the backend, not by a
-/// condition in QML.
+/// Probe keys and write gate.
 #[cfg(test)]
 mod repo_probe_guard {
     const VIEW: &str = include_str!("../qml/views/RepositoriesView.qml");
@@ -494,9 +492,7 @@ mod repo_probe_guard {
         );
     }
 
-    /// QML can be changed without touching Rust; the write must still refuse a
-    /// URL no probe approved. The decision and the zero-starts case are tested
-    /// in `kxbps-core`; this only keeps the backend wired to that gate.
+    /// Wire to tested gate.
     #[test]
     fn the_privileged_write_goes_through_the_tested_gate() {
         let start = BACKEND

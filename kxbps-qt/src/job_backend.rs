@@ -242,11 +242,9 @@ pub mod keys {
     pub const REPO_ADD_DONE: &str = "repoAddDone";
     /// The repository helper removed one file (`%1` = the file name).
     pub const REPO_REMOVE_DONE: &str = "repoRemoveDone";
-    /// `xbps-install -S` failed and the previous configuration is back
-    /// (`%1` = the URL).
+    /// Sync failed, state restored.
     pub const REPO_SYNC_FAILED: &str = "repoSyncFailed";
-    /// `xbps-install -S` failed and the new file could not be removed
-    /// (`%1` = the URL).
+    /// Sync failed, file stays.
     pub const REPO_ROLLBACK_FAILED: &str = "repoRollbackFailed";
     /// `xbps-pkgdb` pinned the package (`%1` = its name).
     pub const HOLD_DONE: &str = "holdDone";
@@ -635,8 +633,7 @@ impl JobKind {
 
 /// The repository helper's verdict; `0` is success, its refusals map to keys.
 fn repo_verdict(code: i32, value: &str, remove: bool) -> Verdict {
-    // The index could not be fetched and the previous state is back: the
-    // repository was not added, so this is a failure, not a success.
+    // Previous state back.
     if code == kxbps_core::repository_edit::SYNC_FAILED {
         return Verdict {
             done: true,
@@ -647,8 +644,7 @@ fn repo_verdict(code: i32, value: &str, remove: bool) -> Verdict {
             args: vec![value.to_owned()],
         };
     }
-    // The index failed and the new file is still there: the edit did not
-    // complete, and the configuration is not what the user asked for.
+    // File stays: edit incomplete.
     if code == kxbps_core::repository_edit::ROLLBACK_FAILED {
         return Verdict {
             done: true,

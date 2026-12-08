@@ -168,8 +168,7 @@ Item {
         view.mirrorBackend.probeRepository(view.newUrl.trim())
     }
 
-    // The one sentence for a repository the probe refused; the URL names what
-    // was not written.
+    // Refusal names the URL.
     function probeText(key, url) {
         switch (key) {
         case "errorRepoProbeStatus":
@@ -188,8 +187,7 @@ Item {
         return ""
     }
 
-    // The probe runs before the privileged write; only an approved probe lets
-    // the backend start it, and the backend spends the approval on that URL.
+    // Only approved probes write.
     Connections {
         target: mirrorBackend
         function onRepoProbeBusyChanged() {

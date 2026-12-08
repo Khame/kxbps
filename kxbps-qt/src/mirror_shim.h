@@ -42,12 +42,8 @@ void kxbps_probe_batch_end(std::size_t handle);
 // One `HEAD` request, blocked until the mirror answers or `timeoutMs` elapses.
 int kxbps_probe_head(std::size_t handle, const QString &url, std::uint32_t timeoutMs);
 
-// One `GET` of `<base>/<arch>-repodata`, written to `sink`. Returns 0 when a
-// reply ran (read `status` and `flags`), 1 when no reply could be created, 2
-// when `sink` cannot be written. `status` is 0 when the reply carried no HTTP
-// status; `flags` bits: 1 finished, 2 timeout, 4 too large, 8 sink write
-// failed, 16 shutdown. The Rust side turns them into a verdict; the values are
-// mirrored in `kxbps-core/src/probe.rs`.
+// GET repodata into `sink`. 0 ok, 1 no reply, 2 sink failed.
+// `flags`: 1 done, 2 timeout, 4 too large, 8 write failed, 16 quit.
 int kxbps_probe_repodata(std::size_t handle, const QString &url, std::uint32_t timeoutMs,
                          const QString &sink, std::uint64_t maxBytes,
                          std::int32_t &status, std::int32_t &flags);

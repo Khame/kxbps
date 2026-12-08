@@ -18,12 +18,10 @@ pub const SYSTEM_CONFIG_DIR: &str = "/usr/share/xbps.d";
 /// Prefix of every file this helper owns. Removal refuses anything else.
 pub const FILE_PREFIX: &str = "20-kxbps-";
 
-/// The exit code of "the index could not be fetched and the previous state is
-/// back": nothing changed, so the caller shows a warning rather than a failure.
+/// Index failed, state restored.
 pub const SYNC_FAILED: i32 = 6;
 
-/// The exit code of "the index could not be fetched and the new file could not
-/// be removed": the configuration stays behind, and the caller says so.
+/// Index failed, file stays.
 pub const ROLLBACK_FAILED: i32 = 8;
 
 /// Why an edit was refused. Each variant is one exit code and one i18n key.
@@ -144,24 +142,23 @@ pub fn content(url: &str) -> String {
     format!("# Written by kxbps.\nrepository={url}\n")
 }
 
-/// What [`add_tracked`] found: a file it wrote, or one that was already there.
+/// What add_tracked found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AddOutcome {
-    /// The file did not exist and was written.
+    /// Written.
     Created,
-    /// The same file was already there; the call changed nothing.
+    /// Already there.
     AlreadyThere,
 }
 
-/// Why a write followed by an index sync failed.
+/// Add + sync failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AddSyncError {
-    /// The edit was refused before any write.
+    /// Refused before writing.
     Refused(RepoError),
-    /// The index could not be fetched; the previous state is back. The string
-    /// is the sync's own reason, for the log.
+    /// Index failed; sync reason.
     SyncFailed(String),
-    /// The index could not be fetched and the new file could not be removed.
+    /// Index failed, file stays.
     RollbackFailed(String),
 }
 
@@ -170,7 +167,7 @@ pub fn add(dir: &Path, url: &str) -> Result<PathBuf, RepoError> {
     add_tracked(dir, url).map(|(path, _)| path)
 }
 
-/// [`add`], also reporting whether this call created the file.
+/// Add with outcome.
 pub fn add_tracked(dir: &Path, url: &str) -> Result<(PathBuf, AddOutcome), RepoError> {
     let url = check_url(url)?;
     let path = dir.join(file_name(url));
@@ -193,8 +190,7 @@ pub fn add_tracked(dir: &Path, url: &str) -> Result<(PathBuf, AddOutcome), RepoE
     Ok((path, AddOutcome::Created))
 }
 
-/// Writes the file and syncs the index; a failed sync restores the state the
-/// call found, so a repository xbps cannot read is never left configured.
+/// Write, sync, restore.
 pub fn add_with_sync(
     dir: &Path,
     url: &str,
@@ -203,8 +199,7 @@ pub fn add_with_sync(
     add_with_sync_using(dir, url, sync, &|path| fs::remove_file(path))
 }
 
-/// [`add_with_sync`] with the remover injected, so a failed rollback is tested
-/// without a read-only directory.
+/// Injected remover.
 pub fn add_with_sync_using(
     dir: &Path,
     url: &str,
@@ -216,13 +211,12 @@ pub fn add_with_sync_using(
         return Ok(outcome);
     };
     if outcome == AddOutcome::AlreadyThere {
-        // The file was there before this call, so the failed sync changed
-        // nothing and there is nothing to undo.
+        // File predates: no undo.
         return Err(AddSyncError::SyncFailed(detail));
     }
     match remove(&path) {
         Ok(()) => Err(AddSyncError::SyncFailed(detail)),
-        // The file is already gone: the state the caller wanted is back.
+        // Already gone.
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             Err(AddSyncError::SyncFailed(detail))
         }
