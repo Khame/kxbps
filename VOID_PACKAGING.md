@@ -106,6 +106,12 @@ is the same kind of miss: Qt loads the TLS backend at runtime, and without it
 the mirror probe fails with `qt.network.ssl: No functional TLS backend was
 found`.
 
+`checkdepends="git python3"`: `cargo test` runs
+`packaging/void/test_verify_release.py` through `release_verification_contract`,
+and that suite creates throwaway git repositories. `xbps-src` installs check
+dependencies only for `./xbps-src check`; a plain `./xbps-src pkg` does not run
+the tests.
+
 There is no `vlicense`: the Manual requires the license file in the package for
 AGPL, MIT, BSD, ISC, X11 and custom licenses, and this one is
 `GPL-3.0-or-later`.
@@ -352,17 +358,30 @@ the checkout the packages were built in.
 
 To publish a new revision:
 
-1. For a new version, set it in `Cargo.toml`, `man/kxbps.1`, the metainfo and
-   `CHANGELOG.md`, and set `revision=1` in the template. Run
-   `cargo test --workspace` and
-   `./packaging/void/verify-release.py --pre-tag`. For the next release also
-   pass `--require-transaction-helper`; the historical v0.13.0 template fails
-   that gate until the helper is added. Pre-tag needs no tag. For a rebuild,
-   bump `revision` only.
-2. Commit, tag `v<version>`, and push the tag. The template downloads the tag
-   archive, so a tree that is only local cannot be built by anyone else.
-3. Take the checksum from that archive, put it in `packaging/void/template`,
-   add the `kxbps-transaction-apply` vinstall, and run the archive check:
+1. Before tagging, update every version and packaging file:
+   - for a new version, set it in `Cargo.toml`, `man/kxbps.1`, the metainfo,
+     `CHANGELOG.md`, and `packaging/void/template` (`version=`); set
+     `revision=1`;
+   - for a packaging-only rebuild, keep the version and bump `revision` only;
+   - `do_install` must match the archive: every helper the policy names and
+     the archive carries needs its `vinstall`. The next release archive carries
+     `kxbps-transaction-apply`, so add that line before tagging it;
+   - keep `checkdepends="git python3"` for the contract tests.
+
+   Run `cargo test --workspace` and
+   `./packaging/void/verify-release.py --pre-tag`. Add
+   `--require-transaction-helper` for a release whose archive carries the
+   helper. Pre-tag needs no tag, and it cannot check the checksum: the archive
+   of a new version does not exist until the tag is pushed, so the previous
+   checksum stays in the template until step 3.
+
+2. For a new version, commit, tag `v<version>`, and push the tag. The template
+   downloads the tag archive, so a tree that is only local cannot be built by
+   anyone else. A packaging-only rebuild skips this step: its tag already
+   exists and is never recreated.
+
+3. After tagging, take the checksum from the published archive, put it in
+   `packaging/void/template`, and run the archive check:
 
    ```sh
    curl -fsSL -o v<version>.tar.gz \
@@ -372,7 +391,9 @@ To publish a new revision:
        --tarball v<version>.tar.gz
    ```
 
-   Commit the template change after the check passes.
+   Commit the template change after the check passes. A packaging-only rebuild
+   reuses the existing archive and checksum; if this clone has no tag, run
+   `git fetch --tags` and check the fetched tag, do not create it again.
 
 4. Copy the template into `srcpkgs/kxbps/template` in `Khame/void-packages` and
    check the external copy:
