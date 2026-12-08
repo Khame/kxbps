@@ -2019,3 +2019,11 @@ msgstr "De transactie is door een signaal beëindigd"
 #: kxbps-qt/qml/Main.qml
 msgid "The transaction could not start"
 msgstr "De transactie kon niet starten"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: %1"
+msgstr "Kan de autostartvermelding niet bijwerken: %1"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: no configuration directory is known."
+msgstr "Kan de autostartvermelding niet bijwerken: geen configuratiemap bekend."

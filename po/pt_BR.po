@@ -2020,3 +2020,11 @@ msgstr "A transação foi encerrada por um sinal"
 #: kxbps-qt/qml/Main.qml
 msgid "The transaction could not start"
 msgstr "Não foi possível iniciar a transação"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: %1"
+msgstr "Não foi possível atualizar a entrada de inicialização automática: %1"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: no configuration directory is known."
+msgstr "Não foi possível atualizar a entrada de inicialização automática: nenhum diretório de configuração conhecido."

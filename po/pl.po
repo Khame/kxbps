@@ -1876,3 +1876,11 @@ msgstr "Transakcja została przerwana sygnałem"
 #: kxbps-qt/qml/Main.qml
 msgid "The transaction could not start"
 msgstr "Nie udało się rozpocząć transakcji"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: %1"
+msgstr "Nie udało się zaktualizować wpisu autostartu: %1"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: no configuration directory is known."
+msgstr "Nie udało się zaktualizować wpisu autostartu: nieznany katalog konfiguracji."

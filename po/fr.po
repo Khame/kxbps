@@ -2031,3 +2031,11 @@ msgstr "La transaction a été interrompue par un signal"
 #: kxbps-qt/qml/Main.qml
 msgid "The transaction could not start"
 msgstr "La transaction n'a pas pu démarrer"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: %1"
+msgstr "Impossible de mettre à jour l'entrée de démarrage automatique : %1"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: no configuration directory is known."
+msgstr "Impossible de mettre à jour l'entrée de démarrage automatique : aucun répertoire de configuration connu."

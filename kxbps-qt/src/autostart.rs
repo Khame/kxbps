@@ -13,6 +13,50 @@ pub const ENTRY_NAME: &str = "io.github.khame.kxbps.desktop";
 /// The command a session start runs: hidden window, tray icon up.
 pub const ENTRY_EXEC: &str = "kxbps --tray";
 
+/// Key for a failed write.
+pub const ERROR_WRITE: &str = "errorAutostart";
+/// Missing config home key.
+pub const ERROR_NO_PATH: &str = "errorAutostartNoPath";
+
+/// Why a sync failed.
+#[derive(Debug)]
+enum SyncError {
+    /// No config home.
+    NoPath,
+    /// The file operation failed.
+    Io(io::Error),
+}
+
+impl SyncError {
+    /// Key the view maps.
+    fn key(&self) -> &'static str {
+        match self {
+            Self::NoPath => ERROR_NO_PATH,
+            Self::Io(_) => ERROR_WRITE,
+        }
+    }
+
+    /// Sentence argument.
+    fn arg(&self) -> String {
+        match self {
+            Self::NoPath => String::new(),
+            Self::Io(error) => error.to_string(),
+        }
+    }
+}
+
+/// Error after one sync.
+pub fn sync_error(enabled: bool, path: Option<&Path>) -> (String, String) {
+    let result = match path {
+        Some(path) => sync(enabled, path).map_err(SyncError::Io),
+        None => Err(SyncError::NoPath),
+    };
+    match result {
+        Ok(()) => (String::new(), String::new()),
+        Err(error) => (error.key().to_owned(), error.arg()),
+    }
+}
+
 /// Writes the entry, or removes it, so the disk matches `enabled`.
 pub fn sync(enabled: bool, path: &Path) -> io::Result<()> {
     if enabled {
@@ -198,6 +242,46 @@ mod tests {
             sync(false, &path).expect("off");
             assert!(!is_enabled(&path));
         }
+    }
+
+    #[test]
+    fn a_failed_write_reports_an_error_and_a_retry_clears_it() {
+        let dir = TempDir::new("write-fail");
+        let path = entry_in(dir.path());
+        fs::create_dir_all(&path).expect("block the entry");
+
+        let (key, arg) = sync_error(true, Some(&path));
+        assert_eq!(key, ERROR_WRITE);
+        assert!(!arg.is_empty(), "the reason travels");
+        assert!(!is_enabled(&path));
+
+        fs::remove_dir(&path).expect("clear the block");
+        let (key, arg) = sync_error(true, Some(&path));
+        assert_eq!(key, "", "a retry clears the error");
+        assert_eq!(arg, "");
+        assert!(is_enabled(&path));
+    }
+
+    #[test]
+    fn a_failed_removal_reports_an_error_and_a_retry_clears_it() {
+        let dir = TempDir::new("remove-fail");
+        let path = entry_in(dir.path());
+        fs::create_dir_all(&path).expect("block the removal");
+
+        let (key, _) = sync_error(false, Some(&path));
+        assert_eq!(key, ERROR_WRITE);
+
+        fs::remove_dir(&path).expect("clear the block");
+        let (key, _) = sync_error(false, Some(&path));
+        assert_eq!(key, "", "a retry clears the error");
+        assert!(!is_enabled(&path));
+    }
+
+    #[test]
+    fn a_missing_config_home_is_an_error() {
+        let (key, arg) = sync_error(true, None);
+        assert_eq!(key, ERROR_NO_PATH);
+        assert_eq!(arg, "");
     }
 }
 

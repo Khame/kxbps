@@ -27,6 +27,16 @@ Item {
         cacheConfirm.open()
     }
 
+    function autostartErrorText(key, arg) {
+        switch (key) {
+        case "errorAutostartNoPath":
+            return i18nd("kxbps", "Could not update the autostart entry: no configuration directory is known.")
+        case "errorAutostart":
+            return i18nd("kxbps", "Could not update the autostart entry: %1", arg)
+        }
+        return ""
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Kirigami.Units.largeSpacing
@@ -89,6 +99,17 @@ Item {
                     value: view.prefsBackend !== null && view.prefsBackend.startWithSession
                     restoreMode: Binding.RestoreNone
                 }
+            }
+
+            QQC2.Label {
+                visible: view.prefsBackend !== null
+                         && view.prefsBackend.autostartErrorKey.length > 0
+                text: view.autostartErrorText(view.prefsBackend.autostartErrorKey,
+                                              view.prefsBackend.autostartErrorArg)
+                color: Kirigami.Theme.negativeTextColor
+                font: Kirigami.Theme.smallFont
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
             }
 
             QQC2.ComboBox {

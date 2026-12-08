@@ -1862,3 +1862,11 @@ msgstr ""
 #: kxbps-qt/qml/Main.qml
 msgid "The transaction could not start"
 msgstr ""
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: %1"
+msgstr ""
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: no configuration directory is known."
+msgstr ""

@@ -2027,3 +2027,11 @@ msgstr "La transazione è stata terminata da un segnale"
 #: kxbps-qt/qml/Main.qml
 msgid "The transaction could not start"
 msgstr "Impossibile avviare la transazione"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: %1"
+msgstr "Impossibile aggiornare la voce di avvio automatico: %1"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: no configuration directory is known."
+msgstr "Impossibile aggiornare la voce di avvio automatico: nessuna directory di configurazione nota."

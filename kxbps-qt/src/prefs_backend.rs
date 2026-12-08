@@ -84,6 +84,9 @@ pub mod qobject {
         )]
         // The local time a daily check runs, in minutes since midnight.
         #[qproperty(i32, daily_at, READ, WRITE = set_daily_at, NOTIFY)]
+        // Last autostart failure.
+        #[qproperty(QString, autostart_error_key, READ, NOTIFY)]
+        #[qproperty(QString, autostart_error_arg, READ, NOTIFY)]
         type PrefsBackend = super::PrefsBackendRust;
 
         fn set_owner(self: Pin<&mut PrefsBackend>, value: QObjectMutPtr);
@@ -104,7 +107,7 @@ pub mod qobject {
 
         // Writes or removes the autostart entry so the file matches the preference.
         #[qinvokable]
-        fn sync_autostart(self: &PrefsBackend);
+        fn sync_autostart(self: Pin<&mut PrefsBackend>);
     }
 
     impl cxx_qt::Constructor<()> for PrefsBackend {}
@@ -388,6 +391,10 @@ pub struct PrefsBackendRust {
     offered_restart_version: String,
     /// The schema version of the mirrored block.
     schema: u32,
+    /// Autostart error key.
+    autostart_error_key: QString,
+    /// Error sentence argument.
+    autostart_error_arg: QString,
 }
 
 impl Default for PrefsBackendRust {
@@ -407,6 +414,8 @@ impl Default for PrefsBackendRust {
             last_attempt_at: 0,
             notified_at: 0,
             reminded: QString::from(""),
+            autostart_error_key: QString::from(""),
+            autostart_error_arg: QString::from(""),
             offered_restart_version: String::new(),
             schema: 5,
         }
@@ -544,14 +553,11 @@ impl qobject::PrefsBackend {
         self.write(write);
     }
 
-    /// Makes `~/.config/autostart` match the `startWithSession` preference.
-    fn sync_autostart(&self) {
-        let Some(path) = crate::autostart::entry_path() else {
-            return;
-        };
-        if let Err(err) = crate::autostart::sync(self.start_with_session, &path) {
-            eprintln!("kxbps: autostart entry: {err}");
-        }
+    /// Syncs the autostart entry.
+    fn sync_autostart(mut self: Pin<&mut Self>) {
+        let path = crate::autostart::entry_path();
+        let (key, arg) = crate::autostart::sync_error(self.start_with_session, path.as_deref());
+        set_autostart_error(self.as_mut(), &key, &arg);
     }
 
     /// Persists one write, then notifies the property that owns it.
@@ -633,6 +639,17 @@ impl qobject::PrefsBackend {
             self.as_mut().daily_at_changed();
         }
     }
+}
+
+/// Sets the autostart error.
+fn set_autostart_error(mut self_: Pin<&mut qobject::PrefsBackend>, key: &str, arg: &str) {
+    {
+        let data = Pin::get_mut(self_.as_mut().rust_mut());
+        data.autostart_error_key = QString::from(key);
+        data.autostart_error_arg = QString::from(arg);
+    }
+    self_.as_mut().autostart_error_key_changed();
+    self_.as_mut().autostart_error_arg_changed();
 }
 
 #[cfg(test)]
@@ -878,6 +895,25 @@ mod tests {
             Some(writes[2].clone())
         );
         assert_eq!(bool_write(writes[3].key(), false), Some(writes[3].clone()));
+    }
+
+    #[test]
+    fn a_failed_autostart_sync_keeps_the_requested_switch() {
+        use std::fs;
+
+        let dir = TempDir::new("autostart-pref");
+        let path = dir.path().join(crate::autostart::ENTRY_NAME);
+        fs::create_dir_all(&path).expect("block the entry");
+        let mut store = Store::fresh();
+        PrefWrite::StartWithSession(false).apply_to_store(&mut store);
+        PrefWrite::StartWithSession(true).apply_to_store(&mut store);
+
+        let (key, _) = crate::autostart::sync_error(true, Some(&path));
+        assert_eq!(key, crate::autostart::ERROR_WRITE);
+        assert!(
+            store.prefs.start_with_session,
+            "the request is kept when the file fails"
+        );
     }
 
     #[test]

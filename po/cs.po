@@ -2021,3 +2021,11 @@ msgstr "Transakce byla ukončena signálem"
 #: kxbps-qt/qml/Main.qml
 msgid "The transaction could not start"
 msgstr "Transakci se nepodařilo spustit"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: %1"
+msgstr "Položku automatického spuštění se nepodařilo aktualizovat: %1"
+
+#: kxbps-qt/qml/views/SettingsView.qml
+msgid "Could not update the autostart entry: no configuration directory is known."
+msgstr "Položku automatického spuštění se nepodařilo aktualizovat: není znám žádný konfigurační adresář."
