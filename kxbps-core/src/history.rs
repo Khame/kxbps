@@ -30,7 +30,7 @@ pub struct HistoryEntry {
     pub exit_code: i32,
     pub failed: bool,
     pub cancelled: bool,
-    /// The deadline passed before the process exited.
+    /// Deadline passed before exit.
     pub timed_out: bool,
 }
 

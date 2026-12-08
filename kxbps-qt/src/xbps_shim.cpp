@@ -144,7 +144,7 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
     while (process.state() != QProcess::NotRunning) {
         if (!deadlinePassed && elapsed.elapsed() >= timeout) {
             deadlinePassed = true;
-            // Transactions keep running; reads die here.
+            // Reads die; transactions continue.
             if (timedOut) {
                 timedOut(timedOutEnv);
             }

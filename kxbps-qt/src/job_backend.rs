@@ -273,7 +273,7 @@ pub mod keys {
     pub const START: &str = "jobStart";
     /// xbps is working.
     pub const WORKING: &str = "jobWorking";
-    /// The deadline passed; the process is still running.
+    /// Deadline passed; still running.
     pub const STILL_RUNNING: &str = "jobStillRunning";
     /// The user cancelled before the process existed.
     pub const CANCELLED: &str = "jobCancelled";
@@ -283,9 +283,9 @@ pub mod keys {
     pub const AUTH_DISMISSED: &str = "jobAuthDismissed";
     /// pkexec exit 127: not authorized.
     pub const AUTH_DENIED: &str = "jobAuthDenied";
-    /// The deadline passed before the process exited.
+    /// Deadline passed before exit.
     pub const TIMED_OUT: &str = "jobTimedOut";
-    /// The process died from a signal.
+    /// Died from a signal.
     pub const SIGNALLED: &str = "jobSignalled";
     /// The process could not start.
     pub const START_FAILED: &str = "jobStartFailed";
@@ -572,9 +572,9 @@ pub enum End {
     Busy,
     /// The process never existed.
     StartFailed { missing_pkexec: bool },
-    /// The deadline passed; `code` is the exit code after it.
+    /// Deadline passed; later exit code.
     TimedOut { code: i32 },
-    /// The process died from a signal; `code` is the shim's `-1`.
+    /// Signal death; code is -1.
     Signalled { code: i32 },
     /// The process ran; `code` is its raw exit code.
     Exit { code: i32 },
@@ -586,7 +586,7 @@ impl End {
         Self::Exit { code: exit_code }
     }
 
-    /// The mapped outcome; only an ordinary exit has one.
+    /// Only an ordinary exit maps.
     pub fn outcome(self) -> Option<Outcome> {
         match self {
             Self::Cancelled
@@ -1124,7 +1124,7 @@ fn record_history(job: &JobBackendRust, verdict: &Verdict) {
     let _ = kxbps_core::history::record_at(&dir, entry);
 }
 
-/// The end of the command sequence.
+/// End of the command sequence.
 pub fn run_sequence<F>(commands: &[Vec<String>], mut run: F) -> End
 where
     F: FnMut(&[String]) -> StreamEnd,
@@ -1186,7 +1186,7 @@ where
         };
         run(argv, may_start, spawned, timed_out, line)
     });
-    // The transport reports a kill for a cancel before spawn.
+    // A pre-spawn cancel reports -1.
     let end = if job.cancelled() && !job.spawned.load(Ordering::SeqCst) {
         End::Cancelled
     } else {

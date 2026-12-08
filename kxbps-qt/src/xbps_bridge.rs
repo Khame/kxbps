@@ -43,11 +43,11 @@ pub mod qobject {
 pub enum StreamEnd {
     /// The process never existed.
     StartFailed { program: String },
-    /// The deadline passed; the process later exited with `code`.
+    /// Deadline passed; later exit code.
     TimedOut { code: i32 },
-    /// The process died from a signal.
+    /// Died from a signal.
     Signalled { code: i32 },
-    /// The process exited on its own.
+    /// Exited on its own.
     Exited { code: i32 },
 }
 
@@ -82,7 +82,7 @@ fn spawned_trampoline() {
     });
 }
 
-/// The function pointer handed to the shim when the deadline passes.
+/// Deadline hook for the shim.
 fn timed_out_trampoline() {
     HOOKS.with_borrow(|hooks| {
         if let Some(hooks) = hooks.as_ref() {
@@ -129,7 +129,7 @@ pub fn run_streaming(
     )
 }
 
-/// [`run_streaming`] with an explicit deadline, for tests and fixtures.
+/// Explicit deadline, for tests.
 pub fn run_streaming_at(
     timeout_ms: u32,
     argv: &[String],
@@ -313,8 +313,7 @@ mod tests {
 
     #[test]
     fn a_read_call_is_killed_at_its_deadline() {
-        // The plain runner bounds a read: the deadline kills the child and the
-        // reply says so, instead of waiting for the child to finish.
+        // Reads die at their deadline.
         let started = std::time::Instant::now();
         let reply = production_invoke()(r#"["/bin/sh","-c","sleep 5"]"#, 300);
         let elapsed = started.elapsed();

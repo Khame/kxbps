@@ -27,23 +27,23 @@ pub struct XbpsOutput {
     pub exit_code: i32,
     pub stdout: String,
     pub stderr: String,
-    /// The deadline passed before the process exited.
+    /// Deadline passed before exit.
     pub timed_out: bool,
-    /// The process existed; false when it could not start.
+    /// False when it never started.
     #[serde(default = "default_started")]
     pub started: bool,
-    /// The process died from a signal rather than exiting.
+    /// Died from a signal.
     #[serde(default)]
     pub signalled: bool,
 }
 
-/// Older replies predate the field; a reply without it came from a process.
+/// Old replies had a process.
 fn default_started() -> bool {
     true
 }
 
 impl XbpsOutput {
-    /// Exited on its own with code 0 before the deadline.
+    /// Exit 0 before the deadline.
     pub fn success(&self) -> bool {
         self.started && !self.signalled && !self.timed_out && self.exit_code == 0
     }
