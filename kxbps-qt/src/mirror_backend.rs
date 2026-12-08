@@ -897,11 +897,14 @@ impl qobject::MirrorBackend {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         let owner = self.owner;
-        if owner.as_ptr().is_null() {
+        if owner.as_ptr().is_null() || !crate::job_backend::repo_edit_allowed(self.apply_busy) {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
-        let payload =
-            crate::job_backend::repo_extra_payload_json(&extra.package, &extra.shadow, on);
+        let payload = if on {
+            crate::job_backend::repo_extra_install_payload_json(&extra.package)
+        } else {
+            crate::job_backend::repo_extra_disable_payload_json(&extra.id)
+        };
         let job = qobject::start_mirror_job(
             owner,
             &QString::from(payload.as_str()),
@@ -933,8 +936,7 @@ impl qobject::MirrorBackend {
         let owner = self.owner;
         if value.is_empty()
             || owner.as_ptr().is_null()
-            || self.apply_busy
-            || !crate::job_backend::slot_free()
+            || !crate::job_backend::repo_edit_allowed(self.apply_busy)
         {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }

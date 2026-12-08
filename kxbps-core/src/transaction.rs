@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The privileged transaction: what to run and what its exit code means; one
-//! install command and one remove command, through polkit and no sudo.
+//! Privileged transaction argv and exit codes.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -11,32 +10,31 @@ use serde::{Deserialize, Serialize};
 
 use crate::types::{PlanAction, PlanItem, PlanReason};
 
-/// Where pkexec lives; polkit matches this exact path from the policy file.
+/// pkexec path.
 pub const PKEXEC: &str = "pkexec";
 
-/// The absolute path of `xbps-install`, as the install action annotates it.
+/// xbps-install path.
 pub const XPBS_INSTALL_PATH: &str = "/usr/bin/xbps-install";
 
-/// The absolute path of `xbps-remove`, as the remove action annotates it.
+/// xbps-remove path.
 pub const XPBS_REMOVE_PATH: &str = "/usr/bin/xbps-remove";
 
-/// Where the privileged mirror helper lives; the `mirror` policy action
-/// annotates this exact path, and it is the one binary that runs as root.
+/// Absolute xbps-query path.
+pub const XPBS_QUERY_PATH: &str = "/usr/bin/xbps-query";
+
+/// Mirror helper path.
 pub const MIRROR_APPLY_PATH: &str = "/usr/libexec/kxbps-mirror-apply";
 
-/// The repository helper polkit runs as root.
+/// Repository helper path.
 pub const REPO_APPLY_PATH: &str = "/usr/libexec/kxbps-repo-apply";
 
-/// Where the transaction helper lives; the `transaction` policy action
-/// annotates this exact path, and it is the one binary that runs as root for a
-/// whole plan.
+/// Transaction helper path.
 pub const TRANSACTION_APPLY_PATH: &str = "/usr/libexec/kxbps-transaction-apply";
 
-/// The polkit action that authorizes one whole transaction plan.
+/// Polkit action for one plan.
 pub const TRANSACTION_ACTION_ID: &str = "io.github.khame.kxbps.transaction";
 
-/// The helpers a running binary drives: a packaged `/usr/bin/kxbps` runs the
-/// packaged helpers, any other binary the ones built next to it.
+/// Helper paths for this binary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HelperPaths {
     pub mirror: PathBuf,
@@ -45,7 +43,7 @@ pub struct HelperPaths {
 }
 
 impl HelperPaths {
-    /// The packaged paths, for a binary installed in `/usr/bin`.
+    /// Packaged helper paths.
     pub fn installed() -> Self {
         Self {
             mirror: PathBuf::from(MIRROR_APPLY_PATH),
@@ -54,8 +52,7 @@ impl HelperPaths {
         }
     }
 
-    /// The helpers `exe` must drive: its own directory first, the packaged
-    /// paths when no sibling was built.
+    /// Helpers next to `exe`, else packaged.
     pub fn resolve(exe: &Path) -> Self {
         Self {
             mirror: helper_path(MIRROR_APPLY_PATH, exe),
@@ -85,30 +82,29 @@ pub fn helper_path(installed: &str, exe: &Path) -> PathBuf {
     }
 }
 
-/// The polkit action that authorizes the repository helper.
+/// Polkit action for the repository helper.
 pub const REPO_ACTION_ID: &str = "io.github.khame.kxbps.repo";
 
-/// The polkit action id of the mirror helper.
+/// Polkit action for the mirror helper.
 pub const MIRROR_ACTION_ID: &str = "io.github.khame.kxbps.mirror";
 
-/// The absolute path of `xbps-pkgdb`, the tool that pins a package version.
+/// xbps-pkgdb path.
 pub const XPBS_PKGDB_PATH: &str = "/usr/bin/xbps-pkgdb";
 
-/// The polkit action that authorizes holding or unholding one package.
+/// Polkit action for hold changes.
 pub const HOLD_ACTION_ID: &str = "io.github.khame.kxbps.hold";
 
-/// Which of the two privileged tools a transaction runs.
+/// Which privileged tool a transaction runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Transaction {
     /// `xbps-install -y`: install, update or reinstall.
     Install,
-    /// `xbps-remove -y`: remove. `-R` also takes unneeded dependencies.
+    /// xbps-remove; `-R` takes deps.
     Remove { recursive: bool },
 }
 
 impl Transaction {
-    /// The transaction a uniform plan performs: any non-remove step makes it an
-    /// install, only an all-remove plan is a removal.
+    /// Transaction a uniform plan performs.
     pub fn for_items(items: &[PlanItem], recursive: bool) -> Option<Self> {
         if items.iter().any(|item| item.action != PlanAction::Remove) {
             Some(Self::Install)
@@ -127,7 +123,7 @@ impl Transaction {
         }
     }
 
-    /// The polkit action id the policy file declares for this tool.
+    /// Polkit action id for this tool.
     pub fn action_id(self) -> &'static str {
         match self {
             Self::Install => "io.github.khame.kxbps.install",
@@ -135,13 +131,12 @@ impl Transaction {
         }
     }
 
-    /// The argv without pkexec: each pkgver one element, an install starting with
-    /// `-S`, or xbps cannot find versions the plan read from memory.
+    /// argv without pkexec.
     pub fn xbps_argv(self, pkgvers: &[String]) -> Vec<String> {
         self.xbps_argv_with(pkgvers, None)
     }
 
-    /// The same argv, reading from one local repository as well.
+    /// Same argv with one local repository.
     pub fn xbps_argv_with(self, pkgvers: &[String], repository: Option<&str>) -> Vec<String> {
         match self {
             Self::Install => install_xbps_argv(pkgvers, false, repository),
@@ -157,12 +152,12 @@ impl Transaction {
         }
     }
 
-    /// The complete argv list, with pkexec in front.
+    /// argv list with pkexec first.
     pub fn argv(self, pkgvers: &[String]) -> Vec<String> {
         self.argv_with(pkgvers, None)
     }
 
-    /// The same argv, reading from one local repository as well.
+    /// Same argv with one local repository.
     pub fn argv_with(self, pkgvers: &[String], repository: Option<&str>) -> Vec<String> {
         let mut list = Vec::with_capacity(pkgvers.len() + 5);
         list.push(String::from(PKEXEC));
@@ -170,14 +165,13 @@ impl Transaction {
         list
     }
 
-    /// The same list, signed with the stable string `kxbps --action` needs.
+    /// Command line for `kxbps --action`.
     pub fn command_line(self, pkgvers: &[String]) -> String {
         crate::format::command_line(&self.argv(pkgvers))
     }
 }
 
-/// What one privileged process may do: run an xbps transaction, or hand one
-/// base URL to the mirror helper; both go through polkit with no sudo.
+/// One privileged process's allowed work.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Privileged {
     /// `pkexec /usr/bin/xbps-install -S -y …`: one transaction tool.

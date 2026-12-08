@@ -1,53 +1,42 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The official Void repositories, as packages: each is a `void-repo-*` package dropping
-//! one `.conf` into `/usr/share/xbps.d`, and a same-named file in `/etc/xbps.d` shadows it.
+//! Official repositories as packages.
 
 use serde::{Deserialize, Serialize};
 
+use kxbps_core::official_repo::OFFICIAL_REPOS;
 use kxbps_core::repository_edit::{CONFIG_DIR, SYSTEM_CONFIG_DIR};
 
-/// The four extras, in the order the page shows them: id, package, tail.
-const EXTRAS: [(&str, &str, &str); 4] = [
-    ("debug", "void-repo-debug", "debug"),
-    ("multilib", "void-repo-multilib", "multilib"),
-    (
-        "multilib-nonfree",
-        "void-repo-multilib-nonfree",
-        "multilib/nonfree",
-    ),
-    ("nonfree", "void-repo-nonfree", "nonfree"),
-];
+pub use kxbps_core::official_repo::tail_of;
 
-/// One official repository, as the page needs it.
+/// One repository row.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoExtra {
-    /// The token QML sends back to the backend.
+    /// QML token.
     pub id: String,
     /// The package that installs the repository.
     pub package: String,
-    /// The path after `/current` xbps lists the repository under.
+    /// Path after `/current`.
     pub tail: String,
-    /// xbps lists it, so it is in use.
+    /// xbps lists it.
     pub in_use: bool,
-    /// The URL xbps resolved for it; empty when it is not in use.
+    /// Resolved URL; empty if unused.
     pub url: String,
     /// The listing says the repository is signed.
     pub signed: bool,
-    /// The `/etc/xbps.d` file that keeps the repository configured; empty when
-    /// none does.
+    /// Shadow file; empty if none.
     pub shadow: String,
-    /// The shadow is the file the package itself ships.
-    pub shadow_is_packaged: bool,
-    /// Why the page must not offer a switch; empty when it may.
+    /// Shadow uses official file name.
+    pub shadow_is_official: bool,
+    /// Why no switch; empty if allowed.
     pub blocked_key: String,
-    /// The arguments of [`Self::blocked_key`], in `%1…` order.
+    /// Arguments for the blocked key.
     pub blocked_args: Vec<String>,
 }
 
-/// The signature xbps reports for one URL: `signed`, `maybe` or `unsigned`.
+/// Signature for one URL.
 pub fn signature_of(listing: &str, url: &str) -> &'static str {
     let Some(line) = listing
         .lines()
@@ -64,7 +53,7 @@ pub fn signature_of(listing: &str, url: &str) -> &'static str {
     }
 }
 
-/// The `/etc/xbps.d` files that name `url`, by bare name.
+/// Files naming the URL.
 pub fn duplicates_for(url: &str, files: &[(String, String)]) -> Vec<String> {
     let needle = format!("repository={url}");
     files
@@ -76,19 +65,12 @@ pub fn duplicates_for(url: &str, files: &[(String, String)]) -> Vec<String> {
         .collect()
 }
 
-/// Whether `file` is the `.conf` the main repository is read from.
+/// Whether this is the main file.
 pub fn is_main_repository(config_path: &std::path::Path, file: &str) -> bool {
     config_path.file_name().and_then(|name| name.to_str()) == Some(file)
 }
 
-/// The part of a repository URL after `/current`, the part a mirror change
-/// leaves alone.
-pub fn tail_of(url: &str) -> Option<&str> {
-    url.split("/current/").nth(1)
-}
-
-/// The `repository=` line of a `.conf` file, trimmed; the first one wins,
-/// which is the one xbps reads first.
+/// First `repository=` line, trimmed.
 fn repository_url(content: &str) -> Option<&str> {
     content
         .lines()
@@ -104,7 +86,7 @@ fn file_name(path: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The extras with their state, from `xbps-query -L` and the config files.
+/// Extras with their state.
 pub fn extras_from(listing: &str, files: &[(String, String)]) -> Vec<RepoExtra> {
     let urls: Vec<(&str, bool)> = listing
         .lines()
@@ -116,16 +98,16 @@ pub fn extras_from(listing: &str, files: &[(String, String)]) -> Vec<RepoExtra> 
         })
         .collect();
 
-    EXTRAS
+    OFFICIAL_REPOS
         .iter()
-        .map(|(id, package, tail)| {
-            // Found by the URL it names, not its file name: `void-repo-debug`
-            // ships `20-repository-debug.conf`, the others `10-repository-*.conf`.
+        .map(|repo| {
+            let (id, package, tail) = (repo.id, repo.package, repo.tail);
+            // Found by URL, not file name.
             let packaged_name = files
                 .iter()
                 .find(|(path, content)| {
                     path.starts_with(SYSTEM_CONFIG_DIR)
-                        && repository_url(content).and_then(tail_of) == Some(*tail)
+                        && repository_url(content).and_then(tail_of) == Some(tail)
                 })
                 .map(|(path, _)| file_name(path))
                 .unwrap_or_default();
@@ -137,38 +119,38 @@ pub fn extras_from(listing: &str, files: &[(String, String)]) -> Vec<RepoExtra> 
                         return None;
                     }
                     let url = repository_url(content)?;
-                    (tail_of(url) == Some(*tail)).then(|| file_name(path))
+                    (tail_of(url) == Some(tail)).then(|| file_name(path))
                 })
                 .unwrap_or_default();
             let (url, signed) = urls
                 .iter()
-                .find(|(url, _)| tail_of(url) == Some(*tail))
+                .find(|(url, _)| tail_of(url) == Some(tail))
                 .map(|(url, signed)| ((*url).to_owned(), *signed))
                 .unwrap_or_default();
             let in_use = !url.is_empty();
-            let shadow_is_packaged = !shadow.is_empty() && shadow == packaged_name;
+            let shadow_is_official = !shadow.is_empty() && shadow == repo.file;
             let (blocked_key, blocked_args) = if !in_use {
                 (String::new(), Vec::new())
-            } else if !packaged {
+            } else if !packaged && !shadow_is_official {
                 let args = (!shadow.is_empty()).then(|| vec![shadow.clone()]);
                 (
                     String::from("extraBlockedUnpackaged"),
                     args.unwrap_or_default(),
                 )
-            } else if !shadow.is_empty() && !shadow_is_packaged {
+            } else if !shadow.is_empty() && !shadow_is_official {
                 (String::from("extraBlockedShadow"), vec![shadow.clone()])
             } else {
                 (String::new(), Vec::new())
             };
             RepoExtra {
-                id: (*id).to_owned(),
-                package: (*package).to_owned(),
-                tail: (*tail).to_owned(),
+                id: id.to_owned(),
+                package: package.to_owned(),
+                tail: tail.to_owned(),
                 in_use,
                 url,
                 signed,
                 shadow,
-                shadow_is_packaged,
+                shadow_is_official,
                 blocked_key,
                 blocked_args,
             }
@@ -176,8 +158,7 @@ pub fn extras_from(listing: &str, files: &[(String, String)]) -> Vec<RepoExtra> 
         .collect()
 }
 
-/// What a click on the switch means: install the package, remove it, or
-/// nothing at all.
+/// What the switch does.
 pub fn action(extra: &RepoExtra) -> Option<bool> {
     if !extra.in_use {
         return Some(true);
@@ -226,10 +207,24 @@ mod tests {
         let extras = extras_from(LISTING, &files);
         assert!(extras[1].in_use);
         assert_eq!(extras[1].shadow, "20-my-multilib.conf");
-        assert!(!extras[1].shadow_is_packaged);
+        assert!(!extras[1].shadow_is_official);
         assert_eq!(action(&extras[1]), None);
         assert_eq!(extras[1].blocked_key, "extraBlockedUnpackaged");
         assert_eq!(extras[1].blocked_args, ["20-my-multilib.conf"]);
+    }
+
+    #[test]
+    fn an_extra_with_only_the_official_override_can_be_disabled() {
+        let files = vec![(
+            String::from("/etc/xbps.d/10-repository-multilib.conf"),
+            String::from("repository=https://void.sakamoto.pl/current/multilib\n"),
+        )];
+        let extras = extras_from(LISTING, &files);
+        assert!(extras[1].in_use);
+        assert_eq!(extras[1].shadow, "10-repository-multilib.conf");
+        assert!(extras[1].shadow_is_official);
+        assert_eq!(extras[1].blocked_key, "");
+        assert_eq!(action(&extras[1]), Some(false));
     }
 
     #[test]
@@ -243,7 +238,7 @@ mod tests {
         ];
         let extras = extras_from(LISTING, &files);
         assert_eq!(extras[1].shadow, "20-mine.conf");
-        assert!(!extras[1].shadow_is_packaged);
+        assert!(!extras[1].shadow_is_official);
         assert_eq!(action(&extras[1]), None);
         assert_eq!(extras[1].blocked_key, "extraBlockedShadow");
         assert_eq!(extras[1].blocked_args, ["20-mine.conf"]);
@@ -259,7 +254,7 @@ mod tests {
             ),
         ];
         let extras = extras_from(LISTING, &files);
-        assert!(extras[1].shadow_is_packaged);
+        assert!(extras[1].shadow_is_official);
         assert_eq!(extras[1].blocked_key, "");
         assert_eq!(action(&extras[1]), Some(false));
     }

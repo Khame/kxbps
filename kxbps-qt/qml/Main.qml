@@ -125,6 +125,8 @@ Kirigami.ApplicationWindow {
             return i18nd("kxbps", "Repository %1 added.", job.labelArg)
         case "repoRemoveDone":
             return i18nd("kxbps", "Repository %1 removed.", job.labelArg)
+        case "repoDisableDone":
+            return i18nd("kxbps", "Repository %1 disabled.", job.labelArg)
         case "holdDone":
             return i18nd("kxbps", "%1 is now held at its current version.", job.labelArg)
         case "unholdDone":
@@ -145,6 +147,22 @@ Kirigami.ApplicationWindow {
             return i18nd("kxbps", "Removing it would leave xbps without a repository.")
         case "errorRepoIo":
             return i18nd("kxbps", "Could not write the repository configuration.")
+        case "errorRepoDisableIo":
+            return i18nd("kxbps", "Could not change the repository configuration.")
+        case "errorRepoCatalogue":
+            return i18nd("kxbps", "Could not read the trusted mirror catalogue.")
+        case "errorRepoConfig":
+            return i18nd("kxbps", "Could not read the repository configuration.")
+        case "errorRepoUnknownExtra":
+            return i18nd("kxbps", "The helper does not know the official repository %1.", job.labelArg)
+        case "errorRepoWrongTarget":
+            return i18nd("kxbps", "The file %1 configures a different repository.", job.labelArg)
+        case "errorRepoPackageQuery":
+            return i18nd("kxbps", "Could not read the installed state of %1.", job.labelArg)
+        case "errorRepoPackageRemove":
+            return i18nd("kxbps", "Removing %1 failed. See the log.", job.labelArg)
+        case "errorRepoFileRemove":
+            return i18nd("kxbps", "The package was removed, but %1 could not be removed.", job.labelArg)
         // Helper verdicts; arg is its sentence.
         case "errorMirrorUrlRefused":
             return i18nd("kxbps", "The helper refused the mirror URL.")

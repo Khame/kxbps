@@ -348,6 +348,9 @@ pub mod qobject {
         // Hold landing, not invokable.
         fn hold_landed(self: Pin<&mut InstalledBackend>);
 
+        // Official extra removed; re-read state.
+        fn repo_extra_landed(self: Pin<&mut InstalledBackend>);
+
         // Sync landing, not invokable.
         fn sync_landed(self: Pin<&mut InstalledBackend>);
 
@@ -869,6 +872,11 @@ impl qobject::InstalledBackend {
 
     /// Hold landed; re-read xbps state.
     fn hold_landed(mut self: Pin<&mut Self>) {
+        self.as_mut().reload();
+    }
+
+    /// Extra removed; re-read xbps state.
+    fn repo_extra_landed(mut self: Pin<&mut Self>) {
         self.as_mut().reload();
     }
 

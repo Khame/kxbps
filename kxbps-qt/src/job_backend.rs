@@ -13,6 +13,7 @@ use cxx_qt::casting::Upcast;
 use cxx_qt::{CxxQtType, QObject, Threading};
 use cxx_qt_lib::{QList, QObjectMutPtr, QString};
 use kxbps_core::history::HistoryEntry;
+use kxbps_core::official_repo::DISABLE_EXTRA_VERB;
 use kxbps_core::transaction::Outcome;
 use kxbps_core::types::{PlanAction, PlanReason};
 use kxbps_core::{Exit, PlanItem, TransactionPlan};
@@ -20,24 +21,23 @@ use serde::{Deserialize, Serialize};
 
 use crate::xbps_bridge::StreamEnd;
 
-/// The list type the job's `pendingLines` property carries; the name is the one
-/// cxx-qt-lib gives the C++ alias, so the generated property matches it.
+/// C++ alias name for `pendingLines`.
 #[allow(non_camel_case_types)]
 type QList_QString = QList<QString>;
 
-/// GUI-side poll interval while the job runs.
+/// GUI poll interval.
 pub const TICK_MS: u32 = 250;
 
-/// Progress ramp duration; the bar never reaches 100 % on its own.
+/// Progress ramp duration.
 const RAMP_MS: i64 = 60_000;
 
 /// Progress ceiling while the process runs.
 const PROGRESS_CEILING: i32 = 90;
 
-/// How long a finished worker waits for the GUI to take its last event.
+/// Wait for the GUI's last event.
 const END_SLICE: Duration = Duration::from_millis(200);
 
-/// The single privileged transaction the program may run, cleared when its job ends.
+/// The one running privileged transaction.
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
 /// Claim the shared slot.
@@ -50,6 +50,11 @@ fn claim_slot() -> bool {
 /// Is the slot free?
 pub fn slot_free() -> bool {
     !RUNNING.load(Ordering::SeqCst)
+}
+
+/// Whether a repository edit may start.
+pub fn repo_edit_allowed(apply_busy: bool) -> bool {
+    !apply_busy && slot_free()
 }
 
 /// Claim for one job.
@@ -90,7 +95,7 @@ pub fn start_repository_write(
     kxbps_core::start_approved_write(approval, !slot_free(), url, start)
 }
 
-/// How a [`JobSlotState`] got answered, or that it was never answered.
+/// How a slot question was answered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SlotAsk {
     /// This job now owns the slot.
@@ -102,14 +107,14 @@ pub enum SlotAsk {
     Unanswered,
 }
 
-/// The state a job's `begin` leaves behind, and the handle its rollback reads.
+/// State a job's `begin` leaves.
 #[derive(Debug, Default)]
 pub struct JobSlotState {
     claimed: AtomicBool,
 }
 
 impl JobSlotState {
-    /// Whether a `begin` took the slot for this job and no close released it.
+    /// Whether this job owns the slot.
     pub fn claimed(&self) -> bool {
         self.claimed.load(Ordering::SeqCst)
     }
@@ -119,7 +124,7 @@ impl JobSlotState {
         self.claimed.store(true, Ordering::SeqCst);
     }
 
-    /// Drops the claim and releases the slot if this job held it; GUI thread only.
+    /// Releases the slot; GUI thread only.
     pub fn release(&self) -> bool {
         if !self.claimed.swap(false, Ordering::SeqCst) {
             return false;
@@ -129,19 +134,17 @@ impl JobSlotState {
     }
 }
 
-/// Whether the slot still answers after a [`Job::begin`] that timed out.
+/// Whether the slot survived a timeout.
 pub fn slot_survives(answer: SlotAsk) -> bool {
     answer == SlotAsk::Taken
 }
 
-/// Upper platform timer interval: anything above `i32::MAX` cannot be a
-/// millisecond interval and is clamped so the conversion cannot wrap.
+/// Timer interval, clamped to `i32`.
 pub fn timer_interval(tick_ms: u32) -> i32 {
     i32::try_from(tick_ms).unwrap_or(i32::MAX)
 }
 
-/// Whether one arriving line changed the job's waiting state; a lock line
-/// raises the flag, any other line lowers it.
+/// Whether a line changed lock state.
 pub fn lock_state(waiting: &mut bool, line: &str) -> bool {
     let now = kxbps_core::lock_waited_on(line);
     if *waiting == now {
@@ -151,7 +154,7 @@ pub fn lock_state(waiting: &mut bool, line: &str) -> bool {
     true
 }
 
-/// Progress shown `elapsed_ms` into a transaction; a real exit code 0 reaches 100 %.
+/// Progress at `elapsed_ms`.
 pub fn progress_at(elapsed_ms: i64) -> i32 {
     if elapsed_ms <= 0 {
         return 0;
@@ -185,20 +188,25 @@ pub mod qobject {
         #[cxx_name = "kxbps_installed_apply_plan"]
         fn installed_apply_plan(owner: QObjectMutPtr, items_json: &QString);
 
-        /// Tells the store owner a mirror job ended, so the page re-reads.
+        /// Tells owner a mirror job ended.
         #[cxx_name = "kxbps_installed_mirror_job_landed"]
         fn installed_mirror_job_landed(owner: QObjectMutPtr);
 
-        /// Tells the store owner a hold job ended, so the store re-reads.
+        /// Tells owner a hold job ended.
         #[cxx_name = "kxbps_installed_hold_landed"]
         fn installed_hold_landed(owner: QObjectMutPtr);
 
-        /// Tells the store owner a sync ended, so the update list is recomputed.
+        /// Tells owner an extra removal ended.
+        #[cxx_name = "kxbps_installed_repo_extra_landed"]
+        fn installed_repo_extra_landed(owner: QObjectMutPtr);
+
+        /// Tells owner a sync ended.
         #[cxx_name = "kxbps_installed_sync_landed"]
         fn installed_sync_landed(owner: QObjectMutPtr);
 
         #[cxx_name = "kxbps_installed_history_landed"]
         fn installed_history_landed(owner: QObjectMutPtr);
+
     }
 
     #[auto_cxx_name]
@@ -209,7 +217,7 @@ pub mod qobject {
         #[qproperty(i32, progress, READ, NOTIFY)]
         #[qproperty(QString, label_key, READ, NOTIFY)]
         #[qproperty(QString, label_arg, READ, NOTIFY)]
-        /// The commands this job will run, for the dialog.
+        /// Commands this job will run.
         #[qproperty(QString, command_text, READ, NOTIFY)]
         #[qproperty(bool, done, READ, NOTIFY)]
         #[qproperty(bool, cancelled, READ, NOTIFY)]
@@ -217,7 +225,7 @@ pub mod qobject {
         #[qproperty(i32, exit_code, READ, NOTIFY)]
         #[qproperty(bool, cancellable, READ, NOTIFY)]
         #[qproperty(QObjectMutPtr, lines, READ, CONSTANT)]
-        /// The lines no `tick` has shown yet; QML reacts to its notification.
+        /// Lines not yet shown.
         #[qproperty(bool, waiting_for_lock, READ, NOTIFY)]
         #[qproperty(QList_QString, pending_lines, READ, NOTIFY)]
         type JobBackend = super::JobBackendRust;
@@ -305,6 +313,8 @@ pub mod keys {
     pub const REPO_ADD_DONE: &str = "repoAddDone";
     /// The repository helper removed one file (`%1` = the file name).
     pub const REPO_REMOVE_DONE: &str = "repoRemoveDone";
+    /// Official extra disabled (`%1` = its id).
+    pub const REPO_DISABLE_DONE: &str = "repoDisableDone";
     /// Sync failed, state restored.
     pub const REPO_SYNC_FAILED: &str = "repoSyncFailed";
     /// Sync failed, file stays.
@@ -315,8 +325,7 @@ pub mod keys {
     pub const UNHOLD_DONE: &str = "unholdDone";
 }
 
-/// What the job thread needs: the plan the dialog was built from, or the one mirror to
-/// apply.
+/// What the job thread needs.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct JobPayload {
     #[serde(default)]
@@ -324,10 +333,10 @@ pub struct JobPayload {
     /// `true` when a removal runs with `-R`.
     #[serde(default)]
     pub recursive: bool,
-    /// The base URL of `kxbps-mirror-apply`; `None` for a package transaction.
+    /// Mirror helper base URL.
     #[serde(default)]
     pub mirror: Option<String>,
-    /// One repository edit for `kxbps-repo-apply`; `None` for the other jobs.
+    /// One repository edit.
     #[serde(default)]
     pub repo: Option<RepoRequest>,
     /// One hold change for `xbps-pkgdb`; `None` for the other jobs.
@@ -373,12 +382,11 @@ impl JobPayload {
         helpers: &kxbps_core::transaction::HelperPaths,
     ) -> Vec<Vec<String>> {
         let mut commands = Vec::new();
-        // A toggle off removes the shadowing file first, then the package.
-        if let Some(repo) = self
-            .repo
-            .as_ref()
-            .filter(|repo| (repo.verb == "add" || repo.verb == "remove") && !repo.value.is_empty())
-        {
+        // One helper owns the toggle off.
+        if let Some(repo) = self.repo.as_ref().filter(|repo| {
+            (repo.verb == "add" || repo.verb == "remove" || repo.verb == DISABLE_EXTRA_VERB)
+                && !repo.value.is_empty()
+        }) {
             commands.push(kxbps_core::transaction::repo_argv_with(
                 &helpers.repo,
                 &repo.verb,
@@ -389,8 +397,7 @@ impl JobPayload {
             TransactionPlan::for_items(&self.items, self.recursive, self.repository.as_deref())
         {
             let plan_commands = plan.commands();
-            // One whole plan, one authorization: an install and an orphan
-            // removal go through the helper, so the plan asks once.
+            // One plan, one authorization.
             if plan_commands.len() > 1 {
                 return vec![kxbps_core::transaction::transaction_argv(&plan)];
             }
@@ -436,8 +443,16 @@ impl JobPayload {
     /// Whether this payload is one repository edit.
     pub fn is_repo(&self) -> bool {
         self.repo.as_ref().is_some_and(|repo| {
-            (repo.verb == "add" || repo.verb == "remove") && !repo.value.is_empty()
+            (repo.verb == "add" || repo.verb == "remove" || repo.verb == DISABLE_EXTRA_VERB)
+                && !repo.value.is_empty()
         })
+    }
+
+    /// Whether this payload disables one official extra.
+    pub fn is_repo_disable(&self) -> bool {
+        self.repo
+            .as_ref()
+            .is_some_and(|repo| repo.verb == DISABLE_EXTRA_VERB && !repo.value.is_empty())
     }
 
     /// Whether this payload is a mirror apply, i.e. not a package transaction.
@@ -499,30 +514,40 @@ pub fn hold_payload_json(name: &str, held: bool) -> String {
     .unwrap_or_else(|_| String::from("{}"))
 }
 
-/// The payload JSON of one official-repository toggle.
-pub fn repo_extra_payload_json(package: &str, shadow: &str, on: bool) -> String {
+/// The payload JSON that installs one official repository package.
+pub fn repo_extra_install_payload_json(package: &str) -> String {
     let items = vec![PlanItem {
         name: package.to_owned(),
-        action: if on {
-            PlanAction::Install
-        } else {
-            PlanAction::Remove
-        },
+        action: PlanAction::Install,
         from: None,
         to: None,
         reason: PlanReason::Requested,
         download: 0,
         size: 0,
     }];
-    let repo = (!on && !shadow.is_empty()).then(|| RepoRequest {
-        verb: String::from("remove"),
-        value: shadow.to_owned(),
-    });
     serde_json::to_string(&JobPayload {
         items,
         recursive: false,
         mirror: None,
-        repo,
+        repo: None,
+        hold: None,
+        sync: false,
+        cache: None,
+        repository: None,
+    })
+    .unwrap_or_else(|_| String::from("{}"))
+}
+
+/// The payload JSON that disables one official extra.
+pub fn repo_extra_disable_payload_json(id: &str) -> String {
+    serde_json::to_string(&JobPayload {
+        items: Vec::new(),
+        recursive: false,
+        mirror: None,
+        repo: Some(RepoRequest {
+            verb: String::from(DISABLE_EXTRA_VERB),
+            value: id.to_owned(),
+        }),
         hold: None,
         sync: false,
         cache: None,
@@ -608,11 +633,14 @@ fn plan_repo_verdict(code: i32, repo: &RepoRequest) -> Option<Verdict> {
         .map(|_| repo_verdict(code, &repo.value, repo.verb == "remove"))
 }
 
-/// Whether a finished job has to tell the page that started it.
+/// Whether the page must hear.
 fn tells_the_page(kind: JobKind) -> bool {
     matches!(
         kind,
-        JobKind::MirrorApply | JobKind::RepoApply { .. } | JobKind::Plan
+        JobKind::MirrorApply
+            | JobKind::RepoApply { .. }
+            | JobKind::RepoDisableExtra
+            | JobKind::Plan
     )
 }
 
@@ -628,6 +656,7 @@ fn success_line(kind: JobKind, subject: &str, item_count: usize) -> String {
                 if remove { "removed" } else { "added" }
             )
         }
+        JobKind::RepoDisableExtra => format!("repository {subject} disabled."),
         JobKind::Plan => format!("{item_count} packages processed."),
         JobKind::Sync => String::from("repository indexes synced."),
         JobKind::CacheClean { .. } => String::from("cache cleaned."),
@@ -638,7 +667,10 @@ fn success_line(kind: JobKind, subject: &str, item_count: usize) -> String {
 fn logged_commands(kind: JobKind, commands: &[Vec<String>]) -> Vec<String> {
     if !matches!(
         kind,
-        JobKind::Plan | JobKind::MirrorApply | JobKind::RepoApply { .. }
+        JobKind::Plan
+            | JobKind::MirrorApply
+            | JobKind::RepoApply { .. }
+            | JobKind::RepoDisableExtra
     ) {
         return Vec::new();
     }
@@ -671,6 +703,8 @@ pub enum JobKind {
     MirrorApply,
     /// `pkexec /usr/libexec/kxbps-repo-apply <verb> <value>`.
     RepoApply { remove: bool },
+    /// `pkexec /usr/libexec/kxbps-repo-apply disable-extra <id>`.
+    RepoDisableExtra,
     /// `pkexec /usr/bin/xbps-pkgdb -m hold|unhold <name>`.
     HoldApply { held: bool },
     /// `pkexec /usr/bin/xbps-install -S`: fetch and write the repository indexes.
@@ -682,15 +716,17 @@ pub enum JobKind {
 impl JobKind {
     /// Whether this job is one repository edit.
     pub fn is_repo(self) -> bool {
-        matches!(self, Self::RepoApply { .. })
+        matches!(self, Self::RepoApply { .. } | Self::RepoDisableExtra)
     }
 
-    /// The kind a payload describes; a package plan wins when both are present.
+    /// Kind from payload; plan wins.
     pub fn of(payload: &JobPayload) -> Self {
         if !payload.items.is_empty() {
             Self::Plan
         } else if let Some(hold) = payload.hold.as_ref().filter(|hold| !hold.name.is_empty()) {
             Self::HoldApply { held: hold.held }
+        } else if payload.is_repo_disable() {
+            Self::RepoDisableExtra
         } else if payload.is_repo() {
             Self::RepoApply {
                 remove: payload
@@ -709,13 +745,13 @@ impl JobKind {
         }
     }
 
-    /// The verdict of one exit code for this kind of job; `detail` is the
-    /// helper's last stderr line, `url` the mirror base asked for.
+    /// Verdict for one exit code.
     pub fn verdict(self, code: i32, detail: &str, url: &str) -> Verdict {
         match self {
             Self::Plan => Verdict::of(End::of(code)),
             Self::MirrorApply => mirror_verdict(code, detail, url),
             Self::RepoApply { remove } => repo_verdict(code, url, remove),
+            Self::RepoDisableExtra => repo_disable_verdict(code, url),
             Self::HoldApply { held } => hold_verdict(code, url, held),
             Self::Sync => Verdict::of(End::of(code)),
             Self::CacheClean { .. } if code == 0 => Verdict {
@@ -731,7 +767,35 @@ impl JobKind {
     }
 }
 
-/// The repository helper's verdict; `0` is success, its refusals map to keys.
+/// What a successful job re-reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reload {
+    Hold,
+    Repository,
+    Sync,
+    Plan,
+    None,
+}
+
+/// Whether a failed job re-reads installed state.
+fn reloads_after_failure(kind: JobKind) -> bool {
+    matches!(kind, JobKind::RepoDisableExtra)
+}
+
+/// Reload a successful job needs.
+fn reload_for(kind: JobKind) -> Reload {
+    match kind {
+        JobKind::HoldApply { .. } => Reload::Hold,
+        JobKind::RepoDisableExtra => Reload::Repository,
+        JobKind::Sync => Reload::Sync,
+        JobKind::Plan => Reload::Plan,
+        JobKind::MirrorApply | JobKind::RepoApply { .. } | JobKind::CacheClean { .. } => {
+            Reload::None
+        }
+    }
+}
+
+/// Repository helper verdict.
 fn repo_verdict(code: i32, value: &str, remove: bool) -> Verdict {
     // Previous state back.
     if code == kxbps_core::repository_edit::SYNC_FAILED {
@@ -779,6 +843,48 @@ fn repo_verdict(code: i32, value: &str, remove: bool) -> Verdict {
             args: vec![value.to_owned()],
         },
         None => Verdict::of(End::of(code)),
+    }
+}
+
+/// The combined disable helper's verdict.
+fn repo_disable_verdict(code: i32, id: &str) -> Verdict {
+    if code == 0 {
+        return Verdict {
+            done: true,
+            failed: false,
+            cancelled: false,
+            exit_code: 0,
+            key: keys::REPO_DISABLE_DONE,
+            args: vec![id.to_owned()],
+        };
+    }
+    let official = kxbps_core::official_repo::official(id);
+    let package = official.map(|repo| repo.package).unwrap_or(id);
+    let file = official.map(|repo| repo.file).unwrap_or(id);
+    let Some(error) = kxbps_core::repository_edit::DisableError::from_code(code) else {
+        return Verdict::of(End::of(code));
+    };
+    let args = match &error {
+        kxbps_core::repository_edit::DisableError::UnknownExtra => vec![id.to_owned()],
+        kxbps_core::repository_edit::DisableError::WrongRepository => vec![file.to_owned()],
+        kxbps_core::repository_edit::DisableError::PackageStateUnknown(_)
+        | kxbps_core::repository_edit::DisableError::PackageFailed(_) => {
+            vec![package.to_owned()]
+        }
+        kxbps_core::repository_edit::DisableError::FileFailed(_) => vec![file.to_owned()],
+        kxbps_core::repository_edit::DisableError::NotManaged
+        | kxbps_core::repository_edit::DisableError::LastRepository
+        | kxbps_core::repository_edit::DisableError::Io
+        | kxbps_core::repository_edit::DisableError::CatalogueUnavailable(_)
+        | kxbps_core::repository_edit::DisableError::ConfigUnavailable(_) => Vec::new(),
+    };
+    Verdict {
+        done: true,
+        failed: true,
+        cancelled: false,
+        exit_code: code,
+        key: error.key(),
+        args,
     }
 }
 
@@ -986,7 +1092,7 @@ impl LineRegistry {
 /// A callback run on the job's thread after its pending lines are shown.
 type AfterShow = Box<dyn FnOnce(Pin<&mut qobject::JobBackend>) + Send>;
 
-/// A job the worker thread can drive without holding the QObject.
+/// Job the worker drives.
 pub struct Job {
     thread: cxx_qt::CxxQtThread<qobject::JobBackend>,
     /// Set by `cancel` on the GUI thread.
@@ -1001,7 +1107,7 @@ pub struct Job {
 }
 
 impl Job {
-    /// A job over the GUI object's line registry.
+    /// Job over the line registry.
     pub fn new(
         thread: cxx_qt::CxxQtThread<qobject::JobBackend>,
         cancel: Arc<AtomicBool>,
@@ -1022,7 +1128,7 @@ impl Job {
         self.cancel.load(Ordering::SeqCst) && !self.spawned.load(Ordering::SeqCst)
     }
 
-    /// Takes the single-transaction slot; `false` means no command may run.
+    /// Takes the shared transaction slot.
     pub fn begin(&self) -> bool {
         let (tx, rx) = mpsc::channel();
         if self
@@ -1050,7 +1156,7 @@ impl Job {
         true
     }
 
-    /// The process exists; a later cancel is ignored.
+    /// Process exists; cancel is ignored.
     pub fn note_spawned(&self) {
         self.spawned.store(true, Ordering::SeqCst);
         let _ = self.thread.queue(|job| job.mark_spawned());
@@ -1061,7 +1167,7 @@ impl Job {
         let _ = self.thread.queue(|job| job.mark_timed_out());
     }
 
-    /// Hands one line to the GUI's next pass.
+    /// One line to the next pass.
     pub fn line(&self, line: &str) {
         self.lines.push(line);
         if self
@@ -1079,7 +1185,7 @@ impl Job {
         });
     }
 
-    /// Shows the last lines, then runs `after` on the job's thread.
+    /// Shows lines, then runs after.
     fn show(&self, after: AfterShow) -> Option<()> {
         let (tx, rx) = mpsc::channel();
         let lines = Arc::clone(&self.lines);
@@ -1099,7 +1205,7 @@ impl Job {
         self.show(Box::new(|_| {})).is_some()
     }
 
-    /// Ends the job; the outcome travels as JSON so the shim stays dumb.
+    /// Ends the job with its outcome.
     pub fn finish(&self, end: End) {
         let json =
             serde_json::to_string(&end).unwrap_or_else(|_| String::from(r#"{"kind":"cancelled"}"#));
@@ -1109,7 +1215,7 @@ impl Job {
     }
 }
 
-/// What a settled job leaves in `history.json`.
+/// One settled history entry.
 pub fn history_entry(
     started_at: i64,
     ended_at: i64,
@@ -1129,8 +1235,7 @@ pub fn history_entry(
     }
 }
 
-/// Writes the settled job to the history file; a state directory that cannot be
-/// written is not worth failing a finished transaction over.
+/// Writes the settled job to history.
 fn record_history(job: &JobBackendRust, verdict: &Verdict) {
     if job.started_at == 0 {
         // Nothing ran, so there is nothing to remember.
@@ -1174,7 +1279,7 @@ where
     end
 }
 
-/// The worker thread: runs the plan's commands in order, then ends the job.
+/// Worker thread; runs commands in order.
 pub fn pump<F>(job: Arc<Job>, commands: &[Vec<String>], mut run: F)
 where
     F: FnMut(
@@ -1538,33 +1643,34 @@ impl qobject::JobBackend {
         }
         settle(self.as_mut(), &verdict);
         if verdict.applied() {
-            match self.kind {
-                // A hold changes the pin, not the install; the store re-reads.
-                JobKind::HoldApply { .. } => {
+            match reload_for(self.kind) {
+                Reload::Hold => {
                     if !owner.as_ptr().is_null() {
                         qobject::installed_hold_landed(owner);
                     }
                 }
-                // A mirror apply or repo edit changes `/etc/xbps.d`, not the
-                // installed set; the page re-reads via the notification below.
-                JobKind::MirrorApply | JobKind::RepoApply { .. } => {}
-                // A sync moves the index, not the installed set; the update list
-                // is recomputed from what xbps wrote.
-                JobKind::Sync => {
+                Reload::Repository => {
+                    if !owner.as_ptr().is_null() {
+                        qobject::installed_repo_extra_landed(owner);
+                    }
+                }
+                Reload::Sync => {
                     if !owner.as_ptr().is_null() {
                         qobject::installed_sync_landed(owner);
                     }
                 }
-                // The cache is not the installed set: no read goes stale.
-                JobKind::CacheClean { .. } => {}
-                JobKind::Plan => {
+                Reload::Plan => {
                     let items = QString::from(self.items_json.as_str());
                     qobject::installed_apply_plan(owner, &items);
                 }
+                Reload::None => {}
             }
         }
-        // The page waits for the landing whatever the outcome; a cancelled
-        // prompt must not leave it stuck.
+        // Partial disable may still remove package.
+        if !verdict.applied() && reloads_after_failure(self.kind) && !owner.as_ptr().is_null() {
+            qobject::installed_repo_extra_landed(owner);
+        }
+        // Landing always clears busy.
         if tells_the_page(self.kind) && !owner.as_ptr().is_null() {
             qobject::installed_mirror_job_landed(owner);
         }
@@ -1732,12 +1838,10 @@ mod tests {
         .to_vec()
     }
 
-    /// On installs the package; off removes the shadowing `/etc` file first, then the
-    /// package.
     #[test]
-    fn a_repo_toggle_installs_or_removes_the_package() {
+    fn a_repo_toggle_on_installs_the_package() {
         let on: JobPayload =
-            serde_json::from_str(&repo_extra_payload_json("void-repo-nonfree", "", true))
+            serde_json::from_str(&repo_extra_install_payload_json("void-repo-nonfree"))
                 .expect("the payload decodes");
         assert_eq!(
             on.commands(),
@@ -1750,30 +1854,30 @@ mod tests {
             ]]
         );
         assert_eq!(JobKind::of(&on), JobKind::Plan);
+    }
 
-        let off: JobPayload = serde_json::from_str(&repo_extra_payload_json(
-            "void-repo-nonfree",
-            "10-repository-nonfree.conf",
-            false,
-        ))
-        .expect("the payload decodes");
+    /// One action, one pkexec.
+    #[test]
+    fn a_toggle_off_is_one_privileged_launch() {
+        let off: JobPayload = serde_json::from_str(&repo_extra_disable_payload_json("nonfree"))
+            .expect("the payload decodes");
         assert_eq!(
             off.commands(),
-            [
-                vec![
-                    String::from("pkexec"),
-                    String::from("/usr/libexec/kxbps-repo-apply"),
-                    String::from("remove"),
-                    String::from("10-repository-nonfree.conf"),
-                ],
-                vec![
-                    String::from("pkexec"),
-                    String::from("/usr/bin/xbps-remove"),
-                    String::from("-y"),
-                    String::from("void-repo-nonfree"),
-                ],
-            ]
+            [vec![
+                String::from("pkexec"),
+                String::from("/usr/libexec/kxbps-repo-apply"),
+                String::from("disable-extra"),
+                String::from("nonfree"),
+            ]]
         );
+        assert_eq!(JobKind::of(&off), JobKind::RepoDisableExtra);
+        let mut launches = 0;
+        let end = run_sequence(&off.commands(), |_| {
+            launches += 1;
+            StreamEnd::Exited { code: 0 }
+        });
+        assert_eq!(launches, 1);
+        assert_eq!(end, End::Exit { code: 0 });
     }
 
     #[test]
@@ -2004,8 +2108,7 @@ mod tests {
 
     #[test]
     fn the_job_does_not_validate_the_mirror_url() {
-        // The helper refuses a bad URL with code 2 and a message naming it; the
-        // job passes the value through untouched.
+        // Helper refuses; job passes value.
         for base in ["http://repo-default.voidlinux.org/", "not a url"] {
             let payload = JobPayload {
                 items: Vec::new(),
@@ -2079,6 +2182,55 @@ mod tests {
             remove.verdict(4, "", "20-kxbps-x.conf").key,
             "errorRepoNotManaged"
         );
+    }
+
+    #[test]
+    fn a_disable_exit_code_maps_to_its_key() {
+        let done = JobKind::RepoDisableExtra.verdict(0, "", "multilib");
+        assert!(done.done && !done.failed);
+        assert_eq!(done.key, keys::REPO_DISABLE_DONE);
+        assert_eq!(done.args, ["multilib"]);
+
+        for (code, key, args) in [
+            (4, "errorRepoNotManaged", Vec::<String>::new()),
+            (5, "errorRepoDisableIo", Vec::new()),
+            (7, "errorRepoLast", Vec::new()),
+            (9, "errorRepoUnknownExtra", vec![String::from("multilib")]),
+            (
+                10,
+                "errorRepoWrongTarget",
+                vec![String::from("10-repository-multilib.conf")],
+            ),
+            (
+                11,
+                "errorRepoPackageQuery",
+                vec![String::from("void-repo-multilib")],
+            ),
+            (
+                12,
+                "errorRepoPackageRemove",
+                vec![String::from("void-repo-multilib")],
+            ),
+            (
+                13,
+                "errorRepoFileRemove",
+                vec![String::from("10-repository-multilib.conf")],
+            ),
+            (14, "errorRepoCatalogue", Vec::new()),
+            (15, "errorRepoConfig", Vec::new()),
+        ] {
+            let verdict = JobKind::RepoDisableExtra.verdict(code, "", "multilib");
+            assert!(verdict.failed, "{code}");
+            assert_eq!(verdict.key, key, "{code}");
+            assert_eq!(verdict.args, args, "{code}");
+        }
+        for code in [126, 127, -1] {
+            assert_eq!(
+                JobKind::RepoDisableExtra.verdict(code, "", "multilib").key,
+                JobKind::Plan.verdict(code, "", "").key,
+                "{code}"
+            );
+        }
     }
 
     #[test]
@@ -2662,6 +2814,10 @@ mod tests {
             success_line(JobKind::RepoApply { remove: true }, "20-x.conf", 0),
             "repository 20-x.conf removed."
         );
+        assert_eq!(
+            success_line(JobKind::RepoDisableExtra, "multilib", 0),
+            "repository multilib disabled."
+        );
         assert_eq!(success_line(JobKind::Plan, "", 3), "3 packages processed.");
     }
     #[test]
@@ -2717,6 +2873,16 @@ mod tests {
         assert!(!entry.cancelled);
         assert_eq!(entry.exit_code, 0);
     }
+
+    #[test]
+    fn a_finished_disable_is_one_history_entry() {
+        let verdict = JobKind::RepoDisableExtra.verdict(0, "", "multilib");
+        let entry = history_entry(10, 20, &[vec![String::from("pkexec")]], "[]", &verdict);
+
+        assert!(!entry.failed);
+        assert_eq!(entry.commands.len(), 1);
+        assert!(entry.items.is_empty());
+    }
 }
 
 #[cfg(test)]
@@ -2728,10 +2894,27 @@ mod landing_tests {
         assert!(tells_the_page(JobKind::MirrorApply));
         assert!(tells_the_page(JobKind::RepoApply { remove: false }));
         assert!(tells_the_page(JobKind::RepoApply { remove: true }));
-        assert!(
-            tells_the_page(JobKind::Plan),
-            "the official extra is a plan with one item"
+        assert!(tells_the_page(JobKind::RepoDisableExtra));
+        assert!(tells_the_page(JobKind::Plan), "package plans too");
+    }
+
+    #[test]
+    fn only_a_failed_disable_reloads_installed_state() {
+        assert!(reloads_after_failure(JobKind::RepoDisableExtra));
+        assert!(!reloads_after_failure(JobKind::RepoApply { remove: true }));
+        assert!(!reloads_after_failure(JobKind::Plan));
+    }
+
+    #[test]
+    fn a_disabled_extra_reloads_the_installed_set() {
+        assert_eq!(reload_for(JobKind::RepoDisableExtra), Reload::Repository);
+        assert_eq!(
+            reload_for(JobKind::RepoApply { remove: true }),
+            Reload::None
         );
+        assert_eq!(reload_for(JobKind::HoldApply { held: true }), Reload::Hold);
+        assert_eq!(reload_for(JobKind::Plan), Reload::Plan);
+        assert_eq!(reload_for(JobKind::Sync), Reload::Sync);
     }
 
     #[test]
@@ -2780,6 +2963,18 @@ mod slot_tests {
             assert!(slot.release(), "the test releases what it claimed");
             assert!(slot_free(), "the release frees the slot");
         })
+    }
+
+    #[test]
+    fn a_repository_edit_waits_for_the_slot() {
+        let _guard = slot_test_guard();
+        assert!(repo_edit_allowed(false));
+        assert!(!repo_edit_allowed(true));
+        let slot = JobSlotState::default();
+        assert!(claim_for_job(&slot));
+        assert!(!repo_edit_allowed(false));
+        release_slot();
+        assert!(repo_edit_allowed(false));
     }
 
     #[test]

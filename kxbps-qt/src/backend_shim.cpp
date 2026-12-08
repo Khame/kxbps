@@ -212,6 +212,14 @@ void kxbps_installed_hold_landed(QObject *owner)
     static_cast<InstalledBackend *>(owner)->holdLanded();
 }
 
+void kxbps_installed_repo_extra_landed(QObject *owner)
+{
+    if (!owner) {
+        return;
+    }
+    static_cast<InstalledBackend *>(owner)->repoExtraLanded();
+}
+
 void kxbps_installed_sync_landed(QObject *owner)
 {
     static_cast<InstalledBackend *>(owner)->syncLanded();

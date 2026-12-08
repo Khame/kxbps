@@ -11,6 +11,7 @@ pub mod local;
 pub mod mirror_apply;
 pub mod mirror_config;
 pub mod mirrors;
+pub mod official_repo;
 pub mod plan;
 pub mod probe;
 pub mod repository_edit;

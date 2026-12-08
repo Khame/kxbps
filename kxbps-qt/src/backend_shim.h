@@ -78,6 +78,9 @@ void kxbps_installed_apply_plan(QObject *owner, const QString &itemsJson);
 // Tells owner a hold job ended.
 void kxbps_installed_hold_landed(QObject *owner);
 
+// Tells owner an official-extra removal ended.
+void kxbps_installed_repo_extra_landed(QObject *owner);
+
 // Tells owner the index sync ended.
 void kxbps_installed_sync_landed(QObject *owner);
 void kxbps_installed_history_landed(QObject *owner);

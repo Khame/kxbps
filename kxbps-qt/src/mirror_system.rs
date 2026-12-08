@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The system half of the mirror view: what xbps actually uses.
+// System half of the mirror view.
 
 use std::path::Path;
 
@@ -16,13 +16,13 @@ use crate::repo_extras::RepoExtra;
 use crate::xbps_runner::{READ_TIMEOUT_MS, run};
 use crate::xbps_snapshot::{Invoke, SharedInvoke};
 
-/// The two directories xbps reads, in its own order: the packaged one first.
+/// Directories xbps reads, packaged first.
 pub const CONFIG_DIRS: &[&str] = &[
     kxbps_core::repository_edit::CONFIG_DIR,
     kxbps_core::repository_edit::SYSTEM_CONFIG_DIR,
 ];
 
-/// The `systemRepos` wire value: a JSON array of `{url, count, signed, file, system}`.
+/// Wire value for `systemRepos`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemRepo {
@@ -33,7 +33,7 @@ pub struct SystemRepo {
     pub system: bool,
 }
 
-/// Builds `systemRepos` from `xbps-query -L` and the config files.
+/// Builds `systemRepos` from xbps.
 pub fn repos_from_listing(
     listing: &str,
     files: &[(String, String)],
@@ -65,15 +65,15 @@ pub fn repos_from_listing(
         .collect())
 }
 
-/// Which control a row of the repositories page carries.
+/// Control a repository row carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RepoRowKind {
-    /// An official repository, toggled by installing or removing its package.
+    /// Official repository; toggled by package.
     Extra,
-    /// A file under `/etc/xbps.d`, removable through the helper.
+    /// Removable `/etc` file.
     File,
-    /// A file under `/usr/share/xbps.d`, owned by a package and read-only here.
+    /// Packaged file; read-only here.
     System,
 }
 
@@ -82,35 +82,33 @@ pub enum RepoRowKind {
 #[serde(rename_all = "camelCase")]
 pub struct RepoRow {
     pub kind: RepoRowKind,
-    /// The URL xbps resolved; empty for an extra that is not in use.
+    /// Resolved URL; empty if unused.
     pub url: String,
-    /// The bare `.conf` file name; empty for an extra that is not in use.
+    /// Bare `.conf` file name.
     pub file: String,
     pub signed: bool,
-    /// `signed`, `maybe`, `unsigned` or empty when xbps does not list it.
+    /// Signature; empty if unlisted.
     pub signature: String,
-    /// The extra's id; empty for a file row.
+    /// Extra id; empty for files.
     pub extra_id: String,
-    /// The package that installs the extra; empty for a file row.
+    /// Package for the extra.
     pub package: String,
-    /// The extra is installed and xbps reads it.
+    /// Extra is installed and listed.
     pub in_use: bool,
     /// The repository `00-repository-main.conf` names. Never removed here:
     /// xbps without it installs nothing.
     pub main: bool,
-    /// Removing it runs the repository helper, which may be missing.
+    /// Removal runs the repository helper.
     pub needs_helper: bool,
-    /// Other `/etc/xbps.d` files naming the same URL; empty when this file is
-    /// the only one.
+    /// Other files naming the URL.
     pub duplicates: Vec<String>,
-    /// Why the row carries no switch; empty when it may.
+    /// Why no switch; empty if allowed.
     pub blocked_key: String,
     /// The arguments of [`Self::blocked_key`], in `%1…` order.
     pub blocked_args: Vec<String>,
 }
 
-/// The rows of the repositories page: one per repository xbps reads, in its order, then the
-/// extras that are not installed.
+/// Rows of the repositories page.
 pub fn repo_rows_from(
     repos: &[SystemRepo],
     extras: &[RepoExtra],
@@ -121,11 +119,10 @@ pub fn repo_rows_from(
     let mut rows: Vec<RepoRow> = repos
         .iter()
         .map(|repo| {
-            // The switch also owns a URL xbps resolved from the /etc copy of the
-            // package's own file: the switch removes that copy with the package.
+            // Switch also owns the package copy.
             let extra = extras.iter().find(|extra| {
                 crate::repo_extras::tail_of(&repo.url) == Some(extra.tail.as_str())
-                    && (repo.system || extra.shadow_is_packaged)
+                    && (repo.system || extra.shadow_is_official)
             });
             match extra {
                 Some(extra) => RepoRow {
@@ -139,7 +136,8 @@ pub fn repo_rows_from(
                     in_use: true,
                     main: false,
                     duplicates: Vec::new(),
-                    needs_helper: !extra.shadow.is_empty(),
+                    // Extra removal runs repository helper.
+                    needs_helper: true,
                     blocked_key: extra.blocked_key.clone(),
                     blocked_args: extra.blocked_args.clone(),
                 },
@@ -191,18 +189,18 @@ pub fn repo_rows_from(
     rows
 }
 
-/// The whole system half of the backend: what xbps uses and what defines it.
+/// System half of the backend.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SystemState {
-    /// The base URL of `00-repository-main.conf`; empty when unreadable.
+    /// Base URL; empty if unreadable.
     pub system_mirror: String,
-    /// The `errorMirrorConfig*` key when the file could not be read or parsed.
+    /// Config error key.
     pub error_key: &'static str,
     /// The arguments of [`Self::error_key`], in `%1…` order.
     pub error_args: Vec<String>,
-    /// `systemRepos` as JSON; `[]` when `-L` could not be read.
+    /// `systemRepos` JSON.
     pub repos_json: String,
-    /// The four official extras, with the state each is in.
+    /// Official extras and their state.
     pub extras: Vec<crate::repo_extras::RepoExtra>,
     /// `repoRows` as JSON: the repositories page, one row per repository.
     pub repo_rows_json: String,

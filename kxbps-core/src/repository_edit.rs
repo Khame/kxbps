@@ -1,21 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Adding and removing one repository file under `/etc/xbps.d`, the engine behind `kxbps-
-//! repo-apply`.
+//! Repository file add and remove.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// Where xbps reads extra repository definitions.
+/// Extra repository definitions.
 pub const CONFIG_DIR: &str = "/etc/xbps.d";
 
-/// Where the distribution keeps its own repository definitions; xbps reads
-/// these after [`CONFIG_DIR`].
+/// Packaged repository definitions.
 pub const SYSTEM_CONFIG_DIR: &str = "/usr/share/xbps.d";
 
-/// Prefix of every file this helper owns. Removal refuses anything else.
+/// Owned file prefix.
 pub const FILE_PREFIX: &str = "20-kxbps-";
 
 /// Index failed, state restored.
@@ -24,20 +23,18 @@ pub const SYNC_FAILED: i32 = 6;
 /// Index failed, file stays.
 pub const ROLLBACK_FAILED: i32 = 8;
 
-/// Why an edit was refused. Each variant is one exit code and one i18n key.
+/// Why an edit was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RepoError {
-    /// Not an absolute `https://` URL, or it carries whitespace, a query or a
-    /// fragment.
+    /// Not an absolute `https://` URL.
     UrlRefused,
-    /// A file for this URL already exists with different content.
+    /// File exists with other content.
     AlreadyPresent,
-    /// The file holds no `repository=` line, is a symlink, or is not a
-    /// regular file.
+    /// Not one regular repository file.
     NotManaged,
-    /// Removing it would leave xbps with no repository at all.
+    /// Would leave no repository.
     LastRepository,
-    /// The write or the removal failed.
+    /// Write or removal failed.
     Io,
 }
 
@@ -53,7 +50,7 @@ impl RepoError {
         }
     }
 
-    /// The reverse mapping; `None` for a code this helper never returns.
+    /// Reverse mapping; none if unknown.
     pub const fn from_code(code: i32) -> Option<Self> {
         match code {
             2 => Some(Self::UrlRefused),
@@ -65,7 +62,7 @@ impl RepoError {
         }
     }
 
-    /// The translation key QML maps to a sentence; empty for success.
+    /// Key QML maps to a sentence.
     pub const fn key(self) -> &'static str {
         match self {
             Self::UrlRefused => "errorRepoUrl",
@@ -77,7 +74,7 @@ impl RepoError {
     }
 }
 
-/// The URL exactly as xbps should read it, or [`RepoError::UrlRefused`].
+/// URL xbps should read.
 pub fn check_url(url: &str) -> Result<&str, RepoError> {
     let trimmed = url.trim();
     if trimmed != url || url.is_empty() {
@@ -100,8 +97,7 @@ pub fn check_url(url: &str) -> Result<&str, RepoError> {
     Ok(url)
 }
 
-/// The file name this helper uses for `url`: stable, readable and inside the prefix removal
-/// accepts.
+/// Stable file name for the URL.
 pub fn file_name(url: &str) -> String {
     let rest = url.trim_start_matches("https://");
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
@@ -114,17 +110,16 @@ pub fn file_name(url: &str) -> String {
         }
         slug.push_str(&tail);
     }
-    // A cut name is not an overwrite: two URLs differing past the cap are told
-    // apart by the refusal. ASCII only, so cutting at a byte is safe.
+    // ASCII only; byte cut is safe.
     slug.truncate(MAX_SLUG);
     let slug = slug.trim_matches('-');
     format!("{FILE_PREFIX}{slug}.conf")
 }
 
-/// How much of the slug a name keeps; the prefix and `.conf` add 14 bytes.
+/// Slug length cap.
 const MAX_SLUG: usize = 48;
 
-/// Lowercase ASCII alphanumerics, with one `-` for every run of anything else.
+/// Lowercase ASCII slug.
 fn slugify(text: &str) -> String {
     let mut slug = String::new();
     for ch in text.chars() {
@@ -137,7 +132,7 @@ fn slugify(text: &str) -> String {
     slug.trim_matches('-').to_owned()
 }
 
-/// The exact bytes of a repository file.
+/// Repository file bytes.
 pub fn content(url: &str) -> String {
     format!("# Written by kxbps.\nrepository={url}\n")
 }
@@ -227,12 +222,12 @@ pub fn add_with_sync_using(
     }
 }
 
-/// Removes one `.conf` file under `dir`, named by its bare file name.
+/// Removes one `.conf` file.
 pub fn remove(dir: &Path, file: &str) -> Result<(), RepoError> {
     remove_keeping(dir, &[], file)
 }
 
-/// [`remove`], counting the repositories that stay in `others` too.
+/// Remove, counting other repositories.
 pub fn remove_keeping(dir: &Path, others: &[&Path], file: &str) -> Result<(), RepoError> {
     if file.is_empty()
         || file == "."
@@ -252,14 +247,14 @@ pub fn remove_keeping(dir: &Path, others: &[&Path], file: &str) -> Result<(), Re
     if !is_one_repository(&bytes) {
         return Err(RepoError::NotManaged);
     }
-    if repositories_left(dir, others, file) == 0 {
+    if repositories_left(dir, others, &[&path]) == 0 {
         return Err(RepoError::LastRepository);
     }
     fs::remove_file(&path).map_err(|_| RepoError::Io)
 }
 
-/// How many `repository=` lines the directories hold once `file` is gone.
-fn repositories_left(dir: &Path, others: &[&Path], file: &str) -> usize {
+/// Count lines after exclusions.
+fn repositories_left(dir: &Path, others: &[&Path], excluded: &[&Path]) -> usize {
     let mut count = 0;
     for current in std::iter::once(dir).chain(others.iter().copied()) {
         let Ok(entries) = fs::read_dir(current) else {
@@ -270,7 +265,7 @@ fn repositories_left(dir: &Path, others: &[&Path], file: &str) -> usize {
             if path.extension().is_none_or(|ext| ext != "conf") {
                 continue;
             }
-            if current == dir && path.file_name().is_some_and(|name| name == file) {
+            if excluded.iter().any(|excluded| *excluded == path) {
                 continue;
             }
             if let Ok(bytes) = fs::read(&path) {
@@ -281,7 +276,7 @@ fn repositories_left(dir: &Path, others: &[&Path], file: &str) -> usize {
     count
 }
 
-/// The `repository=` lines in a file, ignoring comments and blank lines.
+/// Repository lines in a file.
 fn repository_lines(bytes: &[u8]) -> usize {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return 0;
@@ -292,8 +287,7 @@ fn repository_lines(bytes: &[u8]) -> usize {
         .count()
 }
 
-/// Whether the file holds exactly one `repository=` line and nothing else but
-/// comments and blank lines.
+/// Exactly one repository line.
 fn is_one_repository(bytes: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return false;
@@ -311,6 +305,295 @@ fn is_one_repository(bytes: &[u8]) -> bool {
         return false;
     }
     repositories == 1
+}
+
+/// One package removal failure.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackageFailure {
+    /// Exit code; none if not run.
+    pub code: Option<i32>,
+    /// Last diagnostic line.
+    pub detail: String,
+}
+
+/// What disabling one official extra did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DisableOutcome {
+    pub package_removed: bool,
+    pub file_removed: bool,
+}
+
+/// Why disabling one official extra stopped.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DisableError {
+    /// No official extra carries that id.
+    UnknownExtra,
+    /// Override is not one regular file.
+    NotManaged,
+    /// The override names another repository.
+    WrongRepository,
+    /// Would leave no repository.
+    LastRepository,
+    /// The override could not be read.
+    Io,
+    /// The installed state could not be read.
+    PackageStateUnknown(String),
+    /// xbps-remove failed; nothing else touched.
+    PackageFailed(PackageFailure),
+    /// The package went, the override stayed.
+    FileFailed(String),
+    /// Packaged catalogue could not be read.
+    CatalogueUnavailable(String),
+    /// Repository configuration could not be read.
+    ConfigUnavailable(String),
+}
+
+/// Unknown official id.
+pub const DISABLE_UNKNOWN_EXTRA: i32 = 9;
+
+/// Override names another repository.
+pub const DISABLE_WRONG_TARGET: i32 = 10;
+
+/// Package state could not be read.
+pub const DISABLE_PACKAGE_QUERY: i32 = 11;
+
+/// Package removal failed.
+pub const DISABLE_PACKAGE_FAILED: i32 = 12;
+
+/// Override removal failed.
+pub const DISABLE_FILE_FAILED: i32 = 13;
+
+/// Packaged catalogue unreadable.
+pub const DISABLE_CATALOGUE_FAILED: i32 = 14;
+
+/// Repository configuration unreadable.
+pub const DISABLE_CONFIG_FAILED: i32 = 15;
+
+impl DisableError {
+    /// The documented process exit status.
+    pub const fn code(&self) -> i32 {
+        match self {
+            Self::UnknownExtra => DISABLE_UNKNOWN_EXTRA,
+            Self::NotManaged => 4,
+            Self::WrongRepository => DISABLE_WRONG_TARGET,
+            Self::LastRepository => 7,
+            Self::Io => 5,
+            Self::PackageStateUnknown(_) => DISABLE_PACKAGE_QUERY,
+            Self::PackageFailed(_) => DISABLE_PACKAGE_FAILED,
+            Self::FileFailed(_) => DISABLE_FILE_FAILED,
+            Self::CatalogueUnavailable(_) => DISABLE_CATALOGUE_FAILED,
+            Self::ConfigUnavailable(_) => DISABLE_CONFIG_FAILED,
+        }
+    }
+
+    /// The reverse mapping; `None` for an unknown code.
+    pub fn from_code(code: i32) -> Option<Self> {
+        match code {
+            DISABLE_UNKNOWN_EXTRA => Some(Self::UnknownExtra),
+            4 => Some(Self::NotManaged),
+            DISABLE_WRONG_TARGET => Some(Self::WrongRepository),
+            7 => Some(Self::LastRepository),
+            5 => Some(Self::Io),
+            DISABLE_PACKAGE_QUERY => Some(Self::PackageStateUnknown(String::new())),
+            DISABLE_PACKAGE_FAILED => Some(Self::PackageFailed(PackageFailure {
+                code: None,
+                detail: String::new(),
+            })),
+            DISABLE_FILE_FAILED => Some(Self::FileFailed(String::new())),
+            DISABLE_CATALOGUE_FAILED => Some(Self::CatalogueUnavailable(String::new())),
+            DISABLE_CONFIG_FAILED => Some(Self::ConfigUnavailable(String::new())),
+            _ => None,
+        }
+    }
+
+    /// Key QML maps to a sentence.
+    pub const fn key(&self) -> &'static str {
+        match self {
+            Self::UnknownExtra => "errorRepoUnknownExtra",
+            Self::NotManaged => "errorRepoNotManaged",
+            Self::WrongRepository => "errorRepoWrongTarget",
+            Self::LastRepository => "errorRepoLast",
+            Self::Io => "errorRepoDisableIo",
+            Self::PackageStateUnknown(_) => "errorRepoPackageQuery",
+            Self::PackageFailed(_) => "errorRepoPackageRemove",
+            Self::FileFailed(_) => "errorRepoFileRemove",
+            Self::CatalogueUnavailable(_) => "errorRepoCatalogue",
+            Self::ConfigUnavailable(_) => "errorRepoConfig",
+        }
+    }
+
+    /// One line for the job log.
+    pub fn detail(&self) -> String {
+        match self {
+            Self::UnknownExtra => String::from("unknown official repository"),
+            Self::NotManaged => String::from("the override is not one regular repository file"),
+            Self::WrongRepository => String::from("the override names another repository"),
+            Self::LastRepository => String::from("removing it would leave no repository"),
+            Self::Io => String::from("the override could not be read"),
+            Self::PackageStateUnknown(detail) => detail.clone(),
+            Self::PackageFailed(failure) => match failure.code {
+                Some(code) => format!("xbps-remove exited with {code}: {}", failure.detail),
+                None => failure.detail.clone(),
+            },
+            Self::FileFailed(detail) => detail.clone(),
+            Self::CatalogueUnavailable(detail) => detail.clone(),
+            Self::ConfigUnavailable(detail) => detail.clone(),
+        }
+    }
+}
+
+/// Remove package, then override.
+pub fn disable_official(
+    id: &str,
+    dir: &Path,
+    system_dir: &Path,
+    official: &BTreeSet<String>,
+    package_state: &mut dyn FnMut(&str) -> Result<bool, String>,
+    remove_package: &mut dyn FnMut(&str) -> Result<(), PackageFailure>,
+    remove_file: &mut dyn FnMut(&Path) -> io::Result<()>,
+) -> Result<DisableOutcome, DisableError> {
+    let repo = crate::official_repo::official(id).ok_or(DisableError::UnknownExtra)?;
+    let override_path = check_override(dir, repo, official)?;
+    let installed = package_state(repo.package).map_err(DisableError::PackageStateUnknown)?;
+
+    let removes_package = installed;
+    let removes_override = override_path.is_some();
+    if (removes_package || removes_override)
+        && repositories_after(
+            dir,
+            system_dir,
+            repo.file,
+            removes_package,
+            removes_override,
+        )? == 0
+    {
+        return Err(DisableError::LastRepository);
+    }
+
+    let mut outcome = DisableOutcome {
+        package_removed: false,
+        file_removed: false,
+    };
+    if installed {
+        remove_package(repo.package).map_err(DisableError::PackageFailed)?;
+        outcome.package_removed = true;
+    }
+    if let Some(path) = override_path {
+        match remove_file(&path) {
+            Ok(()) => outcome.file_removed = true,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(DisableError::FileFailed(format!(
+                    "removing {} failed: {error}",
+                    path.display()
+                )));
+            }
+        }
+    }
+    Ok(outcome)
+}
+
+/// Official override, if removable.
+fn check_override(
+    dir: &Path,
+    repo: &crate::official_repo::OfficialRepo,
+    official: &BTreeSet<String>,
+) -> Result<Option<PathBuf>, DisableError> {
+    let path = dir.join(repo.file);
+    let metadata = match fs::symlink_metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(DisableError::Io),
+    };
+    if !metadata.file_type().is_file() {
+        return Err(DisableError::NotManaged);
+    }
+    let bytes = fs::read(&path).map_err(|_| DisableError::Io)?;
+    if !is_one_repository(&bytes) {
+        return Err(DisableError::NotManaged);
+    }
+    let Some(url) = repository_url(&bytes) else {
+        return Err(DisableError::NotManaged);
+    };
+    let Some(config) = crate::mirror_config::official_repository(url, official) else {
+        return Err(DisableError::WrongRepository);
+    };
+    if config.tail != repo.tail {
+        return Err(DisableError::WrongRepository);
+    }
+    Ok(Some(path))
+}
+
+/// The `repository=` line of a file, trimmed.
+fn repository_url(bytes: &[u8]) -> Option<&str> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    text.lines()
+        .map(str::trim)
+        .find_map(|line| line.strip_prefix("repository="))
+        .map(str::trim)
+}
+
+/// Effective repository lines after the targets go.
+fn repositories_after(
+    admin_dir: &Path,
+    packaged_dir: &Path,
+    target_file: &str,
+    package_removed: bool,
+    override_removed: bool,
+) -> Result<usize, DisableError> {
+    let files = crate::mirror_apply::effective_config_files(admin_dir, packaged_dir, None)
+        .map_err(|error| DisableError::ConfigUnavailable(error.to_string()))?;
+    let mut count = 0;
+    for file in files {
+        let is_target = file.path.file_name().and_then(|name| name.to_str()) == Some(target_file);
+        if !is_target {
+            count += read_repository_lines(&file.path)?;
+        } else if file.admin {
+            if !override_removed {
+                count += read_repository_lines(&file.path)?;
+            } else if !package_removed {
+                count += packaged_lines(packaged_dir, target_file)?;
+            }
+        } else if !package_removed {
+            count += read_repository_lines(&file.path)?;
+        }
+    }
+    Ok(count)
+}
+
+/// Packaged target lines, if it becomes visible.
+fn packaged_lines(dir: &Path, file: &str) -> Result<usize, DisableError> {
+    let path = dir.join(file);
+    let metadata = match fs::symlink_metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => {
+            return Err(DisableError::ConfigUnavailable(format!(
+                "{}: {error}",
+                path.display()
+            )));
+        }
+    };
+    if !metadata.file_type().is_file() {
+        return Err(DisableError::ConfigUnavailable(format!(
+            "{}: not a regular file",
+            path.display()
+        )));
+    }
+    read_repository_lines(&path)
+}
+
+/// Strict repository lines from one file.
+fn read_repository_lines(path: &Path) -> Result<usize, DisableError> {
+    let bytes = fs::read(path)
+        .map_err(|error| DisableError::ConfigUnavailable(format!("{}: {error}", path.display())))?;
+    let text = std::str::from_utf8(&bytes)
+        .map_err(|_| DisableError::ConfigUnavailable(format!("{}: not UTF-8", path.display())))?;
+    Ok(text
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with("repository="))
+        .count())
 }
 
 #[cfg(test)]
@@ -556,5 +839,711 @@ mod tests {
         .expect("write");
         assert_eq!(remove(&dir, &name), Err(RepoError::NotManaged));
         assert!(dir.join(&name).exists());
+    }
+
+    fn official_file(dir: &Path, name: &str, tail: &str) {
+        fs::write(
+            dir.join(name),
+            format!("repository=https://repo-fi.voidlinux.org/current/{tail}\n"),
+        )
+        .expect("write");
+    }
+
+    fn another_repository(dir: &Path) {
+        fs::write(
+            dir.join("00-repository-main.conf"),
+            "repository=https://repo-fi.voidlinux.org/current\n",
+        )
+        .expect("write");
+    }
+
+    fn official() -> BTreeSet<String> {
+        BTreeSet::from([String::from("https://repo-fi.voidlinux.org/")])
+    }
+
+    fn never_installed(_: &str) -> Result<bool, String> {
+        panic!("the package query must not run")
+    }
+
+    fn never_removed(_: &str) -> Result<(), PackageFailure> {
+        panic!("the package removal must not run")
+    }
+
+    fn never_file(_: &Path) -> io::Result<()> {
+        panic!("the file removal must not run")
+    }
+
+    #[test]
+    fn disabling_both_removes_the_package_then_the_file() {
+        let etc = temp_dir("disable-both");
+        let usr = temp_dir("disable-both-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        official_file(&usr, "10-repository-multilib.conf", "multilib");
+        another_repository(&usr);
+        let mut packages = Vec::new();
+        let mut files = Vec::new();
+        let outcome = disable_official(
+            "multilib",
+            &etc,
+            &usr,
+            &official(),
+            &mut |_| Ok(true),
+            &mut |package| {
+                packages.push(package.to_owned());
+                Ok(())
+            },
+            &mut |path| {
+                files.push(path.to_path_buf());
+                fs::remove_file(path)
+            },
+        )
+        .expect("disabled");
+        assert_eq!(
+            outcome,
+            DisableOutcome {
+                package_removed: true,
+                file_removed: true
+            }
+        );
+        assert_eq!(packages, ["void-repo-multilib"]);
+        assert_eq!(files, [etc.join("10-repository-multilib.conf")]);
+        assert!(!etc.join("10-repository-multilib.conf").exists());
+    }
+
+    #[test]
+    fn disabling_an_override_only_removes_the_file() {
+        let etc = temp_dir("disable-override");
+        let usr = temp_dir("disable-override-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        another_repository(&usr);
+        let outcome = disable_official(
+            "multilib",
+            &etc,
+            &usr,
+            &official(),
+            &mut |_| Ok(false),
+            &mut never_removed,
+            &mut |path| fs::remove_file(path),
+        )
+        .expect("disabled");
+        assert_eq!(
+            outcome,
+            DisableOutcome {
+                package_removed: false,
+                file_removed: true
+            }
+        );
+        assert!(!etc.join("10-repository-multilib.conf").exists());
+    }
+
+    #[test]
+    fn disabling_a_package_only_removes_the_package() {
+        let etc = temp_dir("disable-package");
+        let usr = temp_dir("disable-package-usr");
+        official_file(&usr, "10-repository-multilib.conf", "multilib");
+        another_repository(&etc);
+        let mut packages = Vec::new();
+        let outcome = disable_official(
+            "multilib",
+            &etc,
+            &usr,
+            &official(),
+            &mut |_| Ok(true),
+            &mut |package| {
+                packages.push(package.to_owned());
+                Ok(())
+            },
+            &mut never_file,
+        )
+        .expect("disabled");
+        assert_eq!(
+            outcome,
+            DisableOutcome {
+                package_removed: true,
+                file_removed: false
+            }
+        );
+        assert_eq!(packages, ["void-repo-multilib"]);
+    }
+
+    #[test]
+    fn disabling_nothing_is_already_done() {
+        let etc = temp_dir("disable-none");
+        let usr = temp_dir("disable-none-usr");
+        let outcome = disable_official(
+            "debug",
+            &etc,
+            &usr,
+            &official(),
+            &mut |_| Ok(false),
+            &mut never_removed,
+            &mut never_file,
+        )
+        .expect("already disabled");
+        assert_eq!(
+            outcome,
+            DisableOutcome {
+                package_removed: false,
+                file_removed: false
+            }
+        );
+    }
+
+    #[test]
+    fn a_wrong_repository_in_the_override_is_refused_before_anything_runs() {
+        let etc = temp_dir("disable-wrong");
+        let usr = temp_dir("disable-wrong-usr");
+        official_file(&etc, "10-repository-multilib.conf", "nonfree");
+        assert_eq!(
+            disable_official(
+                "multilib",
+                &etc,
+                &usr,
+                &official(),
+                &mut never_installed,
+                &mut never_removed,
+                &mut never_file,
+            ),
+            Err(DisableError::WrongRepository)
+        );
+        assert!(etc.join("10-repository-multilib.conf").exists());
+    }
+
+    #[test]
+    fn an_unknown_id_is_refused_before_anything_runs() {
+        let etc = temp_dir("disable-unknown");
+        let usr = temp_dir("disable-unknown-usr");
+        for id in ["", "void-repo-multilib", "../multilib", "MULTILIB"] {
+            assert_eq!(
+                disable_official(
+                    id,
+                    &etc,
+                    &usr,
+                    &official(),
+                    &mut never_installed,
+                    &mut never_removed,
+                    &mut never_file,
+                ),
+                Err(DisableError::UnknownExtra),
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_symlink_override_is_refused_before_anything_runs() {
+        let etc = temp_dir("disable-symlink");
+        let usr = temp_dir("disable-symlink-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        std::os::unix::fs::symlink(
+            etc.join("10-repository-multilib.conf"),
+            etc.join("20-repository-debug.conf"),
+        )
+        .expect("link");
+        assert_eq!(
+            disable_official(
+                "debug",
+                &etc,
+                &usr,
+                &official(),
+                &mut never_installed,
+                &mut never_removed,
+                &mut never_file,
+            ),
+            Err(DisableError::NotManaged)
+        );
+    }
+
+    #[test]
+    fn a_package_removal_failure_keeps_the_override() {
+        let etc = temp_dir("disable-package-fails");
+        let usr = temp_dir("disable-package-fails-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        another_repository(&usr);
+        let failure = PackageFailure {
+            code: Some(2),
+            detail: String::from("package database is locked"),
+        };
+        assert_eq!(
+            disable_official(
+                "multilib",
+                &etc,
+                &usr,
+                &official(),
+                &mut |_| Ok(true),
+                &mut |_| Err(failure.clone()),
+                &mut never_file,
+            ),
+            Err(DisableError::PackageFailed(failure))
+        );
+        assert!(etc.join("10-repository-multilib.conf").exists());
+    }
+
+    #[test]
+    fn a_file_removal_failure_reports_the_package_was_removed() {
+        let etc = temp_dir("disable-file-fails");
+        let usr = temp_dir("disable-file-fails-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        another_repository(&usr);
+        match disable_official(
+            "multilib",
+            &etc,
+            &usr,
+            &official(),
+            &mut |_| Ok(true),
+            &mut |_| Ok(()),
+            &mut |_| Err(io::Error::other("read-only")),
+        ) {
+            Err(DisableError::FileFailed(detail)) => {
+                assert!(detail.contains("read-only"), "{detail}");
+            }
+            other => panic!("expected a file failure, got {other:?}"),
+        }
+        assert!(etc.join("10-repository-multilib.conf").exists());
+    }
+
+    #[test]
+    fn a_missing_file_at_removal_time_is_success() {
+        let etc = temp_dir("disable-file-gone");
+        let usr = temp_dir("disable-file-gone-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        another_repository(&usr);
+        let outcome = disable_official(
+            "multilib",
+            &etc,
+            &usr,
+            &official(),
+            &mut |_| Ok(true),
+            &mut |_| Ok(()),
+            &mut |_| Err(io::Error::from(io::ErrorKind::NotFound)),
+        )
+        .expect("the target is gone");
+        assert_eq!(
+            outcome,
+            DisableOutcome {
+                package_removed: true,
+                file_removed: false
+            }
+        );
+    }
+
+    #[test]
+    fn a_package_query_failure_stops_before_any_change() {
+        let etc = temp_dir("disable-query-fails");
+        let usr = temp_dir("disable-query-fails-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        assert_eq!(
+            disable_official(
+                "multilib",
+                &etc,
+                &usr,
+                &official(),
+                &mut |_| Err(String::from("pkgdb is unreadable")),
+                &mut never_removed,
+                &mut never_file,
+            ),
+            Err(DisableError::PackageStateUnknown(String::from(
+                "pkgdb is unreadable"
+            )))
+        );
+        assert!(etc.join("10-repository-multilib.conf").exists());
+    }
+
+    #[test]
+    fn the_last_repository_is_kept_when_both_targets_go() {
+        let etc = temp_dir("disable-last-both");
+        let usr = temp_dir("disable-last-both-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        official_file(&usr, "10-repository-multilib.conf", "multilib");
+        assert_eq!(
+            disable_official(
+                "multilib",
+                &etc,
+                &usr,
+                &official(),
+                &mut |_| Ok(true),
+                &mut never_removed,
+                &mut never_file,
+            ),
+            Err(DisableError::LastRepository)
+        );
+    }
+
+    #[test]
+    fn the_last_repository_is_kept_for_an_override_only() {
+        let etc = temp_dir("disable-last-override");
+        let usr = temp_dir("disable-last-override-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        assert_eq!(
+            disable_official(
+                "multilib",
+                &etc,
+                &usr,
+                &official(),
+                &mut |_| Ok(false),
+                &mut never_removed,
+                &mut never_file,
+            ),
+            Err(DisableError::LastRepository)
+        );
+    }
+
+    #[test]
+    fn a_third_party_override_is_refused_before_any_side_effect() {
+        for (id, tail) in [("debug", "debug"), ("nonfree", "nonfree")] {
+            let etc = temp_dir("disable-third-party");
+            let usr = temp_dir("disable-third-party-usr");
+            let file = crate::official_repo::official(id).expect("mapping").file;
+            fs::write(
+                etc.join(file),
+                format!("repository=https://vendor.example/current/{tail}\n"),
+            )
+            .expect("write");
+            assert_eq!(
+                disable_official(
+                    id,
+                    &etc,
+                    &usr,
+                    &official(),
+                    &mut never_installed,
+                    &mut never_removed,
+                    &mut never_file,
+                ),
+                Err(DisableError::WrongRepository),
+                "{id}"
+            );
+            assert!(etc.join(file).exists(), "{id}");
+        }
+    }
+
+    #[test]
+    fn a_third_party_override_is_not_deleted() {
+        for (id, tail) in [("debug", "debug"), ("nonfree", "nonfree")] {
+            let etc = temp_dir("disable-third-party-delete");
+            let usr = temp_dir("disable-third-party-delete-usr");
+            let file = crate::official_repo::official(id).expect("mapping").file;
+            another_repository(&usr);
+            fs::write(
+                etc.join(file),
+                format!("repository=https://vendor.example/current/{tail}\n"),
+            )
+            .expect("write");
+            let result = disable_official(
+                id,
+                &etc,
+                &usr,
+                &official(),
+                &mut |_| Ok(false),
+                &mut never_removed,
+                &mut |path| fs::remove_file(path),
+            );
+            assert_eq!(result, Err(DisableError::WrongRepository), "{id}");
+            assert!(etc.join(file).exists(), "{id}");
+        }
+    }
+
+    #[test]
+    fn lookalike_official_hosts_and_paths_are_refused() {
+        for url in [
+            "https://repo-fi.voidlinux.org.evil/current/debug",
+            "https://repo-fi.voidlinux.org/void/current/debug",
+            "https://repo-fi.voidlinux.org/current/debug/",
+        ] {
+            let etc = temp_dir("disable-lookalike");
+            let usr = temp_dir("disable-lookalike-usr");
+            fs::write(
+                etc.join("20-repository-debug.conf"),
+                format!("repository={url}\n"),
+            )
+            .expect("write");
+            assert_eq!(
+                disable_official(
+                    "debug",
+                    &etc,
+                    &usr,
+                    &official(),
+                    &mut never_installed,
+                    &mut never_removed,
+                    &mut never_file,
+                ),
+                Err(DisableError::WrongRepository),
+                "{url}"
+            );
+            assert!(etc.join("20-repository-debug.conf").exists(), "{url}");
+        }
+    }
+
+    #[test]
+    fn an_official_base_with_the_wrong_tail_is_refused() {
+        for (id, file, url) in [
+            (
+                "multilib",
+                "10-repository-multilib.conf",
+                "https://repo-fi.voidlinux.org/current/nonfree",
+            ),
+            (
+                "debug",
+                "20-repository-debug.conf",
+                "https://repo-fi.voidlinux.org/current",
+            ),
+        ] {
+            let etc = temp_dir("disable-wrong-tail");
+            let usr = temp_dir("disable-wrong-tail-usr");
+            fs::write(etc.join(file), format!("repository={url}\n")).expect("write");
+            assert_eq!(
+                disable_official(
+                    id,
+                    &etc,
+                    &usr,
+                    &official(),
+                    &mut never_installed,
+                    &mut never_removed,
+                    &mut never_file,
+                ),
+                Err(DisableError::WrongRepository),
+                "{id}"
+            );
+            assert!(etc.join(file).exists(), "{id}");
+        }
+    }
+
+    #[test]
+    fn the_exact_official_base_and_tail_is_accepted() {
+        let etc = temp_dir("disable-official");
+        let usr = temp_dir("disable-official-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        another_repository(&usr);
+        let outcome = disable_official(
+            "multilib",
+            &etc,
+            &usr,
+            &official(),
+            &mut |_| Ok(false),
+            &mut never_removed,
+            &mut |path| fs::remove_file(path),
+        )
+        .expect("official target");
+        assert!(outcome.file_removed);
+        assert!(!etc.join("10-repository-multilib.conf").exists());
+    }
+
+    #[test]
+    fn a_comment_only_admin_file_masks_the_packaged_repository() {
+        let etc = temp_dir("disable-masked");
+        let usr = temp_dir("disable-masked-usr");
+        fs::write(
+            usr.join("00-repository-main.conf"),
+            "repository=https://repo-fi.voidlinux.org/current\n",
+        )
+        .expect("write");
+        fs::write(
+            etc.join("00-repository-main.conf"),
+            "# masks packaged main\n",
+        )
+        .expect("write");
+        official_file(&etc, "20-repository-debug.conf", "debug");
+        assert_eq!(
+            disable_official(
+                "debug",
+                &etc,
+                &usr,
+                &official(),
+                &mut |_| Ok(false),
+                &mut never_removed,
+                &mut |path| fs::remove_file(path),
+            ),
+            Err(DisableError::LastRepository)
+        );
+        assert!(etc.join("20-repository-debug.conf").exists());
+    }
+
+    #[test]
+    fn the_effective_count_uses_admin_precedence() {
+        let etc = temp_dir("disable-precedence");
+        let usr = temp_dir("disable-precedence-usr");
+        fs::write(
+            usr.join("00-repository-main.conf"),
+            "repository=https://repo-fi.voidlinux.org/current\n",
+        )
+        .expect("write");
+        fs::write(
+            etc.join("00-repository-main.conf"),
+            "repository=https://repo-de.voidlinux.org/current\n",
+        )
+        .expect("write");
+        assert_eq!(
+            repositories_after(&etc, &usr, "20-repository-debug.conf", false, false)
+                .expect("count"),
+            1
+        );
+    }
+
+    #[test]
+    fn both_target_files_disappearing_is_refused() {
+        let etc = temp_dir("disable-both-last");
+        let usr = temp_dir("disable-both-last-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        official_file(&usr, "10-repository-multilib.conf", "multilib");
+        assert_eq!(
+            repositories_after(&etc, &usr, "10-repository-multilib.conf", true, true)
+                .expect("count"),
+            0
+        );
+        assert_eq!(
+            disable_official(
+                "multilib",
+                &etc,
+                &usr,
+                &official(),
+                &mut |_| Ok(true),
+                &mut never_removed,
+                &mut never_file,
+            ),
+            Err(DisableError::LastRepository)
+        );
+    }
+
+    #[test]
+    fn a_packaged_file_becoming_visible_counts() {
+        let etc = temp_dir("disable-visible");
+        let usr = temp_dir("disable-visible-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        official_file(&usr, "10-repository-multilib.conf", "multilib");
+        assert_eq!(
+            repositories_after(&etc, &usr, "10-repository-multilib.conf", false, true)
+                .expect("count"),
+            1
+        );
+    }
+
+    #[test]
+    fn a_visible_packaged_file_allows_the_override_removal() {
+        let etc = temp_dir("disable-visible-allow");
+        let usr = temp_dir("disable-visible-allow-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        official_file(&usr, "10-repository-multilib.conf", "multilib");
+        let outcome = disable_official(
+            "multilib",
+            &etc,
+            &usr,
+            &official(),
+            &mut |_| Ok(false),
+            &mut never_removed,
+            &mut |path| fs::remove_file(path),
+        )
+        .expect("packaged file remains");
+        assert!(outcome.file_removed);
+        assert!(!etc.join("10-repository-multilib.conf").exists());
+    }
+
+    #[test]
+    fn a_symlink_effective_file_refuses_before_modification() {
+        let etc = temp_dir("disable-symlink-config");
+        let usr = temp_dir("disable-symlink-config-usr");
+        official_file(&etc, "20-repository-debug.conf", "debug");
+        fs::write(
+            usr.join("real.conf"),
+            "repository=https://repo-fi.voidlinux.org/current\n",
+        )
+        .expect("write");
+        std::os::unix::fs::symlink(usr.join("real.conf"), etc.join("00-repository-main.conf"))
+            .expect("link");
+        assert!(matches!(
+            disable_official(
+                "debug",
+                &etc,
+                &usr,
+                &official(),
+                &mut |_| Ok(false),
+                &mut never_removed,
+                &mut never_file,
+            ),
+            Err(DisableError::ConfigUnavailable(_))
+        ));
+        assert!(etc.join("20-repository-debug.conf").exists());
+    }
+
+    #[test]
+    fn a_non_utf8_effective_file_refuses_before_modification() {
+        let etc = temp_dir("disable-non-utf8");
+        let usr = temp_dir("disable-non-utf8-usr");
+        official_file(&etc, "20-repository-debug.conf", "debug");
+        fs::write(etc.join("00-repository-main.conf"), [0xff, 0xfe]).expect("write");
+        assert!(matches!(
+            disable_official(
+                "debug",
+                &etc,
+                &usr,
+                &official(),
+                &mut |_| Ok(false),
+                &mut never_removed,
+                &mut never_file,
+            ),
+            Err(DisableError::ConfigUnavailable(_))
+        ));
+        assert!(etc.join("20-repository-debug.conf").exists());
+    }
+
+    #[test]
+    fn every_disable_error_has_its_own_code_and_key() {
+        let cases = [
+            (DisableError::UnknownExtra, 9, "errorRepoUnknownExtra"),
+            (DisableError::NotManaged, 4, "errorRepoNotManaged"),
+            (DisableError::WrongRepository, 10, "errorRepoWrongTarget"),
+            (DisableError::LastRepository, 7, "errorRepoLast"),
+            (DisableError::Io, 5, "errorRepoDisableIo"),
+            (
+                DisableError::PackageStateUnknown(String::from("query failed")),
+                11,
+                "errorRepoPackageQuery",
+            ),
+            (
+                DisableError::PackageFailed(PackageFailure {
+                    code: Some(2),
+                    detail: String::from("remove failed"),
+                }),
+                12,
+                "errorRepoPackageRemove",
+            ),
+            (
+                DisableError::FileFailed(String::from("file failed")),
+                13,
+                "errorRepoFileRemove",
+            ),
+            (
+                DisableError::CatalogueUnavailable(String::from("catalogue failed")),
+                14,
+                "errorRepoCatalogue",
+            ),
+            (
+                DisableError::ConfigUnavailable(String::from("config failed")),
+                15,
+                "errorRepoConfig",
+            ),
+        ];
+        for (error, code, key) in cases {
+            assert_eq!(error.code(), code, "{key}");
+            assert_eq!(error.key(), key);
+            assert!(!error.detail().is_empty(), "{key}");
+        }
+    }
+
+    #[test]
+    fn another_repository_allows_the_removal() {
+        let etc = temp_dir("disable-other");
+        let usr = temp_dir("disable-other-usr");
+        official_file(&etc, "10-repository-multilib.conf", "multilib");
+        official_file(&etc, "00-repository-main.conf", "");
+        let outcome = disable_official(
+            "multilib",
+            &etc,
+            &usr,
+            &official(),
+            &mut |_| Ok(false),
+            &mut never_removed,
+            &mut |path| fs::remove_file(path),
+        )
+        .expect("disabled");
+        assert!(outcome.file_removed);
     }
 }
