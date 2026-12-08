@@ -5,9 +5,9 @@
 # This file is distributed under the same license as the KXbps package.
 msgid ""
 msgstr ""
-"Project-Id-Version: kxbps 0.13.0\n"
+"Project-Id-Version: kxbps 0.14.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 10:50+0000\n"
+"POT-Creation-Date: 2026-12-07 11:41+0000\n"
 "PO-Revision-Date: 2026-11-22 14:21+0000\n"
 "Last-Translator: KXbps translation contributors <kxbps@khame.dev>\n"
 "Language-Team: Dutch\n"
@@ -1238,6 +1238,11 @@ msgstr "Pakketten"
 msgid "Packages not installed"
 msgstr "Niet-geïnstalleerde pakketten"
 
+#. Ping is the measured round trip.
+#: kxbps-qt/qml/views/MirrorsView.qml:236
+msgid "Ping"
+msgstr "Ping"
+
 #: kxbps-qt/qml/components/MirrorDelegate.qml:95
 msgid "Plain HTTP is not probed"
 msgstr "Gewoon HTTP wordt niet getest"
@@ -1808,6 +1813,11 @@ msgstr "De xbps-configuratie kon niet worden verwerkt."
 #: kxbps-qt/qml/views/HelpView.qml:64
 msgid "The xbps log"
 msgstr "Het xbps-logboek"
+
+#. "Tier" is an xmirror term.
+#: kxbps-qt/qml/views/MirrorsView.qml:216
+msgid "Tier"
+msgstr "Tier"
 
 #: kxbps-qt/qml/components/MirrorDelegate.qml:97
 #: kxbps-qt/qml/views/HistoryView.qml:54

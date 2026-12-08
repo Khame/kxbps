@@ -213,7 +213,7 @@ Item {
                             Layout.minimumWidth: view.tierWidth
                             Layout.maximumWidth: view.tierWidth
                             // "Tier" is an xmirror term.
-                            text: "Tier"
+                            text: i18nd("kxbps", "Tier")
                             font.bold: true
                             color: Kirigami.Theme.disabledTextColor
                         }
@@ -233,7 +233,7 @@ Item {
                             Layout.minimumWidth: view.latencyWidth
                             Layout.maximumWidth: view.latencyWidth
                             // Ping is the measured round trip.
-                            text: "Ping "
+                            text: i18nd("kxbps", "Ping") + " "
                                   + (view.mirrorBackend.model.sortDescending ? "\u25BC" : "\u25B2")
                             font.bold: true
                             color: Kirigami.Theme.disabledTextColor
