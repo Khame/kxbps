@@ -127,6 +127,7 @@ fn default_prefs() -> Prefs {
         last_attempt_at: 0,
         notified_at: 0,
         reminded: String::new(),
+        offered_restart_version: String::new(),
         schema: 5,
     }
 }
@@ -372,6 +373,16 @@ impl Store {
             return false;
         }
         self.prefs.last_attempt_at = at;
+        self.dirty = true;
+        true
+    }
+
+    /// The installed version the restart prompt was answered for.
+    pub fn set_pref_offered_restart_version(&mut self, version: &str) -> bool {
+        if self.prefs.offered_restart_version == version {
+            return false;
+        }
+        self.prefs.offered_restart_version = version.to_owned();
         self.dirty = true;
         true
     }
@@ -793,6 +804,7 @@ mod tests {
             last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
+            offered_restart_version: String::new(),
             schema: 5,
         };
         write_json(dir.path(), PREFS_FILE, &prefs).expect("seed prefs");
@@ -863,6 +875,28 @@ mod tests {
             !saved.contains("minimizeToTray"),
             "the retired key is not written again: {saved}"
         );
+    }
+
+    #[test]
+    fn the_offered_restart_version_survives_a_round_trip() {
+        let (dir, mut store, _) = load_seeded(
+            "prefs-restart",
+            br#"{"schema":5,"notifyOnStart":true,"desktop":true,"dismissed":""}"#,
+        );
+        assert_eq!(
+            store.prefs.offered_restart_version, "",
+            "an older file never offered a restart"
+        );
+
+        assert!(store.set_pref_offered_restart_version("0.13.1_1"));
+        assert!(
+            !store.set_pref_offered_restart_version("0.13.1_1"),
+            "the same version is not written twice"
+        );
+        store.save_at(dir.path()).expect("save");
+
+        let reloaded = Store::load_at(dir.path()).expect("reload");
+        assert_eq!(reloaded.prefs.offered_restart_version, "0.13.1_1");
     }
 
     /// Seeds `prefs.json` with `json` and returns the directory plus the loaded
@@ -1508,6 +1542,7 @@ mod tests {
                 last_attempt_at: 0,
                 notified_at: 0,
                 reminded: String::new(),
+                offered_restart_version: String::new(),
                 schema: 5,
             }
         );

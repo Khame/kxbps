@@ -699,6 +699,25 @@ Kirigami.ApplicationWindow {
         librariesText: appBackend.librariesText()
     }
 
+    RestartDialog {
+        id: restartDialog
+        installedBackend: installedBackend
+        onRestartRequested: {
+            // The flag first, or `onClosing` hides the window instead of quitting.
+            root.quitting = true
+            Qt.quit()
+        }
+    }
+
+    Connections {
+        target: installedBackend
+        function onRestartVersionChanged() {
+            if (installedBackend.restartVersion.length > 0) {
+                restartDialog.open()
+            }
+        }
+    }
+
     // Applying the selected mirror rewrites the file xbps reads, for every user: the
     // pkexec prompt is the confirmation and the drawer carries the helper's log.
     function applySystemMirror() {

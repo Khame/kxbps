@@ -190,6 +190,9 @@ pub struct Prefs {
     /// Update signature the reminder was delivered for, empty when none.
     #[serde(default)]
     pub reminded: String,
+    /// The installed version the restart prompt was answered for, empty when none.
+    #[serde(default)]
+    pub offered_restart_version: String,
     /// `5` means `desktop` is the single notification switch and the reminder
     /// bookkeeping exists.
     #[serde(default)]
@@ -341,6 +344,7 @@ mod tests {
             last_attempt_at: 0,
             notified_at: 1_700_000_100_000,
             reminded: "sig-a".to_string(),
+            offered_restart_version: String::new(),
             schema: 5,
         };
         let json = serde_json::to_string(&prefs).expect("serialise");
@@ -376,6 +380,7 @@ mod tests {
             last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
+            offered_restart_version: String::new(),
             schema: 5,
         };
         let json = serde_json::to_string(&prefs).expect("serialise");

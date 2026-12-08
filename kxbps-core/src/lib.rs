@@ -14,6 +14,7 @@ pub mod plan;
 pub mod probe;
 pub mod repository_edit;
 pub mod request;
+pub mod restart;
 pub mod search;
 pub mod store;
 #[cfg(any(test, feature = "test-support"))]

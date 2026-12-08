@@ -165,6 +165,8 @@ pub mod qobject {
         // kept apart from `check_key`.
         #[qproperty(QString, check_error_key, READ, NOTIFY)]
         #[qproperty(QStringList, check_error_args, READ, NOTIFY)]
+        // The installed version that wants a restart; empty means no prompt.
+        #[qproperty(QString, restart_version, READ, NOTIFY)]
         type InstalledBackend = super::InstalledBackendRust;
 
         #[qinvokable]
@@ -204,6 +206,14 @@ pub mod qobject {
         /// installed package needs.
         #[qinvokable]
         fn clean_cache(self: &InstalledBackend, deep: bool) -> QObjectMutPtr;
+
+        /// Records that the restart prompt was answered and closes it.
+        #[qinvokable]
+        fn dismiss_restart(self: Pin<&mut InstalledBackend>);
+
+        /// Records the answer and starts the installed binary.
+        #[qinvokable]
+        fn restart_now(self: Pin<&mut InstalledBackend>) -> bool;
 
         // Every `open*` runs the dry run on a worker thread and answers through
         // `plan_ready` with a request id; only the newest request is shown.
@@ -345,6 +355,12 @@ pub mod qobject {
         // not invokable.
         fn sync_landed(self: Pin<&mut InstalledBackend>);
 
+        // Called on the GUI thread when the read lands; not invokable.
+        fn finish_restart_check(self: Pin<&mut InstalledBackend>, version: &QString);
+
+        // Reads the installed pkgver after a transaction.
+        fn check_restart(self: Pin<&mut InstalledBackend>);
+
         // The mirror apply job reports through this owner.
         fn watch_mirror_job(self: Pin<&mut InstalledBackend>, backend: QObjectMutPtr);
 
@@ -413,6 +429,9 @@ pub struct InstalledBackendRust {
     mirror_waiter: usize,
     /// A check has no job, so its output gets its own log model.
     check_log: QObjectMutPtr,
+    /// The installed pkgver when the window started; `None` for a build tree.
+    running_pkgver: Option<String>,
+    restart_version: QString,
 }
 
 impl Default for InstalledBackendRust {
@@ -452,6 +471,8 @@ impl Default for InstalledBackendRust {
             check_generation: Arc::new(AtomicU64::new(0)),
             mirror_waiter: 0,
             check_log: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
+            running_pkgver: None,
+            restart_version: QString::from(""),
         }
     }
 }
@@ -483,6 +504,12 @@ impl cxx_qt::Initialize for qobject::InstalledBackend {
             None => (String::new(), Vec::new()),
         };
 
+        // A build tree has no baseline.
+        let running_pkgver = std::env::current_exe()
+            .ok()
+            .filter(|exe| kxbps_core::restart::asks_from(exe))
+            .and_then(|_| read_installed_pkgver(&*self.invoke));
+
         let data = Pin::get_mut(self.as_mut().rust_mut());
         data.store = store;
         data.packages = packages;
@@ -497,6 +524,7 @@ impl cxx_qt::Initialize for qobject::InstalledBackend {
             .map(|arg| QString::from(arg.as_str()))
             .collect::<QStringList>();
         data.last_check_at = data.store.prefs.last_check_at;
+        data.running_pkgver = running_pkgver;
     }
 }
 
@@ -836,6 +864,72 @@ impl qobject::InstalledBackend {
     /// update list is recomputed against it.
     fn sync_landed(mut self: Pin<&mut Self>) {
         self.as_mut().check_updates(true, 0);
+    }
+
+    fn dismiss_restart(mut self: Pin<&mut Self>) {
+        let version = self.restart_version.to_string();
+        if version.is_empty() {
+            return;
+        }
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.store.set_pref_offered_restart_version(&version);
+            data.restart_version = QString::from("");
+        }
+        save_store(self.as_mut());
+        self.as_mut().restart_version_changed();
+    }
+
+    fn restart_now(mut self: Pin<&mut Self>) -> bool {
+        let version = self.restart_version.to_string();
+        if version.is_empty() {
+            return false;
+        }
+        if std::process::Command::new(kxbps_core::restart::INSTALLED_BINARY)
+            .spawn()
+            .is_err()
+        {
+            return false;
+        }
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.store.set_pref_offered_restart_version(&version);
+            data.restart_version = QString::from("");
+        }
+        save_store(self.as_mut());
+        self.as_mut().restart_version_changed();
+        true
+    }
+
+    fn check_restart(self: Pin<&mut Self>) {
+        if self.running_pkgver.is_none() {
+            return;
+        }
+        let thread = self.qt_thread();
+        let invoke = self.invoke.clone();
+        std::thread::spawn(move || {
+            let found = read_installed_pkgver(&*invoke).unwrap_or_default();
+            thread
+                .queue(move |backend| {
+                    let version = QString::from(found.as_str());
+                    backend.finish_restart_check(&version)
+                })
+                .ok();
+        });
+    }
+
+    fn finish_restart_check(mut self: Pin<&mut Self>, version: &QString) {
+        let installed = version.to_string();
+        let installed = (!installed.is_empty()).then_some(installed);
+        let running = self.running_pkgver.clone();
+        let offered = self.store.prefs.offered_restart_version.clone();
+        let Some(version) = restart_offer(running.as_deref(), installed.as_deref(), &offered)
+        else {
+            return;
+        };
+        let data = Pin::get_mut(self.as_mut().rust_mut());
+        data.restart_version = QString::from(version.as_str());
+        self.as_mut().restart_version_changed();
     }
 
     /// Plans the transaction queue on a worker thread.
@@ -1547,6 +1641,7 @@ impl qobject::InstalledBackend {
         refresh(self.as_mut());
         // The plan says what the transaction meant to do; only xbps says what it did.
         self.as_mut().reload();
+        self.as_mut().check_restart();
     }
 
     /// The backend as a `QObject*`, for the C++ child factories.
@@ -1898,6 +1993,26 @@ fn pending_signature_of(store: &Store) -> String {
         return String::new();
     }
     update_signature_of(&pending).to_string()
+}
+
+/// The installed pkgver, `None` when xbps has no answer.
+fn read_installed_pkgver(invoke: &Invoke) -> Option<String> {
+    let argv: Vec<String> = kxbps_core::restart::query_argv()
+        .iter()
+        .map(|arg| (*arg).to_owned())
+        .collect();
+    let output = run(&argv, READ_TIMEOUT_MS, invoke).ok()?;
+    if !output.success() {
+        return None;
+    }
+    kxbps_core::restart::installed_version(&output.stdout).map(str::to_owned)
+}
+
+fn restart_offer(running: Option<&str>, installed: Option<&str>, offered: &str) -> Option<String> {
+    let (Some(running), Some(installed)) = (running, installed) else {
+        return None;
+    };
+    kxbps_core::restart::offer(running, installed, offered).map(str::to_owned)
 }
 
 /// Pushes everything a finished read produced into the models and counters.
@@ -2291,6 +2406,25 @@ mod tests {
         let (key, args) = store_error_parts(&StoreError::NoDataDir);
         assert_eq!(key, "errorStoreNoDataDir");
         assert!(args.is_empty());
+    }
+
+    #[test]
+    fn the_restart_offer_needs_the_running_version_and_a_newer_install() {
+        assert_eq!(
+            restart_offer(Some("0.13.0_1"), Some("0.13.1_1"), ""),
+            Some(String::from("0.13.1_1"))
+        );
+        assert_eq!(
+            restart_offer(None, Some("0.13.1_1"), ""),
+            None,
+            "a build tree has no baseline to compare with"
+        );
+        assert_eq!(restart_offer(Some("0.13.0_1"), None, ""), None);
+        assert_eq!(
+            restart_offer(Some("0.13.0_1"), Some("0.13.1_1"), "0.13.1_1"),
+            None,
+            "an answered prompt is not repeated"
+        );
     }
 
     /// A small installed set: the packages the plan tests talk about.

@@ -384,6 +384,8 @@ pub struct PrefsBackendRust {
     /// The announcement bookkeeping, carried through for the same reason.
     notified_at: i64,
     reminded: QString,
+    /// The restart answer, carried through like the above.
+    offered_restart_version: String,
     /// The schema version of the mirrored block.
     schema: u32,
 }
@@ -405,6 +407,7 @@ impl Default for PrefsBackendRust {
             last_attempt_at: 0,
             notified_at: 0,
             reminded: QString::from(""),
+            offered_restart_version: String::new(),
             schema: 5,
         }
     }
@@ -426,6 +429,7 @@ impl PrefsBackendRust {
             last_attempt_at: self.last_attempt_at,
             notified_at: self.notified_at,
             reminded: self.reminded.to_string(),
+            offered_restart_version: self.offered_restart_version.clone(),
             schema: self.schema,
         }
     }
@@ -458,6 +462,7 @@ impl PrefsBackendRust {
         self.last_attempt_at = prefs.last_attempt_at;
         self.notified_at = prefs.notified_at;
         self.reminded = QString::from(prefs.reminded.as_str());
+        self.offered_restart_version = prefs.offered_restart_version;
         self.schema = prefs.schema;
     }
 }
@@ -660,6 +665,7 @@ mod tests {
             last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
+            offered_restart_version: String::new(),
             schema: 5,
         };
         let json = serde_json::to_string(&prefs).expect("serialise");
@@ -691,6 +697,7 @@ mod tests {
             last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
+            offered_restart_version: String::new(),
             schema: 5,
         };
         let write = bool_write(keys::NOTIFY_ON_START, false).expect("known key");
@@ -721,6 +728,7 @@ mod tests {
             last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
+            offered_restart_version: String::new(),
             schema: 5,
         };
         let write = string_write(keys::DISMISSED, "sig-7").expect("known key");
@@ -757,6 +765,7 @@ mod tests {
             last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
+            offered_restart_version: String::new(),
             schema: 5,
         };
         assert!(
@@ -793,6 +802,7 @@ mod tests {
             last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
+            offered_restart_version: String::new(),
             schema: 5,
         }
     }
