@@ -202,11 +202,44 @@ Item {
         color: Kirigami.Theme.disabledTextColor
     }
 
-    // The fact grid: one row per fact, the same shape every time.
+    // Bold and uppercase at the body size: the fact labels are small and
+    // muted, so weight and case are what tell a heading from a label.
+    component GroupHeading: QQC2.Label {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.topMargin: Kirigami.Units.smallSpacing
+        font.bold: true
+        font.capitalization: Font.AllUppercase
+        color: Kirigami.Theme.disabledTextColor
+    }
+
+    // One group of facts under a heading, so the pane reads as blocks instead
+    // of ten rows in a row.
     component Facts: ColumnLayout {
+        id: group
+
+        property string title
+        default property alias rows: inner.data
+
         Layout.minimumWidth: 0
         Layout.alignment: Qt.AlignTop
         spacing: Kirigami.Units.smallSpacing
+
+        GroupHeading {
+            text: group.title
+        }
+
+        ColumnLayout {
+            id: inner
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            spacing: Kirigami.Units.smallSpacing
+        }
+    }
+
+    // The package's own facts: what it is and where it comes from.
+    component PackageFacts: Facts {
+        title: i18nd("kxbps", "Package")
 
         Fact {
             label: i18nd("kxbps", "Version")
@@ -237,6 +270,11 @@ Item {
             mono: true
             elideMode: Text.ElideMiddle
         }
+    }
+
+    // How the package was built: the metadata a packager leaves for the reader.
+    component BuildFacts: Facts {
+        title: i18nd("kxbps", "Build")
 
         Fact {
             label: i18nd("kxbps", "License")
@@ -264,6 +302,11 @@ Item {
                    ? pane.info.architecture : "—"
             mono: true
         }
+    }
+
+    // What this machine does with it: when it arrived and what it costs.
+    component SystemFacts: Facts {
+        title: i18nd("kxbps", "System")
 
         Fact {
             label: i18nd("kxbps", "Installed on")
@@ -303,6 +346,10 @@ Item {
         Layout.minimumWidth: 0
         Layout.alignment: Qt.AlignTop
         spacing: Kirigami.Units.smallSpacing
+
+        GroupHeading {
+            text: i18nd("kxbps", "Dependencies")
+        }
 
         QQC2.Label {
             Layout.fillWidth: true
@@ -438,23 +485,37 @@ Item {
             width: bodyFlick.contentWidth
             spacing: Kirigami.Units.largeSpacing
 
-            // Two columns on a wide pane, one on a narrow one.
+            // Two columns on a wide pane, one on a narrow one. The facts split
+            // by what a reader asks first: the package and its build on the
+            // left, this machine's side and the lists on the right.
             RowLayout {
                 visible: pane.wideLayout
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 spacing: Kirigami.Units.largeSpacing
 
-                Facts {
+                ColumnLayout {
                     Layout.fillWidth: true
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 26
+                    Layout.alignment: Qt.AlignTop
+                    spacing: Kirigami.Units.largeSpacing
+
+                    PackageFacts {}
+
+                    BuildFacts {}
                 }
 
                 VSeparator {}
 
-                Deps {
+                ColumnLayout {
                     Layout.fillWidth: true
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 32
+                    Layout.alignment: Qt.AlignTop
+                    spacing: Kirigami.Units.largeSpacing
+
+                    SystemFacts {}
+
+                    Deps {}
                 }
             }
 
@@ -464,7 +525,11 @@ Item {
                 Layout.minimumWidth: 0
                 spacing: Kirigami.Units.largeSpacing
 
-                Facts {}
+                PackageFacts {}
+
+                BuildFacts {}
+
+                SystemFacts {}
 
                 Deps {}
             }

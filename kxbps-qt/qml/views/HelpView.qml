@@ -12,6 +12,10 @@ import org.kde.ki18n 1.0
 Item {
     id: view
 
+    // The window's shortcut table, rendered below: one list, so the keys the
+    // window binds and the keys the help prints cannot disagree.
+    property var shortcutTable: []
+
     readonly property var sections: [
         {
             heading: i18nd("kxbps", "What KXbps does"),
@@ -33,6 +37,19 @@ Item {
                 i18nd("kxbps", "Explicit: packages installed on purpose, not as a dependency."),
                 i18nd("kxbps", "Orphans: packages installed as a dependency that nothing needs now."),
                 i18nd("kxbps", "On hold: packages xbps keeps at their current version.")
+            ]
+        },
+        {
+            heading: i18nd("kxbps", "The details pane"),
+            paragraphs: [
+                i18nd("kxbps", "Selecting a row opens the pane under the table. It describes one package and holds the actions that need a selection.")
+            ],
+            bullets: [
+                i18nd("kxbps", "Package: version, state, hold and the repository it comes from. The version reads installed → available."),
+                i18nd("kxbps", "Build: license, maintainer, architecture and the homepage, which opens in the browser."),
+                i18nd("kxbps", "System: the install date and the size, download → on disk."),
+                i18nd("kxbps", "Dependencies: Depends and Required by list the names xbps reports; an empty list says so."),
+                i18nd("kxbps", "The row of buttons at the bottom queues the package, opens its file list, reinstalls it or holds it.")
             ]
         },
         {
