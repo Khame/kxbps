@@ -7,7 +7,14 @@
 
   <name>KXbps</name>
   <summary>Package manager for Void Linux</summary>
+  <summary xml:lang="cs">Správce balíčků pro Void Linux</summary>
+  <summary xml:lang="de">Paketverwaltung für Void Linux</summary>
+  <summary xml:lang="es">Gestor de paquetes para Void Linux</summary>
+  <summary xml:lang="fr">Gestionnaire de paquets pour Void Linux</summary>
+  <summary xml:lang="it">Gestore di pacchetti per Void Linux</summary>
+  <summary xml:lang="nl">Pakketbeheer voor Void Linux</summary>
   <summary xml:lang="pl">Menedżer pakietów dla Void Linux</summary>
+  <summary xml:lang="pt_BR">Gerenciador de pacotes para Void Linux</summary>
 
   <description>
     <p>
@@ -16,22 +23,104 @@
       searches the repositories on demand and shows the exact transaction xbps
       will perform before anything is changed on disk.
     </p>
+    <p>
+      Installs and removals run through polkit, so they ask for authentication
+      only when needed. The repository mirror can be switched from the same
+      window, and every command the application runs is shown in its log drawer.
+    </p>
+    <p xml:lang="cs">
+      KXbps je nativní aplikace KDE pro správce balíčků XBPS na Void Linux.
+      Čte nainstalované balíčky a dostupné aktualizace z xbps-query, vyhledává
+      v repozitářích na vyžádání a ukazuje přesnou transakci, kterou xbps provede,
+      než se na disku cokoli změní.
+    </p>
+    <p xml:lang="cs">
+      Instalace a odebírání probíhají přes polkit, takže o ověření žádají jen tehdy,
+      když je potřeba. Zrcadlo repozitáře lze přepnout ve stejném okně a každý
+      příkaz, který aplikace spustí, je vidět v panelu protokolu.
+    </p>
+    <p xml:lang="de">
+      KXbps ist eine native KDE-Anwendung für den XBPS-Paketmanager unter Void Linux.
+      Sie liest die installierten Pakete und die verfügbaren Aktualisierungen mit
+      xbps-query, durchsucht die Repositories auf Anfrage und zeigt die genaue
+      Transaktion, die xbps ausführen wird, bevor sich auf der Platte etwas ändert.
+    </p>
+    <p xml:lang="de">
+      Installationen und Entfernungen laufen über polkit und fragen daher nur dann
+      nach einer Authentifizierung, wenn sie nötig ist. Der Repository-Spiegel lässt
+      sich im selben Fenster wechseln, und jeder Befehl, den die Anwendung ausführt,
+      erscheint in der Protokollschublade.
+    </p>
+    <p xml:lang="es">
+      KXbps es una aplicación nativa de KDE para el gestor de paquetes XBPS de
+      Void Linux. Lee los paquetes instalados y las actualizaciones disponibles con
+      xbps-query, busca en los repositorios cuando hace falta y muestra la
+      transacción exacta que ejecutará xbps antes de que cambie nada en el disco.
+    </p>
+    <p xml:lang="es">
+      Las instalaciones y eliminaciones pasan por polkit, así que solo piden
+      autenticación cuando es necesario. El espejo del repositorio se puede cambiar
+      en la misma ventana, y cada comando que ejecuta la aplicación aparece en el
+      cajón del registro.
+    </p>
+    <p xml:lang="fr">
+      KXbps est une application KDE native pour le gestionnaire de paquets XBPS sous
+      Void Linux. Elle lit les paquets installés et les mises à jour disponibles avec
+      xbps-query, interroge les dépôts à la demande et montre la transaction exacte
+      que xbps exécutera avant que quoi que ce soit ne change sur le disque.
+    </p>
+    <p xml:lang="fr">
+      Les installations et les suppressions passent par polkit : elles ne demandent
+      donc une authentification que lorsque c'est nécessaire. Le miroir du dépôt se
+      change dans la même fenêtre, et chaque commande lancée par l'application
+      apparaît dans le tiroir du journal.
+    </p>
+    <p xml:lang="it">
+      KXbps è un'applicazione KDE nativa per il gestore di pacchetti XBPS su Void
+      Linux. Legge i pacchetti installati e gli aggiornamenti disponibili con
+      xbps-query, cerca nei repository su richiesta e mostra la transazione esatta
+      che xbps eseguirà prima che qualcosa cambi sul disco.
+    </p>
+    <p xml:lang="it">
+      Installazioni e rimozioni passano per polkit, quindi chiedono l'autenticazione
+      solo quando serve. Il mirror del repository si può cambiare dalla stessa
+      finestra e ogni comando eseguito dall'applicazione compare nel cassetto del
+      registro.
+    </p>
+    <p xml:lang="nl">
+      KXbps is een native KDE-toepassing voor de XBPS-pakketbeheerder op Void Linux.
+      Ze leest de geïnstalleerde pakketten en de beschikbare updates met xbps-query,
+      doorzoekt de repositories op verzoek en toont de exacte transactie die xbps
+      uitvoert voordat er iets op schijf verandert.
+    </p>
+    <p xml:lang="nl">
+      Installaties en verwijderingen lopen via polkit en vragen dus alleen om
+      authenticatie wanneer dat nodig is. De repository-spiegel is in hetzelfde
+      venster te wisselen, en elke opdracht die de toepassing uitvoert is te zien in
+      het logpaneel.
+    </p>
     <p xml:lang="pl">
       KXbps to natywna aplikacja KDE dla menedżera pakietów XBPS w Void Linux.
       Czyta zainstalowane pakiety i dostępne aktualizacje z xbps-query, wyszukuje
       w repozytoriach na żądanie i pokazuje dokładną transakcję, którą wykona
       xbps, zanim cokolwiek zmieni się na dysku.
     </p>
-    <p>
-      Installs and removals run through polkit, so they ask for authentication
-      only when needed. The repository mirror can be switched from the same
-      window, and every command the application runs is shown in its log drawer.
-    </p>
     <p xml:lang="pl">
       Instalacje i usuwanie przechodzą przez polkit, więc pytają o
-      uwierzytelnienie tylko wtedy, gdy jest potrzebne. Mirror repozytorium można
-      zmienić z tego samego okna, a każde uruchomione polecenie widać w szufladzie
-      z logiem.
+      uwierzytelnienie tylko wtedy, gdy jest potrzebne. Serwer lustrzany
+      repozytorium można zmienić z tego samego okna, a każde uruchomione polecenie
+      widać w panelu dziennika.
+    </p>
+    <p xml:lang="pt_BR">
+      O KXbps é um aplicativo KDE nativo para o gerenciador de pacotes XBPS no Void
+      Linux. Ele lê os pacotes instalados e as atualizações disponíveis com o
+      xbps-query, pesquisa nos repositórios sob demanda e mostra a transação exata
+      que o xbps executará antes de qualquer alteração no disco.
+    </p>
+    <p xml:lang="pt_BR">
+      Instalações e remoções passam pelo polkit, então só pedem autenticação quando
+      necessário. O espelho do repositório pode ser trocado na mesma janela, e cada
+      comando executado pelo aplicativo aparece na gaveta de log.
     </p>
   </description>
 
@@ -55,12 +144,78 @@
     <keyword>update</keyword>
     <keyword>repository</keyword>
     <keyword>mirror</keyword>
+    <keyword xml:lang="cs">balíčky</keyword>
+    <keyword xml:lang="cs">správce</keyword>
+    <keyword xml:lang="cs">xbps</keyword>
+    <keyword xml:lang="cs">void</keyword>
+    <keyword xml:lang="cs">instalace</keyword>
+    <keyword xml:lang="cs">odebrání</keyword>
+    <keyword xml:lang="cs">aktualizace</keyword>
+    <keyword xml:lang="cs">repozitář</keyword>
+    <keyword xml:lang="cs">zrcadlo</keyword>
+    <keyword xml:lang="de">Pakete</keyword>
+    <keyword xml:lang="de">Verwaltung</keyword>
+    <keyword xml:lang="de">xbps</keyword>
+    <keyword xml:lang="de">void</keyword>
+    <keyword xml:lang="de">Installation</keyword>
+    <keyword xml:lang="de">Entfernen</keyword>
+    <keyword xml:lang="de">Aktualisierung</keyword>
+    <keyword xml:lang="de">Repository</keyword>
+    <keyword xml:lang="de">Spiegel</keyword>
+    <keyword xml:lang="es">paquetes</keyword>
+    <keyword xml:lang="es">gestor</keyword>
+    <keyword xml:lang="es">xbps</keyword>
+    <keyword xml:lang="es">void</keyword>
+    <keyword xml:lang="es">instalación</keyword>
+    <keyword xml:lang="es">eliminación</keyword>
+    <keyword xml:lang="es">actualización</keyword>
+    <keyword xml:lang="es">repositorio</keyword>
+    <keyword xml:lang="es">espejo</keyword>
+    <keyword xml:lang="fr">paquets</keyword>
+    <keyword xml:lang="fr">gestionnaire</keyword>
+    <keyword xml:lang="fr">xbps</keyword>
+    <keyword xml:lang="fr">void</keyword>
+    <keyword xml:lang="fr">installation</keyword>
+    <keyword xml:lang="fr">suppression</keyword>
+    <keyword xml:lang="fr">mise à jour</keyword>
+    <keyword xml:lang="fr">dépôt</keyword>
+    <keyword xml:lang="fr">miroir</keyword>
+    <keyword xml:lang="it">pacchetti</keyword>
+    <keyword xml:lang="it">gestore</keyword>
+    <keyword xml:lang="it">xbps</keyword>
+    <keyword xml:lang="it">void</keyword>
+    <keyword xml:lang="it">installazione</keyword>
+    <keyword xml:lang="it">rimozione</keyword>
+    <keyword xml:lang="it">aggiornamento</keyword>
+    <keyword xml:lang="it">repository</keyword>
+    <keyword xml:lang="it">mirror</keyword>
+    <keyword xml:lang="nl">pakketten</keyword>
+    <keyword xml:lang="nl">beheer</keyword>
+    <keyword xml:lang="nl">xbps</keyword>
+    <keyword xml:lang="nl">void</keyword>
+    <keyword xml:lang="nl">installatie</keyword>
+    <keyword xml:lang="nl">verwijderen</keyword>
+    <keyword xml:lang="nl">bijwerken</keyword>
+    <keyword xml:lang="nl">repository</keyword>
+    <keyword xml:lang="nl">spiegel</keyword>
     <keyword xml:lang="pl">pakiety</keyword>
     <keyword xml:lang="pl">menedżer</keyword>
+    <keyword xml:lang="pl">xbps</keyword>
+    <keyword xml:lang="pl">void</keyword>
     <keyword xml:lang="pl">instalacja</keyword>
     <keyword xml:lang="pl">usuwanie</keyword>
     <keyword xml:lang="pl">aktualizacja</keyword>
     <keyword xml:lang="pl">repozytorium</keyword>
+    <keyword xml:lang="pl">serwer lustrzany</keyword>
+    <keyword xml:lang="pt_BR">pacotes</keyword>
+    <keyword xml:lang="pt_BR">gerenciador</keyword>
+    <keyword xml:lang="pt_BR">xbps</keyword>
+    <keyword xml:lang="pt_BR">void</keyword>
+    <keyword xml:lang="pt_BR">instalação</keyword>
+    <keyword xml:lang="pt_BR">remoção</keyword>
+    <keyword xml:lang="pt_BR">atualização</keyword>
+    <keyword xml:lang="pt_BR">repositório</keyword>
+    <keyword xml:lang="pt_BR">espelho</keyword>
   </keywords>
 
   <developer id="io.github.khame">
