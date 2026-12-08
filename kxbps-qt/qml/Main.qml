@@ -126,6 +126,8 @@ Kirigami.ApplicationWindow {
             return i18nd("kxbps", "%1 is now held at its current version.", job.labelArg)
         case "unholdDone":
             return i18nd("kxbps", "%1 can be updated again.", job.labelArg)
+        case "cacheCleanDone":
+            return i18nd("kxbps", "Cache cleaned.")
         case "repoSyncFailed":
             return i18nd("kxbps", "Repository %1 added, but the package index could not be refreshed", job.labelArg)
         case "errorRepoUrl":
@@ -1316,7 +1318,9 @@ Kirigami.ApplicationWindow {
 
                     SettingsView {
                         prefsBackend: prefsBackend
+                        installedBackend: installedBackend
                         onAboutRequested: aboutDialog.open()
+                        onCacheStarted: (started) => root.startJob(started)
                     }
 
                     RepositoriesView {

@@ -153,6 +153,9 @@ pub enum Privileged {
     /// `pkexec /usr/bin/xbps-install -S`: fetch the repository indexes and
     /// write them to disk. The only privileged run with no arguments.
     Sync,
+    /// `pkexec /usr/bin/xbps-remove -O`: drop cached packages. `-O` twice also
+    /// drops the ones no package needs any more.
+    CacheClean { deep: bool },
 }
 
 impl Privileged {
@@ -190,13 +193,28 @@ impl Privileged {
                 String::from(XPBS_INSTALL_PATH),
                 String::from("-S"),
             ],
+            Self::CacheClean { deep } => {
+                let mut list = vec![
+                    String::from(PKEXEC),
+                    String::from(XPBS_REMOVE_PATH),
+                    String::from("-O"),
+                ];
+                if *deep {
+                    list.push(String::from("-O"));
+                }
+                list
+            }
         }
     }
 
     /// The base URL of a mirror action; `None` for a package transaction.
     pub fn mirror_base(&self) -> Option<&str> {
         match self {
-            Self::Package(_) | Self::Repo { .. } | Self::Hold { .. } | Self::Sync => None,
+            Self::Package(_)
+            | Self::Repo { .. }
+            | Self::Hold { .. }
+            | Self::Sync
+            | Self::CacheClean { .. } => None,
             Self::Mirror(base) => Some(base),
         }
     }
@@ -211,6 +229,8 @@ impl Privileged {
             // The index sync writes `/var/db/xbps` with the tool the install
             // action already authorizes, so it needs no action of its own.
             Self::Sync => "io.github.khame.kxbps.install",
+            // `-O` is the same tool the remove action annotates.
+            Self::CacheClean { .. } => "io.github.khame.kxbps.remove",
         }
     }
 
@@ -281,6 +301,12 @@ pub fn hold_argv(name: &str, held: bool) -> Vec<String> {
 /// `-y` because there is nothing to confirm.
 pub fn sync_argv() -> Vec<String> {
     Privileged::Sync.argv()
+}
+
+/// The argv of one cache cleanup: `pkexec /usr/bin/xbps-remove -O`, twice for
+/// the deep form.
+pub fn cache_clean_argv(deep: bool) -> Vec<String> {
+    Privileged::CacheClean { deep }.argv()
 }
 
 /// The commands a plan runs, in order: `pkexec xbps-install` first, then
@@ -675,6 +701,25 @@ mod tests {
         assert!(
             !install.iter().any(|arg| arg == "tzdata-2025.1_1"),
             "a removal never reaches the install argv: {install:?}"
+        );
+    }
+
+    /// `-O` drops the cached packages no repository carries; the second `-O`
+    /// also drops the ones no installed package needs. Both ride on the remove
+    /// action, because polkit matches one executable per action.
+    #[test]
+    fn a_cache_cleanup_is_xbps_remove_with_o() {
+        assert_eq!(
+            cache_clean_argv(false),
+            ["pkexec", "/usr/bin/xbps-remove", "-O"]
+        );
+        assert_eq!(
+            cache_clean_argv(true),
+            ["pkexec", "/usr/bin/xbps-remove", "-O", "-O"]
+        );
+        assert_eq!(
+            Privileged::CacheClean { deep: true }.action_id(),
+            "io.github.khame.kxbps.remove"
         );
     }
 

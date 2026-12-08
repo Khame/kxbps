@@ -217,6 +217,11 @@ pub mod qobject {
         #[qinvokable]
         fn sync_indexes(self: &InstalledBackend) -> QObjectMutPtr;
 
+        /// Drops cached packages through polkit; `deep` also drops the ones no
+        /// installed package needs.
+        #[qinvokable]
+        fn clean_cache(self: &InstalledBackend, deep: bool) -> QObjectMutPtr;
+
         // Planning asks xbps what it would do, which is a process, so every
         // `open*` starts a worker thread and answers through `plan_ready`
         // instead of returning the object. The returned number is the request
@@ -851,6 +856,11 @@ impl qobject::InstalledBackend {
     /// the window that needs a password for a read.
     fn sync_indexes(&self) -> QObjectMutPtr {
         let json = crate::job_backend::sync_payload_json();
+        qobject::start_job(self.parent_ptr(), &QString::from(json.as_str()))
+    }
+
+    fn clean_cache(&self, deep: bool) -> QObjectMutPtr {
+        let json = crate::job_backend::cache_payload_json(deep);
         qobject::start_job(self.parent_ptr(), &QString::from(json.as_str()))
     }
 

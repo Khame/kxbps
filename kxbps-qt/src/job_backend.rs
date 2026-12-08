@@ -329,6 +329,8 @@ pub mod keys {
     pub const AUTH_DISMISSED: &str = "jobAuthDismissed";
     /// pkexec exit 127: not authorized.
     pub const AUTH_DENIED: &str = "jobAuthDenied";
+    /// The cache cleanup ran.
+    pub const CACHE_CLEAN_DONE: &str = "cacheCleanDone";
     /// exit -1: pkexec is missing or not executable.
     pub const PKEXEC_MISSING: &str = "jobPkexecMissing";
     /// xbps failed (`%1` = its exit code).
@@ -382,6 +384,10 @@ pub struct JobPayload {
     /// them to disk. The only job with no subject and no arguments.
     #[serde(default)]
     pub sync: bool,
+    /// `Some(deep)` for `xbps-remove -O`: `true` also drops the cached
+    /// packages no installed package needs any more.
+    #[serde(default)]
+    pub cache: Option<bool>,
 }
 
 /// One hold change: the package and the state it should end in.
@@ -426,6 +432,9 @@ impl JobPayload {
         if self.sync {
             return vec![kxbps_core::transaction::sync_argv()];
         }
+        if let Some(deep) = self.cache {
+            return vec![kxbps_core::transaction::cache_clean_argv(deep)];
+        }
         match &self.mirror {
             Some(base) if !base.is_empty() => vec![mirror_argv(base)],
             _ => Vec::new(),
@@ -440,6 +449,11 @@ impl JobPayload {
     /// Whether this payload only fetches the repository indexes.
     pub fn is_sync(&self) -> bool {
         self.sync
+    }
+
+    /// Whether this payload only drops cached packages.
+    pub fn is_cache(&self) -> bool {
+        self.cache.is_some()
     }
 
     /// Whether this payload is a mirror apply, i.e. not a package transaction.
@@ -465,6 +479,7 @@ pub fn mirror_payload_json(base: &str) -> String {
         repo: None,
         hold: None,
         sync: false,
+        cache: None,
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -481,6 +496,7 @@ pub fn repo_payload_json(verb: &str, value: &str) -> String {
         }),
         hold: None,
         sync: false,
+        cache: None,
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -497,6 +513,21 @@ pub fn hold_payload_json(name: &str, held: bool) -> String {
             held,
         }),
         sync: false,
+        cache: None,
+    })
+    .unwrap_or_else(|_| String::from("{}"))
+}
+
+/// The payload JSON of one cache cleanup, as `kxbps_start_job` takes it.
+pub fn cache_payload_json(deep: bool) -> String {
+    serde_json::to_string(&JobPayload {
+        items: Vec::new(),
+        recursive: false,
+        mirror: None,
+        repo: None,
+        hold: None,
+        sync: false,
+        cache: Some(deep),
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -510,6 +541,7 @@ pub fn sync_payload_json() -> String {
         repo: None,
         hold: None,
         sync: true,
+        cache: None,
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -572,6 +604,7 @@ fn success_line(kind: JobKind, subject: &str, item_count: usize) -> String {
         }
         JobKind::Plan => format!("{item_count} packages processed."),
         JobKind::Sync => String::from("repository indexes synced."),
+        JobKind::CacheClean { .. } => String::from("cache cleaned."),
     }
 }
 
@@ -591,6 +624,8 @@ pub enum JobKind {
     /// write them to disk, which is what makes a package added to a repository
     /// visible to every later read, inside the window and out.
     Sync,
+    /// `pkexec /usr/bin/xbps-remove -O`: drop cached packages.
+    CacheClean { deep: bool },
 }
 
 impl JobKind {
@@ -612,6 +647,8 @@ impl JobKind {
             }
         } else if payload.sync {
             Self::Sync
+        } else if let Some(deep) = payload.cache {
+            Self::CacheClean { deep }
         } else if payload.is_mirror() {
             Self::MirrorApply
         } else {
@@ -631,6 +668,15 @@ impl JobKind {
             Self::RepoApply { remove } => repo_verdict(code, url, remove),
             Self::HoldApply { held } => hold_verdict(code, url, held),
             Self::Sync => Verdict::of(End::of(code)),
+            Self::CacheClean { .. } if code == 0 => Verdict {
+                done: true,
+                failed: false,
+                cancelled: false,
+                exit_code: 0,
+                key: keys::CACHE_CLEAN_DONE,
+                args: Vec::new(),
+            },
+            Self::CacheClean { .. } => Verdict::of(End::of(code)),
         }
     }
 }
@@ -1431,6 +1477,8 @@ impl qobject::JobBackend {
                         qobject::installed_sync_landed(owner);
                     }
                 }
+                // The cache is not the installed set: no read goes stale.
+                JobKind::CacheClean { .. } => {}
                 JobKind::Plan => {
                     let items = QString::from(self.items_json.as_str());
                     qobject::installed_apply_plan(owner, &items);
@@ -1560,9 +1608,34 @@ mod tests {
             repo: None,
             hold: None,
             sync: false,
+            cache: None,
         })
         .commands()
         .to_vec()
+    }
+
+    #[test]
+    fn a_cache_payload_is_one_remove_command() {
+        let payload: JobPayload =
+            serde_json::from_str(&cache_payload_json(true)).expect("the payload decodes");
+        assert_eq!(
+            payload.commands(),
+            [vec![
+                String::from("pkexec"),
+                String::from("/usr/bin/xbps-remove"),
+                String::from("-O"),
+                String::from("-O"),
+            ]]
+        );
+        assert_eq!(JobKind::of(&payload), JobKind::CacheClean { deep: true });
+        let done = JobKind::CacheClean { deep: true }.verdict(0, "", "");
+        assert_eq!(done.key, keys::CACHE_CLEAN_DONE);
+        assert!(!done.failed);
+        assert!(
+            JobKind::CacheClean { deep: false }
+                .verdict(1, "", "")
+                .failed
+        );
     }
 
     /// `-R` lands before `-y`; an old payload stays non-recursive.
@@ -1576,6 +1649,7 @@ mod tests {
             repo: None,
             hold: None,
             sync: false,
+            cache: None,
         });
         assert_eq!(
             recursive.commands(),
@@ -1594,6 +1668,7 @@ mod tests {
             repo: None,
             hold: None,
             sync: false,
+            cache: None,
         });
         assert!(
             !plain.commands()[0].iter().any(|arg| arg == "-R"),
@@ -1664,6 +1739,7 @@ mod tests {
             repo: None,
             hold: None,
             sync: false,
+            cache: None,
         };
         let job = JobBackendRust::new(&payload);
         assert_eq!(job.kind(), JobKind::MirrorApply);
@@ -1731,6 +1807,7 @@ mod tests {
             repo: None,
             hold: None,
             sync: false,
+            cache: None,
         };
         assert!(JobBackendRust::new(&payload).commands().is_empty());
         assert_eq!(
@@ -1745,6 +1822,7 @@ mod tests {
             repo: None,
             hold: None,
             sync: false,
+            cache: None,
         };
         let job = JobBackendRust::new(&both);
         assert_eq!(job.kind(), JobKind::Plan, "a plan wins over a stray mirror");
@@ -1764,6 +1842,7 @@ mod tests {
                 repo: None,
                 hold: None,
                 sync: false,
+                cache: None,
             };
             let job = JobBackendRust::new(&payload);
             assert_eq!(job.commands()[0].len(), 3, "{base}");
