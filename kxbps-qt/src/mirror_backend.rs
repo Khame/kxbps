@@ -407,8 +407,6 @@ pub struct MirrorBackendRust {
     /// The helper paths this binary drives, for the messages.
     helper_path: QString,
     repo_helper_path: QString,
-    /// The same paths as values, for the command the drawer shows.
-    helpers: kxbps_core::transaction::HelperPaths,
     /// How many system reads were started; only the newest may write.
     system_generation: Arc<AtomicU64>,
     /// The transport the system read uses; tests install a fake.
@@ -461,7 +459,6 @@ impl Default for MirrorBackendRust {
             repo_helper_error_key: QString::from(repo_helper.key()),
             helper_path: QString::from(helpers.mirror.display().to_string()),
             repo_helper_path: QString::from(helpers.repo.display().to_string()),
-            helpers,
             system_generation: Arc::new(AtomicU64::new(0)),
             invoke: production_invoke(),
             config_path: std::path::PathBuf::from(SYSTEM_CONFIG),
@@ -782,11 +779,6 @@ impl qobject::MirrorBackend {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         let payload = crate::job_backend::mirror_payload_json(&selected);
-        // The command the helper will run, logged before it starts: the apply is
-        // the one action that changes the system, and its argv is the record.
-        self.log_line(&kxbps_core::format::logged_command(
-            &kxbps_core::mirror_argv(&selected),
-        ));
         let job = qobject::start_mirror_job(
             owner,
             &QString::from(payload.as_str()),
@@ -978,12 +970,6 @@ impl qobject::MirrorBackend {
         {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
-        // The argv in the drawer before it runs: a build shows its own helper.
-        let logged = {
-            let argv = kxbps_core::transaction::repo_argv_with(&self.helpers.repo, verb, value);
-            kxbps_core::format::logged_command(&argv)
-        };
-        self.as_mut().log_line(&logged);
         let payload = crate::job_backend::repo_payload_json(verb, value);
         let job = qobject::start_mirror_job(
             owner,

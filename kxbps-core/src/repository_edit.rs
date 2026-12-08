@@ -194,7 +194,7 @@ pub fn add_tracked(dir: &Path, url: &str) -> Result<(PathBuf, AddOutcome), RepoE
 pub fn add_with_sync(
     dir: &Path,
     url: &str,
-    sync: &dyn Fn() -> Result<(), String>,
+    sync: &dyn Fn(&str) -> Result<(), String>,
 ) -> Result<AddOutcome, AddSyncError> {
     add_with_sync_using(dir, url, sync, &|path| fs::remove_file(path))
 }
@@ -203,11 +203,11 @@ pub fn add_with_sync(
 pub fn add_with_sync_using(
     dir: &Path,
     url: &str,
-    sync: &dyn Fn() -> Result<(), String>,
+    sync: &dyn Fn(&str) -> Result<(), String>,
     remove: &dyn Fn(&Path) -> io::Result<()>,
 ) -> Result<AddOutcome, AddSyncError> {
     let (path, outcome) = add_tracked(dir, url).map_err(AddSyncError::Refused)?;
-    let Err(detail) = sync() else {
+    let Err(detail) = sync(url) else {
         return Ok(outcome);
     };
     if outcome == AddOutcome::AlreadyThere {
@@ -400,7 +400,7 @@ mod tests {
     fn a_failed_sync_removes_the_new_file() {
         let dir = temp_dir("sync-new");
         let url = "https://repo.example.org/current";
-        let result = add_with_sync(&dir, url, &|| Err(String::from("network is down")));
+        let result = add_with_sync(&dir, url, &|_| Err(String::from("network is down")));
         assert_eq!(
             result,
             Err(AddSyncError::SyncFailed(String::from("network is down")))
@@ -413,11 +413,23 @@ mod tests {
     }
 
     #[test]
+    fn the_sync_check_receives_the_added_url() {
+        let dir = temp_dir("sync-url");
+        let url = "https://repo.example.org/current/musl";
+        let result = add_with_sync(&dir, url, &|checked| {
+            assert_eq!(checked, url);
+            Err(String::from("no index"))
+        });
+        assert!(matches!(result, Err(AddSyncError::SyncFailed(_))));
+        assert_eq!(fs::read_dir(&dir).expect("list").count(), 0);
+    }
+
+    #[test]
     fn a_failed_sync_keeps_a_file_that_was_already_there() {
         let dir = temp_dir("sync-existing");
         let url = "https://repo.example.org/current";
         let path = add(&dir, url).expect("written");
-        let result = add_with_sync(&dir, url, &|| Err(String::from("network is down")));
+        let result = add_with_sync(&dir, url, &|_| Err(String::from("network is down")));
         assert!(matches!(result, Err(AddSyncError::SyncFailed(_))));
         assert!(path.exists(), "the earlier configuration must stay");
     }
@@ -426,10 +438,12 @@ mod tests {
     fn a_failed_rollback_is_reported() {
         let dir = temp_dir("sync-rollback");
         let url = "https://repo.example.org/current";
-        let result =
-            add_with_sync_using(&dir, url, &|| Err(String::from("network is down")), &|_| {
-                Err(io::Error::other("read-only"))
-            });
+        let result = add_with_sync_using(
+            &dir,
+            url,
+            &|_| Err(String::from("network is down")),
+            &|_| Err(io::Error::other("read-only")),
+        );
         match result {
             Err(AddSyncError::RollbackFailed(detail)) => {
                 assert!(detail.contains("network is down"), "{detail}");
@@ -449,11 +463,11 @@ mod tests {
         let dir = temp_dir("sync-ok");
         let url = "https://repo.example.org/current";
         assert_eq!(
-            add_with_sync(&dir, url, &|| Ok(())),
+            add_with_sync(&dir, url, &|_| Ok(())),
             Ok(AddOutcome::Created)
         );
         assert_eq!(
-            add_with_sync(&dir, url, &|| Ok(())),
+            add_with_sync(&dir, url, &|_| Ok(())),
             Ok(AddOutcome::AlreadyThere)
         );
     }
@@ -461,7 +475,7 @@ mod tests {
     #[test]
     fn a_refused_edit_never_syncs() {
         let dir = temp_dir("sync-refused");
-        let result = add_with_sync(&dir, "http://plain.example/", &|| {
+        let result = add_with_sync(&dir, "http://plain.example/", &|_| {
             panic!("a refused URL must not reach the sync")
         });
         assert_eq!(result, Err(AddSyncError::Refused(RepoError::UrlRefused)));

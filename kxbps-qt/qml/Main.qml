@@ -118,9 +118,9 @@ Kirigami.ApplicationWindow {
         // The URL was named already.
         case "mirrorApplyDone":
             return i18nd("kxbps", "Mirror applied.")
-        // Mirror written, index refresh failed.
+        // Reverted: index fetch failed.
         case "mirrorSyncFailed":
-            return i18nd("kxbps", "Mirror set, but the package index could not be refreshed: %1", job.labelArg)
+            return i18nd("kxbps", "Mirror not applied: the index could not be fetched, so the previous configuration was restored: %1", job.labelArg)
         case "repoAddDone":
             return i18nd("kxbps", "Repository %1 added.", job.labelArg)
         case "repoRemoveDone":

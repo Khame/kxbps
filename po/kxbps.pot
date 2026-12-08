@@ -1008,7 +1008,7 @@ msgid "Mirror filter"
 msgstr ""
 
 #: kxbps-qt/qml/Main.qml:123
-msgid "Mirror set, but the package index could not be refreshed: %1"
+msgid "Mirror not applied: the index could not be fetched, so the previous configuration was restored: %1"
 msgstr ""
 
 #: kxbps-qt/qml/Main.qml:376 kxbps-qt/qml/Main.qml:1177

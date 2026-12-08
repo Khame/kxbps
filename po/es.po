@@ -1094,8 +1094,8 @@ msgid "Mirror filter"
 msgstr "Filtro de espejos"
 
 #: kxbps-qt/qml/Main.qml:123
-msgid "Mirror set, but the package index could not be refreshed: %1"
-msgstr "Espejo definido, pero no se pudo actualizar el índice de paquetes: %1"
+msgid "Mirror not applied: the index could not be fetched, so the previous configuration was restored: %1"
+msgstr "Espejo no aplicado: no se pudo obtener el índice, así que se restauró la configuración anterior: %1"
 
 #: kxbps-qt/qml/Main.qml:376 kxbps-qt/qml/Main.qml:1177
 msgid "Mirrors"
@@ -2180,6 +2180,10 @@ msgstr "xbps lo lee, pero ningún paquete void-repo lo instala."
 #: kxbps-qt/qml/views/HelpView.qml:102
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps lee su configuración de /etc/xbps.d."
+
+#~ msgid "Mirror set, but the package index could not be refreshed: %1"
+#~ msgstr ""
+#~ "Espejo definido, pero no se pudo actualizar el índice de paquetes: %1"
 
 #~ msgid "No repository offers them any more. About %1 will be freed."
 #~ msgstr "Ningún repositorio los ofrece ya. Se liberarán unos %1."

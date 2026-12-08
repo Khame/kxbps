@@ -634,6 +634,33 @@ fn success_line(kind: JobKind, subject: &str, item_count: usize) -> String {
     }
 }
 
+/// Lines a started job logs.
+fn logged_commands(kind: JobKind, commands: &[Vec<String>]) -> Vec<String> {
+    if !matches!(
+        kind,
+        JobKind::Plan | JobKind::MirrorApply | JobKind::RepoApply { .. }
+    ) {
+        return Vec::new();
+    }
+    commands
+        .iter()
+        .map(|argv| kxbps_core::format::logged_command(argv))
+        .collect()
+}
+
+/// Success lines; empty unless applied.
+fn success_log_lines(
+    kind: JobKind,
+    subject: &str,
+    item_count: usize,
+    verdict: &Verdict,
+) -> Vec<String> {
+    if !verdict.applied() {
+        return Vec::new();
+    }
+    vec![String::new(), success_line(kind, subject, item_count)]
+}
+
 /// [`kxbps_core::transaction::Outcome`] first so the pkexec codes stay one
 /// definition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -810,9 +837,7 @@ fn mirror_verdict(code: i32, detail: &str, url: &str) -> Verdict {
 
 /// The verdict of one documented helper failure.
 fn mirror_failed(exit: Exit, code: i32, detail: &str, url: &str) -> Verdict {
-    // The config is written and verified; only the index fetch failed, so the
-    // job is not a failure.
-    let failed = exit != Exit::SyncFailed;
+    // Every documented failure reverted the write.
     let args = match exit {
         Exit::UrlRefused => exit.args(url),
         Exit::Ok
@@ -823,7 +848,7 @@ fn mirror_failed(exit: Exit, code: i32, detail: &str, url: &str) -> Verdict {
     };
     Verdict {
         done: true,
-        failed,
+        failed: true,
         cancelled: false,
         exit_code: code,
         key: exit.key(),
@@ -1507,13 +1532,9 @@ impl qobject::JobBackend {
             data.progress = progress;
         }
         self.as_mut().progress_changed();
-        if verdict.applied() {
-            append_line(self.as_ref(), "");
-            let subject = self.mirror.as_deref().unwrap_or("");
-            append_line(
-                self.as_ref(),
-                &success_line(self.kind, subject, self.item_count()),
-            );
+        let subject = self.mirror.as_deref().unwrap_or("");
+        for line in success_log_lines(self.kind, subject, self.item_count(), &verdict) {
+            append_line(self.as_ref(), &line);
         }
         settle(self.as_mut(), &verdict);
         if verdict.applied() {
@@ -1594,12 +1615,9 @@ impl qobject::JobBackend {
             Arc::clone(&data.registry)
         };
 
-        // A package transaction logs its own argv, as the helper jobs already
-        // do, so the drawer reads as one shell session.
-        if self.kind == JobKind::Plan {
-            for command in &commands {
-                append_line(self.as_ref(), &kxbps_core::format::logged_command(command));
-            }
+        // Claimed first: refusals log nothing.
+        for line in logged_commands(self.kind, &commands) {
+            append_line(self.as_ref(), &line);
         }
         set_label(self.as_mut(), keys::START, "");
         {
@@ -2090,6 +2108,9 @@ mod tests {
             JobKind::MirrorApply.verdict(5, "both", url).key,
             "errorMirrorRevert"
         );
+        let reverted = JobKind::MirrorApply.verdict(6, "index fetch failed", url);
+        assert_eq!(reverted.key, "mirrorSyncFailed");
+        assert!(reverted.failed && !reverted.applied());
         // pkexec keeps its own codes on both kinds of job.
         for code in [126, 127, -1] {
             assert_eq!(
@@ -2102,6 +2123,74 @@ mod tests {
         assert_eq!(unknown.key, keys::MIRROR_APPLY_FAILED);
         assert_eq!(unknown.args, ["19", "something else"]);
         assert!(!unknown.applied());
+    }
+
+    #[test]
+    fn a_reverted_mirror_sync_fails_history_and_log() {
+        let url = "https://repo-de.voidlinux.org/";
+        let detail = "xbps-install -S exited 1: Connection refused";
+
+        let reverted = JobKind::MirrorApply.verdict(6, detail, url);
+        assert!(reverted.done && reverted.failed && !reverted.cancelled);
+        assert!(!reverted.applied(), "a reverted apply did not apply");
+        assert_eq!(reverted.exit_code, 6);
+        assert_eq!(reverted.key, "mirrorSyncFailed");
+        assert_eq!(reverted.args, [detail]);
+        let entry = history_entry(1, 2, &[], "[]", &reverted);
+        assert!(entry.failed);
+        assert_eq!(entry.exit_code, 6);
+        assert!(success_log_lines(JobKind::MirrorApply, url, 0, &reverted).is_empty());
+
+        // A failed rollback keeps its own key.
+        let rollback = JobKind::MirrorApply.verdict(5, "revert failed", url);
+        assert!(rollback.failed && !rollback.applied());
+        assert_eq!(rollback.key, "errorMirrorRevert");
+        assert_ne!(rollback.key, reverted.key);
+        assert_eq!(rollback.args, ["revert failed"]);
+
+        // Success line only when applied.
+        let done = JobKind::MirrorApply.verdict(0, "", url);
+        assert!(done.applied());
+        assert!(!history_entry(1, 2, &[], "[]", &done).failed);
+        assert_eq!(
+            success_log_lines(JobKind::MirrorApply, url, 0, &done),
+            [String::new(), format!("mirror {url} applied.")]
+        );
+    }
+
+    #[test]
+    fn a_started_mirror_job_logs_the_argv_it_runs() {
+        let payload: JobPayload =
+            serde_json::from_str(&mirror_payload_json("https://repo-de.voidlinux.org/"))
+                .expect("the payload decodes");
+        let packaged = kxbps_core::transaction::HelperPaths {
+            mirror: std::path::PathBuf::from("/usr/libexec/kxbps-mirror-apply"),
+            repo: std::path::PathBuf::from("/usr/libexec/kxbps-repo-apply"),
+            transaction: std::path::PathBuf::from("/usr/libexec/kxbps-transaction-apply"),
+        };
+        let commands = payload.commands_with(&packaged);
+        assert_eq!(
+            logged_commands(JobKind::MirrorApply, &commands),
+            [String::from(
+                "$ pkexec /usr/libexec/kxbps-mirror-apply https://repo-de.voidlinux.org/"
+            )]
+        );
+
+        let mut dev = packaged.clone();
+        dev.mirror = std::path::PathBuf::from("/home/u/build/kxbps-mirror-apply");
+        let commands = payload.commands_with(&dev);
+        assert_eq!(
+            logged_commands(JobKind::MirrorApply, &commands),
+            [String::from(
+                "$ pkexec /home/u/build/kxbps-mirror-apply https://repo-de.voidlinux.org/"
+            )],
+            "a development build logs its own helper"
+        );
+
+        assert!(
+            logged_commands(JobKind::CacheClean { deep: false }, &commands).is_empty(),
+            "only the kinds that log keep the drawer readable"
+        );
     }
 
     #[test]

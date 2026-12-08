@@ -1022,8 +1022,8 @@ msgid "Mirror filter"
 msgstr "Filtr serwerów lustrzanych"
 
 #: kxbps-qt/qml/Main.qml:123
-msgid "Mirror set, but the package index could not be refreshed: %1"
-msgstr "Ustawiono serwer lustrzany, ale nie udało się odświeżyć indeksu pakietów: %1"
+msgid "Mirror not applied: the index could not be fetched, so the previous configuration was restored: %1"
+msgstr "Nie zastosowano serwera lustrzanego: nie udało się pobrać indeksu, więc przywrócono poprzednią konfigurację: %1"
 
 #: kxbps-qt/qml/Main.qml:376 kxbps-qt/qml/Main.qml:1177
 msgid "Mirrors"
@@ -1995,6 +1995,9 @@ msgstr "xbps go czyta, ale żaden pakiet void-repo go nie instaluje."
 #: kxbps-qt/qml/views/HelpView.qml:102
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps czyta konfigurację z /etc/xbps.d."
+
+#~ msgid "Mirror set, but the package index could not be refreshed: %1"
+#~ msgstr "Ustawiono serwer lustrzany, ale nie udało się odświeżyć indeksu pakietów: %1"
 
 #~ msgid "Everything"
 #~ msgstr "Wszystko"

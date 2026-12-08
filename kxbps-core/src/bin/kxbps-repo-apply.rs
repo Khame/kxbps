@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use kxbps_core::mirror_apply::sync_indexes;
+use kxbps_core::mirror_apply::sync_and_check;
 use kxbps_core::repository_edit::{
     self, AddSyncError, CONFIG_DIR, ROLLBACK_FAILED, RepoError, SYNC_FAILED, SYSTEM_CONFIG_DIR,
 };
@@ -20,7 +20,7 @@ fn main() {
     }
     let dir = Path::new(CONFIG_DIR);
     match verb.as_str() {
-        "add" => match repository_edit::add_with_sync(dir, &value, &sync_indexes) {
+        "add" => match repository_edit::add_with_sync(dir, &value, &sync_and_check) {
             Ok(_) => {}
             Err(AddSyncError::Refused(error)) => refuse(error),
             Err(AddSyncError::SyncFailed(detail)) => {

@@ -13,7 +13,8 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Output, Stdio};
+use std::time::{Duration, Instant};
 
 use crate::mirror_config::{
     Backup, ConfigError, Previous, check_base_url, current_url, read_config, render_config, revert,
@@ -39,9 +40,10 @@ pub enum Exit {
     VerifyFailed = 4,
     /// The verification failed and the revert failed too.
     VerifyAndRevertFailed = 5,
-    /// The configuration is written and verified, but `xbps-install -S` failed:
-    /// the previous file is restored, because a mirror that cannot deliver an
-    /// index is not a working repository.
+    /// The configuration is written and verified, but `xbps-install -S` failed
+    /// or the new repository did not deliver its index: the previous file is
+    /// restored, because a mirror that cannot deliver an index is not a working
+    /// repository.
     SyncFailed = 6,
 }
 
@@ -101,6 +103,12 @@ pub type VerifyFn<'a> = dyn FnMut(&str) -> Result<(), String> + 'a;
 /// Fetches the indexes of the configured repositories.
 pub type SyncFn<'a> = dyn FnMut() -> Result<(), String> + 'a;
 
+/// Post-sync check of one repository.
+pub type CheckFn<'a> = dyn FnMut(&str) -> Result<(), String> + 'a;
+
+/// Bounds one index check.
+pub const INDEX_CHECK_TIMEOUT_MS: u64 = 60_000;
+
 /// Everything one Apply touches, all of it outer-world state, so tests hand in a
 /// temporary directory and closures instead of root and xbps.
 pub struct ApplyRequest<'a> {
@@ -110,6 +118,7 @@ pub struct ApplyRequest<'a> {
     pub system_default_path: PathBuf,
     pub verify: Box<VerifyFn<'a>>,
     pub sync: Box<SyncFn<'a>>,
+    pub check: Box<CheckFn<'a>>,
 }
 
 /// What one Apply did, for the report and the job label.
@@ -192,15 +201,19 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     // The file is correct, so a failed sync is the last step: the mirror
     // answered `xbps-query -L` but could not deliver an index, and the previous
     // configuration goes back so xbps keeps a repository it can read.
-    match (request.sync)() {
-        Ok(()) => ApplyResult {
-            exit: Exit::Ok,
-            url: current,
-            base,
-            backup,
-            detail: String::new(),
-        },
-        Err(detail) => revert_after(Exit::SyncFailed, previous, current, base, backup, detail),
+    if let Err(detail) = (request.sync)() {
+        return revert_after(Exit::SyncFailed, previous, current, base, backup, detail);
+    }
+    // Global exit hides per-URL failure.
+    if let Err(detail) = (request.check)(&current) {
+        return revert_after(Exit::SyncFailed, previous, current, base, backup, detail);
+    }
+    ApplyResult {
+        exit: Exit::Ok,
+        url: current,
+        base,
+        backup,
+        detail: String::new(),
     }
 }
 
@@ -307,6 +320,7 @@ impl Cli {
                 system_default_path: self.system_default_path,
                 verify: Box::new(run_verify),
                 sync: Box::new(sync_indexes),
+                check: Box::new(check_repository),
             },
             &url,
         )
@@ -330,6 +344,153 @@ fn run_verify(url: &str) -> Result<(), String> {
         )),
         Err(error) => Err(error.to_string()),
     }
+}
+
+/// Syncs all indexes, checks one.
+pub fn sync_and_check(url: &str) -> Result<(), String> {
+    sync_indexes()?;
+    check_repository(url)
+}
+
+/// Confirms the URL's fresh index.
+fn check_repository(url: &str) -> Result<(), String> {
+    let fresh = run_query(&index_check_argv(url), INDEX_CHECK_TIMEOUT_MS)?;
+    require_index(&fresh, url, "xbps-query -M -i -L")?;
+    let disk = run_query(&index_disk_argv(url), INDEX_CHECK_TIMEOUT_MS)?;
+    require_index(&disk, url, "xbps-query -i -L")
+}
+
+/// Fresh index check argv.
+pub fn index_check_argv(url: &str) -> Vec<String> {
+    vec![
+        String::from(XBPS_QUERY),
+        String::from("-M"),
+        String::from("-i"),
+        String::from("-L"),
+        String::from("--repository"),
+        url.to_owned(),
+    ]
+}
+
+/// On-disk index check argv.
+pub fn index_disk_argv(url: &str) -> Vec<String> {
+    vec![
+        String::from(XBPS_QUERY),
+        String::from("-i"),
+        String::from("-L"),
+        String::from("--repository"),
+        url.to_owned(),
+    ]
+}
+
+/// One URL's count, if listed.
+pub fn index_count(listing: &str, url: &str) -> Option<i64> {
+    parse_repos(listing)
+        .ok()?
+        .into_iter()
+        .find(|repo| repo.url == url)
+        .map(|repo| repo.count)
+}
+
+/// Exit code or signal.
+fn status_text(status: &ExitStatus) -> String {
+    use std::os::unix::process::ExitStatusExt;
+    match (status.code(), status.signal()) {
+        (Some(code), _) => format!("exit {code}"),
+        (None, Some(signal)) => format!("signal {signal}"),
+        (None, None) => String::from("unknown status"),
+    }
+}
+
+/// Requires a successful query and the URL's index.
+fn require_index(output: &Output, url: &str, command: &str) -> Result<(), String> {
+    if !output.status.success() {
+        let stderr = last_line(&String::from_utf8_lossy(&output.stderr));
+        let status = status_text(&output.status);
+        return Err(if stderr.is_empty() {
+            format!("{command} failed ({status})")
+        } else {
+            format!("{command} failed ({status}): {stderr}")
+        });
+    }
+    let listing = String::from_utf8_lossy(&output.stdout);
+    match index_count(&listing, url) {
+        Some(count) if count >= 0 => Ok(()),
+        Some(count) => Err(format!(
+            "{command} reports no index for {url} (count {count})"
+        )),
+        None => Err(format!("{command} did not list {url}")),
+    }
+}
+
+/// Runs one query with deadline.
+fn run_query(argv: &[String], timeout_ms: u64) -> Result<Output, String> {
+    use std::io::Read;
+    use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+
+    /// Drains one pipe concurrently.
+    fn reader(mut pipe: impl Read + Send + 'static) -> Receiver<std::io::Result<Vec<u8>>> {
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let mut buffer = Vec::new();
+            let result = pipe.read_to_end(&mut buffer).map(|_| buffer);
+            let _ = sender.send(result);
+        });
+        receiver
+    }
+
+    /// Collects one drained pipe.
+    fn drain(
+        receiver: Receiver<std::io::Result<Vec<u8>>>,
+        program: &str,
+        deadline: Instant,
+    ) -> Result<Vec<u8>, String> {
+        match receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(Ok(bytes)) => Ok(bytes),
+            Ok(Err(error)) => Err(format!("{program}: read failed: {error}")),
+            Err(RecvTimeoutError::Timeout) => {
+                Err(format!("{program}: output not drained before deadline"))
+            }
+            Err(RecvTimeoutError::Disconnected) => Err(format!("{program}: output reader stopped")),
+        }
+    }
+
+    let program = command_path(&argv[0]);
+    let mut child = Command::new(&program)
+        .args(&argv[1..])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("{program}: {error}"))?;
+    let stdout = reader(child.stdout.take().expect("stdout pipe"));
+    let stderr = reader(child.stderr.take().expect("stderr pipe"));
+    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("{program} timed out after {timeout_ms} ms"));
+            }
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("{program}: wait failed: {error}"));
+            }
+        }
+    };
+    let stdout = drain(stdout, &program, deadline)?;
+    let stderr = drain(stderr, &program, deadline)?;
+    Ok(Output {
+        status,
+        stdout,
+        stderr,
+    })
 }
 
 /// Runs `xbps-install -S`; `Err` is the one line the job shows.
@@ -421,6 +582,7 @@ mod tests {
                 }
             }),
             sync: Box::new(|| Ok(())),
+            check: Box::new(|_| Ok(())),
         }
     }
 
@@ -494,9 +656,223 @@ mod tests {
         let mut request = request(&path);
         request.verify = Box::new(|_| Err(String::from("not listed")));
         request.sync = Box::new(|| panic!("a rejected configuration must not be synced"));
+        request.check = Box::new(|_| panic!("a rejected configuration must not be checked"));
 
         let result = apply(request, GOOD);
         assert_eq!(result.exit, Exit::VerifyFailed);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_post_sync_check_restores_the_previous_file_and_reports_six() {
+        let dir = tempdir("check-fails");
+        let path = dir.join("00-repository-main.conf");
+        fs::write(&path, MAIN).expect("the previous configuration");
+        let mut request = request(&path);
+        request.check = Box::new(|url| Err(format!("no index for {url}")));
+
+        let result = apply(request, GOOD);
+        assert_eq!(result.exit, Exit::SyncFailed);
+        assert_eq!(
+            result.detail,
+            "no index for https://repo-default.voidlinux.org/current"
+        );
+        assert_eq!(
+            fs::read_to_string(&path).expect("the previous file is back"),
+            MAIN,
+            "an unverified index must leave a mirror xbps can still read"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_post_sync_check_and_revert_reports_five() {
+        let dir = tempdir("check-revert");
+        let path = dir.join("00-repository-main.conf");
+        fs::write(&path, MAIN).expect("fixture");
+        let mut request = request(&path);
+        let target = path.clone();
+        request.check = Box::new(move |_| {
+            break_revert(&target);
+            Err(String::from("index missing"))
+        });
+
+        let result = apply(request, GOOD);
+        assert_eq!(
+            result.exit,
+            Exit::VerifyAndRevertFailed,
+            "{}",
+            result.detail
+        );
+        assert!(result.detail.contains("index missing"), "{}", result.detail);
+        assert!(result.detail.contains("revert failed"), "{}", result.detail);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_check_runs_only_after_a_successful_sync() {
+        let dir = tempdir("check-order");
+        let path = dir.join("00-repository-main.conf");
+        let mut request = request(&path);
+        request.sync = Box::new(|| Err(String::from("network is down")));
+        request.check = Box::new(|_| panic!("a failed sync must not be checked"));
+
+        let result = apply(request, GOOD);
+        assert_eq!(result.exit, Exit::SyncFailed);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_check_sees_the_url_with_the_musl_tail() {
+        let dir = tempdir("check-musl");
+        let path = dir.join("00-repository-main.conf");
+        fs::write(
+            &path,
+            "repository=https://repo-de.voidlinux.org/current/musl\n",
+        )
+        .expect("fixture");
+        let mut request = request(&path);
+        request.verify = Box::new(|_| Ok(()));
+        request.check = Box::new(|url| {
+            assert_eq!(url, "https://repo-default.voidlinux.org/current/musl");
+            Ok(())
+        });
+
+        let result = apply(request, GOOD);
+        assert_eq!(result.exit, Exit::Ok, "{}", result.detail);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn index_count_reads_zero_negative_and_missing() {
+        let url = "https://repo-default.voidlinux.org/current";
+        assert_eq!(
+            index_count(&format!("    0 {url} (RSA unsigned)\n"), url),
+            Some(0),
+            "an empty repository is valid"
+        );
+        assert_eq!(
+            index_count(&format!("   -1 {url} (RSA maybe-signed)\n"), url),
+            Some(-1)
+        );
+        assert_eq!(
+            index_count(&format!("  14809 {url} (RSA signed)\n"), url),
+            Some(14809)
+        );
+        assert_eq!(
+            index_count("    7 https://other.example/current (RSA signed)\n", url),
+            None,
+            "another repository's line is not this URL's"
+        );
+        assert_eq!(index_count("", url), None);
+        assert_eq!(index_count("not a listing\n", url), None);
+    }
+
+    #[test]
+    fn the_index_checks_target_the_url_and_its_tail() {
+        let url = "https://repo-default.voidlinux.org/current/musl";
+        assert_eq!(
+            index_check_argv(url),
+            ["/usr/bin/xbps-query", "-M", "-i", "-L", "--repository", url]
+        );
+        assert_eq!(
+            index_disk_argv(url),
+            ["/usr/bin/xbps-query", "-i", "-L", "--repository", url]
+        );
+    }
+
+    #[test]
+    fn a_slow_query_is_killed_at_the_deadline() {
+        let dir = tempdir("query-timeout");
+        let bin = write_fake_xbps(&dir, "#!/bin/sh\nexec sleep 5\n");
+        let argv = vec![String::from(XBPS_QUERY), String::from("-L")];
+        let started = Instant::now();
+        let detail =
+            with_fake_xbps(&bin, || run_query(&argv, 100)).expect_err("a slow query must time out");
+        assert!(detail.contains("timed out"), "{detail}");
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "the deadline is bounded"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_query_larger_than_the_pipe_buffer_completes() {
+        for (name, script) in [
+            (
+                "stdout",
+                "#!/bin/sh\nhead -c 1048576 /dev/zero | tr '\\0' x\nexit 0\n",
+            ),
+            (
+                "stderr",
+                "#!/bin/sh\nhead -c 1048576 /dev/zero | tr '\\0' x >&2\nexit 0\n",
+            ),
+            (
+                "both",
+                "#!/bin/sh\nhead -c 524288 /dev/zero | tr '\\0' x\nhead -c 524288 /dev/zero | tr '\\0' x >&2\nexit 0\n",
+            ),
+        ] {
+            let dir = tempdir(&format!("query-big-{name}"));
+            let bin = write_fake_xbps(&dir, script);
+            let argv = vec![String::from(XBPS_QUERY), String::from("-L")];
+            let started = Instant::now();
+            let output = with_fake_xbps(&bin, || run_query(&argv, 5000))
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert_eq!(
+                output.stdout.len() + output.stderr.len(),
+                1_048_576,
+                "{name}"
+            );
+            assert!(
+                started.elapsed() < Duration::from_secs(4),
+                "{name}: the output is drained while it runs"
+            );
+            let _ = fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
+    fn a_failed_fresh_query_is_not_success() {
+        let dir = tempdir("query-fresh-status");
+        let url = "https://review.example/current";
+        let script = format!(
+            "#!/bin/sh\ncase \"$1\" in\n  -S) exit 0 ;;\n  -M) echo '7 {url} (RSA signed)'; echo 'fatal error after listing' >&2; exit 1 ;;\n  -i) echo '7 {url} (RSA signed)' ;;\n  *) exit 9 ;;\nesac\n"
+        );
+        let bin = write_fake_xbps(&dir, &script);
+        let detail = with_fake_xbps(&bin, || sync_and_check(url))
+            .expect_err("a failed query is not success");
+        assert!(detail.contains("exit 1"), "{detail}");
+        assert!(detail.contains("fatal error after listing"), "{detail}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_disk_query_is_not_success() {
+        let dir = tempdir("query-disk-status");
+        let url = "https://review.example/current";
+        let script = format!(
+            "#!/bin/sh\ncase \"$1\" in\n  -S) exit 0 ;;\n  -M) echo '7 {url} (RSA signed)' ;;\n  -i) echo '7 {url} (RSA signed)'; echo 'disk query failed' >&2; exit 1 ;;\n  *) exit 9 ;;\nesac\n"
+        );
+        let bin = write_fake_xbps(&dir, &script);
+        let detail = with_fake_xbps(&bin, || sync_and_check(url))
+            .expect_err("a failed query is not success");
+        assert!(detail.contains("exit 1"), "{detail}");
+        assert!(detail.contains("disk query failed"), "{detail}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_signalled_query_is_not_success() {
+        let dir = tempdir("query-signal");
+        let url = "https://review.example/current";
+        let script = format!(
+            "#!/bin/sh\ncase \"$1\" in\n  -S) exit 0 ;;\n  -M) echo '7 {url} (RSA signed)'; kill -TERM $$ ;;\n  -i) echo '7 {url} (RSA signed)' ;;\n  *) exit 9 ;;\nesac\n"
+        );
+        let bin = write_fake_xbps(&dir, &script);
+        let detail = with_fake_xbps(&bin, || sync_and_check(url))
+            .expect_err("a signalled query is not success");
+        assert!(detail.contains("signal 15"), "{detail}");
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -878,7 +1254,7 @@ mod tests {
         let path = dir.join("00-repository-main.conf");
         let listing = format!("7 {GOOD}current (RSA signed)");
         let script = format!(
-            "#!/bin/sh\ncase \"$1\" in\n  -L) echo '{listing}' ;;\n  -S) exit 0 ;;\n  *) exit 9 ;;\nesac\n"
+            "#!/bin/sh\ncase \"$1\" in\n  -L|-M|-i) echo '{listing}' ;;\n  -S) exit 0 ;;\n  *) exit 9 ;;\nesac\n"
         );
         let bin = write_fake_xbps(&dir, &script);
 
@@ -896,6 +1272,82 @@ mod tests {
             render_config(GOOD, "")
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_dead_index_after_the_sync_ends_on_six_and_restores_the_config() {
+        let dir = tempdir("cli-check-negative");
+        let path = dir.join("00-repository-main.conf");
+        fs::write(&path, MAIN).expect("the previous configuration");
+        let url = format!("{GOOD}current");
+        let script = format!(
+            "#!/bin/sh\ncase \"$1\" in\n  -L|-i) echo '7 {url} (RSA signed)' ;;\n  -M) echo '   -1 {url} (RSA maybe-signed)' ;;\n  -S) exit 0 ;;\n  *) exit 9 ;;\nesac\n"
+        );
+        let bin = write_fake_xbps(&dir, &script);
+
+        let result = with_fake_xbps(&bin, || cli_over(&path, Some(GOOD)).run());
+        assert_eq!(result.exit, Exit::SyncFailed, "{}", result.detail);
+        assert!(
+            result.detail.contains("reports no index"),
+            "the negative count is the reason: {}",
+            result.detail
+        );
+        assert_eq!(
+            fs::read_to_string(&path).expect("the previous file is back"),
+            MAIN,
+            "a mirror without an index must not stay configured"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_query_after_the_sync_reverts_and_reports_six() {
+        let dir = tempdir("cli-check-status");
+        let path = dir.join("00-repository-main.conf");
+        fs::write(&path, MAIN).expect("the previous configuration");
+        let url = format!("{GOOD}current");
+        let script = format!(
+            "#!/bin/sh\ncase \"$1\" in\n  -L|-i) echo '7 {url} (RSA signed)' ;;\n  -M) echo '7 {url} (RSA signed)'; echo 'query failed' >&2; exit 1 ;;\n  -S) exit 0 ;;\n  *) exit 9 ;;\nesac\n"
+        );
+        let bin = write_fake_xbps(&dir, &script);
+
+        let result = with_fake_xbps(&bin, || cli_over(&path, Some(GOOD)).run());
+        assert_eq!(result.exit, Exit::SyncFailed, "{}", result.detail);
+        assert!(result.detail.contains("exit 1"), "{}", result.detail);
+        assert!(result.detail.contains("query failed"), "{}", result.detail);
+        assert_eq!(
+            fs::read_to_string(&path).expect("the previous file is back"),
+            MAIN,
+            "a failed query must not leave the mirror configured"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_unreadable_index_listing_after_the_sync_ends_on_six() {
+        for (answer, why) in [("echo 'garbage'", "malformed"), ("exit 0", "missing")] {
+            let dir = tempdir(&format!("cli-check-{why}"));
+            let path = dir.join("00-repository-main.conf");
+            fs::write(&path, MAIN).expect("the previous configuration");
+            let url = format!("{GOOD}current");
+            let script = format!(
+                "#!/bin/sh\ncase \"$1\" in\n  -L|-i) echo '7 {url} (RSA signed)' ;;\n  -M) {answer} ;;\n  -S) exit 0 ;;\n  *) exit 9 ;;\nesac\n"
+            );
+            let bin = write_fake_xbps(&dir, &script);
+
+            let result = with_fake_xbps(&bin, || cli_over(&path, Some(GOOD)).run());
+            assert_eq!(result.exit, Exit::SyncFailed, "{why}: {}", result.detail);
+            assert!(
+                result.detail.contains("did not list"),
+                "{why}: {}",
+                result.detail
+            );
+            assert_eq!(
+                fs::read_to_string(&path).expect("the previous file is back"),
+                MAIN
+            );
+            let _ = fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]
@@ -1046,5 +1498,227 @@ mod tests {
             path: PathBuf::from("/etc/xbps.d/00-repository-main.conf"),
         };
         assert!(describe(&missing).contains("/etc/xbps.d/00-repository-main.conf"));
+    }
+
+    /// Serves repodata over HTTP.
+    struct IndexServer {
+        port: u16,
+        stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl IndexServer {
+        fn start(body: Vec<u8>) -> Self {
+            use std::io::{Read, Write};
+            use std::net::TcpListener;
+            use std::sync::Arc;
+            use std::sync::atomic::AtomicBool;
+
+            let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+            let port = listener.local_addr().expect("addr").port();
+            let stop = Arc::new(AtomicBool::new(false));
+            let flag = Arc::clone(&stop);
+            let handle = std::thread::spawn(move || {
+                for stream in listener.incoming() {
+                    if flag.load(std::sync::atomic::Ordering::SeqCst) {
+                        break;
+                    }
+                    let Ok(mut stream) = stream else {
+                        continue;
+                    };
+                    let mut request = [0u8; 2048];
+                    let read = stream.read(&mut request).unwrap_or(0);
+                    let request = String::from_utf8_lossy(&request[..read]);
+                    let path = request.split_whitespace().nth(1).unwrap_or("");
+                    let (status, payload) = if path.ends_with("-repodata") {
+                        ("200 OK", body.as_slice())
+                    } else {
+                        ("404 Not Found", &[][..])
+                    };
+                    let head = format!(
+                        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        payload.len()
+                    );
+                    let _ = stream.write_all(head.as_bytes());
+                    let _ = stream.write_all(payload);
+                }
+            });
+            Self {
+                port,
+                stop,
+                handle: Some(handle),
+            }
+        }
+    }
+
+    impl Drop for IndexServer {
+        fn drop(&mut self) {
+            use std::net::TcpStream;
+            use std::sync::atomic::Ordering;
+
+            self.stop.store(true, Ordering::SeqCst);
+            let _ = TcpStream::connect(("127.0.0.1", self.port));
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    /// Real query, temp root.
+    fn real_query(url: &str, root: &Path, conf: &Path, fresh: bool) -> String {
+        let mut command = Command::new("xbps-query");
+        if fresh {
+            command.arg("-M");
+        }
+        command
+            .args(["-i", "-L", "--repository", url])
+            .arg("-r")
+            .arg(root)
+            .arg("-C")
+            .arg(conf)
+            .stdin(Stdio::null());
+        let output = command.output().expect("xbps-query runs");
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    }
+
+    /// Real fresh, stale, empty.
+    #[test]
+    fn real_xbps_separates_fresh_from_stale_and_accepts_zero() {
+        use std::io::Write;
+
+        if Command::new("xbps-query")
+            .arg("-V")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_err()
+        {
+            eprintln!("xbps-query is not installed; integration check skipped");
+            return;
+        }
+        let dir = tempdir("real-index-check");
+        let build = dir.join("build");
+        fs::create_dir_all(&build).expect("build");
+        fs::write(build.join("index.plist"), "").expect("index");
+        fs::write(build.join("index-meta.plist"), "").expect("meta");
+        let tar = Command::new("tar")
+            .current_dir(&build)
+            .args(["cf", "index.tar", "index.plist", "index-meta.plist"])
+            .output()
+            .expect("tar");
+        assert!(tar.status.success());
+        let tar = fs::read(build.join("index.tar")).expect("tar bytes");
+        let mut gzip = Command::new("gzip")
+            .args(["-9", "-c"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("gzip");
+        gzip.stdin
+            .take()
+            .expect("stdin")
+            .write_all(&tar)
+            .expect("write");
+        let repodata = gzip.wait_with_output().expect("gzip output").stdout;
+
+        let server = IndexServer::start(repodata);
+        let url = format!("http://127.0.0.1:{}/current/musl", server.port);
+        let root = dir.join("root");
+        let conf = dir.join("conf");
+        fs::create_dir_all(root.join("var/db/xbps")).expect("db");
+        fs::create_dir_all(&conf).expect("conf");
+        fs::write(conf.join("10-repo.conf"), format!("repository={url}\n")).expect("conf");
+
+        let sync = Command::new("xbps-install")
+            .args(["-S", "-r"])
+            .arg(&root)
+            .arg("-C")
+            .arg(&conf)
+            .stdin(Stdio::null())
+            .output()
+            .expect("xbps-install runs");
+        assert!(
+            sync.status.success(),
+            "{}",
+            String::from_utf8_lossy(&sync.stderr)
+        );
+
+        let fresh = real_query(&url, &root, &conf, true);
+        assert_eq!(
+            index_count(&fresh, &url),
+            Some(0),
+            "a valid empty repository is fresh: {fresh}"
+        );
+        let disk = real_query(&url, &root, &conf, false);
+        assert_eq!(index_count(&disk, &url), Some(0), "{disk}");
+
+        // Healthy extra conceals dead URL.
+        let dead_port = {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+            listener.local_addr().expect("addr").port()
+        };
+        let dead = format!("http://127.0.0.1:{dead_port}/current");
+        let mixed_root = dir.join("mixed-root");
+        let mixed_conf = dir.join("mixed-conf");
+        fs::create_dir_all(mixed_root.join("var/db/xbps")).expect("db");
+        fs::create_dir_all(&mixed_conf).expect("conf");
+        fs::write(
+            mixed_conf.join("10-repo.conf"),
+            format!("repository={dead}\nrepository={url}\n"),
+        )
+        .expect("conf");
+        let sync = Command::new("xbps-install")
+            .args(["-S", "-r"])
+            .arg(&mixed_root)
+            .arg("-C")
+            .arg(&mixed_conf)
+            .stdin(Stdio::null())
+            .output()
+            .expect("xbps-install runs");
+        assert!(
+            sync.status.success(),
+            "the healthy extra keeps the global sync at 0: {}",
+            String::from_utf8_lossy(&sync.stderr)
+        );
+        let concealed = real_query(&dead, &mixed_root, &mixed_conf, true);
+        assert_eq!(
+            index_count(&concealed, &dead),
+            Some(-1),
+            "the dead URL is not fresh: {concealed}"
+        );
+        let no_disk = real_query(&dead, &mixed_root, &mixed_conf, false);
+        assert_eq!(index_count(&no_disk, &dead), Some(-1), "{no_disk}");
+        let healthy = real_query(&url, &mixed_root, &mixed_conf, true);
+        assert_eq!(index_count(&healthy, &url), Some(0), "{healthy}");
+
+        drop(server);
+        let dead = real_query(&url, &root, &conf, true);
+        assert_eq!(
+            index_count(&dead, &url),
+            Some(-1),
+            "a dead server is not fresh: {dead}"
+        );
+        let stale = real_query(&url, &root, &conf, false);
+        assert_eq!(
+            index_count(&stale, &url),
+            Some(0),
+            "the stale disk index still opens: {stale}"
+        );
+
+        let empty_root = dir.join("empty-root");
+        let empty_conf = dir.join("empty-conf");
+        fs::create_dir_all(empty_root.join("var/db/xbps")).expect("db");
+        fs::create_dir_all(&empty_conf).expect("conf");
+        fs::write(
+            empty_conf.join("10-repo.conf"),
+            format!("repository={url}\n"),
+        )
+        .expect("conf");
+        let never = real_query(&url, &empty_root, &empty_conf, true);
+        assert_eq!(index_count(&never, &url), Some(-1), "{never}");
+        let no_disk = real_query(&url, &empty_root, &empty_conf, false);
+        assert_eq!(index_count(&no_disk, &url), Some(-1), "{no_disk}");
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

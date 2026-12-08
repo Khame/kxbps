@@ -1101,8 +1101,8 @@ msgid "Mirror filter"
 msgstr "Filtr zrcadel"
 
 #: kxbps-qt/qml/Main.qml:123
-msgid "Mirror set, but the package index could not be refreshed: %1"
-msgstr "Zrcadlo nastaveno, ale index balíčků se nepodařilo obnovit: %1"
+msgid "Mirror not applied: the index could not be fetched, so the previous configuration was restored: %1"
+msgstr "Zrcadlo nebylo použito: index se nepodařilo stáhnout, takže byla obnovena předchozí konfigurace: %1"
 
 #: kxbps-qt/qml/Main.qml:376 kxbps-qt/qml/Main.qml:1177
 msgid "Mirrors"
@@ -2177,6 +2177,9 @@ msgstr "xbps jej čte, ale žádný balíček void-repo jej neinstaluje."
 #: kxbps-qt/qml/views/HelpView.qml:102
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps čte svou konfiguraci z /etc/xbps.d."
+
+#~ msgid "Mirror set, but the package index could not be refreshed: %1"
+#~ msgstr "Zrcadlo nastaveno, ale index balíčků se nepodařilo obnovit: %1"
 
 #~ msgid "No repository offers them any more. About %1 will be freed."
 #~ msgstr "Žádné úložiště je již nenabízí. Uvolní se přibližně %1."
