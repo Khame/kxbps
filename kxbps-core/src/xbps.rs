@@ -310,7 +310,7 @@ pub fn parse_repos(input: &str) -> Result<Vec<RepoEntry>, XbpsError> {
             None => note,
         };
         let signed = match note {
-            "" | "(RSA maybe-signed)" => false,
+            "" | "(RSA maybe-signed)" | "(RSA unsigned)" => false,
             "(RSA signed)" => true,
             _ => return Err(malformed(line_no, line, "unknown repository note")),
         };
@@ -767,6 +767,24 @@ mod tests {
         assert_eq!(repos[0].url, "https://repo.example.invalid/current");
         assert!(!repos[0].signed);
         assert!(repos[0].available());
+    }
+
+    #[test]
+    fn an_unsigned_local_repository_parses() {
+        let repos = parse_repos(
+            "14440 https://repo-default.voidlinux.org/current (RSA signed)\n\
+             \x20   1 /home/kx/void-packages/hostdir/binpkgs (RSA unsigned)\n",
+        )
+        .expect("an unsigned local repository parses");
+        assert_eq!(repos.len(), 2);
+        assert!(repos[0].signed);
+        assert_eq!(repos[1].count, 1);
+        assert_eq!(repos[1].url, "/home/kx/void-packages/hostdir/binpkgs");
+        assert!(
+            !repos[1].signed,
+            "an unsigned index is not signed, and that is a legal repository"
+        );
+        assert!(repos[1].available());
     }
 
     #[test]
