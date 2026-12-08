@@ -398,6 +398,8 @@ pub enum Ownership {
     Acquired,
     /// Another process owns it.
     Held,
+    /// The process that started this one owns it.
+    HeldByParent,
     /// The lock is unusable.
     Failed,
 }
@@ -412,6 +414,7 @@ pub fn acquire_instance(base: &str) -> (Ownership, String) {
     ) {
         0 => Ownership::Acquired,
         1 => Ownership::Held,
+        3 => Ownership::HeldByParent,
         _ => Ownership::Failed,
     };
     (ownership, error.to_string())
@@ -453,6 +456,28 @@ pub fn test_quit_after_start() {
         return;
     };
     qobject::test_quit_after(delay);
+}
+
+/// Test builds only.
+#[cfg(debug_assertions)]
+pub fn test_restart_after_start() {
+    let Some(delay) = std::env::var("KXBPS_TEST_RESTART_AFTER_MS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+    else {
+        return;
+    };
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(delay));
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let _ = std::process::Command::new(exe)
+            .env_remove("KXBPS_TEST_RESTART_AFTER_MS")
+            .env_remove("KXBPS_TEST_QUIT_AFTER_MS")
+            .env_remove("KXBPS_TEST_NAVIGATION")
+            .spawn();
+    });
 }
 
 /// The URI lives in four places.

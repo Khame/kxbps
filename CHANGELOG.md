@@ -5,6 +5,12 @@ the project uses semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- "Restart now" closed the window and started nothing: the new process now
+  waits for the old one to release the instance lock, also when the old
+  process predates the change.
+
 ## [0.14.0] - 2026-12-06
 
 The release collects the work on `testing` since 0.13.0.

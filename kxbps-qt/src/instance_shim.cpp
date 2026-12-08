@@ -18,6 +18,7 @@
 #include <QTimer>
 
 #include <memory>
+#include <unistd.h>
 
 namespace
 {
@@ -76,6 +77,11 @@ KxbpsInstance::Result KxbpsInstance::acquire(QString *error)
             *error = QStringLiteral("the instance lock path is not usable: %1")
                         .arg(m_lock.fileName());
             return Failed;
+        }
+        // The holder is the parent: a restart.
+        qint64 holder = 0;
+        if (m_lock.getLockInfo(&holder, nullptr, nullptr) && holder == ::getppid()) {
+            return HeldByParent;
         }
         return Held;
     }

@@ -23,6 +23,7 @@ public:
         Acquired,
         Held,
         Failed,
+        HeldByParent,
     };
 
     explicit KxbpsInstance(const QString &base, bool test_hooks, QObject *parent = nullptr);

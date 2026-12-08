@@ -181,6 +181,13 @@ fn wait_exit(child: &mut Child, timeout: Duration) -> Option<ExitStatus> {
     }
 }
 
+fn lock_pid(dir: &Isolated) -> u32 {
+    fs::read_to_string(dir.lock())
+        .ok()
+        .and_then(|text| text.lines().next()?.trim().parse().ok())
+        .unwrap_or(0)
+}
+
 fn socket_line(dir: &Isolated, line: &str) -> std::io::Result<u8> {
     let mut stream = UnixStream::connect(dir.socket())?;
     // Parallel owners render their first frame.
@@ -360,6 +367,24 @@ fn a_normal_exit_releases_the_lock() {
     let mut next = spawn(&dir);
     assert!(wait_ready(&dir, READY), "the next owner never listened");
     assert!(next.alive(), "the next owner exited");
+}
+
+#[test]
+fn a_restart_from_an_older_parent_takes_over() {
+    let dir = Isolated::new("restart-parent");
+    let mut cmd = command(&dir);
+    cmd.env("KXBPS_TEST_RESTART_AFTER_MS", "500");
+    cmd.env("KXBPS_TEST_QUIT_AFTER_MS", "1500");
+    let mut owner = spawn_quiet(cmd);
+    assert!(wait_ready(&dir, READY), "owner never listened");
+    let owner_pid = owner.child().id();
+
+    let status = wait_exit(owner.child(), EXIT).expect("owner did not quit");
+    assert_eq!(status.code(), Some(0));
+    assert!(wait_ready(&dir, READY), "the restart never listened");
+    let pid = lock_pid(&dir);
+    assert_ne!(pid, owner_pid, "the lock stayed with the old process");
+    let _ = Command::new("kill").arg(pid.to_string()).status();
 }
 
 #[test]

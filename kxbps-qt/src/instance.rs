@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! State identity and instance paths.
+//! State identity, instance paths and restart handover.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use crate::Ownership;
 
 /// Canonical state directory.
 pub fn base(state_dir: &Path) -> PathBuf {
@@ -16,6 +19,29 @@ pub fn base(state_dir: &Path) -> PathBuf {
         return parent.join(name);
     }
     state_dir.to_path_buf()
+}
+
+/// How long a restart waits for the previous instance.
+pub const RESTART_WAIT: Duration = Duration::from_secs(5);
+
+/// The pause between lock attempts.
+pub const RESTART_PAUSE: Duration = Duration::from_millis(50);
+
+/// Retries while another instance holds the lock.
+pub fn wait_for_ownership(
+    mut acquire: impl FnMut() -> (Ownership, String),
+    timeout: Duration,
+    pause: Duration,
+) -> (Ownership, String) {
+    let start = Instant::now();
+    loop {
+        let attempt = acquire();
+        let waiting = matches!(attempt.0, Ownership::Held | Ownership::HeldByParent);
+        if !waiting || start.elapsed() >= timeout {
+            return attempt;
+        }
+        std::thread::sleep(pause);
+    }
 }
 
 /// Filters the window accepts.
@@ -87,10 +113,12 @@ pub fn encode(navigation: &Navigation) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{FILTERS, SECTIONS, base, encode, navigation};
+    use super::{FILTERS, SECTIONS, base, encode, navigation, wait_for_ownership};
+    use crate::Ownership;
     use std::fs;
     use std::os::unix::fs::symlink;
     use std::path::PathBuf;
+    use std::time::Duration;
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|item| (*item).to_string()).collect()
@@ -233,5 +261,59 @@ mod tests {
             let nav = navigation(&args(&["kxbps", "--section", section]));
             assert_eq!(nav.section.as_deref(), Some(*section));
         }
+    }
+
+    fn held(ownership: Ownership) -> (Ownership, String) {
+        (ownership, String::new())
+    }
+
+    #[test]
+    fn the_wait_retries_while_the_parent_holds_the_lock() {
+        let mut calls = 0;
+        let (ownership, _) = wait_for_ownership(
+            || {
+                calls += 1;
+                held(if calls < 3 {
+                    Ownership::HeldByParent
+                } else {
+                    Ownership::Acquired
+                })
+            },
+            Duration::from_secs(1),
+            Duration::from_millis(1),
+        );
+        assert_eq!(ownership, Ownership::Acquired);
+        assert_eq!(calls, 3);
+    }
+
+    #[test]
+    fn a_failed_lock_keeps_its_message() {
+        let mut calls = 0;
+        let (ownership, message) = wait_for_ownership(
+            || {
+                calls += 1;
+                (Ownership::Failed, String::from("no lock"))
+            },
+            Duration::from_secs(1),
+            Duration::from_millis(1),
+        );
+        assert_eq!(ownership, Ownership::Failed);
+        assert_eq!(message, "no lock");
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn the_wait_gives_up_at_the_deadline() {
+        let mut calls = 0;
+        let (ownership, _) = wait_for_ownership(
+            || {
+                calls += 1;
+                held(Ownership::Held)
+            },
+            Duration::ZERO,
+            Duration::from_millis(1),
+        );
+        assert_eq!(ownership, Ownership::Held);
+        assert_eq!(calls, 1);
     }
 }

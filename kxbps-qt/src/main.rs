@@ -35,9 +35,17 @@ fn main() {
     // backed by `QSystemTrayIcon` from Qt Widgets.
     let mut app = QApplication::new();
 
-    match kxbps_qt::acquire_instance(&base) {
-        (kxbps_qt::Ownership::Acquired, _) => {}
-        (kxbps_qt::Ownership::Held, _) => {
+    let mut ownership = kxbps_qt::acquire_instance(&base);
+    if ownership.0 == kxbps_qt::Ownership::HeldByParent {
+        ownership = kxbps_qt::instance::wait_for_ownership(
+            || kxbps_qt::acquire_instance(&base),
+            kxbps_qt::instance::RESTART_WAIT,
+            kxbps_qt::instance::RESTART_PAUSE,
+        );
+    }
+    match ownership.0 {
+        kxbps_qt::Ownership::Acquired => {}
+        kxbps_qt::Ownership::Held | kxbps_qt::Ownership::HeldByParent => {
             let navigation = kxbps_qt::instance::navigation(&args);
             let request = kxbps_qt::instance::encode(&navigation);
             if let Err(message) = kxbps_qt::request_activation(&base, &request, 2000) {
@@ -45,8 +53,8 @@ fn main() {
             }
             return;
         }
-        (kxbps_qt::Ownership::Failed, message) => {
-            eprintln!("kxbps: cannot take the instance lock: {message}");
+        kxbps_qt::Ownership::Failed => {
+            eprintln!("kxbps: cannot take the instance lock: {}", ownership.1);
             std::process::exit(1);
         }
     }
@@ -83,7 +91,10 @@ fn main() {
         engine.load(&QUrl::from("qrc:/qt/qml/org/kde/kxbps/qml/Main.qml"));
         kxbps_qt::start_instance();
         #[cfg(debug_assertions)]
-        kxbps_qt::test_quit_after_start();
+        {
+            kxbps_qt::test_quit_after_start();
+            kxbps_qt::test_restart_after_start();
+        }
     }
     if let Some(app) = app.as_mut() {
         app.exec();
