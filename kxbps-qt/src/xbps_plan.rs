@@ -636,10 +636,12 @@ mod tests {
             QueueItem {
                 name: "vim".into(),
                 action: QueueAction::Update,
+                source: None,
             },
             QueueItem {
                 name: "bash".into(),
                 action: QueueAction::Update,
+                source: None,
             },
         ];
         let payload = queue_payload(
@@ -743,14 +745,17 @@ mod tests {
             QueueItem {
                 name: "vim".into(),
                 action: QueueAction::Install,
+                source: None,
             },
             QueueItem {
                 name: "git".into(),
                 action: QueueAction::Update,
+                source: None,
             },
             QueueItem {
                 name: "zramen".into(),
                 action: QueueAction::Remove,
+                source: None,
             },
         ];
         let (install, reinstall, remove) = queue_requests(&queue);
@@ -765,6 +770,7 @@ mod tests {
         let queue = vec![QueueItem {
             name: "zramen".into(),
             action: QueueAction::Remove,
+            source: None,
         }];
         let installed = installed(&[("zramen", "0.2_1")]);
         let line = "zramen-0.2_1 remove x86_64 https://r/current 0 1024\n";
@@ -793,6 +799,7 @@ mod tests {
         let queue = vec![QueueItem {
             name: "7zip".into(),
             action: QueueAction::Reinstall,
+            source: None,
         }];
         let installed = installed(&[("7zip", "26.06_1")]);
         let line = "7zip-26.06_1 reinstall x86_64 https://r/current 2802302 1232079\n";

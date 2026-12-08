@@ -1099,6 +1099,7 @@ mod tests {
         let queue = vec![QueueItem {
             name: "vim".into(),
             action: QueueAction::Install,
+            source: None,
         }];
         backend.apply_snapshot(installed, queue, Vec::new(), Vec::new());
         assert!(
@@ -1253,6 +1254,7 @@ mod tests {
             vec![QueueItem {
                 name: "vim".into(),
                 action: QueueAction::Remove,
+                source: None,
             }],
             updates,
             Vec::new(),

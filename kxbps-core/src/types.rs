@@ -47,6 +47,10 @@ pub enum QueueAction {
 pub struct QueueItem {
     pub name: String,
     pub action: QueueAction,
+    /// The `.xbps` file this item installs from, when it is not a repository
+    /// package. Absent in every file written before local installs existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<std::path::PathBuf>,
 }
 
 /// Operation a planned transaction will perform on one package.

@@ -504,6 +504,7 @@ impl InstalledBackendRust {
                 self.store.queue.push(QueueItem {
                     name,
                     action: QueueAction::Remove,
+                    source: None,
                 });
             }
         }
@@ -538,6 +539,7 @@ impl InstalledBackendRust {
                 self.store.queue.push(QueueItem {
                     name,
                     action: QueueAction::Update,
+                    source: None,
                 });
             }
         }
@@ -2070,6 +2072,7 @@ mod tests {
         vec![QueueItem {
             name: name.into(),
             action,
+            source: None,
         }]
     }
 
@@ -3116,10 +3119,12 @@ mod tests {
                     QueueItem {
                         name: "p8-platform".to_owned(),
                         action: QueueAction::Remove,
+                        source: None,
                     },
                     QueueItem {
                         name: "qt-sudo".to_owned(),
                         action: QueueAction::Remove,
+                        source: None,
                     },
                 ],
             ),

@@ -263,6 +263,7 @@ impl Store {
             self.queue.push(QueueItem {
                 name: name.to_string(),
                 action,
+                source: None,
             });
         }
         self.dirty = true;
@@ -715,6 +716,7 @@ mod tests {
         let queue = vec![QueueItem {
             name: "vim".to_string(),
             action: QueueAction::Install,
+            source: None,
         }];
         write_json(dir.path(), QUEUE_FILE, &queue).expect("seed queue");
         fs::write(dir.path().join(PREFS_FILE), br#"{"notifyOnStart": tru"#).expect("corrupt prefs");
@@ -1150,6 +1152,35 @@ mod tests {
     }
 
     #[test]
+    fn a_local_item_keeps_its_source_and_an_old_queue_still_loads() {
+        let old: Vec<QueueItem> = serde_json::from_str(r#"[{"name":"vim","action":"install"}]"#)
+            .expect("a queue written before local installs");
+        assert_eq!(old[0].source, None);
+
+        let local = QueueItem {
+            name: String::from("kxbps"),
+            action: QueueAction::Install,
+            source: Some(std::path::PathBuf::from("/tmp/kxbps-0.13.1_1.x86_64.xbps")),
+        };
+        assert!(
+            serde_json::to_string(&local)
+                .expect("json")
+                .contains("source")
+        );
+
+        let plain = QueueItem {
+            source: None,
+            ..local
+        };
+        assert!(
+            !serde_json::to_string(&plain)
+                .expect("json")
+                .contains("source"),
+            "an item from a repository stays the same two fields on disk"
+        );
+    }
+
+    #[test]
     fn toggle_queue_matches_the_web_app() {
         let mut store = Store::fresh();
         store.toggle_queue("vim", QueueAction::Install);
@@ -1160,10 +1191,12 @@ mod tests {
                 QueueItem {
                     name: "vim".to_string(),
                     action: QueueAction::Install,
+                    source: None,
                 },
                 QueueItem {
                     name: "htop".to_string(),
                     action: QueueAction::Remove,
+                    source: None,
                 },
             ]
         );
@@ -1175,6 +1208,7 @@ mod tests {
             vec![QueueItem {
                 name: "htop".to_string(),
                 action: QueueAction::Remove,
+                source: None,
             }]
         );
 
@@ -1185,6 +1219,7 @@ mod tests {
             vec![QueueItem {
                 name: "htop".to_string(),
                 action: QueueAction::Install,
+                source: None,
             }]
         );
 
@@ -1239,6 +1274,7 @@ mod tests {
             vec![QueueItem {
                 name: "htop".to_string(),
                 action: QueueAction::Remove,
+                source: None,
             }],
             "planned packages leave the queue, untouched ones stay"
         );
@@ -1454,6 +1490,7 @@ mod tests {
         store.queue.push(crate::types::QueueItem {
             name: String::from("htop"),
             action: crate::types::QueueAction::Install,
+            source: None,
         });
         let installed = store.installed.clone();
         let queue = store.queue.clone();

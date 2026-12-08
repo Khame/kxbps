@@ -158,6 +158,7 @@ pub fn installs_as_updates(queue: &[QueueItem], installed: &InstalledMap) -> Vec
                 QueueItem {
                     name: item.name.clone(),
                     action: QueueAction::Update,
+                    source: None,
                 }
             } else {
                 item.clone()
@@ -175,6 +176,7 @@ mod tests {
         QueueItem {
             name: name.to_owned(),
             action,
+            source: None,
         }
     }
 

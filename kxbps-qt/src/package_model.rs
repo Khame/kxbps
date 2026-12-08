@@ -2066,6 +2066,7 @@ mod tests {
         let queue = vec![QueueItem {
             name: "vim".into(),
             action: QueueAction::Install,
+            source: None,
         }];
         let (rows_changed, rows, affected) = model.store_state(installed(), queue);
         assert!(!rows_changed, "the same records, so no reset");
@@ -2088,6 +2089,7 @@ mod tests {
         let queue = vec![QueueItem {
             name: "vim".into(),
             action: QueueAction::Install,
+            source: None,
         }];
         let (rows_changed, rows, _) = model.store_state(installed(), queue);
         assert!(rows_changed, "the queued filter gains a row");
@@ -2828,6 +2830,7 @@ mod tests {
             vec![QueueItem {
                 name: "retext".into(),
                 action: QueueAction::Install,
+                source: None,
             }],
         );
         model.refresh_search_rows();
