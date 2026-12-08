@@ -31,16 +31,18 @@ through polkit, which stores the indexes on disk and asks for the password.
 After it, every later read, in this window and in a terminal, sees the same
 packages.
 .PP
-A mirror change rewrites the host of
-.I /etc/xbps.d/00-repository-main.conf
-and keeps the path after
-.BR /current ,
-which names the repository set of the system:
-.B musl
-on a musl install,
-.B multilib/nonfree
-where those are enabled. A system with no local file of its own takes the tail
-from the packaged
+A mirror change rewrites the main repository and the sub-repositories
+(multilib, multilib/nonfree, nonfree, debug, musl, musl/nonfree) whose base is
+in the packaged
+.IR /usr/share/kxbps/mirrors.txt ,
+and keeps each path after
+.BR /current .
+A third-party repository, or a host or path that only looks like a catalogue
+entry, is left alone. A repository that exists only in
+.I /usr/share/xbps.d
+gets a file of the same name in
+.IR /etc/xbps.d .
+A system with no local main file takes the tail from the packaged
 .IR /usr/share/xbps.d/00-repository-main.conf .
 .SH OPTIONS
 .TP

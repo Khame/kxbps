@@ -28,10 +28,15 @@ The tools below the filters open their own pages: Mirrors (the mirror list and
 the system mirror), Repositories (the files under `/etc/xbps.d`), History (the
 transactions KXbps ran), Help and Settings.
 
-The mirror page writes one line, `repository=<mirror>/current<tail>`. The part
-after `/current` belongs to the system rather than to the mirror: `musl` on a
-musl install, `multilib/nonfree` when those repositories are in use. A mirror
-switch keeps it, taken from the file it replaces or from the packaged
+The mirror page rewrites the host of the main repository and of every
+sub-repository (`multilib`, `multilib/nonfree`, `nonfree`, `debug`, `musl`,
+`musl/nonfree`) whose base is in the packaged mirror catalogue. A third-party
+repository is left alone, and so is a host or path that only looks like a
+catalogue entry. The part after `/current` belongs to the system rather than
+to the mirror: `musl` on a musl install, `multilib/nonfree` when those
+repositories are in use. A repository that only exists in `/usr/share/xbps.d`
+is overridden by a file of the same name in `/etc/xbps.d`. A mirror switch
+keeps the tails, taken from the files it replaces or from the packaged
 `/usr/share/xbps.d/00-repository-main.conf` when the local file does not exist.
 
 A row adds a package to the queue or takes it out. The bar at the bottom of the
@@ -113,7 +118,7 @@ actions:
 | `io.github.khame.kxbps.install` | `xbps-install` for the queue |
 | `io.github.khame.kxbps.remove` | `xbps-remove` for the queue |
 | `io.github.khame.kxbps.hold` | `xbps-pkgdb -m hold` or `unhold` for one package |
-| `io.github.khame.kxbps.mirror` | writes `/etc/xbps.d/00-repository-main.conf` and syncs the indexes |
+| `io.github.khame.kxbps.mirror` | rewrites the Void repositories and syncs the indexes |
 | `io.github.khame.kxbps.repo` | adds or removes one `20-kxbps-*.conf` file and syncs the indexes |
 
 The helpers behind the last two actions live in `/usr/libexec`. The window

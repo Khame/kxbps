@@ -10,15 +10,17 @@
 //! assert!(check_url("http://repo-default.voidlinux.org/").is_err());
 //! ```
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::mirror_config::{
-    Backup, ConfigError, Previous, check_base_url, current_url, read_config, render_config, revert,
-    snapshot_previous, write_config_atomic,
+    Backup, ConfigError, Previous, SYSTEM_DEFAULT_DIR, check_base_url, current_url, read_config,
+    render_config, revert, rewrite_adapted_repositories, snapshot_previous, write_config_atomic,
 };
+use crate::mirrors::{PACKAGED_CATALOG_PATH, load_catalog_at};
 use crate::probe::{ProbeError, check_probe_url};
 use crate::xbps::parse_repos;
 
@@ -105,6 +107,10 @@ pub struct ApplyRequest<'a> {
     pub config_path: PathBuf,
     /// Packaged default; names repository tail.
     pub system_default_path: PathBuf,
+    /// Packaged files, shadowed by admin.
+    pub packaged_dir: PathBuf,
+    /// Trusted official catalogue.
+    pub catalog_path: PathBuf,
     pub verify: Box<VerifyFn<'a>>,
     pub sync: Box<SyncFn<'a>>,
     pub check: Box<CheckFn<'a>>,
@@ -140,6 +146,118 @@ pub fn verify_repos(listing: &str, url: &str) -> Result<(), String> {
     }
 }
 
+/// One file to write.
+struct Target {
+    path: PathBuf,
+    content: String,
+}
+
+/// One config file, admin or packaged.
+pub(crate) struct ConfigFile {
+    pub(crate) path: PathBuf,
+    pub(crate) admin: bool,
+    pub(crate) reason: &'static str,
+}
+
+/// Reads `.conf` entries; missing dir is empty.
+fn read_config_dir(
+    dir: &Path,
+    skip: Option<&std::ffi::OsStr>,
+) -> Result<BTreeMap<OsString, ConfigFile>, ConfigError> {
+    let mut files = BTreeMap::new();
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(files),
+        Err(error) => {
+            return Err(ConfigError::Read {
+                path: dir.to_path_buf(),
+                reason: error.to_string(),
+            });
+        }
+    };
+    for entry in entries {
+        let entry = entry.map_err(|error| ConfigError::Read {
+            path: dir.to_path_buf(),
+            reason: error.to_string(),
+        })?;
+        let name = entry.file_name();
+        if skip.is_some_and(|skip| skip == name.as_os_str()) {
+            continue;
+        }
+        let path = entry.path();
+        if path.extension().is_none_or(|extension| extension != "conf") {
+            continue;
+        }
+        let reason = match std::fs::symlink_metadata(&path) {
+            Ok(meta) if meta.file_type().is_symlink() => "is a symlink",
+            Ok(meta) if !meta.is_file() => "is not a regular file",
+            Ok(_) => "",
+            Err(error) => {
+                return Err(ConfigError::Read {
+                    path: path.clone(),
+                    reason: error.to_string(),
+                });
+            }
+        };
+        files.insert(
+            name,
+            ConfigFile {
+                path,
+                admin: false,
+                reason,
+            },
+        );
+    }
+    Ok(files)
+}
+
+/// Admin files shadow packaged ones by name.
+pub(crate) fn effective_config_files(
+    admin_dir: &Path,
+    packaged_dir: &Path,
+    skip: Option<&std::ffi::OsStr>,
+) -> Result<Vec<ConfigFile>, ConfigError> {
+    let admin = read_config_dir(admin_dir, skip)?;
+    let packaged = read_config_dir(packaged_dir, skip)?;
+    let names: BTreeSet<_> = admin.keys().chain(packaged.keys()).cloned().collect();
+    let mut files = Vec::with_capacity(names.len());
+    for name in names {
+        let entry = admin
+            .get(&name)
+            .or_else(|| packaged.get(&name))
+            .expect("a name from one map");
+        if !entry.reason.is_empty() {
+            return Err(ConfigError::Unsupported {
+                path: entry.path.clone(),
+                reason: entry.reason,
+            });
+        }
+        files.push(ConfigFile {
+            path: entry.path.clone(),
+            admin: admin.contains_key(&name),
+            reason: "",
+        });
+    }
+    Ok(files)
+}
+
+/// Official bases from the packaged catalogue.
+fn official_bases(path: &Path) -> Result<BTreeSet<String>, ConfigError> {
+    let catalog = load_catalog_at(path).map_err(|error| ConfigError::Read {
+        path: path.to_path_buf(),
+        reason: error.to_string(),
+    })?;
+    Ok(catalog
+        .iter()
+        .filter_map(|mirror| check_base_url(&mirror.url).ok())
+        .collect())
+}
+
+/// Official bases from the packaged catalogue path.
+pub fn packaged_official_bases() -> Result<BTreeSet<String>, ConfigError> {
+    official_bases(Path::new(PACKAGED_CATALOG_PATH))
+}
+
 /// Applies: validate, write, verify, revert on failure.
 pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     let backup = Backup::path_for(&request.config_path);
@@ -157,8 +275,8 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     };
     let tail = repository_tail(&request.config_path, &request.system_default_path);
     let current = current_url(&base, &tail);
-    let previous: Previous = match snapshot_previous(&request.config_path) {
-        Ok(previous) => previous,
+    let official = match official_bases(&request.catalog_path) {
+        Ok(official) => official,
         Err(error) => {
             return ApplyResult {
                 exit: Exit::WriteFailed,
@@ -169,30 +287,139 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
             };
         }
     };
-    let content = render_config(&base, &tail);
-    if let Err(error) = write_config_atomic(&request.config_path, content.as_bytes(), Backup::Keep)
-    {
-        // Failed write leaves nothing behind.
-        return ApplyResult {
-            exit: Exit::WriteFailed,
-            url: current,
+    let admin_dir = request
+        .config_path
+        .parent()
+        .unwrap_or_else(|| Path::new("/etc/xbps.d"));
+    let mut targets = vec![Target {
+        path: request.config_path.clone(),
+        content: render_config(&base, &tail),
+    }];
+    let mut urls = vec![current.clone()];
+    let files = match effective_config_files(
+        admin_dir,
+        &request.packaged_dir,
+        request.config_path.file_name(),
+    ) {
+        Ok(files) => files,
+        Err(error) => {
+            return ApplyResult {
+                exit: Exit::WriteFailed,
+                url: current,
+                base,
+                backup,
+                detail: describe(&error),
+            };
+        }
+    };
+    for file in files {
+        let text = match std::fs::read_to_string(&file.path) {
+            Ok(text) => text,
+            Err(error) => {
+                return ApplyResult {
+                    exit: Exit::WriteFailed,
+                    url: current,
+                    base,
+                    backup,
+                    detail: describe(&ConfigError::Read {
+                        path: file.path.clone(),
+                        reason: error.to_string(),
+                    }),
+                };
+            }
+        };
+        let Some(rewrite) = rewrite_adapted_repositories(&text, &base, &official) else {
+            continue;
+        };
+        let target = if file.admin {
+            file.path
+        } else {
+            let Some(name) = file.path.file_name() else {
+                continue;
+            };
+            admin_dir.join(name)
+        };
+        for url in rewrite.urls {
+            if !urls.contains(&url) {
+                urls.push(url);
+            }
+        }
+        targets.push(Target {
+            path: target,
+            content: rewrite.text,
+        });
+    }
+
+    let mut previous = Vec::with_capacity(targets.len());
+    for target in &targets {
+        match snapshot_previous(&target.path) {
+            Ok(snapshot) => previous.push(snapshot),
+            Err(error) => {
+                return ApplyResult {
+                    exit: Exit::WriteFailed,
+                    url: current,
+                    base,
+                    backup,
+                    detail: describe(&error),
+                };
+            }
+        }
+    }
+
+    let mut written = 0;
+    for target in &targets {
+        if let Err(error) =
+            write_config_atomic(&target.path, target.content.as_bytes(), Backup::Keep)
+        {
+            let detail = describe(&error);
+            return revert_after(
+                Exit::WriteFailed,
+                &previous[..written],
+                current,
+                base,
+                backup,
+                detail,
+            );
+        }
+        written += 1;
+    }
+
+    for url in &urls {
+        if let Err(detail) = (request.verify)(url) {
+            return revert_after(
+                Exit::VerifyFailed,
+                &previous[..written],
+                current,
+                base,
+                backup,
+                detail,
+            );
+        }
+    }
+
+    // Restore every file on failed sync.
+    if let Err(detail) = (request.sync)() {
+        return revert_after(
+            Exit::SyncFailed,
+            &previous[..written],
+            current,
             base,
             backup,
-            detail: describe(&error),
-        };
-    }
-
-    if let Err(detail) = (request.verify)(&current) {
-        return revert_after(Exit::VerifyFailed, previous, current, base, backup, detail);
-    }
-
-    // Sync failed; restore previous configuration.
-    if let Err(detail) = (request.sync)() {
-        return revert_after(Exit::SyncFailed, previous, current, base, backup, detail);
+            detail,
+        );
     }
     // Global exit hides per-URL failure.
-    if let Err(detail) = (request.check)(&current) {
-        return revert_after(Exit::SyncFailed, previous, current, base, backup, detail);
+    for url in &urls {
+        if let Err(detail) = (request.check)(url) {
+            return revert_after(
+                Exit::SyncFailed,
+                &previous[..written],
+                current,
+                base,
+                backup,
+                detail,
+            );
+        }
     }
     ApplyResult {
         exit: Exit::Ok,
@@ -203,22 +430,23 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     }
 }
 
-/// Reverts after failure; 5 when revert fails.
+/// Reverts written files newest first; 5 on failure.
 fn revert_after(
     exit: Exit,
-    previous: Previous,
+    previous: &[Previous],
     url: String,
     base: String,
     backup: PathBuf,
     detail: String,
 ) -> ApplyResult {
-    let (exit, detail) = match revert(&previous) {
-        Ok(()) => (exit, detail),
-        Err(error) => (
-            Exit::VerifyAndRevertFailed,
-            format!("{detail}; revert failed: {}", describe(&error)),
-        ),
-    };
+    let mut exit = exit;
+    let mut detail = detail;
+    for snapshot in previous.iter().rev() {
+        if let Err(error) = revert(snapshot) {
+            exit = Exit::VerifyAndRevertFailed;
+            detail = format!("{detail}; revert failed: {}", describe(&error));
+        }
+    }
     ApplyResult {
         exit,
         url,
@@ -239,6 +467,9 @@ pub fn describe(error: &ConfigError) -> String {
         }
         ConfigError::Missing { path } | ConfigError::Symlink { path } => {
             format!("{}: {error}", path.display())
+        }
+        ConfigError::Unsupported { path, reason } => {
+            format!("{}: {reason}", path.display())
         }
     }
 }
@@ -264,6 +495,8 @@ pub const XBPS_INSTALL: &str = "/usr/bin/xbps-install";
 pub struct Cli {
     pub config_path: PathBuf,
     pub system_default_path: PathBuf,
+    pub packaged_dir: PathBuf,
+    pub catalog_path: PathBuf,
     pub url: Option<String>,
 }
 
@@ -279,6 +512,8 @@ impl Cli {
         Self {
             config_path: PathBuf::from(crate::mirror_config::SYSTEM_CONFIG_PATH),
             system_default_path: PathBuf::from(SYSTEM_DEFAULT_CONFIG_PATH),
+            packaged_dir: PathBuf::from(SYSTEM_DEFAULT_DIR),
+            catalog_path: PathBuf::from(PACKAGED_CATALOG_PATH),
             url,
         }
     }
@@ -303,6 +538,8 @@ impl Cli {
             ApplyRequest {
                 config_path: self.config_path,
                 system_default_path: self.system_default_path,
+                packaged_dir: self.packaged_dir,
+                catalog_path: self.catalog_path,
                 verify: Box::new(run_verify),
                 sync: Box::new(sync_indexes),
                 check: Box::new(check_repository),
@@ -539,11 +776,17 @@ pub fn command_path(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
     use std::fs;
     use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::rc::Rc;
 
     const MAIN: &str = "repository=https://repo-de.voidlinux.org/current\n";
     const GOOD: &str = "https://repo-default.voidlinux.org/";
+    const CATALOG: &str = "\
+Default|https://repo-default.voidlinux.org/|World||1
+Frankfurt|https://repo-de.voidlinux.org/|EU|Germany|1
+";
 
     use crate::test_support::temp_dir as tempdir;
 
@@ -553,9 +796,13 @@ mod tests {
 
     /// Happy path: -L lists the URL.
     fn request<'a>(config_path: &Path) -> ApplyRequest<'a> {
+        let catalog = catalog_beside(config_path);
+        fs::write(&catalog, CATALOG).expect("catalog");
         ApplyRequest {
             config_path: config_path.to_path_buf(),
             system_default_path: default_beside(config_path),
+            packaged_dir: packaged_dir(config_path),
+            catalog_path: catalog,
             verify: Box::new(|url| {
                 if url == "https://repo-default.voidlinux.org/current" {
                     Ok(())
@@ -568,12 +815,25 @@ mod tests {
         }
     }
 
-    /// Packaged default absent; fixture decides.
-    fn default_beside(config_path: &Path) -> PathBuf {
+    /// Trusted catalogue beside the config.
+    fn catalog_beside(config_path: &Path) -> PathBuf {
         config_path
             .parent()
             .unwrap_or_else(|| Path::new("."))
-            .join("00-repository-main.packaged.conf")
+            .join("mirrors.txt")
+    }
+
+    /// Packaged directory, absent unless a test makes it.
+    fn packaged_dir(config_path: &Path) -> PathBuf {
+        config_path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("packaged")
+    }
+
+    /// Packaged default; fixture decides.
+    fn default_beside(config_path: &Path) -> PathBuf {
+        packaged_dir(config_path).join("00-repository-main.conf")
     }
 
     /// Target becomes a symlink once.
@@ -918,6 +1178,360 @@ mod tests {
     }
 
     #[test]
+    fn a_mirror_apply_rewrites_every_void_repository_in_the_config_dir() {
+        let dir = tempdir("multi-repo");
+        let admin = dir.join("etc");
+        fs::create_dir_all(&admin).expect("admin dir");
+        let main = admin.join("00-repository-main.conf");
+        fs::write(&main, "repository=https://repo-de.voidlinux.org/current\n").expect("main");
+        let multilib = admin.join("10-repository-multilib.conf");
+        fs::write(
+            &multilib,
+            "repository=https://repo-de.voidlinux.org/current/multilib\n",
+        )
+        .expect("multilib");
+        let nonfree = admin.join("10-repository-nonfree.conf");
+        fs::write(
+            &nonfree,
+            "repository=https://repo-default.voidlinux.org/current/nonfree\n",
+        )
+        .expect("nonfree");
+        let multilib_nonfree = admin.join("10-repository-multilib-nonfree.conf");
+        fs::write(
+            &multilib_nonfree,
+            "repository=https://repo-default.voidlinux.org/current/multilib/nonfree\n",
+        )
+        .expect("multilib nonfree");
+        let vendor = admin.join("10-vendor.conf");
+        let vendor_bytes = b"repository=https://vendor.example/current\n\
+                             repository=https://vendor.example/current/nonfree\n";
+        fs::write(&vendor, vendor_bytes).expect("vendor");
+        let mixed = admin.join("10-mixed.conf");
+        let mixed_bytes = b"repository=https://repo-de.voidlinux.org/current/nonfree\n\
+                            repository=https://vendor.example/current/nonfree\n";
+        fs::write(&mixed, mixed_bytes).expect("mixed");
+        let lookalike = admin.join("10-lookalike.conf");
+        let lookalike_bytes = b"repository=https://repo-default.voidlinux.org.evil/current\n\
+                               repository=https://repo-default.voidlinux.org/voidlinux/current\n\
+                               repository=https://repo-default.voidlinux.org:8443/current\n";
+        fs::write(&lookalike, lookalike_bytes).expect("lookalike");
+        let custom = admin.join("10-khame.conf");
+        let custom_bytes = b"repository=https://khame.github.io/void-packages/\n";
+        fs::write(&custom, custom_bytes).expect("custom");
+        let commented = admin.join("10-commented.conf");
+        let commented_bytes = b"#repository=https://repo-de.voidlinux.org/current/debug\n";
+        fs::write(&commented, commented_bytes).expect("commented");
+
+        let mut request = request(&main);
+        request.verify = Box::new(|_| Ok(()));
+        let result = apply(request, "https://void.sakamoto.pl/");
+        assert_eq!(result.exit, Exit::Ok, "{}", result.detail);
+        assert_eq!(
+            fs::read_to_string(&main).expect("main"),
+            render_config("https://void.sakamoto.pl/", "")
+        );
+        assert_eq!(
+            fs::read_to_string(&multilib).expect("multilib"),
+            "repository=https://void.sakamoto.pl/current/multilib\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&nonfree).expect("nonfree"),
+            "repository=https://void.sakamoto.pl/current/nonfree\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&multilib_nonfree).expect("multilib nonfree"),
+            "repository=https://void.sakamoto.pl/current/multilib/nonfree\n"
+        );
+        assert_eq!(
+            fs::read_to_string(&mixed).expect("mixed"),
+            "repository=https://void.sakamoto.pl/current/nonfree\n\
+             repository=https://vendor.example/current/nonfree\n"
+        );
+        assert_eq!(fs::read(&vendor).expect("vendor"), vendor_bytes);
+        assert_eq!(fs::read(&lookalike).expect("lookalike"), lookalike_bytes);
+        assert_eq!(fs::read(&custom).expect("custom"), custom_bytes);
+        assert_eq!(fs::read(&commented).expect("commented"), commented_bytes);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_packaged_repository_is_overridden_in_the_admin_directory() {
+        let dir = tempdir("multi-repo-packaged");
+        let admin = dir.join("etc");
+        fs::create_dir_all(&admin).expect("admin");
+        let main = admin.join("00-repository-main.conf");
+        fs::write(&main, "repository=https://repo-de.voidlinux.org/current\n").expect("main");
+        let packaged = dir.join("usr-share");
+        fs::create_dir_all(&packaged).expect("packaged");
+        let debug = packaged.join("20-repository-debug.conf");
+        let debug_bytes = b"repository=https://repo-default.voidlinux.org/current/debug\n";
+        fs::write(&debug, debug_bytes).expect("debug");
+
+        let mut request = request(&main);
+        request.packaged_dir = packaged;
+        request.verify = Box::new(|_| Ok(()));
+        let result = apply(request, "https://void.sakamoto.pl/");
+        assert_eq!(result.exit, Exit::Ok, "{}", result.detail);
+        assert_eq!(
+            fs::read_to_string(admin.join("20-repository-debug.conf")).expect("override"),
+            "repository=https://void.sakamoto.pl/current/debug\n"
+        );
+        assert_eq!(
+            fs::read(&debug).expect("packaged"),
+            debug_bytes,
+            "the packaged file is not touched"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_sync_restores_every_file_and_removes_the_override() {
+        let dir = tempdir("multi-repo-revert");
+        let admin = dir.join("etc");
+        fs::create_dir_all(&admin).expect("admin");
+        let main = admin.join("00-repository-main.conf");
+        let main_bytes = b"repository=https://repo-de.voidlinux.org/current\n";
+        fs::write(&main, main_bytes).expect("main");
+        let multilib = admin.join("10-repository-multilib.conf");
+        let multilib_bytes = b"repository=https://repo-de.voidlinux.org/current/multilib\n";
+        fs::write(&multilib, multilib_bytes).expect("multilib");
+        let vendor = admin.join("10-vendor.conf");
+        let vendor_bytes = b"repository=https://vendor.example/current/nonfree\n";
+        fs::write(&vendor, vendor_bytes).expect("vendor");
+        let packaged = dir.join("usr-share");
+        fs::create_dir_all(&packaged).expect("packaged");
+        let debug = packaged.join("20-repository-debug.conf");
+        let debug_bytes = b"repository=https://repo-default.voidlinux.org/current/debug\n";
+        fs::write(&debug, debug_bytes).expect("debug");
+
+        let override_path = admin.join("20-repository-debug.conf");
+        let saw_override = Rc::new(Cell::new(false));
+        let flag = Rc::clone(&saw_override);
+        let over = override_path.clone();
+        let mut request = request(&main);
+        request.packaged_dir = packaged;
+        request.verify = Box::new(|_| Ok(()));
+        request.sync = Box::new(move || {
+            flag.set(
+                fs::read_to_string(&over)
+                    .is_ok_and(|text| text.contains("https://void.sakamoto.pl/")),
+            );
+            Err(String::from("sync failed"))
+        });
+
+        let result = apply(request, "https://void.sakamoto.pl/");
+        assert_eq!(result.exit, Exit::SyncFailed, "{}", result.detail);
+        assert!(
+            saw_override.get(),
+            "the override is written before the sync"
+        );
+        assert_eq!(fs::read(&main).expect("main"), main_bytes);
+        assert_eq!(fs::read(&multilib).expect("multilib"), multilib_bytes);
+        assert_eq!(fs::read(&vendor).expect("vendor"), vendor_bytes);
+        assert_eq!(fs::read(&debug).expect("debug"), debug_bytes);
+        assert!(
+            !override_path.exists(),
+            "the override did not exist before and is gone"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_sub_repository_check_reverts_every_file() {
+        let dir = tempdir("multi-repo-check");
+        let admin = dir.join("etc");
+        fs::create_dir_all(&admin).expect("admin");
+        let main = admin.join("00-repository-main.conf");
+        let main_bytes = b"repository=https://repo-de.voidlinux.org/current\n";
+        fs::write(&main, main_bytes).expect("main");
+        let multilib = admin.join("10-repository-multilib.conf");
+        let multilib_bytes = b"repository=https://repo-de.voidlinux.org/current/multilib\n";
+        fs::write(&multilib, multilib_bytes).expect("multilib");
+
+        let mut request = request(&main);
+        request.verify = Box::new(|_| Ok(()));
+        request.check = Box::new(|url| {
+            if url.ends_with("/multilib") {
+                Err(String::from("the multilib index is missing"))
+            } else {
+                Ok(())
+            }
+        });
+
+        let result = apply(request, "https://void.sakamoto.pl/");
+        assert_eq!(result.exit, Exit::SyncFailed, "{}", result.detail);
+        assert!(result.detail.contains("multilib"), "{}", result.detail);
+        assert_eq!(fs::read(&main).expect("main"), main_bytes);
+        assert_eq!(fs::read(&multilib).expect("multilib"), multilib_bytes);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_multi_file_revert_failure_is_reported() {
+        let dir = tempdir("multi-repo-revert-fail");
+        let admin = dir.join("etc");
+        fs::create_dir_all(&admin).expect("admin");
+        let main = admin.join("00-repository-main.conf");
+        let main_bytes = b"repository=https://repo-de.voidlinux.org/current\n";
+        fs::write(&main, main_bytes).expect("main");
+        let multilib = admin.join("10-repository-multilib.conf");
+        fs::write(
+            &multilib,
+            "repository=https://repo-de.voidlinux.org/current/multilib\n",
+        )
+        .expect("multilib");
+
+        let broken = multilib.clone();
+        let mut request = request(&main);
+        request.verify = Box::new(|_| Ok(()));
+        request.sync = Box::new(move || {
+            break_revert(&broken);
+            Err(String::from("sync failed"))
+        });
+
+        let result = apply(request, "https://void.sakamoto.pl/");
+        assert_eq!(
+            result.exit,
+            Exit::VerifyAndRevertFailed,
+            "{}",
+            result.detail
+        );
+        assert!(result.detail.contains("revert failed"), "{}", result.detail);
+        assert_eq!(fs::read(&main).expect("main"), main_bytes);
+        assert!(
+            fs::symlink_metadata(&multilib)
+                .expect("the broken file is still there")
+                .file_type()
+                .is_symlink()
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_unreadable_admin_directory_refuses_before_writes() {
+        let dir = tempdir("discovery-admin");
+        let admin = dir.join("etc");
+        fs::write(&admin, b"not a directory").expect("admin file");
+        let main = admin.join("00-repository-main.conf");
+        let catalog = dir.join("mirrors.txt");
+        fs::write(&catalog, CATALOG).expect("catalog");
+        let request = ApplyRequest {
+            config_path: main.clone(),
+            system_default_path: dir.join("packaged/00-repository-main.conf"),
+            packaged_dir: dir.join("packaged"),
+            catalog_path: catalog,
+            verify: Box::new(|_| Ok(())),
+            sync: Box::new(|| Ok(())),
+            check: Box::new(|_| Ok(())),
+        };
+
+        let result = apply(request, "https://void.sakamoto.pl/");
+        assert_eq!(result.exit, Exit::WriteFailed, "{}", result.detail);
+        assert!(result.detail.contains("etc"), "{}", result.detail);
+        assert!(
+            !result.detail.contains("00-repository-main.conf"),
+            "the directory is named, not the file: {}",
+            result.detail
+        );
+        assert!(!main.exists(), "nothing was written");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_masked_packaged_file_is_not_processed() {
+        let dir = tempdir("discovery-mask");
+        let admin = dir.join("etc");
+        fs::create_dir_all(&admin).expect("admin");
+        let main = admin.join("00-repository-main.conf");
+        let masked = admin.join("10-repository-multilib.conf");
+        fs::create_dir(&masked).expect("masking directory");
+        let packaged = dir.join("usr-share");
+        fs::create_dir_all(&packaged).expect("packaged");
+        let packaged_file = packaged.join("10-repository-multilib.conf");
+        let packaged_bytes = b"repository=https://repo-de.voidlinux.org/current/multilib\n";
+        fs::write(&packaged_file, packaged_bytes).expect("packaged");
+
+        let mut request = request(&main);
+        request.packaged_dir = packaged;
+        request.verify = Box::new(|_| Ok(()));
+
+        let result = apply(request, "https://void.sakamoto.pl/");
+        assert_eq!(result.exit, Exit::WriteFailed, "{}", result.detail);
+        assert!(
+            result.detail.contains("not a regular file"),
+            "{}",
+            result.detail
+        );
+        assert!(!main.exists(), "nothing was written");
+        assert_eq!(fs::read(&packaged_file).expect("packaged"), packaged_bytes);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_packaged_non_regular_file_is_refused() {
+        let dir = tempdir("discovery-nonregular");
+        let admin = dir.join("etc");
+        fs::create_dir_all(&admin).expect("admin");
+        let main = admin.join("00-repository-main.conf");
+        let packaged = dir.join("usr-share");
+        fs::create_dir_all(&packaged).expect("packaged");
+        fs::create_dir(packaged.join("20-repository-debug.conf")).expect("dir entry");
+
+        let mut request = request(&main);
+        request.packaged_dir = packaged;
+        request.verify = Box::new(|_| Ok(()));
+
+        let result = apply(request, "https://void.sakamoto.pl/");
+        assert_eq!(result.exit, Exit::WriteFailed, "{}", result.detail);
+        assert!(
+            result.detail.contains("not a regular file"),
+            "{}",
+            result.detail
+        );
+        assert!(!main.exists(), "nothing was written");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_missing_packaged_directory_is_not_a_discovery_failure() {
+        let dir = tempdir("discovery-missing");
+        let admin = dir.join("etc");
+        fs::create_dir_all(&admin).expect("admin");
+        let main = admin.join("00-repository-main.conf");
+        fs::write(&main, b"repository=https://repo-de.voidlinux.org/current\n").expect("main");
+        let mut request = request(&main);
+        request.packaged_dir = dir.join("absent");
+        request.verify = Box::new(|_| Ok(()));
+
+        let result = apply(request, "https://void.sakamoto.pl/");
+        assert_eq!(result.exit, Exit::Ok, "{}", result.detail);
+        assert_eq!(
+            fs::read_to_string(&main).expect("main"),
+            render_config("https://void.sakamoto.pl/", "")
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_missing_catalogue_refuses_before_writes() {
+        let dir = tempdir("catalog-missing");
+        let admin = dir.join("etc");
+        fs::create_dir_all(&admin).expect("admin");
+        let main = admin.join("00-repository-main.conf");
+        let main_bytes = b"repository=https://repo-de.voidlinux.org/current\n";
+        fs::write(&main, main_bytes).expect("main");
+        let mut request = request(&main);
+        fs::remove_file(&request.catalog_path).expect("remove catalog");
+        request.verify = Box::new(|_| Ok(()));
+
+        let result = apply(request, "https://void.sakamoto.pl/");
+        assert_eq!(result.exit, Exit::WriteFailed, "{}", result.detail);
+        assert!(result.detail.contains("catalogue"), "{}", result.detail);
+        assert_eq!(fs::read(&main).expect("main"), main_bytes);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn applying_to_a_musl_config_keeps_the_musl_tail() {
         let dir = tempdir("musl");
         let path = dir.join("00-repository-main.conf");
@@ -950,6 +1564,7 @@ mod tests {
         let dir = tempdir("musl-default");
         let path = dir.join("00-repository-main.conf");
         let default = default_beside(&path);
+        fs::create_dir_all(default.parent().expect("packaged dir")).expect("packaged dir");
         fs::write(
             &default,
             "repository=https://repo-default.voidlinux.org/current/musl\n",
@@ -976,6 +1591,7 @@ mod tests {
         let dir = tempdir("musl-broken");
         let path = dir.join("00-repository-main.conf");
         let default = default_beside(&path);
+        fs::create_dir_all(default.parent().expect("packaged dir")).expect("packaged dir");
         fs::write(&path, "repository=http://broken.example/\n").expect("fixture");
         fs::write(
             &default,
@@ -1188,6 +1804,10 @@ mod tests {
             cli.config_path,
             PathBuf::from("/etc/xbps.d/00-repository-main.conf")
         );
+        assert_eq!(
+            cli.catalog_path,
+            PathBuf::from(crate::mirrors::PACKAGED_CATALOG_PATH)
+        );
         assert!(Cli::parse(std::iter::empty::<OsString>()).url.is_none());
         assert!(
             Cli::parse([OsString::from("https://a/"), OsString::from("https://b/")])
@@ -1222,9 +1842,13 @@ mod tests {
 
     /// CLI over a private path; never /etc.
     fn cli_over(config_path: &Path, url: Option<&str>) -> Cli {
+        let catalog = catalog_beside(config_path);
+        fs::write(&catalog, CATALOG).expect("catalog");
         Cli {
             config_path: config_path.to_path_buf(),
             system_default_path: default_beside(config_path),
+            packaged_dir: packaged_dir(config_path),
+            catalog_path: catalog,
             url: url.map(str::to_owned),
         }
     }

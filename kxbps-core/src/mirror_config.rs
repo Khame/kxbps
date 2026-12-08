@@ -10,6 +10,7 @@
 //! assert_eq!(parse_repository_conf(text).unwrap().base, "https://repo-de.voidlinux.org/");
 //! ```
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -18,8 +19,11 @@ use std::path::{Path, PathBuf};
 
 use crate::probe::{ProbeError, check_probe_url};
 
-/// The only file the helper writes.
+/// The helper's main file.
 pub const SYSTEM_CONFIG_PATH: &str = "/etc/xbps.d/00-repository-main.conf";
+
+/// Packaged repository directory.
+pub const SYSTEM_DEFAULT_DIR: &str = "/usr/share/xbps.d";
 
 /// Packaged default when administrator file absent.
 pub const SYSTEM_DEFAULT_PATH: &str = "/usr/share/xbps.d/00-repository-main.conf";
@@ -44,6 +48,8 @@ pub enum ConfigError {
     Missing { path: PathBuf },
     /// Symlink refused, never followed.
     Symlink { path: PathBuf },
+    /// Effective entry is a symlink or not a regular file.
+    Unsupported { path: PathBuf, reason: &'static str },
     /// A write, rename, sync or backup failed.
     Write { path: PathBuf, reason: String },
 }
@@ -54,7 +60,9 @@ impl ConfigError {
         match self {
             Self::Read { .. } | Self::Missing { .. } => "errorMirrorConfigRead",
             Self::Parse { .. } => "errorMirrorConfigParse",
-            Self::Symlink { .. } | Self::Write { .. } => "errorMirrorWrite",
+            Self::Symlink { .. } | Self::Unsupported { .. } | Self::Write { .. } => {
+                "errorMirrorWrite"
+            }
         }
     }
 
@@ -63,7 +71,9 @@ impl ConfigError {
         match self {
             Self::Read { path, .. } | Self::Missing { path } => vec![display(path)],
             Self::Parse { line, .. } => vec![line.clone(), self.reason_text().to_owned()],
-            Self::Symlink { path } | Self::Write { path, .. } => vec![display(path)],
+            Self::Symlink { path } | Self::Unsupported { path, .. } | Self::Write { path, .. } => {
+                vec![display(path)]
+            }
         }
     }
 
@@ -71,6 +81,7 @@ impl ConfigError {
     pub const fn reason_text(&self) -> &'static str {
         match self {
             Self::Parse { reason, .. } => reason.text(),
+            Self::Unsupported { reason, .. } => reason,
             _ => "",
         }
     }
@@ -168,6 +179,7 @@ impl fmt::Display for ConfigError {
             }
             Self::Missing { path } => write!(f, "{}: file not found", path.display()),
             Self::Symlink { path } => write!(f, "{}: is a symlink", path.display()),
+            Self::Unsupported { path, reason } => write!(f, "{}: {reason}", path.display()),
         }
     }
 }
@@ -307,6 +319,78 @@ pub fn check_base_url(url: &str) -> Result<String, ConfigError> {
 /// Exact bytes; base normalised by check_base_url.
 pub fn render_config(base: &str, tail: &str) -> String {
     format!("{HEADER}\nrepository={}\n", repository_path(base, tail))
+}
+
+/// Rewritten text and its URLs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RewrittenFile {
+    pub text: String,
+    pub urls: Vec<String>,
+}
+
+/// Void repository tails the helper rewrites.
+const VOID_TAILS: &[&str] = &[
+    "",
+    "musl",
+    "musl/nonfree",
+    "multilib",
+    "multilib/nonfree",
+    "nonfree",
+    "debug",
+];
+
+/// Whether a tail names a Void repository.
+fn supported_tail(tail: &str) -> bool {
+    VOID_TAILS.contains(&tail)
+}
+
+/// Official `/current` repository with a supported tail.
+pub fn official_repository(url: &str, official: &BTreeSet<String>) -> Option<SystemConfig> {
+    let config = check_repository_value(url).ok()?;
+    (config.already_adapted && official.contains(&config.base) && supported_tail(&config.tail))
+        .then_some(config)
+}
+
+/// Rewrites official `/current` repositories, keeping tails.
+///
+/// Third-party repositories stay; None if unchanged.
+pub fn rewrite_adapted_repositories(
+    input: &str,
+    base: &str,
+    official: &BTreeSet<String>,
+) -> Option<RewrittenFile> {
+    let mut text = String::with_capacity(input.len());
+    let mut urls = Vec::new();
+    let mut changed = false;
+    for raw in input.split_inclusive('\n') {
+        let content = raw.trim_end_matches(['\n', '\r']);
+        let ending = &raw[content.len()..];
+        let trimmed = content.trim();
+        let mut rewritten = None;
+        if !trimmed.starts_with('#')
+            && let Some((key, value)) = trimmed.split_once('=')
+            && key.trim() == "repository"
+        {
+            let value = value.trim();
+            if let Some(config) = official_repository(value, official) {
+                let url = current_url(base, &config.tail);
+                if url != config.current_url() {
+                    rewritten = Some(url);
+                }
+            }
+        }
+        match rewritten {
+            Some(url) => {
+                text.push_str("repository=");
+                text.push_str(&url);
+                text.push_str(ending);
+                urls.push(url);
+                changed = true;
+            }
+            None => text.push_str(raw),
+        }
+    }
+    changed.then_some(RewrittenFile { text, urls })
 }
 
 fn parse_error(line: &str, reason: ParseReason) -> ConfigError {
@@ -535,9 +619,21 @@ fn libc_no_follow() -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
     use std::os::unix::fs::symlink;
 
     use crate::test_support::temp_dir as tempdir;
+
+    /// Official bases for rewrite tests.
+    fn official() -> BTreeSet<String> {
+        [
+            "https://repo-de.voidlinux.org/",
+            "https://repo-default.voidlinux.org/",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect()
+    }
 
     fn parse(text: &str) -> SystemConfig {
         parse_repository_conf(text).expect("valid configuration")
@@ -935,5 +1031,120 @@ mod tests {
                 String::from(ParseReason::PlainHttp.text())
             ]
         );
+    }
+
+    #[test]
+    fn rewriting_a_file_changes_only_adapted_repository_lines() {
+        let input = "# header\n\
+                     repository=https://repo-de.voidlinux.org/current/multilib\n\
+                     repository=https://khame.github.io/void-packages/\n\
+                     #repository=https://repo-de.voidlinux.org/current/debug\n\
+                     architecture=x86_64\n";
+        let rewrite = rewrite_adapted_repositories(input, "https://void.sakamoto.pl/", &official())
+            .expect("one line changes");
+        assert_eq!(
+            rewrite.text,
+            "# header\n\
+             repository=https://void.sakamoto.pl/current/multilib\n\
+             repository=https://khame.github.io/void-packages/\n\
+             #repository=https://repo-de.voidlinux.org/current/debug\n\
+             architecture=x86_64\n"
+        );
+        assert_eq!(rewrite.urls, ["https://void.sakamoto.pl/current/multilib"]);
+    }
+
+    #[test]
+    fn a_file_already_on_the_new_base_is_left_alone() {
+        let official = BTreeSet::from([String::from("https://void.sakamoto.pl/")]);
+        assert!(
+            rewrite_adapted_repositories(
+                "repository=https://void.sakamoto.pl/current/multilib\n",
+                "https://void.sakamoto.pl/",
+                &official
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn every_adapted_line_in_one_file_is_rewritten() {
+        let rewrite = rewrite_adapted_repositories(
+            "repository=https://repo-de.voidlinux.org/current/multilib\n\
+             repository=https://repo-default.voidlinux.org/current/nonfree\n",
+            "https://void.sakamoto.pl/",
+            &official(),
+        )
+        .expect("both change");
+        assert_eq!(
+            rewrite.text,
+            "repository=https://void.sakamoto.pl/current/multilib\n\
+             repository=https://void.sakamoto.pl/current/nonfree\n"
+        );
+        assert_eq!(rewrite.urls.len(), 2);
+    }
+
+    #[test]
+    fn third_party_current_repositories_are_not_rewritten() {
+        let input = "repository=https://vendor.example/current\n\
+                     repository=https://vendor.example/current/nonfree\n";
+        assert!(
+            rewrite_adapted_repositories(input, "https://void.sakamoto.pl/", &official()).is_none()
+        );
+    }
+
+    #[test]
+    fn official_and_third_party_lines_change_independently() {
+        let input = "repository=https://repo-de.voidlinux.org/current/multilib\n\
+                     repository=https://vendor.example/current/nonfree\n";
+        let rewrite = rewrite_adapted_repositories(input, "https://void.sakamoto.pl/", &official())
+            .expect("the official line changes");
+        assert_eq!(
+            rewrite.text,
+            "repository=https://void.sakamoto.pl/current/multilib\n\
+             repository=https://vendor.example/current/nonfree\n"
+        );
+        assert_eq!(rewrite.urls, ["https://void.sakamoto.pl/current/multilib"]);
+    }
+
+    #[test]
+    fn lookalike_bases_are_not_official() {
+        let input = "repository=https://repo-default.voidlinux.org.evil/current\n\
+                     repository=https://repo-default.voidlinux.org/voidlinux/current\n\
+                     repository=https://repo-default.voidlinux.org:8443/current\n\
+                     repository=https://repo-default.voidlinux.org/current/foo\n\
+                     repository=https://repo-default.voidlinux.org/current/multilib\n";
+        let rewrite = rewrite_adapted_repositories(input, "https://void.sakamoto.pl/", &official())
+            .expect("the exact official line changes");
+        assert_eq!(
+            rewrite.text,
+            "repository=https://repo-default.voidlinux.org.evil/current\n\
+             repository=https://repo-default.voidlinux.org/voidlinux/current\n\
+             repository=https://repo-default.voidlinux.org:8443/current\n\
+             repository=https://repo-default.voidlinux.org/current/foo\n\
+             repository=https://void.sakamoto.pl/current/multilib\n"
+        );
+        assert_eq!(rewrite.urls.len(), 1);
+    }
+
+    #[test]
+    fn only_exact_official_bases_with_supported_tails_pass() {
+        let official = official();
+        assert!(
+            official_repository(
+                "https://repo-default.voidlinux.org/current/multilib",
+                &official
+            )
+            .is_some()
+        );
+        for url in [
+            "https://vendor.example/current/multilib",
+            "https://repo-default.voidlinux.org.evil/current/multilib",
+            "https://repo-default.voidlinux.org/voidlinux/current/multilib",
+            "https://repo-default.voidlinux.org:8443/current/multilib",
+            "https://repo-default.voidlinux.org/current/unknown",
+            "https://repo-default.voidlinux.org/current/multilib/",
+        ] {
+            assert!(official_repository(url, &official).is_none(), "{url}");
+        }
     }
 }

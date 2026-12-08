@@ -86,19 +86,26 @@ not compute the steps, order them, or add a package xbps did not print.
 
 The real transaction is always `pkexec /usr/bin/xbps-install -y <pkgvers>` or
 `pkexec /usr/bin/xbps-remove -y <pkgvers>`, built as an argument list and never
-as a shell string. The mirror helper writes `/etc/xbps.d/00-repository-main.conf`
-and nothing else; it does not sync the repository index, because the URL is the
-only thing a mirror change decides. `00-repository-main.conf` is the only file
-KXbps ever writes outside its own state directory.
+as a shell string. The mirror helper rewrites the main repository and every sub-repository
+(`multilib`, `multilib/nonfree`, `nonfree`, `debug`, `musl`, `musl/nonfree`)
+whose base is in the packaged `/usr/share/kxbps/mirrors.txt`. Matching is
+exact: a host or path that only looks like a catalogue entry is left alone.
+A third-party repository is never rewritten, even when it ends in `/current`.
+Each tail is kept. A repository that exists only in `/usr/share/xbps.d` gets a
+file of the same name in `/etc/xbps.d`, which shadows the packaged one; the
+packaged file is not edited. Every replaced file is backed up next to itself
+(`.kxbps-bak`), and a failed verify, sync or index check restores all of them.
+Discovery errors and an effective entry that is not a regular file refuse the
+apply before any write; a missing directory is not an error.
 
-That file carries one line, `repository=<mirror>/current<tail>`. The tail after
-`/current` names the repository set of the system rather than of the mirror:
-`musl` on a musl install, `multilib/nonfree` where those are enabled, nothing on
-plain glibc. A mirror switch rewrites the host and keeps the tail, read from the
-file it replaces or from `/usr/share/xbps.d/00-repository-main.conf` when `/etc`
-has none. A tail that is not a plain path is refused before any write. The read
-side follows the same merge rule: `/etc/xbps.d` wins over `/usr/share/xbps.d`,
-and the packaged file answers when the local one is absent.
+The main file carries one line, `repository=<mirror>/current<tail>`. The tail
+after `/current` names the repository set of the system rather than of the
+mirror: `musl` on a musl install, nothing on plain glibc. A mirror switch
+rewrites the host and keeps the tail, read from the file it replaces or from
+`/usr/share/xbps.d/00-repository-main.conf` when `/etc` has none. A tail that
+is not a plain path is refused before any write. The read side follows the
+same merge rule: `/etc/xbps.d` wins over `/usr/share/xbps.d`, and the packaged
+file answers when the local one is absent.
 
 One dry-run line is not what it looks like. xbps names a package it has already
 taken as a dependency of an earlier argument with ``Package `x' already
@@ -139,7 +146,7 @@ Mirror helper (`/usr/libexec/kxbps-mirror-apply`):
 | --- | --- |
 | `0` | written and verified |
 | `2` | URL refused before any write (plain HTTP, malformed, not a base URL) |
-| `3` | the configuration could not be written |
+| `3` | the configuration was refused or could not be written |
 | `4` | `xbps-query -L` does not list the new URL; the previous file was restored |
 | `5` | the verification failed and so did the revert |
 

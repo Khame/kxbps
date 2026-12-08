@@ -291,6 +291,9 @@ pub fn builtin_mirrors() -> &'static [MirrorInfo] {
 /// Catalogue file name in share dir.
 pub const CATALOG_FILE: &str = "mirrors.txt";
 
+/// Packaged catalogue; the helper trusts only this.
+pub const PACKAGED_CATALOG_PATH: &str = "/usr/share/kxbps/mirrors.txt";
+
 /// Catalogue read or parse failure.
 #[derive(Debug, Error)]
 pub enum CatalogError {
