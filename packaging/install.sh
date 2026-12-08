@@ -56,9 +56,7 @@ CARGO=${CARGO:-cargo}
 installed=
 installed_count=0
 
-# The helper and the polkit actions name absolute paths, so the helper always
-# goes to /usr/libexec regardless of PREFIX; only the policy's exec.path has to
-# match it, which it does.
+# Helpers live under /usr/libexec.
 LIBEXECDIR=/usr/libexec
 
 # --- tools ----------------------------------------------------------------
@@ -75,6 +73,7 @@ printf 'Building release binaries in %s\n' "$repo"
 app_bin=$repo/target/release/kxbps
 helper_bin=$repo/target/release/kxbps-mirror-apply
 repo_helper_bin=$repo/target/release/kxbps-repo-apply
+transaction_helper_bin=$repo/target/release/kxbps-transaction-apply
 app_icon=$here/icons/app/kxbps.svg
 app_icon_updates=$here/icons/app/kxbps-updates.svg
 icon_tray=$here/icons/tray/symbolic/kxbps-tray.svg
@@ -87,6 +86,7 @@ man_page=$repo/man/kxbps.1
 require_file "$app_bin"
 require_file "$helper_bin"
 require_file "$repo_helper_bin"
+require_file "$transaction_helper_bin"
 require_file "$app_icon"
 require_file "$app_icon_updates"
 require_file "$icon_tray"
@@ -101,6 +101,7 @@ require_file "$man_page"
 install_file "$app_bin" 755 "$DESTDIR$PREFIX/bin/kxbps"
 install_file "$helper_bin" 755 "$DESTDIR$LIBEXECDIR/kxbps-mirror-apply"
 install_file "$repo_helper_bin" 755 "$DESTDIR$LIBEXECDIR/kxbps-repo-apply"
+install_file "$transaction_helper_bin" 755 "$DESTDIR$LIBEXECDIR/kxbps-transaction-apply"
 
 # No QML module is installed. `cxx-qt-build` embeds every QML file in the
 # binary's resource, and the generated `qmldir` prefers that copy

@@ -599,6 +599,58 @@ mod version_guard {
     }
 }
 
+/// Packaging guard.
+#[cfg(test)]
+mod packaging_guard {
+    const INSTALL: &str = include_str!("../../packaging/install.sh");
+    const POLICY: &str = include_str!("../../packaging/io.github.khame.kxbps.policy");
+
+    fn policy_helpers() -> Vec<&'static str> {
+        POLICY
+            .lines()
+            .filter_map(|line| {
+                line.split_once(
+                    "<annotate key=\"org.freedesktop.policykit.exec.path\">/usr/libexec/",
+                )
+                .and_then(|(_, rest)| rest.split_once("</annotate>"))
+                .map(|(name, _)| name)
+            })
+            .collect()
+    }
+
+    fn installed_helpers() -> Vec<&'static str> {
+        INSTALL
+            .lines()
+            .filter_map(|line| {
+                line.split_once("\"$DESTDIR$LIBEXECDIR/")
+                    .and_then(|(_, rest)| rest.split_once('"'))
+                    .map(|(name, _)| name)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_policy_helper_is_installed() {
+        let policy = policy_helpers();
+        assert!(policy.contains(&"kxbps-transaction-apply"));
+        let installed = installed_helpers();
+        for helper in policy {
+            assert!(
+                installed.contains(&helper),
+                "install.sh does not install {helper}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_installer_requires_the_transaction_helper() {
+        assert!(
+            INSTALL.contains("require_file \"$transaction_helper_bin\""),
+            "install.sh does not require the transaction helper binary"
+        );
+    }
+}
+
 #[cfg(test)]
 mod about_tests {
     use super::about::{libraries_text, platform_label};
