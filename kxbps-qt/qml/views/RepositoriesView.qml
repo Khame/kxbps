@@ -39,6 +39,18 @@ Item {
     // The last repository is refused: xbps with none is a broken system.
     readonly property bool lastRepository: view.repos.length <= 1
 
+    // One official extra: on installs its package, off removes the package and
+    // the /etc file that would otherwise keep the repository alive.
+    function toggleExtra(extra) {
+        if (view.mirrorBackend === null) {
+            return
+        }
+        const job = view.mirrorBackend.toggleRepoExtra(extra.id, !extra.inUse)
+        if (job !== null) {
+            view.jobStarted(job)
+        }
+    }
+
     function add() {
         if (view.mirrorBackend === null || view.newUrl.trim().length === 0) {
             return
@@ -136,6 +148,29 @@ Item {
 
         Kirigami.Separator {
             Layout.fillWidth: true
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.largeSpacing
+            Layout.rightMargin: Kirigami.Units.largeSpacing
+            text: i18nd("kxbps", "Void repositories")
+            font.bold: true
+        }
+
+        Repeater {
+            model: Wire.array(view.mirrorBackend ? view.mirrorBackend.repoExtras : "[]")
+            delegate: QQC2.CheckBox {
+                id: extraSwitch
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                Layout.rightMargin: Kirigami.Units.largeSpacing
+                text: modelData.id
+                checked: modelData.inUse
+                enabled: view.ready && !view.busy
+                onClicked: view.toggleExtra(modelData)
+            }
         }
 
         QQC2.Label {

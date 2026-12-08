@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kxbps 0.13.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 20:44+0000\n"
-"PO-Revision-Date: 2026-11-21 20:44+0000\n"
+"POT-Creation-Date: 2026-11-21 21:05+0000\n"
+"PO-Revision-Date: 2026-11-21 21:05+0000\n"
 "Last-Translator: KXbps translation contributors <khame.dev@protonmail.com>\n"
 "Language-Team: Polish\n"
 "Language: pl\n"
@@ -255,7 +255,7 @@ msgstr[0] "%1 pakiet w kolejce"
 msgstr[1] "%1 pakiety w kolejce"
 msgstr[2] "%1 pakietów w kolejce"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:232
+#: kxbps-qt/qml/views/RepositoriesView.qml:272
 msgid "%1 repository"
 msgid_plural "%1 repositories"
 msgstr[0] "%1 repozytorium"
@@ -310,7 +310,7 @@ msgstr "Plik dla %1 już istnieje."
 msgid "A graphical front end for xbps, the Void Linux package manager."
 msgstr "Graficzny interfejs do xbps, menedżera pakietów Void Linux."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:117
+#: kxbps-qt/qml/views/RepositoriesView.qml:129
 msgid "A repository added here is written to %1 and read by xbps for every user."
 msgstr "Dodane tutaj repozytorium trafia do %1 i jest czytane przez xbps dla wszystkich użytkowników."
 
@@ -323,11 +323,11 @@ msgstr "O programie KXbps"
 msgid "Action"
 msgstr "Działanie"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:105
+#: kxbps-qt/qml/views/RepositoriesView.qml:117
 msgid "Add repository"
 msgstr "Dodaj repozytorium"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:68
+#: kxbps-qt/qml/views/RepositoriesView.qml:80
 msgid "Adding and removing repositories needs %1, which packaging/install.sh installs."
 msgstr "Dodawanie i usuwanie repozytoriów wymaga %1, który instaluje packaging/install.sh."
 
@@ -878,7 +878,7 @@ msgstr "Brak pakietów."
 msgid "No path matches the filter."
 msgstr "Żadna ścieżka nie pasuje do filtra."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:153
+#: kxbps-qt/qml/views/RepositoriesView.qml:193
 msgid "No repository is configured."
 msgstr "Brak skonfigurowanych repozytoriów."
 
@@ -1034,7 +1034,7 @@ msgstr "Zakończ"
 msgid "Reading package lists needs no root."
 msgstr "Odczyt list pakietów nie wymaga uprawnień roota."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:145
+#: kxbps-qt/qml/views/RepositoriesView.qml:185
 msgid "Reading repositories…"
 msgstr "Odczyt repozytoriów…"
 
@@ -1093,7 +1093,7 @@ msgstr "Usunąć wszystkie zapisane pakiety, zainstalowane i nie?"
 msgid "Remove from the queue"
 msgstr "Usuń z kolejki"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:212
+#: kxbps-qt/qml/views/RepositoriesView.qml:252
 msgid "Remove repository"
 msgstr "Usuń repozytorium"
 
@@ -1101,7 +1101,7 @@ msgstr "Usuń repozytorium"
 msgid "Remove the cached packages no repository carries any more?"
 msgstr "Usunąć zapisane pakiety, których nie ma już w żadnym repozytorium?"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:215
+#: kxbps-qt/qml/views/RepositoriesView.qml:255
 msgid "Remove the repository %1"
 msgstr "Usuń repozytorium %1"
 
@@ -1201,7 +1201,7 @@ msgstr "Pokaż"
 msgid "Show KXbps"
 msgstr "Pokaż KXbps"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:204
+#: kxbps-qt/qml/views/RepositoriesView.qml:244
 msgid "Signed"
 msgstr "Podpisane"
 
@@ -1316,7 +1316,7 @@ msgstr "Nowy adres repozytorium nie działa: %1"
 msgid "The package owns no files."
 msgstr "Pakiet nie posiada żadnych plików."
 
-#: kxbps-qt/qml/Main.qml:425 kxbps-qt/qml/views/RepositoriesView.qml:73
+#: kxbps-qt/qml/Main.qml:425 kxbps-qt/qml/views/RepositoriesView.qml:85
 msgid "The polkit policy is missing, so the system cannot ask for a password: run packaging/install.sh."
 msgstr "Brak polityki polkit, więc system nie może zapytać o hasło: uruchom packaging/install.sh."
 
@@ -1340,7 +1340,7 @@ msgstr "Kolejka, preferencje i wybrane lustro są trzymane w ~/.local/share/kxbp
 msgid "The repositories could not be read. The list below is unchanged. Last successful check: %1."
 msgstr "Nie udało się odczytać repozytoriów. Poniższa lista pozostaje bez zmian. Ostatnie udane sprawdzenie: %1."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:71
+#: kxbps-qt/qml/views/RepositoriesView.qml:83
 msgid "The repository helper at %1 is not executable."
 msgstr "Program pomocniczy repozytoriów pod adresem %1 nie jest wykonywalny."
 
@@ -1453,6 +1453,10 @@ msgstr "Wersja"
 #: kxbps-qt/qml/components/AboutDialog.qml:90
 msgid "Version %1"
 msgstr "Wersja %1"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:157
+msgid "Void repositories"
+msgstr "Repozytoria Void"
 
 #: kxbps-qt/qml/Main.qml:83
 msgid "Waiting for authentication…"

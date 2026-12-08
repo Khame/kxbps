@@ -93,6 +93,8 @@ pub struct SystemState {
     pub error_args: Vec<String>,
     /// `systemRepos` as JSON; `[]` when `-L` could not be read.
     pub repos_json: String,
+    /// The four official extras, with the state each is in.
+    pub extras: Vec<crate::repo_extras::RepoExtra>,
     /// The full URL of the mirror xbps resolves, `<base>current`.
     pub current_url: String,
 }
@@ -150,6 +152,7 @@ pub fn system_state(
         error_key,
         error_args,
         repos_json,
+        extras: crate::repo_extras::extras_from(listing, files),
         current_url,
     }
 }
@@ -393,6 +396,7 @@ mod tests {
             error_key: "errorMirrorConfigRead",
             error_args: vec![String::from("/etc/xbps.d/00-repository-main.conf")],
             repos_json: String::from("[]"),
+            extras: Vec::new(),
             current_url: String::from("https://a.example/current"),
         };
         assert!(

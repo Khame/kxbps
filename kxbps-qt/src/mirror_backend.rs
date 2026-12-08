@@ -159,6 +159,9 @@ pub mod qobject {
         /// `xbps-query -L` plus the `.conf` files, as a JSON array of
         /// `{url, count, signed, file}`.
         #[qproperty(QString, system_repos, READ, NOTIFY)]
+        /// The four official repositories as JSON, each with `inUse` and the
+        /// `/etc` file that shadows it.
+        #[qproperty(QString, repo_extras, READ, NOTIFY)]
         /// The selected mirror is not the system one.
         #[qproperty(bool, pending, READ, NOTIFY)]
         /// A system read is in flight.
@@ -206,6 +209,16 @@ pub mod qobject {
         /// Removes one repository file through the privileged helper.
         #[qinvokable]
         fn remove_repository(self: Pin<&mut MirrorBackend>, file: &QString) -> QObjectMutPtr;
+
+        /// Installs or removes one official repository package, and with it the
+        /// `/etc` file that shadows it. Answers with the job, or null when
+        /// another privileged job runs.
+        #[qinvokable]
+        fn toggle_repo_extra(
+            self: Pin<&mut MirrorBackend>,
+            id: &QString,
+            on: bool,
+        ) -> QObjectMutPtr;
 
         /// The apply this backend started has ended, whatever its outcome.
         ///
@@ -365,6 +378,9 @@ pub struct MirrorBackendRust {
     system_mirror_error: QString,
     system_mirror_error_args: QStringList,
     system_repos: QString,
+    repo_extras: QString,
+    /// The same extras as values, for the invokable that starts a job.
+    extras: Vec<crate::repo_extras::RepoExtra>,
     /// The saved selection is not what xbps uses; see [`SystemState::pending`].
     pending: bool,
     current_mirror_error: QString,
@@ -411,6 +427,8 @@ impl Default for MirrorBackendRust {
             system_mirror_error: QString::from(""),
             system_mirror_error_args: QStringList::default(),
             system_repos: QString::from("[]"),
+            repo_extras: QString::from("[]"),
+            extras: Vec::new(),
             pending: false,
             current_mirror_error: QString::from(""),
             system_loading: false,
@@ -444,6 +462,12 @@ fn adopt_system(data: &mut MirrorBackendRust) {
         .map(|arg| QString::from(arg.as_str()))
         .collect::<QStringList>();
     data.system_repos = QString::from(data.system.repos_json.as_str());
+    data.extras = data.system.extras.clone();
+    data.repo_extras = QString::from(
+        serde_json::to_string(&data.extras)
+            .unwrap_or_else(|_| String::from("[]"))
+            .as_str(),
+    );
     data.pending = data.system.pending(&data.current_mirror.to_string());
 }
 
@@ -725,6 +749,7 @@ impl qobject::MirrorBackend {
         self.as_mut().system_mirror_error_changed();
         self.as_mut().system_mirror_error_args_changed();
         self.as_mut().system_repos_changed();
+        self.as_mut().repo_extras_changed();
         self.as_mut().system_loading_changed();
         self.as_mut().pending_changed();
     }
@@ -792,6 +817,48 @@ impl qobject::MirrorBackend {
     fn remove_repository(mut self: Pin<&mut Self>, file: &cxx_qt_lib::QString) -> QObjectMutPtr {
         let value = file.to_string();
         self.as_mut().start_repo_job("remove", &value)
+    }
+
+    /// Installs or removes one official repository package.
+    ///
+    /// Off also removes the `/etc` file that shadows the packaged one, in the
+    /// same job and before it: without that the repository would stay
+    /// configured and the switch would snap back on.
+    fn toggle_repo_extra(
+        mut self: Pin<&mut Self>,
+        id: &cxx_qt_lib::QString,
+        on: bool,
+    ) -> QObjectMutPtr {
+        let wanted = id.to_string();
+        let Some(extra) = self.extras.iter().find(|extra| extra.id == wanted).cloned() else {
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        };
+        let owner = self.owner;
+        if owner.as_ptr().is_null() {
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        }
+        let payload =
+            crate::job_backend::repo_extra_payload_json(&extra.package, &extra.shadow, on);
+        let job = qobject::start_mirror_job(owner, &QString::from(payload.as_str()));
+        let moved = {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            let moved = data.apply_state.start(!job.as_ptr().is_null());
+            data.apply_busy = data.apply_state.is_busy();
+            moved
+        };
+        if moved {
+            self.as_mut().apply_busy_changed();
+        }
+        if job.as_ptr().is_null() {
+            return job;
+        }
+        let backend = unsafe {
+            QObjectMutPtr::from_raw(
+                <qobject::MirrorBackend as Upcast<cxx_qt::QObject>>::upcast_ptr(&*self).cast_mut(),
+            )
+        };
+        qobject::installed_watch_mirror_job(owner, backend);
+        job
     }
 
     /// One privileged repository edit, through the same job slot as a mirror

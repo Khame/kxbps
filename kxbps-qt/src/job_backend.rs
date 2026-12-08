@@ -42,6 +42,7 @@ use cxx_qt::casting::Upcast;
 use cxx_qt::{CxxQtType, QObject, Threading};
 use cxx_qt_lib::{QList, QObjectMutPtr, QString};
 use kxbps_core::transaction::Outcome;
+use kxbps_core::types::{PlanAction, PlanReason};
 use kxbps_core::{Exit, PlanItem, TransactionPlan};
 use serde::{Deserialize, Serialize};
 
@@ -416,29 +417,35 @@ impl JobPayload {
     /// `pkexec /usr/libexec/kxbps-mirror-apply <base>`, with the URL as a
     /// single argv element. A payload with neither runs nothing.
     pub fn commands(&self) -> Vec<Vec<String>> {
-        if let Some(plan) = TransactionPlan::for_items(&self.items, self.recursive) {
-            return plan.commands();
-        }
+        let mut commands = Vec::new();
+        // A toggle off removes the shadowing file first, then the package.
         if let Some(repo) = self
             .repo
             .as_ref()
             .filter(|repo| (repo.verb == "add" || repo.verb == "remove") && !repo.value.is_empty())
         {
-            return vec![kxbps_core::transaction::repo_argv(&repo.verb, &repo.value)];
+            commands.push(kxbps_core::transaction::repo_argv(&repo.verb, &repo.value));
+        }
+        if let Some(plan) = TransactionPlan::for_items(&self.items, self.recursive) {
+            commands.extend(plan.commands());
+            return commands;
         }
         if let Some(hold) = self.hold.as_ref().filter(|hold| !hold.name.is_empty()) {
-            return vec![kxbps_core::transaction::hold_argv(&hold.name, hold.held)];
+            commands.push(kxbps_core::transaction::hold_argv(&hold.name, hold.held));
+            return commands;
         }
         if self.sync {
-            return vec![kxbps_core::transaction::sync_argv()];
+            commands.push(kxbps_core::transaction::sync_argv());
+            return commands;
         }
         if let Some(deep) = self.cache {
-            return vec![kxbps_core::transaction::cache_clean_argv(deep)];
+            commands.push(kxbps_core::transaction::cache_clean_argv(deep));
+            return commands;
         }
-        match &self.mirror {
-            Some(base) if !base.is_empty() => vec![mirror_argv(base)],
-            _ => Vec::new(),
+        if let Some(base) = self.mirror.as_ref().filter(|base| !base.is_empty()) {
+            commands.push(mirror_argv(base));
         }
+        commands
     }
 
     /// Whether this payload pins or releases one package.
@@ -512,6 +519,42 @@ pub fn hold_payload_json(name: &str, held: bool) -> String {
             name: name.to_owned(),
             held,
         }),
+        sync: false,
+        cache: None,
+    })
+    .unwrap_or_else(|_| String::from("{}"))
+}
+
+/// The payload JSON of one official-repository toggle.
+///
+/// On installs the package; off removes it, after removing the `/etc` file of
+/// the same name that would otherwise keep the repository alive. The worker
+/// stops at the first non-zero command, so a failed file removal leaves the
+/// package installed and the switch where it was.
+pub fn repo_extra_payload_json(package: &str, shadow: &str, on: bool) -> String {
+    let items = vec![PlanItem {
+        name: package.to_owned(),
+        action: if on {
+            PlanAction::Install
+        } else {
+            PlanAction::Remove
+        },
+        from: None,
+        to: None,
+        reason: PlanReason::Requested,
+        download: 0,
+        size: 0,
+    }];
+    let repo = (!on && !shadow.is_empty()).then(|| RepoRequest {
+        verb: String::from("remove"),
+        value: shadow.to_owned(),
+    });
+    serde_json::to_string(&JobPayload {
+        items,
+        recursive: false,
+        mirror: None,
+        repo,
+        hold: None,
         sync: false,
         cache: None,
     })
@@ -636,7 +679,9 @@ impl JobKind {
 
     /// The kind a payload describes; a package plan wins when both are present.
     pub fn of(payload: &JobPayload) -> Self {
-        if let Some(hold) = payload.hold.as_ref().filter(|hold| !hold.name.is_empty()) {
+        if !payload.items.is_empty() {
+            Self::Plan
+        } else if let Some(hold) = payload.hold.as_ref().filter(|hold| !hold.name.is_empty()) {
             Self::HoldApply { held: hold.held }
         } else if payload.is_repo() {
             Self::RepoApply {
@@ -1612,6 +1657,51 @@ mod tests {
         })
         .commands()
         .to_vec()
+    }
+
+    /// On installs the package; off removes the shadowing `/etc` file first,
+    /// then the package. The worker stops at the first non-zero command, so a
+    /// failed file removal leaves the package installed.
+    #[test]
+    fn a_repo_toggle_installs_or_removes_the_package() {
+        let on: JobPayload =
+            serde_json::from_str(&repo_extra_payload_json("void-repo-nonfree", "", true))
+                .expect("the payload decodes");
+        assert_eq!(
+            on.commands(),
+            [vec![
+                String::from("pkexec"),
+                String::from("/usr/bin/xbps-install"),
+                String::from("-S"),
+                String::from("-y"),
+                String::from("void-repo-nonfree"),
+            ]]
+        );
+        assert_eq!(JobKind::of(&on), JobKind::Plan);
+
+        let off: JobPayload = serde_json::from_str(&repo_extra_payload_json(
+            "void-repo-nonfree",
+            "10-repository-nonfree.conf",
+            false,
+        ))
+        .expect("the payload decodes");
+        assert_eq!(
+            off.commands(),
+            [
+                vec![
+                    String::from("pkexec"),
+                    String::from("/usr/libexec/kxbps-repo-apply"),
+                    String::from("remove"),
+                    String::from("10-repository-nonfree.conf"),
+                ],
+                vec![
+                    String::from("pkexec"),
+                    String::from("/usr/bin/xbps-remove"),
+                    String::from("-y"),
+                    String::from("void-repo-nonfree"),
+                ],
+            ]
+        );
     }
 
     #[test]

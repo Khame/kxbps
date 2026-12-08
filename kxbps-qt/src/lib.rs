@@ -34,6 +34,7 @@ pub mod qml_stamp;
 pub mod qt_headers;
 pub mod query_backend;
 pub mod queue_model;
+pub mod repo_extras;
 #[cfg(test)]
 mod test_support;
 pub mod xbps_bridge;
