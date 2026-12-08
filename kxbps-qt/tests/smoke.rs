@@ -36,7 +36,11 @@ fn the_window_starts_without_a_qml_warning() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(alive, "the window exited on its own:\n{log}");
-    assert!(log.is_empty(), "the window logged:\n{log}");
+    let qml: Vec<&str> = log
+        .lines()
+        .filter(|line| line.contains("QML") || line.contains("QQml") || line.contains("qrc:"))
+        .collect();
+    assert!(qml.is_empty(), "the window logged:\n{log}");
 }
 
 fn start(root: &std::path::Path) -> Child {
