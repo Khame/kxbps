@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com> -->
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
   <title>KXbps — stos pakietów</title>
   <desc>Zestaw 3. Trzy zielone warstwy bez liter. Przezroczyste tło.</desc>
   <path d="M32 6L56 18L32 30L8 18Z" fill="#b0d78c"/>
