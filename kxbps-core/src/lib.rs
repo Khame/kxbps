@@ -22,6 +22,7 @@ pub mod store;
 #[doc(hidden)]
 pub mod test_support;
 pub mod transaction;
+pub mod transaction_apply;
 pub mod types;
 pub mod update_check;
 pub mod xbps;

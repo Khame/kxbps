@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Helper behind one whole transaction plan, run as root by polkit with a
-//! single authorization for the plan's commands.
+//! Transaction plan helper.
 
-use kxbps_core::transaction::{PKEXEC, TransactionPlan};
+use kxbps_core::transaction_apply::{parse, run};
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -13,24 +12,25 @@ fn main() {
         eprintln!("kxbps-transaction-apply: expected one plan");
         std::process::exit(2);
     }
-    let plan: TransactionPlan = serde_json::from_str(&plan_json).unwrap_or_default();
-    let mut code = 0;
-    for command in plan.commands() {
-        let mut argv = command.clone();
-        if argv.first().map(String::as_str) == Some(PKEXEC) {
-            argv.remove(0);
+    let plan = match parse(&plan_json) {
+        Ok(plan) => plan,
+        Err(err) => {
+            eprintln!("kxbps-transaction-apply: {err}");
+            std::process::exit(err.exit_code());
         }
-        let Ok(status) = std::process::Command::new(&argv[0])
-            .args(&argv[1..])
+    };
+    let runner = |program: &str, args: &[String]| {
+        std::process::Command::new(program)
+            .args(args)
             .status()
-        else {
-            eprintln!("kxbps-transaction-apply: cannot run {}", argv[0]);
-            std::process::exit(1);
-        };
-        if !status.success() {
-            code = status.code().unwrap_or(1);
-            break;
+            .map(|status| status.code().unwrap_or(1))
+            .map_err(|err| err.to_string())
+    };
+    match run(&plan, runner) {
+        Ok(code) => std::process::exit(code),
+        Err(err) => {
+            eprintln!("kxbps-transaction-apply: {err}");
+            std::process::exit(err.exit_code());
         }
     }
-    std::process::exit(code);
 }
