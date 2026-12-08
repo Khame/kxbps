@@ -533,7 +533,7 @@ mod slot_isolation_guard {
         SOURCE
             .split("\n    #[test]\n")
             .skip(1)
-            .map(|chunk| &chunk[..chunk.rfind("\n    }").unwrap_or(chunk.len())])
+            .map(|chunk| &chunk[..chunk.find("\n    }").unwrap_or(chunk.len())])
             .collect()
     }
 

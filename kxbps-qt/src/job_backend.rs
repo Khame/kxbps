@@ -2469,6 +2469,22 @@ mod landing_tests {
 mod slot_tests {
     use super::*;
 
+    /// Runs one waiting test.
+    fn waiting_test(report: std::sync::mpsc::Sender<bool>) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            let could_lock = SLOT_LOCK.try_lock().is_ok();
+            report.send(could_lock).ok();
+            if could_lock {
+                return;
+            }
+            let _guard = slot_test_guard();
+            let slot = JobSlotState::default();
+            slot.claim();
+            assert!(slot.release(), "the test releases what it claimed");
+            assert!(slot_free(), "the release frees the slot");
+        })
+    }
+
     #[test]
     fn a_starting_job_owns_the_slot() {
         let _guard = slot_test_guard();
@@ -2532,30 +2548,34 @@ mod slot_tests {
     #[test]
     fn the_guard_is_exclusive() {
         let guard = slot_test_guard();
+        let (report, blocked) = std::sync::mpsc::channel();
+        let other = std::thread::spawn(move || {
+            report.send(SLOT_LOCK.try_lock().is_err()).ok();
+        });
         assert!(
-            SLOT_LOCK.try_lock().is_err(),
+            blocked.recv().expect("the other test reports"),
             "a second test cannot take the lock"
         );
         drop(guard);
-        assert!(SLOT_LOCK.try_lock().is_ok(), "the lock is free again");
+        other.join().expect("the other test finishes");
     }
 
     #[test]
     fn another_test_cannot_clear_a_held_slot() {
         let guard = slot_test_guard();
         assert!(claim_slot());
-        let (started, ready) = std::sync::mpsc::channel();
-        let other = std::thread::spawn(move || {
-            started.send(()).ok();
-            let _guard = slot_test_guard();
-            let slot = JobSlotState::default();
-            slot.claim();
-            assert!(slot.release(), "the old test releases what it claimed");
-        });
-        ready.recv().expect("the other test starts");
+        let (report, blocked) = std::sync::mpsc::channel();
+        let second = waiting_test(report.clone());
+        let third = waiting_test(report.clone());
+        for _ in 0..2 {
+            assert!(
+                !blocked.recv().expect("a waiting test reports"),
+                "a waiting test cannot take the lock"
+            );
+        }
         assert!(!slot_free(), "a waiting test cannot clear the slot");
         drop(guard);
-        other.join().expect("the other test finishes");
-        assert!(slot_free(), "the released slot is free");
+        second.join().expect("the second test finishes");
+        third.join().expect("the third test finishes");
     }
 }
