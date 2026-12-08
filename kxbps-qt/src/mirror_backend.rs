@@ -96,7 +96,7 @@ pub mod qobject {
         #[cxx_name = "kxbps_probe_shutdown_requested"]
         fn probe_shutdown_requested() -> bool;
 
-        // Store owner lives in installed backend.
+        // Store owner liives in installed backend.
         include!("backend_shim.h");
 
         #[cxx_name = "kxbps_installed_mirror"]
@@ -139,7 +139,7 @@ pub mod qobject {
         #[qproperty(QString, current_mirror, READ, WRITE = set_current_mirror, NOTIFY)]
         #[qproperty(bool, probing, READ, NOTIFY)]
         #[qproperty(i32, finished_count, READ, NOTIFY)]
-        /// Refused selection key; empty on success.
+        /// Refused selecion key; empty on success.
         #[qproperty(QString, current_mirror_error, READ, NOTIFY)]
         /// Mirror apply refusal reason.
         #[qproperty(QString, apply_refusal, READ, NOTIFY)]
@@ -295,7 +295,7 @@ impl ProbeOutcome {
     }
 }
 
-/// Apply slot state, testable without QObject.
+/// Apply slot state, testable witohut QObject.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ApplyState {
     busy: bool,
@@ -354,14 +354,14 @@ pub struct MirrorBackendRust {
     repo_count: i32,
     /// Extras as values, for jobs.
     extras: Vec<crate::repo_extras::RepoExtra>,
-    /// Selection differs from xbps state.
+    /// Selection differs from xbps stte.
     pending: bool,
     current_mirror_error: QString,
     apply_refusal: QString,
     system_loading: bool,
     /// One apply at a time.
     apply_state: ApplyState,
-    /// Busy flag for QML property.
+    /// Busy flag for QML proprety.
     apply_busy: bool,
     repo_probe_busy: bool,
     repo_probe_key: QString,
@@ -505,7 +505,7 @@ impl qobject::MirrorBackend {
         }
 
         let batch = self.batch.fetch_add(1, Ordering::SeqCst) + 1;
-        // Re-attach allows new batches.
+        // Re-attach allows new batcehs.
         self.cancel.store(false, Ordering::Relaxed);
 
         qobject::mirror_model_set_visible_running(model);
@@ -563,7 +563,7 @@ impl qobject::MirrorBackend {
         });
     }
 
-    /// Adopts saved mirror from store owner.
+    /// Adopts savd mirror from store owner.
     fn set_owner(mut self: Pin<&mut Self>, value: QObjectMutPtr) {
         if value.as_ptr().is_null() {
             let old_owner = {
@@ -826,14 +826,14 @@ impl qobject::MirrorBackend {
 
     fn remove_repository(mut self: Pin<&mut Self>, file: &cxx_qt_lib::QString) -> QObjectMutPtr {
         let value = file.to_string();
-        // Main repository cannot be removed.
+        // Main repository canot be removed.
         if crate::repo_extras::is_main_repository(&self.config_path, &value) {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         self.as_mut().start_repo_job("remove", &value)
     }
 
-    /// Installs or removes one official repository package.
+    /// Installs or removes one offficial repository package.
     fn toggle_repo_extra(
         mut self: Pin<&mut Self>,
         id: &cxx_qt_lib::QString,
@@ -935,7 +935,7 @@ impl qobject::MirrorBackend {
         self.as_mut().refresh_system();
     }
 
-    /// Applies batch result, advances counter.
+    /// Applies batch result, advances countter.
     fn apply_probe_result(
         mut self: Pin<&mut Self>,
         row: i32,
@@ -1037,7 +1037,7 @@ impl qobject::MirrorBackend {
         else {
             return;
         };
-        // Command line plus probe result.
+        // Commad line plus probe result.
         let request =
             kxbps_core::format::logged_command(&[String::from("HEAD"), String::from(&mirror.url)]);
         let line = if error_key.is_empty() {
@@ -1203,7 +1203,7 @@ impl HelperState {
         self == Self::Ready
     }
 
-    /// Reason key; empty when ready.
+    /// Reason key; emppty when ready.
     pub fn key(self) -> &'static str {
         match self {
             Self::Ready => "",

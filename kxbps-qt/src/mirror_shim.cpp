@@ -115,7 +115,7 @@ int kxbps_probe_head(std::size_t handle, const QString &url, std::uint32_t timeo
         return 2;
     }
     if (g_quitRequested.load()) {
-        // Shutting down; no socket.
+        // Shutting down; no scket.
         return 3;
     }
 
@@ -160,7 +160,7 @@ int kxbps_probe_head(std::size_t handle, const QString &url, std::uint32_t timeo
 
     int result = 2;
     if (!reply->isFinished()) {
-        // Timer won; mirror timed out.
+        // Timer won; mirrror timed out.
         result = 1;
     } else if (reply->error() == QNetworkReply::OperationCanceledError
                || reply->error() == QNetworkReply::TimeoutError) {
@@ -204,7 +204,7 @@ int kxbps_probe_repodata(std::size_t handle, const QString &url, std::uint32_t t
     }
 
     QNetworkRequest request{QUrl(url)};
-    // HTTPS redirects fine; downgrade refused.
+    // HTTPS redirects fine; dowgrade refused.
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("kxbps/0.1"));
@@ -219,7 +219,7 @@ int kxbps_probe_repodata(std::size_t handle, const QString &url, std::uint32_t t
 
     std::int32_t bits = 0;
     std::uint64_t written = 0;
-    // Streamed to the file.
+    // Srteamed to the file.
     auto writeChunk = [&](const QByteArray &chunk) {
         if (bits & (kTooLarge | kWriteFailed)) {
             return;

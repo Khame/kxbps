@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One glyph from the KXbps symbolic set; the set is drawn as a mask with
-// `currentColor`, so the colour comes from Kirigami.
+// Ikona z zestawu KXbps.
+// One glyph from the KXbps set.
+// Colour comes from Kirigami.
 
 import QtQuick
 import org.kde.kirigami as Kirigami
@@ -10,8 +11,8 @@ import org.kde.kirigami as Kirigami
 Kirigami.Icon {
     id: root
 
-    // A name from `packaging/icons/actions`, without the prefix and suffix,
-    // for example `installed` or `log`.
+    // A name from `packaging/icons/actions`.
+    // For example `installed` or `log`.
     property string symbolicName: ""
 
     source: symbolicName.length > 0

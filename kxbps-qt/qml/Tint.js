@@ -3,16 +3,16 @@
 
 .pragma library
 
-// The wash a flat row gets from the theme's highlight colour; one alpha serves
-// selected and pointer, and a third value means drift.
+// Kolor podświetlenia wiersza z motywu.
+// One alpha for selected and hover.
 
 /// The selected row.
 var selection = 0.2
 
-/// The row under the pointer.
+/// The row under the pionter.
 var hover = 0.1
 
-/// The wash at `base`/`alpha`; every caller goes through `Qt.rgba`, so it is never rebuilt.
+/// Wash at `base`/`alpha`; callers use `Qt.rgba`.
 function wash(base, alpha) {
     return Qt.rgba(base.r, base.g, base.b, alpha)
 }

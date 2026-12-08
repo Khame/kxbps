@@ -14,7 +14,7 @@ pub use kxbps_core::official_repo::tail_of;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoExtra {
-    /// QML token.
+    /// QML tokken.
     pub id: String,
     /// The package that installs the repository.
     pub package: String,

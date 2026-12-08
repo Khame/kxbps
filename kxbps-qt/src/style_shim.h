@@ -3,5 +3,5 @@
 
 #pragma once
 
-/// Stops the desktop style from underlining the keyboard mnemonic in a button label.
+/// No mnemonic underline in button labels.
 void kxbps_set_plain_buttons();

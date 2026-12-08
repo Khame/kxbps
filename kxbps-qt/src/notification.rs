@@ -1,24 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Whether updates are announced, decided without Qt.
+//! Powiadomienie po sprawdzeniu.
+//! Whether updates are announced; no Qt.
 
-/// How long after the first announcement the one reminder goes out.
+/// Reminder delay after the first announcement.
 pub const REMINDER_AFTER_MS: i64 = 3 * 60 * 60 * 1000;
 
-/// The floor between two first announcements, i.e.
+/// Minimum gap between first announcements.
 pub const FIRST_NOTICE_FLOOR_MS: i64 = 24 * 60 * 60 * 1000;
 
 /// Which of the two popups this is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Announcement {
-    /// The set appeared; the user hears about it for the first time.
+    /// Set appeared; first announcement.
     First,
-    /// The set is still there three hours later.
+    /// Still pending three hours later.
     Reminder,
 }
 
-/// What QML needs to build one notification; sentences live in `Notifier.qml`.
+/// QML payload; sentences live in `Notifier.qml`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotificationPayload {
     pub kind: Announcement,
@@ -26,67 +27,69 @@ pub struct NotificationPayload {
 }
 
 impl NotificationPayload {
-    /// The payload for one announcement of `count` packages.
+    /// Payload for `count` pending packages.
     fn new(kind: Announcement, count: usize) -> Self {
         Self { kind, count }
     }
 }
 
-/// Everything the decision needs; `signature` is the whole set, not a count.
+/// Decision inputs; `signature` is the whole set.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AnnounceState {
-    /// The set pending right now.
+    /// The set pendng right now.
     pub signature: String,
-    /// The last set announced (first popup), empty when none.
+    /// Last announced set; empty if none.
     pub dismissed: String,
-    /// The last set reminded, empty when none.
+    /// The last set reminded, emtpy when none.
     pub reminded: String,
-    /// Epoch milliseconds of the last first announcement; `0` means never.
+    /// Last first-announcement time; `0` is never.
     pub notified_at: i64,
     /// The current time, epoch milliseconds.
     pub now: i64,
     /// How many packages are pending.
     pub count: usize,
-    /// The one notification switch.
+    /// The one notiication switch.
     pub desktop_notifications: bool,
-    /// Whether a window is on screen; a popup over the list is noise.
+    /// Window visible; a popup is noise.
     pub window_visible: bool,
-    /// Whether a set found at start is announced at all.
+    /// Is a start-time set announced?
     pub announce_on_start: bool,
-    /// Whether this call is the start-time offer, a deferred retry of it
-    /// included. A check the app runs while it is open is not one.
+    /// Is this the start-time offer?
+    /// A deferred retry counts as one.
+    /// An in-app check does not.
     pub startup: bool,
 }
 
-/// Decides which announcement, if any, this moment calls for.
+/// Which announcement this moment calls for.
 pub fn announcement(state: &AnnounceState) -> Option<Announcement> {
-    // Nothing to say: an empty set also cancels a pending reminder.
+    // Empty set cancels a pending reminder.
     if state.count == 0 || state.signature.is_empty() {
         return None;
     }
-    // The user turned the popup switch off: only the tray icon changes.
+    // Switch off; only the tray changes.
     if !state.desktop_notifications {
         return None;
     }
-    // The start switch is off: a start says nothing, a due reminder waits for
-    // a running check; nothing is written here.
+    // Staart switch off; start says nothing.
+    // A due reminedr waits for a check.
     if state.startup && !state.announce_on_start {
         return None;
     }
-    // The user is looking at the list; the announcement waits for a later call.
+    // Window visible; wait for a later call.
     if state.window_visible {
         return None;
     }
     if state.signature != state.dismissed {
-        // A new set is announced at most once a day; the cap holds while the
-        // clock agrees with itself.
+        // New set announcment once a day.
+        // The cap holds on a sane clock.
         if state.now >= state.notified_at && state.now - state.notified_at < FIRST_NOTICE_FLOOR_MS {
             return None;
         }
         return Some(Announcement::First);
     }
-    // The same set gets one reminder, three hours after the first; `now` guards
-    // a clock that went backwards.
+    // trzy godziny i prypomnienie
+    // Same set: one reminder after three hours.
+    // `now` guards a backwards clock.
     if state.signature != state.reminded
         && state.now >= state.notified_at
         && state.now - state.notified_at >= REMINDER_AFTER_MS
@@ -96,7 +99,7 @@ pub fn announcement(state: &AnnounceState) -> Option<Announcement> {
     None
 }
 
-/// The payload QML renders for the decision [`announcement`] returned.
+/// QML payload for [`announcement`].
 pub fn payload_for(kind: Announcement, count: usize) -> NotificationPayload {
     NotificationPayload::new(kind, count)
 }
@@ -105,12 +108,12 @@ pub fn payload_for(kind: Announcement, count: usize) -> NotificationPayload {
 mod tests {
     use super::*;
 
-    /// One hour in milliseconds, so the boundaries read in a test.
+    /// One hour in ms, for tests.
     const HOUR: i64 = 60 * 60 * 1000;
-    /// The time of the first announcement the states below start from.
+    /// First-announcement time for the states below.
     const T0: i64 = 1_700_000_000_000;
 
-    /// An allowed state: five pending packages, nothing announced before.
+    /// Allowed: five pending, nothing announced.
     fn allowed() -> AnnounceState {
         AnnounceState {
             signature: "sig-a".to_string(),
@@ -137,7 +140,7 @@ mod tests {
 
     #[test]
     fn a_negative_counter_is_a_broken_state_not_a_reason_to_pop_up() {
-        // The Qt layer never passes a negative count; an empty set is the zero case.
+        // No negatve counts; empty means zero.
         let state = allowed();
         assert_eq!(state.count, 5);
     }
@@ -176,7 +179,7 @@ mod tests {
 
     #[test]
     fn a_running_check_announces_with_the_start_switch_off() {
-        // The switch silences a start, not a check the user asked for.
+        // Switch silences starts, not asked checks.
         let state = AnnounceState {
             announce_on_start: false,
             startup: false,
@@ -187,8 +190,8 @@ mod tests {
 
     #[test]
     fn the_start_switch_off_also_holds_back_the_reminder_a_start_makes_due() {
-        // A restart past the mark would remind; with the switch off it waits for a
-        // running check.
+        // Restart past the mark would remind.
+        // Switch off: wait for a check.
         let state = AnnounceState {
             dismissed: "sig-a".to_string(),
             notified_at: T0,
@@ -303,8 +306,8 @@ mod tests {
 
     #[test]
     fn a_restart_after_three_hours_still_reminds_once() {
-        // The app was closed at the three-hour mark; the next start sees the
-        // elapsed time and reminds once, then stays silent.
+        // App closed at the three-hour mark.
+        // Next start reminds once, then silent.
         let restarted = AnnounceState {
             dismissed: "sig-a".to_string(),
             notified_at: T0,
@@ -321,8 +324,8 @@ mod tests {
 
     #[test]
     fn a_changed_set_resets_the_reminder() {
-        // The reminded marker names the old set, so the new one may remind
-        // again once its own three hours pass.
+        // Marker names the old set.
+        // The new set reminds after three hours.
         let state = AnnounceState {
             signature: "sig-b".to_string(),
             dismissed: "sig-b".to_string(),

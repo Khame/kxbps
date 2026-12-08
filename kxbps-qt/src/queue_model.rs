@@ -96,7 +96,7 @@ pub mod qobject {
     }
 }
 
-/// Role ids handed to `data()`; QML reads the names from [`ROLES`].
+/// Role ids for `data()`; names in [`ROLES`].
 pub mod role {
     /// `Qt::UserRole`; ids below it belong to Qt.
     const USER_ROLE: i32 = 256;
@@ -107,7 +107,7 @@ pub mod role {
     pub const SIZE: i32 = USER_ROLE + 3;
 }
 
-/// Role ids and the names QML sees, in declaration order.
+/// Role ids and QML names, in order.
 pub const ROLES: [(i32, &str); 4] = [
     (role::NAME, "name"),
     (role::ACTION, "action"),
@@ -115,8 +115,8 @@ pub const ROLES: [(i32, &str); 4] = [
     (role::SIZE, "size"),
 ];
 
-/// One queue row as the backend writes it: the action plus what the read knows about the
-/// version and the bytes it moves.
+/// One queue row the backend writes.
+/// Action, version and bytes moved.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct QueueRow {
@@ -144,7 +144,7 @@ pub struct QueueModelRust {
 }
 
 impl QueueModelRust {
-    /// Parses the queue JSON written by [`kxbps_core::Store`].
+    /// Prses the queue JSON written by [`kxbps_core::Store`].
     fn new(queue_json: &str) -> Self {
         let entries: Vec<QueueRow> = serde_json::from_str(queue_json).unwrap_or_default();
         Self::with_entries(entries)
@@ -162,7 +162,7 @@ impl QueueModelRust {
         self.entries != entries
     }
 
-    /// Commits a new queue, keeping `count` in step.
+    /// Commit the queue; update `count`.
     fn assign(&mut self, entries: Vec<QueueRow>) {
         self.count = i32::try_from(entries.len()).unwrap_or(i32::MAX);
         self.entries = entries;
@@ -313,8 +313,8 @@ mod tests {
         );
     }
 
-    /// A plain `Vec<QueueItem>` JSON (the store's own shape) still parses: the version and
-    /// size default to empty, so an older file cannot break the list.
+    /// Old `Vec<QueueItem>` JSON still parses.
+    /// Version and size default to empty.
     #[test]
     fn a_queue_without_versions_still_parses() {
         let model = QueueModelRust::new(r#"[{"name":"vim","action":"update"}]"#);

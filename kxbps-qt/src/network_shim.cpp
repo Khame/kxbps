@@ -5,7 +5,7 @@
 
 #include <QtNetwork/QNetworkInformation>
 
-// No backend loaded yet, or loading failed.
+// No backend loaded yet, or loadnig failed.
 namespace {
 
 enum : int { NOT_LOADED = -1, UNKNOWN = 0 };
@@ -17,8 +17,9 @@ bool g_loaded = false;
 
 int kxbps_network_reachability()
 {
-    // `loadDefaultBackend` is documented to return true when a backend is already loaded,
-    // so a repeated call is cheap.
+        // Bez sieci nie ma sprawdzenia.
+    // `loadDefaultBackend` returns true if loaded.
+    // A repeated call is cheap.
     if (!g_loaded) {
         g_loaded = true;
         // On Linux the platform backend is NetworkManager.

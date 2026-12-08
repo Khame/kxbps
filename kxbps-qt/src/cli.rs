@@ -1,24 +1,24 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The command line, and the help it prints.
+//! Linia poleceń i jej pomoc.
 
 use crate::instance::{FILTERS, SECTIONS};
 
 /// What the command line asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cli {
-    /// Start the window, which reads its own flags from `Qt.application.arguments`.
+    /// Start the window; Qt reads its flags.
     Run,
     /// Print [`usage`] and exit without a display.
     Help,
     /// Print [`version_line`] and exit without a display.
     Version,
-    /// Print the message to stderr and exit with status 2.
+    /// Print to stderr; exit 2.
     Invalid(String),
 }
 
-/// Reads the flags this module answers and refuses the ones it does not know.
+/// Read known flags; refuse unknown ones.
 pub fn parse(args: &[String]) -> Cli {
     let rest = args.get(1..).unwrap_or(&[]);
     if rest.iter().any(|arg| arg == "--help" || arg == "-h") {

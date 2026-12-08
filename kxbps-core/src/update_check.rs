@@ -1,20 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+//! Sprawdzenie idzie w tle.
 //! When to ask the repositories for updates.
 
 use crate::xbps::UpdateEntry;
 
-/// How long a successful check counts as fresh enough to skip another one.
+/// How long a good check stays fresh.
 pub const AUTO_GAP_MS: i64 = 5 * 60 * 1000;
 
-/// Where the pending-update list came from.
+/// Where the peding-update list came from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum UpdatesOrigin {
     /// The read touched the local index only.
     #[default]
     Local,
-    /// The check fetched the indexes; `at` is when it succeeded, epoch ms.
+    /// Fetched indexes; `at` is success time.
     Remote { at: i64 },
 }
 
@@ -26,16 +27,16 @@ pub fn is_due(last: i64, now: i64, gap_ms: i64) -> bool {
     now - last >= gap_ms
 }
 
-/// The gap a daily check needs, so a failing check is not retried every minute.
+/// Dzienny odstęp; nieudane też czekają.
 pub const DAILY_GAP_MS: i64 = 20 * 60 * 60 * 1000;
 
-/// Whether the daily check at `target_minute` is due; `now_minute` is the local
-/// wall clock in minutes since midnight.
+/// Is the daily check due?
+/// `now_minute`: local minutes since midnight.
 pub fn daily_due(now_minute: u32, target_minute: u32, last_attempt_at: i64, now: i64) -> bool {
     now_minute >= target_minute && is_due(last_attempt_at, now, DAILY_GAP_MS)
 }
 
-/// Whether a list read from the local index may replace the current one.
+/// May a local read replace the list?
 pub fn local_replaces(origin: UpdatesOrigin, now: i64, gap_ms: i64) -> bool {
     match origin {
         UpdatesOrigin::Local => true,
@@ -43,42 +44,42 @@ pub fn local_replaces(origin: UpdatesOrigin, now: i64, gap_ms: i64) -> bool {
     }
 }
 
-/// What a check produced, as the Qt layer reports it.
+/// Check result, as Qt reports it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CheckOutcome {
-    /// A check is already running; nothing new was started.
+    /// Check already running; nothing started.
     Busy,
-    /// Not due yet, and the caller did not insist.
+    /// Not due; caller did not insist.
     NotDue,
-    /// The network reported no connectivity, so no process ran.
+    /// No connectivity; no process ran.
     Offline,
-    /// `xbps-install -M -un` answered; the list is fresh.
+    /// `-un` answered; the list is fresh.
     UpToDate,
     /// `xbps-install -M -un` answered with pending updates.
     Updates { count: usize },
-    /// At least one repository could not be read; `failed` of `total` failed.
-    /// `detail` is the first line xbps printed, untranslated.
+    /// Some repos failed: `failed` of `total`.
+    /// `detail`: xbps' first line, untranslated.
     RepositoriesFailed {
         failed: usize,
         total: usize,
         detail: String,
     },
-    /// The process itself failed: missing, timed out, or unparsable.
+    /// Process failed: missing, timeout, unparsable.
     ReadFailed { key: &'static str },
 }
 
-/// The translated sentence a check becomes: the i18n key and its `%1…` arguments.
-/// `age` is worded by the caller (`age_args`), because only it can pluralise.
+/// The i18n key and its arguments.
+/// Caller words `age`; only it pluralises.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckStatus {
-    /// The key QML maps; empty means no text.
+    /// Key QML maps; empty means no text.
     pub key: &'static str,
     /// Arguments in `%1…` order.
     pub args: Vec<String>,
 }
 
 impl CheckStatus {
-    /// No sentence: the strip keeps whatever it showed.
+    /// No sentence; the strip keeps its text.
     pub fn none() -> Self {
         Self {
             key: "",
@@ -92,7 +93,7 @@ pub fn is_offline(reachability: i32) -> bool {
     reachability == 1
 }
 
-/// Whether a local read could not refresh the list, as a key QML words.
+/// Local refresh failed; a QML key.
 pub fn offline_key() -> &'static str {
     "checkOffline"
 }
@@ -134,8 +135,8 @@ pub fn check_status(outcome: &CheckOutcome, age: &str) -> CheckStatus {
     }
 }
 
-/// Whether a successful check with `updates` may claim the system is current.
-/// A list of held packages is still a list of pending updates.
+/// May a check with updates claim current?
+/// Held packages still count as updates.
 pub fn claims_up_to_date(updates: &[UpdateEntry]) -> bool {
     updates.is_empty()
 }
@@ -256,7 +257,7 @@ mod tests {
 
     #[test]
     fn a_skipped_hour_still_checks_after_the_target() {
-        // DST moves 02:00 to 03:00; a 02:30 target is due at 03:00.
+        // DST: 02:30 target is due at 03:00.
         let now = 1_700_000_000_000;
         assert!(daily_due(180, 150, 0, now));
     }

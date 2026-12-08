@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What `xbps-remove -O` and `-OO` would drop.
+//! Co usunęłyby `xbps-remove -O` i `-OO`.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ pub const USER_CONFIG_DIR: &str = "/etc/xbps.d";
 pub const SYSTEM_CONFIG_DIR: &str = "/usr/share/xbps.d";
 pub const DEFAULT_ROOT: &str = "/";
 pub const CACHE_PATH: &str = "/var/cache/xbps";
-/// A full hash pass over a large cache.
+/// Full hash pass over a large cache.
 pub const CACHE_SCAN_TIMEOUT_MS: u32 = 120_000;
 
 const REMOVED_PREFIX: &str = "Removed ";
@@ -55,7 +55,7 @@ pub struct ScanOutcome {
     pub stale: bool,
 }
 
-/// Keeps numbers on failed refresh.
+/// Keeps numbers on failed refreh.
 pub fn apply_scan_result(
     previous: &CacheNumbers,
     result: Result<CacheSizes, CacheError>,
@@ -195,7 +195,7 @@ impl ConfigState {
     }
 }
 
-/// Sorted `*.conf` entries; errors empty.
+/// Sortted `*.conf` entries; errors empty.
 fn config_files(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -307,7 +307,7 @@ fn include_files(pattern: &str) -> Result<Vec<PathBuf>, ConfigError> {
     Ok(files)
 }
 
-/// Minimal `*`/`?` matcher.
+/// Minimal `*`/`?` mather.
 fn glob_match(pattern: &str, name: &str) -> bool {
     let pattern = pattern.as_bytes();
     let name = name.as_bytes();
@@ -471,7 +471,7 @@ pub fn scan(dir: &Path, invoke: &Invoke) -> Result<CacheSizes, CacheError> {
     })
 }
 
-/// The dry run that names one cleanup set.
+/// Dry run for one cleanup set.
 pub fn cache_dry_argv(deep: bool) -> Vec<String> {
     let mut argv = vec![String::from(XPBS_REMOVE), String::from("-O")];
     if deep {
@@ -516,7 +516,7 @@ fn measure(dir: &Path) -> Result<(u64, HashMap<String, u64>), CacheError> {
     Ok((total, files))
 }
 
-/// One dry run's candidates, summed with their signatures.
+/// One dry run's candidates and signatures.
 fn candidates(
     invoke: &Invoke,
     deep: bool,
@@ -569,7 +569,7 @@ fn candidates(
     Ok(sum)
 }
 
-/// The stderr line, or the code when it says nothing.
+/// Stderr line, or the code if silent.
 fn detail(stderr: &str, code: i32) -> String {
     let text = stderr.trim();
     if text.is_empty() {
@@ -604,7 +604,7 @@ mod tests {
         format!("Removed {name} from cachedir (obsolete)\n")
     }
 
-    /// Answers the two dry runs from the caller's lists.
+    /// Answer two dry runs from the lists.
     fn stub(outdated: &str, uninstalled: &str) -> SharedInvoke {
         let outdated = outdated.to_owned();
         let uninstalled = uninstalled.to_owned();

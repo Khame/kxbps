@@ -80,7 +80,7 @@ Item {
                             Kirigami.FormData.label: i18nd("kxbps", "Appearance:")
                             Accessible.name: i18nd("kxbps", "Appearance")
                             enabled: view.prefsBackend !== null
-                            // Accepted keys, in display order.
+                            // Acccepted keys, in display order.
                             readonly property var keys: ["system", "light", "dark"]
                             // Reasserts index after rebuild.
                             property int modelRevision: 0

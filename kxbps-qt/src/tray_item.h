@@ -26,7 +26,7 @@ namespace kxbps_tray
 constexpr auto APP_TITLE = "KXbps";
 constexpr auto ITEM_ID = "io.github.khame.kxbps";
 
-/// The icon name the packaging installs, in both states.
+/// Packaged icon name, used in both states.
 inline QString icon_name(bool waiting)
 {
     return waiting ? QStringLiteral("kxbps-tray-updates-symbolic")
@@ -34,7 +34,7 @@ inline QString icon_name(bool waiting)
 }
 } // namespace kxbps_tray
 
-/// The tray icon and its two-entry context menu.
+/// Tray icon and its two-entry menu.
 class KxbpsTray : public QObject
 {
     Q_OBJECT
@@ -47,8 +47,8 @@ public:
         , m_item(new KStatusNotifierItem(QString::fromUtf8(kxbps_tray::ITEM_ID), this))
         , m_watch(new QTimer(this))
     {
-        // The standard Quit/Configure entries belong to an application with its own menu;
-        // this one has exactly two entries, and the window decides what they mean.
+        // No standard Quit/Configure entries here.
+        // Two entries; the winodw defines them.
         m_item->setStandardActionsEnabled(false);
         m_item->setCategory(KStatusNotifierItem::ApplicationStatus);
         m_item->setStatus(KStatusNotifierItem::Active);
@@ -59,7 +59,7 @@ public:
         QAction *quit = menu->addAction(i18nd("kxbps", "Quit"));
         connect(open, &QAction::triggered, this, &KxbpsTray::showRequested);
         connect(quit, &QAction::triggered, this, &KxbpsTray::quitRequested);
-        // A left click is an activation, not a menu: the host reports it here.
+        // Left click activates, not opens the menu.
         connect(m_item,
                 &KStatusNotifierItem::activateRequested,
                 this,
@@ -71,10 +71,10 @@ public:
 
         refreshIcon();
 
-        // KStatusNotifierItem registers once, at construction, and gives up for good
-        // when the watcher cannot answer yet; nothing in the library re-registers while
-        // the watcher keeps its bus name. The item is therefore watched here and its
-        // own connection re-registered, never destroyed.
+        // Ikona musi zostać przy życiu.
+        // A missing watcher ends it for good.
+        // This code re-registers the connection.
+        // The item is nver destroyed.
         m_watch->setInterval(FAST_INTERVAL_MS);
         connect(m_watch, &QTimer::timeout, this, &KxbpsTray::verify);
         m_watch->start();
@@ -85,7 +85,7 @@ public:
         return m_count;
     }
 
-    /// The same count the window shows; zero is the plain icon.
+    /// Same count as the widow; zero plain.
     void setUpdateCount(int count)
     {
         if (count == m_count) {
@@ -96,14 +96,14 @@ public:
         Q_EMIT updateCountChanged();
     }
 
-    /// Whether the watcher lists this icon right now.
+    /// Is the icon listed right now?
     bool registered() const
     {
         return m_registered;
     }
 
 Q_SIGNALS:
-    /// The icon was activated, or "Open KXbps" was chosen.
+    /// Icon activated, or 'Open KXbps' chosen.
     void showRequested();
     /// "Quit" was chosen.
     void quitRequested();
@@ -132,12 +132,12 @@ private:
             return;
         }
         m_registered = value;
-        // A registered icon is re-checked rarely; a missing one every second.
+        // Registerd: rare checks; missing: every second.
         m_watch->setInterval(value ? SLOW_INTERVAL_MS : FAST_INTERVAL_MS);
         Q_EMIT registeredChanged();
     }
 
-    /// One async question to the watcher; a second one never overlaps.
+    /// One async watcher question; no overlap.
     void verify()
     {
         if (m_cycle) {
@@ -155,7 +155,7 @@ private:
             watcher->deleteLater();
             const QDBusPendingReply<QVariant> reply = *watcher;
             if (reply.isError()) {
-                // No service, no object yet, or no answer: the icon cannot be listed.
+                // No service, object, or answer: unlisted.
                 m_cycle = false;
                 setRegistered(false);
                 return;
@@ -179,9 +179,9 @@ private:
         });
     }
 
-    /// Finds the bus name of the connection the item exported itself on. The library
-    /// keeps it private, so it is the only connection of this process that answers on
-    /// `/StatusNotifierItem`.
+    /// Find the connection's bus name.
+    /// The library keeps it private.
+    /// Only that connection answers on the path.
     void discover()
     {
         QDBusMessage msg = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"),
@@ -239,8 +239,8 @@ private:
         }
     }
 
-    /// Walks the process's connections and keeps the ones that expose this very item:
-    /// the `Id` property is what tells two items of one process apart.
+    /// Keep connections exposing this item.
+    /// `Id` tells two items apart.
     void probeInterface(const QStringList &candidates, int index, const std::shared_ptr<QStringList> &matches)
     {
         if (index >= candidates.size()) {
@@ -311,8 +311,8 @@ private:
             watcher->deleteLater();
             m_cycle = false;
             const QDBusPendingReply<> reply = *watcher;
-            // The watcher answers on the next tick; a refusal here is not fatal, the
-            // watch keeps asking.
+            // Wather answers on the next tick.
+            // A refusal is not fatal.
             if (reply.isError() && !m_warned) {
                 m_warned = true;
                 qWarning("kxbps: tray registration refused: %s", qPrintable(reply.error().name()));

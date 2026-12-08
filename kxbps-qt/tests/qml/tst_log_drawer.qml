@@ -26,7 +26,7 @@ Item {
             count += 1
         }
 
-        // One failure as recorded.
+        // One faiulre as recorded.
         function fail(stamp, summary) {
             add(stamp, "kxbps: " + summary)
             failureRevision += 1

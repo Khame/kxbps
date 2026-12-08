@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! QML-facing bridge for KXbps.
+//! QML-faicng bridge for KXbps.
 
 // Keeps the extras crate linked.
 #[allow(unused_imports)]
@@ -88,13 +88,13 @@ pub mod qobject {
         include!("cxx-qt-lib/qqmlengine.h");
         type QQmlEngine = cxx_qt_lib::QQmlEngine;
 
-        // Implemented in k18n_shim.cpp.
+        // Iplemented in k18n_shim.cpp.
         include!("k18n_shim.h");
 
         #[cxx_name = "kxbps_setup_i18n"]
         fn setup_i18n(engine: Pin<&mut QQmlEngine>);
 
-        /// Caps the font before QML starts.
+        /// Caps the font before QML stats.
         #[cxx_name = "kxbps_set_compact_font"]
         fn set_compact_font();
 
@@ -110,7 +110,7 @@ pub mod qobject {
         #[cxx_name = "kxbps_set_plain_buttons"]
         fn set_plain_buttons();
 
-        // The tray icon, implemented in `src/tray_shim.h`.
+        // The tray icon, impleemented in `src/tray_shim.h`.
         include!("tray_shim.h");
 
         #[cxx_name = "kxbps_install_tray"]
@@ -191,7 +191,7 @@ pub mod qobject {
         #[qinvokable]
         fn qt_version(self: &AppBackend) -> QString;
 
-        /// Frameworks version, shown in About.
+        /// Frameworks verion, shown in About.
         #[qinvokable]
         fn kf_version(self: &AppBackend) -> QString;
 
@@ -243,7 +243,7 @@ pub struct AppBackendRust {
 /// Enough ids for a tray session.
 const REMEMBERED_NOTIFICATION_IDS: usize = 10;
 
-/// The badge number, never negative.
+/// The badge number, neever negative.
 fn badge_value(count: i32) -> i64 {
     i64::from(count.max(0))
 }
@@ -307,7 +307,7 @@ impl qobject::AppBackend {
         qobject::notify(summary, body, icon, action, this);
     }
 
-    /// Publishes the badge, or clears it.
+    /// Pbulishes the badge, or clears it.
     fn set_badge(&self, count: i32) {
         qobject::set_badge_on_dock(badge_value(count));
     }
@@ -365,7 +365,7 @@ pub fn set_compact_font() {
     qobject::set_compact_font();
 }
 
-/// Installs the desktop fixed font.
+/// Installs the desktop fiexd font.
 pub fn install_fonts(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
     use cxx_qt::casting::Upcast;
 
@@ -391,9 +391,9 @@ pub enum Ownership {
     Acquired,
     /// Another process owns it.
     Held,
-    /// The process that started this one owns it.
+    /// Proces nadrzędny ma klucz.
     HeldByParent,
-    /// The lock is unusable.
+    /// The lock is unsuable.
     Failed,
 }
 
@@ -504,7 +504,7 @@ mod uri_guard {
             "the URI `init()` registers differs from the one `build.rs` declares"
         );
 
-        // Resources sit below the dotted URI.
+        // Resources sit beolw the dotted URI.
         let uri_path = declared.replace('.', "/");
         assert_eq!(
             quoted_after(main_rs, "QUrl::from(\""),
@@ -841,7 +841,7 @@ mod plan_busy_guard {
     }
 }
 
-/// The schedule combo keeps its entries stable.
+/// The scheddule combo keeps its entries stable.
 #[cfg(test)]
 mod schedule_combo_guard {
     const SETTINGS: &str = include_str!("../qml/views/SettingsView.qml");

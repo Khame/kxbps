@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The history page's rows: one map per finished transaction. The counts and
-//! the command text are decided in core; this only packs them for QML.
+//! Historia: jedna mapa na transakcję.
+//! Core decides counts and text.
 
 use cxx_qt_lib::{
     QList, QMap, QMapPair_QString_QVariant, QString, QStringList, QVariant, QVariantValue,

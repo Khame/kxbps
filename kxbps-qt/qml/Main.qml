@@ -17,7 +17,7 @@ import "views"
 Kirigami.ApplicationWindow {
     id: root
 
-    // 16:10, clamped to the screen.
+    // 16:10, clamped to the scren.
     width: Math.min(Kirigami.Units.gridUnit * 72, Screen.width * 0.9)
     height: Math.min(Kirigami.Units.gridUnit * 42, Screen.height * 0.9)
     minimumWidth: Math.min(Kirigami.Units.gridUnit * 34, Screen.width * 0.9)
@@ -250,7 +250,7 @@ Kirigami.ApplicationWindow {
             // Available reads the index on disk.
             catalogBackend.refreshListSearch("", false)
         }
-        // `--filter` opens on a page.
+        // `--filter` opes on a page.
         const at = Qt.application.arguments.indexOf("--filter")
         if (at >= 0 && at + 1 < Qt.application.arguments.length) {
             root.selectFilter(Qt.application.arguments[at + 1])
@@ -363,7 +363,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The interval timer never stops.
+    // The iterval timer never stops.
     Timer {
         interval: prefsBackend.updateCheckMinutes * 60 * 1000
         running: prefsBackend.checkSchedule === "interval"
@@ -467,7 +467,7 @@ Kirigami.ApplicationWindow {
     // Read sentences, shared with the table.
     XbpsErrors { id: xbpsErrors }
 
-    // Read failure: cleared by success.
+    // Read faiure: cleared by success.
     readonly property string readFailureText: i18nd("kxbps", "The package list could not be read. See the log.")
 
     // One failure: log once, open drawer.
@@ -518,7 +518,7 @@ Kirigami.ApplicationWindow {
     Connections {
         target: installedBackend
         function onQueueCountChanged() {
-            // The plan prunes installed entries.
+            // The plan prunes installed entres.
             if (installedBackend.planPruning) {
                 return
             }
@@ -625,7 +625,7 @@ Kirigami.ApplicationWindow {
         Repeater {
             model: root.shortcutTable
 
-            // Item wrapper for the Repeater.
+            // Item wrapper for the Reepeater.
             delegate: Item {
                 required property var modelData
 
@@ -677,7 +677,7 @@ Kirigami.ApplicationWindow {
         return installedBackend.orphansCount()
     }
 
-    // Orphans still unqueued.
+    // Orphans still unqueeud.
     readonly property int orphansToQueue: {
         installedBackend.stateRevision
         installedBackend.queueCount
@@ -694,7 +694,7 @@ Kirigami.ApplicationWindow {
         function onDoneChanged() {
             if (root.job !== null && root.job.done) {
                 root.showJobResult = true
-                // A transaction moves the index.
+                // A transacion moves the idnex.
                 catalogBackend.invalidateListSearch()
                 // The installed set moved too.
                 installedBackend.reload()
@@ -1026,7 +1026,7 @@ Kirigami.ApplicationWindow {
         // Empty table: strip names the read.
         function onReadErrorChanged() {
             if (installedBackend.readError.length === 0) {
-                // The sentence described the old read.
+                // The sentence descibed the old read.
                 if (root.stripMessage === root.readFailureText) {
                     root.stripMessage = ""
                     root.stripMessageIsError = false
@@ -1294,7 +1294,7 @@ Kirigami.ApplicationWindow {
                         anchors.bottomMargin: Kirigami.Units.smallSpacing
                         spacing: Kirigami.Units.smallSpacing
 
-                        // No menu; the sidebar navigates.
+                        // No menu; the siddebar navigates.
                         ActionButton {
                             icon.name: Icons.refresh
                             caption: i18nd("kxbps", "Refresh")
@@ -1351,7 +1351,7 @@ Kirigami.ApplicationWindow {
                                 onClicked: installedBackend.queueAllUpdates()
                             }
 
-                            // The queue page owns the picker.
+                            // The queue page owns the pikcer.
                             ActionButton {
                                 visible: installedBackend.packages !== null
                                          && installedBackend.packages.filter === "queued"
@@ -1412,9 +1412,9 @@ Kirigami.ApplicationWindow {
                                            ? entries[index] + " \u25BE"
                                            : "\u25BE"
                                 }
-                                // A filter, not an action.
+                                // A filter, not an actin.
                                 Layout.rightMargin: Kirigami.Units.largeSpacing
-                                // Align baselines, not boxes.
+                                // Allign baselines, not boxes.
                                 Layout.alignment: Qt.AlignBaseline
                                 Accessible.name: i18nd("kxbps", "Mirror filter")
                                 onClicked: regionMenu.open()

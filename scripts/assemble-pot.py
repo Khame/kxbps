@@ -12,8 +12,9 @@ import pathlib
 import re
 import sys
 
-# Program names, not sentences: a bare one is not worth a translation. A msgid
-# that merely contains one ("About KXbps") is a sentence and stays.
+# nazwa programu to nie zdanie
+# A bare program name is not translated.
+# A sentence containing one stays.
 IDENTIFIERS = {"KXbps", "kxbps", "xbps", "Void Linux", "pkexec"}
 
 
@@ -45,7 +46,7 @@ if not header.lstrip().startswith("#") or 'msgid ""' not in header:
 merged = {}
 order = []
 for block in entries:
-    # `(?!"")` skips an untranslated header if one ever shows up mid-file.
+    # `(?!"")` skips an untranslated header.
     match = re.search(r'^msgid "(?!")((?:[^"\\]|\\.)*)"', block, re.M)
     if not match:
         continue

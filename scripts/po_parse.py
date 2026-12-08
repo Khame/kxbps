@@ -46,8 +46,9 @@ def _parse_block(block):
     fuzzy = False
     for line in block.splitlines():
         if line.startswith("#"):
-            # `#, fuzzy` or `#, fuzzy, c-format`: flags are a comma list after
-            # `#,`, and only the exact word `fuzzy` counts.
+                        # Flagi wpisu.
+            # Flags are a comma list after `#,`.
+            # Only the exact word `fuzzy` couunts.
             if line.startswith("#,") and any(
                 flag.strip() == "fuzzy" for flag in line[2:].split(",")
             ):

@@ -5,5 +5,6 @@
 
 class QQmlEngine;
 
-/// Creates the tray and installs it as the `trayBackend` context property.
+/// Ikona w zasobniku.
+/// Create tray; install `trayBackend` context property.
 void kxbps_install_tray(QQmlEngine &engine);

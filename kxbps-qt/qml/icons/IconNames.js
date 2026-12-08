@@ -3,8 +3,9 @@
 
 .pragma library
 
-// The one place a glyph of the KXbps icon set is named; `KxbpsIcon` turns a
-// name into a `qrc:` path, so a view never spells one.
+// Jedno miejsce na ikony.
+// One place names each KXbps glyph.
+// `KxbpsIcon` makes the `qrc:` path.
 
 var log = "log"
 var installed = "installed"
@@ -22,8 +23,8 @@ var coffee = "coffee"
 var website = "website"
 var remove = "remove"
 
-// Theme glyphs, set through `icon.name`; they live here so a toolbar and a row
-// cannot spell the same glyph differently.
+// Theme glyphs, set through `icon.name`.
+// One name for toolbar and row.
 var refresh = "view-refresh"
 var history = "history"
 var apply = "dialog-ok-apply"

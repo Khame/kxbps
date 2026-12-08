@@ -58,12 +58,12 @@ Item {
         return id
     }
 
-    // Official named; others show URL.
+    // Official named; othres show URL.
     function title(row) {
         return row.kind === "extra" ? view.extraName(row.extraId) : row.url
     }
 
-    // URL, defining file, or package.
+    // URL, definig file, or package.
     function subtitle(row) {
         if (row.kind === "extra") {
             return row.url.length > 0 ? row.url : row.package
@@ -114,7 +114,7 @@ Item {
         return ""
     }
 
-    // Install needs no helper; removal may.
+    // Insatll needs no helper; removal may.
     function switchEnabled(row) {
         return !view.busy && !view.repoProbeBusy && row.blockedKey.length === 0
                && (view.ready || !row.inUse || !row.needsHelper)
@@ -374,7 +374,7 @@ Item {
                         color: view.signatureColor(modelData)
                     }
 
-                    // The package is the switch.
+                    // The package is the swich.
                     QQC2.Switch {
                         id: extraSwitch
                         visible: repoRow.isExtra

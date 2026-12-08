@@ -6,8 +6,8 @@ use cxx_qt_lib_extras::QApplication;
 use std::env;
 
 fn main() {
-    // `--help` and `--version` are answered before Qt starts: they must work over ssh and
-    // without a display.
+    // Ansswer `--help`/`--version` before Qt.
+    // They must work over ssh, no display.
     let args: Vec<String> = std::env::args().collect();
     match kxbps_qt::cli::parse(&args) {
         kxbps_qt::cli::Cli::Help => {
@@ -64,16 +64,16 @@ fn main() {
         }
     }
 
-    // A rebuild that only ran `clippy` or `test` leaves the previous QML in the
-    // binary; say it instead of letting the old layout look like the new one.
+    // `clippy`/`test` leave the old QML embedded.
+    // Say so; do not show stale layout.
     if let Some(hint) = kxbps_qt::stale_qml_hint() {
         eprintln!("{hint}");
     }
-    // Before the engine loads: Kirigami derives `gridUnit` from the font once,
-    // and every row, icon and padding in the window follows it.
+    // Beofre the engine: set the font.
+    // `gridUnit` and every row fllow it.
     kxbps_qt::set_compact_font();
-    // Before the engine loads: the style decides how every button label is
-    // painted, and the desktop style underlines the Alt mnemonic by default.
+    // Before the engine: plain buttons.
+    // Desktop style underlines Alt by default.
     kxbps_qt::set_plain_buttons();
     cxx_qt_lib::QGuiApplication::set_desktop_file_name(&QString::from("io.github.khame.kxbps"));
     if env::var("QT_QUICK_CONTROLS_STYLE").is_err() {
@@ -84,13 +84,13 @@ fn main() {
 
     let mut engine = QQmlApplicationEngine::new();
     if let Some(mut engine) = engine.as_mut() {
-        // Root context must carry KI18n's `KLocalizedContext` before the QML file
-        // is compiled, or every `i18nd()` call is a `ReferenceError`.
+        // Install `KLocalizedContext` before QML compiles.
+        // Othrewise `i18nd()` is a `ReferenceError`.
         kxbps_qt::setup_i18n(engine.as_mut());
         // The activation object is `instanceBackend`.
         kxbps_qt::install_instance(engine.as_mut());
-        // The tray is a StatusNotifierItem owned by C++; the window binds its
-        // count and its two requests to the `trayBackend` context property.
+        // Tray is a C++ StatusNotifierItem.
+        // Window binds to `trayBackend`.
         kxbps_qt::install_tray(engine.as_mut());
         kxbps_qt::install_fonts(engine.as_mut());
         engine.load(&QUrl::from("qrc:/qt/qml/org/kde/kxbps/qml/Main.qml"));

@@ -1,42 +1,41 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What a `-n` dry run reported, turned into plan steps: the one-line-per-package table
-//! plus the stderr lines explaining a refusal.
+//! Zamienia wynik `-n` na kroki planu.
+//! Table rows plus refusal lines.
 
 use crate::types::{Blocked, PlanAction, PlanItem, PlanReason};
 use crate::xbps::{UpdateEntry, XbpsAction, XbpsError, parse_updates, split_pkgver};
 
 use crate::request::DryRun;
 
-/// Exit code xbps uses for a transaction it refused because of dependencies.
+/// xbps exit code: refused for dependecies.
 pub const EXIT_UNRESOLVED: i32 = 19;
 
-/// Exit code of `xbps-remove -n` for a package that is not installed.
+/// `xbps-remove -n` code: package not installed.
 pub const EXIT_NOT_INSTALLED: i32 = 2;
 
 /// One package xbps refused to break.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Breaker {
-    /// The package the user wants out (`acpid` for `acpid-2.0.34_4`).
+    /// Package to remove, without pkgver.
     pub name: String,
-    /// The installed packages whose removal of `name` would break, in xbps'
-    /// order.
+    /// Installed packages that need `name`.
     pub needed_by: Vec<String>,
 }
 
-/// The outcome of a dry run that did not fail outright.
+/// Dry run outcome that did not fail.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DryRunOutcome {
-    /// The steps in the order xbps would apply them.
+    /// Steps in xbps' apply order.
     pub items: Vec<PlanItem>,
-    /// Packages xbps refused to remove; empty for an install run.
+    /// Refused removals; empy on install.
     pub blockers: Vec<Breaker>,
 }
 
 impl DryRunOutcome {
-    /// The blockers as the shared [`Blocked`] entries the dialog renders,
-    /// grouped and deduplicated: one package can appear in several lines.
+    /// Blockers as shared [`Blocked`] entries.
+    /// Grouped, deduplicated across lines.
     pub fn blocked(&self) -> Vec<Blocked> {
         let mut out: Vec<Blocked> = Vec::new();
         for breaker in &self.blockers {
@@ -60,7 +59,8 @@ impl DryRunOutcome {
     }
 }
 
-/// Turns one dry run's output into plan steps and, for a removal, blockers.
+/// Tu xbps miesza dwie rzeczy.
+/// Dry run to steps and blcokers.
 pub fn read_dry_run(
     run: DryRun,
     installed: &crate::types::InstalledMap,
@@ -80,7 +80,7 @@ pub fn read_dry_run(
     })
 }
 
-/// The steps of an install/update dry run, in xbps' order.
+/// Install/update steps in xbps' order.
 pub fn items_from(
     run: DryRun,
     installed: &crate::types::InstalledMap,
@@ -104,8 +104,8 @@ pub fn items_from(
         items.push(PlanItem {
             name: entry.name.clone(),
             action,
-            // `xbps-install -n` names the new version only; the removal dry run
-            // is the only place xbps echoes the installed version.
+            // `-n` names the new version only.
+            // Removal echoes the installed version.
             from: match action {
                 PlanAction::Remove => entry.version.clone().into(),
                 PlanAction::Update => installed
@@ -134,8 +134,7 @@ fn install_reason(requested: &[String], entry: &UpdateEntry) -> PlanReason {
     }
 }
 
-/// A removal is either the package the user named, a package kept only because
-/// something needs it, or an orphan nothing depends on any more.
+/// Removal: named, needed, or orphan.
 fn removal_reason(
     installed: &crate::types::InstalledMap,
     requested: &[String],
@@ -167,8 +166,8 @@ pub fn parse_breakers(stderr: &str) -> Vec<Breaker> {
             .next()
             .unwrap_or("")
             .trim();
-        // `needed_by` is a bare package name, like the catalog path's `Blocked`;
-        // xbps prints the full pkgver here.
+        // `needed_by` is a bare name here.
+        // xbps prints the full pkgver.
         let needed = match split_pkgver(needed) {
             Some((name, _)) => name,
             None => needed,
@@ -191,15 +190,15 @@ pub fn parse_breakers(stderr: &str) -> Vec<Breaker> {
     out
 }
 
-/// Whether xbps reported a lock held by another process.
+/// xbps reported a lock held elsewhere.
 pub fn lock_waited_on(stderr: &str) -> bool {
     stderr.lines().any(|line| {
         let line = line.trim();
         if line.contains("package database locked, waiting") {
             return true;
         }
-        // `repository locked: <url>: waiting...` — the URL sits between the two
-        // fixed halves, so both are required.
+        // URL sits between two fixed halves.
+        // Both halves are required.
         line.contains("repository locked: ") && line.contains(": waiting")
     })
 }
@@ -214,19 +213,19 @@ pub(crate) fn not_installed_name(line: &str) -> Option<&str> {
     Some(name)
 }
 
-/// Whether text carries the notice.
+/// Whether text carries the notcie.
 pub fn is_not_installed(text: &str) -> bool {
     text.lines().any(|line| not_installed_name(line).is_some())
 }
 
-/// Whether stderr is xbps saying the package is already installed.
+/// stderr says the package is installed.
 pub fn is_already_installed(stderr: &str) -> bool {
     stderr
         .lines()
         .any(|line| line.contains("already installed"))
 }
 
-/// Whether every non-empty stderr line is the already-installed notice.
+/// Every line is the installed notice.
 pub fn is_only_already_installed(stderr: &str) -> bool {
     let mut noticed = false;
     for line in stderr
@@ -242,7 +241,7 @@ pub fn is_only_already_installed(stderr: &str) -> bool {
     noticed
 }
 
-/// The names xbps reported as already installed, in output order.
+/// Installed names, in output order.
 pub fn already_installed_names(stderr: &str) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     for line in stderr.lines() {
@@ -264,20 +263,20 @@ pub fn already_installed_names(stderr: &str) -> Vec<String> {
     names
 }
 
-/// Whether stderr is xbps saying the package is not in any repository, which is
-/// a real failure: the user named something that does not exist.
+/// stderr says the package is unknown.
+/// That is a real failure.
 pub fn missing_package(stderr: &str) -> Option<String> {
     for line in stderr.lines() {
-        // A line that does not carry the prefix says nothing about a missing package; it
-        // must not stop the search, because xbps writes warnings before the answer.
+        // Other lines say nothing about missing packages.
+        // Warnings come before the answer.
         let Some(rest) = line
             .strip_prefix("ERROR: Package ")
             .or_else(|| line.strip_prefix("Package "))
         else {
             continue;
         };
-        // The notice about an installed package is also prefixed `ERROR:
-        // Package`; only the "not found" wording means the name is unknown.
+        // Installed notice also starts with `ERROR:`.
+        // Only "not found" means unknown.
         let name = rest
             .split(" not found")
             .next()
@@ -493,8 +492,8 @@ ERROR: Transaction aborted due to unresolved dependencies.
         ));
     }
 
-    /// Pins the one thing that looks like an error and is not: xbps prefixes its
-    /// already-installed notice with `ERROR:` and still exits 0.
+    /// Looks like an error but exits 0.
+    /// Installed notice is prefixed `ERROR:`.
     #[test]
     fn already_installed_is_worded_like_an_error_and_is_not_one() {
         let stderr = "ERROR: Package `bash' already installed.";
@@ -520,8 +519,8 @@ ERROR: Transaction aborted due to unresolved dependencies.
         );
     }
 
-    /// A non-zero exit is a notice only when the notice is all xbps said; an
-    /// abort carries it too, and reading that as "nothing to do" hides it.
+    /// Non-zero exit: notice only when alone.
+    /// An abort can carry it too.
     #[test]
     fn only_a_stderr_of_notices_is_a_notice() {
         assert!(is_only_already_installed(
@@ -550,8 +549,8 @@ ERROR: Transaction aborted due to unresolved dependencies.
         assert_eq!(missing_package(""), None);
     }
 
-    /// xbps may write a warning before the answer; a line without the prefix
-    /// must not end the search.
+    /// Warnings may come before the answer.
+    /// A prefixless line must not stop us.
     #[test]
     fn a_missing_package_is_found_after_an_unrelated_line() {
         let stderr = "\

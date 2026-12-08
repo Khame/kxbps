@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! System repository configuration read by xbps.
+//! Sysem repository configuration read by xbps.
 //!
 //! ```
 //! use kxbps_core::mirror_config::parse_repository_conf;
@@ -34,7 +34,7 @@ pub const BACKUP_SUFFIX: &str = ".kxbps-bak";
 /// `/current` suffix xbps appends; never stored.
 const CURRENT: &str = "/current";
 
-/// Header comment above the repository line.
+/// Headeer comment above the repository line.
 const HEADER: &str = "# Written by kxbps; the backup of the previous file is next to this one.";
 
 /// Configuration validation, read or write failure.
@@ -48,7 +48,8 @@ pub enum ConfigError {
     Missing { path: PathBuf },
     /// Symlink refused, never followed.
     Symlink { path: PathBuf },
-    /// Effective entry is a symlink or not a regular file.
+    /// Link to nie plik.
+    /// Effective entry: symlink or not regular.
     Unsupported { path: PathBuf, reason: &'static str },
     /// A write, rename, sync or backup failed.
     Write { path: PathBuf, reason: String },
@@ -94,7 +95,7 @@ pub enum ParseReason {
     EmptyValue,
     /// No repository line; comments do not count.
     NotFound,
-    /// Value ends in /current; file holds base.
+    /// Value ends in /cuurrent; file holds base.
     EndsWithCurrent,
     /// The value is served over plain HTTP.
     PlainHttp,
@@ -121,7 +122,7 @@ impl ParseReason {
     }
 }
 
-/// Parsed configuration: base, tail, adapted flag.
+/// Pared configuration: base, tail, adapted flag.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SystemConfig {
     pub base: String,
@@ -190,7 +191,7 @@ impl fmt::Display for SystemConfig {
     }
 }
 
-/// Parses 00-repository-main.conf.
+/// Parses 00-repostiory-main.conf.
 ///
 /// # Examples
 ///
@@ -309,7 +310,7 @@ fn valid_tail(tail: &str) -> bool {
         })
 }
 
-/// Refuses /current, plain HTTP and invalid values.
+/// Refuses /current, plain HTTP and invaild values.
 pub fn check_base_url(url: &str) -> Result<String, ConfigError> {
     let config = check_repository_value(url)?;
     if config.already_adapted {
@@ -324,7 +325,7 @@ pub fn render_config(base: &str, tail: &str) -> String {
     format!("{HEADER}\nrepository={}\n", repository_path(base, tail))
 }
 
-/// Rewritten text and its URLs.
+/// Rewriten text and its URLs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RewrittenFile {
     pub text: String,
@@ -441,7 +442,7 @@ pub fn read_config(path: &Path) -> Result<SystemConfig, ConfigError> {
     parse_repository_conf(&text)
 }
 
-/// Reads admin file, falling back to default.
+/// Reads admn file, falling back to default.
 pub fn read_config_with_default(path: &Path, default: &Path) -> Result<SystemConfig, ConfigError> {
     match read_config(path) {
         Err(error @ ConfigError::Missing { .. }) => match read_config(default) {
@@ -574,7 +575,7 @@ pub fn revert(previous: &Previous) -> Result<(), ConfigError> {
     }
 }
 
-/// Chowns to 0:0 when permitted; failures ignored.
+/// Chowns to 0:0 when perrmitted; failures ignored.
 fn chown_root(file: &File) {
     use std::os::unix::io::AsRawFd;
     // SAFETY: fchown touches only this fd.

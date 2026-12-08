@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Whether an updated KXbps should offer to restart itself.
+//! Restart tylko po aktualizacji.
+//! Should KXbps offer to restart?
 
 use std::cmp::Ordering;
 use std::path::Path;
@@ -16,7 +17,7 @@ pub fn query_argv() -> [&'static str; 4] {
     ["xbps-query", "-p", "pkgver", PACKAGE]
 }
 
-/// The version in that answer: `kxbps-0.13.1_1` gives `0.13.1_1`.
+/// `kxbps-0.13.1_1` gies `0.13.1_1`.
 pub fn installed_version(output: &str) -> Option<&str> {
     let line = output.trim();
     if line.is_empty() || line.contains('\n') {

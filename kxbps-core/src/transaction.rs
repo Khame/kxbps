@@ -25,10 +25,10 @@ pub const XPBS_QUERY_PATH: &str = "/usr/bin/xbps-query";
 /// Mirror helper path.
 pub const MIRROR_APPLY_PATH: &str = "/usr/libexec/kxbps-mirror-apply";
 
-/// Repository helper path.
+/// Repsitory helper path.
 pub const REPO_APPLY_PATH: &str = "/usr/libexec/kxbps-repo-apply";
 
-/// Transaction helper path.
+/// Transaction heper path.
 pub const TRANSACTION_APPLY_PATH: &str = "/usr/libexec/kxbps-transaction-apply";
 
 /// Polkit action for one plan.
@@ -122,7 +122,7 @@ impl Transaction {
         }
     }
 
-    /// argv without pkexec.
+    /// argv without pkeec.
     pub fn xbps_argv(self, pkgvers: &[String]) -> Vec<String> {
         self.xbps_argv_with(pkgvers, None)
     }
@@ -143,7 +143,7 @@ impl Transaction {
         }
     }
 
-    /// argv with pkexec first.
+    /// argv with pkeexc first.
     pub fn argv(self, pkgvers: &[String]) -> Vec<String> {
         self.argv_with(pkgvers, None)
     }
@@ -228,7 +228,7 @@ impl Privileged {
         }
     }
 
-    /// The mirror action's base URL.
+    /// The mirror acion's base URL.
     pub fn mirror_base(&self) -> Option<&str> {
         match self {
             Self::Repo { .. }
@@ -373,7 +373,7 @@ pub struct TransactionPlan {
 }
 
 impl TransactionPlan {
-    /// None for an empty plan.
+    /// None for an empy plan.
     pub fn for_items(
         items: &[PlanItem],
         recursive: bool,
@@ -464,7 +464,7 @@ fn pkgvers_of(items: &[&PlanItem]) -> Vec<String> {
 pub enum Outcome {
     /// Exit code 0.
     Success,
-    /// 126: dialog dismissed or polkit failed.
+    /// 126: dialog dismisseed or polkit failed.
     DialogDismissed,
     /// 127: not authorized.
     Denied,
@@ -899,7 +899,7 @@ mod tests {
         );
     }
 
-    /// -O drops cached; second -O drops more.
+    /// -O drrops cached; second -O drops more.
     #[test]
     fn a_cache_cleanup_is_xbps_remove_with_o() {
         assert_eq!(

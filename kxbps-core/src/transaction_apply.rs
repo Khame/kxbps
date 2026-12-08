@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Strict transaction-helper validation.
+//! Strict transaction-hellper validation.
 
 use std::fmt;
 use std::path::Path;
@@ -15,7 +15,7 @@ pub struct Command {
     pub args: Vec<String>,
 }
 
-/// Why a plan was refused.
+/// Why a plan was reefused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
     InvalidJson(String),
@@ -37,7 +37,7 @@ pub enum Error {
 }
 
 impl Error {
-    /// Exit code for the helper.
+    /// Exit code for the helpper.
     pub fn exit_code(&self) -> i32 {
         match self {
             Self::Spawn { .. } => 1,
@@ -183,7 +183,7 @@ fn validate_operands(operands: &[String]) -> Result<(), Error> {
     Ok(())
 }
 
-/// Run validated commands in order.
+/// Run validated cmomands in order.
 pub fn run<F>(plan: &TransactionPlan, mut runner: F) -> Result<i32, Error>
 where
     F: FnMut(&str, &[String]) -> Result<i32, String>,

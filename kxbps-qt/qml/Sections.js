@@ -3,8 +3,8 @@
 
 .pragma library
 
-// The pages the window can show, named once; a `section` typo never highlights
-// a page, and every switch reads these constants.
+// Nazwy sekcji, raz na zawsze.
+// Every switch reads these constants.
 
 var packages = "packages"
 var mirrors = "mirrors"

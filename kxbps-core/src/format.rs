@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Number and key formatting for the Qt/QML layer: numbers and stable
-//! translation keys here, the sentence in QML, so this crate needs no locale.
+//! Number and key formatting for Qt/QML.
+//! QML builds the sentence; no locale here.
 
 use crate::types::{PlanAction, PlanReason};
 
-/// Unit of a byte count. Divides by 1024 with thresholds kept identical to the
-/// web app's `formatBytes`.
+/// Rozmiar w jednostkach binarnych.
+/// Byte count unit, divided by 1024.
+/// Thresholds match the web app's `formatBytes`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ByteUnit {
     B,
@@ -17,7 +18,7 @@ pub enum ByteUnit {
 }
 
 impl ByteUnit {
-    /// The unit as shown next to the number, without a leading space.
+    /// Unit text, no leading space.
     pub fn symbol(self) -> &'static str {
         match self {
             ByteUnit::B => "B",
@@ -28,7 +29,7 @@ impl ByteUnit {
     }
 }
 
-/// Formats a byte count like the web app's `formatBytes`.
+/// Same split as the web app.
 pub fn format_bytes(n: i64) -> (f64, ByteUnit) {
     let value = n as f64;
     let abs = n.unsigned_abs();
@@ -50,8 +51,8 @@ pub fn format_bytes(n: i64) -> (f64, ByteUnit) {
     (round_to(value / divisor, byte_decimals(n)), unit)
 }
 
-/// Number of decimals printed for `n`: none below 1 KiB, one for 1–10 KiB, none
-/// for 10 KiB–1 MiB, one for 1 MiB–1 GiB and two above.
+/// Decimals for `n`, by size.
+/// None under 1 KiB; tests cover it.
 pub fn byte_decimals(n: i64) -> u8 {
     let abs = n.unsigned_abs();
     if abs < 1024 {
@@ -70,18 +71,17 @@ fn round_to(value: f64, decimals: u8) -> f64 {
     (value * factor).round() / factor
 }
 
-/// One argv as a dialog or log line shows it: the words joined by spaces.
+/// Argv joined with spaces.
 pub fn command_line(argv: &[String]) -> String {
     argv.join(" ")
 }
 
-/// [`command_line`] with the prompt every log line starts with.
+/// `command_line` with the `$` prompt.
 pub fn logged_command(argv: &[String]) -> String {
     format!("$ {}", command_line(argv))
 }
 
-/// Translation key for a planned action: `install`, `remove`, `update`,
-/// `reinstall`.
+/// Translation key for a plan action.
 pub fn action_key(action: PlanAction) -> &'static str {
     match action {
         PlanAction::Install => "install",
@@ -91,8 +91,7 @@ pub fn action_key(action: PlanAction) -> &'static str {
     }
 }
 
-/// Translation key for a plan reason: `requested`, `dependency`, `reverse`,
-/// `orphan`.
+/// Transltion key for a plan reason.
 pub fn reason_key(reason: PlanReason) -> &'static str {
     match reason {
         PlanReason::Requested => "requested",
@@ -135,13 +134,13 @@ mod tests {
 
     #[test]
     fn values_are_rounded_like_to_fixed() {
-        // 170_000 / 1024 = 166.015625, printed with no decimals.
+        // 170_000 / 1024 = 166.015625, no decimals.
         assert_eq!(format_bytes(170_000), (166.0, ByteUnit::KiB));
-        // 1600 / 1024 = 1.5625, printed with one decimal below 10 KiB.
+        // 1600 / 1024 = 1.5625, one decimal.
         assert_eq!(format_bytes(1600), (1.6, ByteUnit::KiB));
-        // 1_700_000 / 1024^2 = 1.621246337890625, printed with one decimal.
+        // 1_700_000 / 1024^2 = 1.621..., one dceimal.
         assert_eq!(format_bytes(1_700_000), (1.6, ByteUnit::MiB));
-        // 1_700_000_000 / 1024^3 = 1.583238..., printed with two decimals.
+        // 1_700_000_000 / 1024^3 = 1.583..., two decimls.
         assert_eq!(format_bytes(1_700_000_000), (1.58, ByteUnit::GiB));
     }
 

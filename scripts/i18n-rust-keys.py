@@ -41,13 +41,14 @@ def main():
             continue
         consts = {name: value for name, value in CONST_RE.findall(text)}
         for body in bodies(text).get("key", []):
-            # A `match` arm is one `A => B,`; splitting at `=>` keeps the arms
-            # apart, so an arm's literal cannot pick up the next arm's.
+                        # Klucze, nie zdania.
+            # A `match` arm is `A => B,`.
+            # Split at `=>` so arms stay apart.
             for arm in body.split("=>"):
                 for literal in re.findall(r'"((?:[^"\\]|\\.)*)"', arm):
                     value = consts.get(literal, literal)
-                    # A key is one camelCase word (`jobXbpsFailed`); paths,
-                    # argv, polkit ids and lowercase tokens are not keys.
+                    # A key is one camelCase word.
+                    # Paths, argv and ids are not keys.
                     if KEY_SHAPE.match(value) and any(c.isupper() for c in value):
                         keys.setdefault(value, set()).add(path)
     for key in sorted(keys):

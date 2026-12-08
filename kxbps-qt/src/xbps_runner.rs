@@ -1,35 +1,33 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Synchronous runner for the xbps commands the read layer calls.
+//! xbps bez powłoki.
 
 use serde::Deserialize;
 
 /// Program name of the query tool.
 pub const XPBS_QUERY: &str = "xbps-query";
 
-/// Program name of the transaction tool; `-un` and `-n` do not change anything.
+/// Transsaction tool; `-un` and `-n` change nothing.
 pub const XPBS_INSTALL: &str = "xbps-install";
 
-/// Program name of the removal tool; `-n` only prints the plan.
+/// Removal tool; `-n` only prints the plan.
 pub const XPBS_REMOVE: &str = "xbps-remove";
 
-/// Timeout for the read-only commands, which touch only the local database and
-/// the already-synced indexes.
+/// Read-only timeout: local database and synced indexes.
 pub const READ_TIMEOUT_MS: u32 = 30_000;
 
-/// What the C++ shim returns for one process.
+/// What the shim returns for one process.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XbpsOutput {
-    /// Process exit code, or `-1` when it could not be started or died from a
-    /// signal.
+    /// Exit code; `-1` if start failed.
     pub exit_code: i32,
     pub stdout: String,
     pub stderr: String,
     /// Deadline passed before exit.
     pub timed_out: bool,
-    /// False when it never started.
+    /// False when it never staarted.
     #[serde(default = "default_started")]
     pub started: bool,
     /// Died from a signal.
@@ -37,7 +35,7 @@ pub struct XbpsOutput {
     pub signalled: bool,
 }
 
-/// Old replies had a process.
+/// Old relies had a process.
 fn default_started() -> bool {
     true
 }
@@ -54,12 +52,12 @@ impl XbpsOutput {
     }
 }
 
-/// A request or a reply that cannot be used.
+/// Request or reply that cannot be used.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RunnerError {
-    /// The argv list has no program to run.
+    /// Argv list has no program.
     EmptyArgv,
-    /// The shim answered with something that is not the documented object.
+    /// Shim reply is not the documented object.
     InvalidReply(String),
 }
 
@@ -76,7 +74,7 @@ impl std::fmt::Display for RunnerError {
 
 impl std::error::Error for RunnerError {}
 
-/// Builds an argv list: the program first, then its arguments untouched.
+/// Build argv: program first, arguments untouched.
 pub fn argv(program: &str, args: &[&str]) -> Vec<String> {
     let mut list = Vec::with_capacity(args.len() + 1);
     list.push(program.to_owned());
@@ -89,18 +87,18 @@ pub fn installed_argv() -> Vec<String> {
     argv(XPBS_QUERY, &["-l"])
 }
 
-/// `xbps-install -un`: pending updates in the dry-run plan format.
+/// `xbps-install -un`: pending updates, dry-run format.
 pub fn updates_argv() -> Vec<String> {
     argv(XPBS_INSTALL, &["-un"])
 }
 
-/// `xbps-install -M -un`: pending updates against freshly fetched indexes.
+/// `xbps-install -M -un`: updates, fresh indexes.
 pub fn updates_remote_argv() -> Vec<String> {
     argv(XPBS_INSTALL, &["-M", "-un"])
 }
 
-/// Timeout for the fresh check: the indexes come over the network, and a
-/// hanging repository must still give the window back.
+/// Fresh-check timeout: indexes come over the network.
+/// A hung repo must free the window.
 pub const REMOTE_TIMEOUT_MS: u32 = 120_000;
 
 /// `xbps-query -Rs <pattern>`: repository search.
@@ -108,12 +106,12 @@ pub fn search_argv(pattern: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-Rs", pattern])
 }
 
-/// `xbps-query -M -Rs <pattern>`: the same search against freshly fetched indexes.
+/// Same search, freshly fetched indexes.
 pub fn remote_search_argv(pattern: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-M", "-Rs", pattern])
 }
 
-/// `xbps-query -s <pattern>`: search the installed packages only.
+/// `xbps-query -s <pattern>`: installed packages only.
 pub fn installed_search_argv(pattern: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-s", pattern])
 }
@@ -128,23 +126,22 @@ pub fn property_argv(property: &str, package: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-p", property, package])
 }
 
-/// `xbps-query -R -p <property-list> <package>`: the repository-mode property
-/// take, which also answers `filename-size`.
+/// Repo-mode property take; also `filename-size`.
 pub fn property_repo_argv(property: &str, package: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-R", "-p", property, package])
 }
 
-/// `xbps-query -x <package>`: the dependencies of one package.
+/// `xbps-query -x <package>`: dependencies.
 pub fn depends_argv(package: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-x", package])
 }
 
-/// `xbps-query -X <package>`: the reverse dependencies of one package.
+/// `-X <package>`: reverse dependencies.
 pub fn required_by_argv(package: &str) -> Vec<String> {
     argv(XPBS_QUERY, &["-X", package])
 }
 
-/// `xbps-query -f <package>`: the files a package owns.
+/// `xbps-query -f <package>`: owned files.
 pub fn files_argv(package: &str, repository: bool) -> Vec<String> {
     if repository {
         argv(XPBS_QUERY, &["-R", "-f", package])
@@ -163,31 +160,28 @@ pub fn held_argv() -> Vec<String> {
     argv(XPBS_QUERY, &["-H"])
 }
 
-/// `xbps-query -O`: the installed packages nothing depends on.
+/// `-O`: installed packages nothing depends on.
 pub fn orphans_argv() -> Vec<String> {
     argv(XPBS_QUERY, &["-O"])
 }
 
-/// `xbps-query -p installed_size -s ''`: the installed size of every installed package in
-/// one take.
+/// Bulk installed sizes in one take.
 pub fn installed_sizes_argv() -> Vec<String> {
     argv(XPBS_QUERY, &["-p", "installed_size", "-s", ""])
 }
 
-/// `xbps-query -R -p filename-size -s ''`: the archive size of every package
-/// the repository indexes offer.
+/// Bulk archive sizes from the repo indexes.
 pub fn repo_filename_sizes_argv() -> Vec<String> {
     argv(XPBS_QUERY, &["-R", "-p", "filename-size", "-s", ""])
 }
 
-/// `xbps-query -R -p installed_size -s ''`: the unpacked size of every package
-/// the repository indexes offer.
+/// Bulk unpacked sizes from the repo indexes.
 pub fn repo_installed_sizes_argv() -> Vec<String> {
     argv(XPBS_QUERY, &["-R", "-p", "installed_size", "-s", ""])
 }
 
-/// Timeout for a privileged transaction: polkit may wait for a password. A
-/// transaction that outlives this is treated as failed and never applied.
+/// Privileged timeout; polkit may ask password.
+/// Past it: failed, never applied.
 pub const TRANSACTION_TIMEOUT_MS: u32 = 30 * 60 * 1000;
 
 /// Encodes an argv list for the shim.
@@ -203,7 +197,7 @@ pub fn decode_reply(reply: &str) -> Result<XbpsOutput, RunnerError> {
     serde_json::from_str(reply).map_err(|err| RunnerError::InvalidReply(err.to_string()))
 }
 
-/// Runs one command through `invoke`, which stands in for the C++ shim.
+/// Run one command through `invoke`.
 pub fn run(
     argv: &[String],
     timeout_ms: u32,
@@ -287,8 +281,9 @@ mod tests {
 
     #[test]
     fn the_bulk_size_takes_use_an_empty_pattern_as_one_argument() {
-        // `-s ''` is what makes xbps print every package; the empty string is
-        // one argv element, never a shell artifact.
+        // puste zapytanie, wszystkie pakiety
+        // `-s ''` prints every package.
+        // The empty string is one argv element.
         assert_eq!(
             installed_sizes_argv(),
             ["xbps-query", "-p", "installed_size", "-s", ""]

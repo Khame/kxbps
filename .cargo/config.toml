@@ -1,5 +1,7 @@
 [env]
-# Void Linux ships the Qt 6 tools in /usr/lib/qt6/bin, which is not in PATH.
-# cxx-qt-build discovers Qt through qmake, so point it at the system Qt explicitly.
-# `force = false` keeps an explicitly exported QMAKE working (e.g. a custom Qt).
+# Tutaj qmake jest wskazany.
+# Qt tools live in /usr/lib/qt6/bin.
+# cxx-qt-build finds Qt via qmake.
+# So point qmake at the system Qt.
+# force = false keeps exported QMAKE working.
 QMAKE = { value = "/usr/lib/qt6/bin/qmake6", force = false }

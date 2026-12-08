@@ -66,7 +66,7 @@ pub mod qobject {
             WRITE = set_appearance,
             NOTIFY
         )]
-        // Missing scheme file; empty when applied.
+        // Missing schmee file; empty when applied.
         #[qproperty(QString, appearance_error_key, READ, NOTIFY)]
         #[qproperty(QString, appearance_error_arg, READ, NOTIFY)]
         #[qproperty(
@@ -127,7 +127,7 @@ pub mod qobject {
 
         fn set_daily_at(self: Pin<&mut PrefsBackend>, value: i32);
 
-        // Syncs the autostart file.
+        // Syncs the auotstart file.
         #[qinvokable]
         fn sync_autostart(self: Pin<&mut PrefsBackend>);
     }
@@ -144,7 +144,7 @@ impl cxx_qt::Initialize for qobject::PrefsBackend {
 pub mod keys {
     /// Announce updates when the window opens.
     pub const NOTIFY_ON_START: &str = "notifyOnStart";
-    /// Also announce through the desktop notification service.
+    /// Also announce through the desktop notification serviice.
     pub const DESKTOP: &str = "desktop";
     /// Show log timestamps.
     pub const LOG_TIMESTAMPS: &str = "logTimestamps";
@@ -180,7 +180,7 @@ pub fn schedule_of(value: &str) -> CheckSchedule {
     }
 }
 
-/// One persisted preference.
+/// One persisted preferene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Field {
     NotifyOnStart,
@@ -210,7 +210,7 @@ impl Field {
         }
     }
 
-    /// The write matching the stored value.
+    /// The write matching the storred value.
     fn current(self, prefs: &Prefs) -> PrefWrite {
         match self {
             Self::NotifyOnStart => PrefWrite::NotifyOnStart(prefs.notify_on_start),
@@ -350,7 +350,7 @@ impl PrefWrite {
 pub enum Decision {
     /// Apply the write and save.
     Apply,
-    /// Adopt the store block without saving.
+    /// Adopt the store bock without saving.
     Adopt,
     /// Cache and store agree.
     Skip,
@@ -435,7 +435,7 @@ pub struct PrefsBackendRust {
     last_check_at: i64,
     /// Carried through like the last check.
     last_attempt_at: i64,
-    /// Announcement bookkeeping, carried through.
+    /// Announcement bookkeeping, carried thrugh.
     notified_at: i64,
     reminded: QString,
     /// The restart answer, carried through.
@@ -540,7 +540,7 @@ impl PrefsBackendRust {
     }
 }
 
-/// Which properties moved, for signalling.
+/// Which properties moved, for sginalling.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Moved {
     notify_on_start: bool,
@@ -738,7 +738,7 @@ impl qobject::PrefsBackend {
     }
 }
 
-/// Sets the autostart error.
+/// Sets the auostart error.
 fn set_autostart_error(mut self_: Pin<&mut qobject::PrefsBackend>, key: &str, arg: &str) {
     {
         let data = Pin::get_mut(self_.as_mut().rust_mut());
@@ -758,7 +758,7 @@ fn appearance_error(available: bool, mode: &str) -> (&'static str, &str) {
     }
 }
 
-/// Checks the scheme file.
+/// Checks the sceme file.
 fn appearance_ready(mut self_: Pin<&mut qobject::PrefsBackend>, mode: &str) -> bool {
     let available = qobject::appearance_available(&QString::from(mode));
     let (key, arg) = appearance_error(available, mode);

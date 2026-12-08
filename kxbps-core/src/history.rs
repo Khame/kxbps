@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What a finished transaction leaves behind, in `history.json`.
+//! What a finished transaction leaves in `history.json`.
 
 use std::path::Path;
 
@@ -10,13 +10,13 @@ use serde::{Deserialize, Serialize};
 use crate::store::StoreError;
 use crate::types::{PlanAction, PlanItem};
 
-/// The file keeps the newest entries only; the cap is what stops it growing.
+/// Tylko najnowsze wpisy; limit hamuje wzrost.
 pub const LIMIT: usize = 200;
-/// The file's own version; a later field is added with a default, not a rewrite.
+/// File version; new fields get defaults.
 pub const SCHEMA: u32 = 1;
 pub const HISTORY_FILE: &str = "history.json";
 
-/// One transaction that actually ran. A dry run leaves no entry.
+/// One real transaction; dry runs leave noothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct HistoryEntry {
@@ -40,8 +40,7 @@ pub struct History {
 }
 
 impl History {
-    /// Reads the file; the flag says it existed and could not be parsed, so the
-    /// window can report it instead of pretending the history is new.
+    /// Reads the file; flag means unreadable.
     pub fn load_at(dir: &Path) -> (Self, bool) {
         let Ok(bytes) = std::fs::read(dir.join(HISTORY_FILE)) else {
             return (Self::default(), false);
@@ -70,7 +69,7 @@ impl History {
     }
 }
 
-/// How many packages of each kind an entry touched.
+/// Package counts per kind.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Summary {
     pub installs: usize,
@@ -92,7 +91,7 @@ impl Summary {
     }
 }
 
-/// The command as the history shows it: the privilege wrapper is noise.
+/// Command for display; drop the wrapper.
 pub fn display_command(argv: &[String]) -> String {
     let argv = match argv.first().map(String::as_str) {
         Some("pkexec") if argv.len() > 1 => &argv[1..],
@@ -101,7 +100,7 @@ pub fn display_command(argv: &[String]) -> String {
     argv.join(" ")
 }
 
-/// Appends one entry, drops the oldest past [`LIMIT`] and writes the file.
+/// Append one entry, trim, write.
 pub fn record_at(dir: &Path, entry: HistoryEntry) -> Result<(), StoreError> {
     crate::store::ensure_dir(dir)?;
     let (mut history, _) = History::load_at(dir);
@@ -118,7 +117,7 @@ pub fn record_at(dir: &Path, entry: HistoryEntry) -> Result<(), StoreError> {
     )
 }
 
-/// The file itself: one object, so a later field does not break older files.
+/// One object; new fields stay compatible.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct HistoryFile {
@@ -261,7 +260,7 @@ mod tests {
     #[test]
     fn an_entry_from_an_older_version_still_loads() {
         let dir = TempDir::new("history-older");
-        // What 0.13 writes today, minus `durationMs` and `schema`.
+        // 0.13 output, minus `durationMs` and `schema`.
         std::fs::write(
             dir.path().join(HISTORY_FILE),
             br#"{"entries":[{"startedAt":7,"commands":[["xbps-install","-S"]],"items":[],"exitCode":0,"failed":false,"cancelled":false}]}"#,

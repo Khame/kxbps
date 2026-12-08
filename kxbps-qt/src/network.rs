@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Bridge to `QNetworkInformation` through `src/network_shim.cpp`.
+//! Most do `QNetworkInformation`.
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -15,8 +15,9 @@ pub mod qobject {
     }
 }
 
-/// The reachability reading the backend takes, as `QNetworkInformation:: Reachability`
-/// numbers: 0 Unknown, 1 Disconnected, 2 Local, 3 Site, 4 Online.
+/// Reachability as `QNetworkInformation` numbers.
+/// 0 Unknown, 1 Disconnected, 2 Local.
+/// 3 Site, 4 Online.
 pub type Reachability = dyn Fn() -> i32 + Send + Sync;
 
 /// The shared, cloneable form the backend stores.
@@ -36,8 +37,8 @@ mod tests {
 
     #[test]
     fn the_shim_answers_a_number_a_check_can_read() {
-        // The value depends on this machine's NetworkManager; what matters is
-        // that the call returns and lands in the documented range.
+        // Depends on this machine's NetworkManager.
+        // The call must return a known number.
         let reading = production_reachability()();
         assert!(
             (-1..=4).contains(&reading),
@@ -47,8 +48,7 @@ mod tests {
 
     #[test]
     fn a_disconnected_reading_is_the_one_a_check_reads_as_offline() {
-        // The mapping itself is core's; this pins the number the shim and the
-        // core agree on.
+        // Core owns the mapping; this pins it.
         assert!(kxbps_core::update_check::is_offline(DISCONNECTED));
         assert!(!kxbps_core::update_check::is_offline(0), "unknown tries");
         assert!(

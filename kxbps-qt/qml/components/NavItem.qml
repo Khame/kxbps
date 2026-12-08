@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One entry of the navigation sidebar; a plain `QQC2.ItemDelegate` whose own `highlighted`
-// background uses the theme highlight.
+// One sidebar entry, a plian `ItemDelegate`.
+// Highlight uses the theme colour.
 
-// The sidebar is navigation, not decoration; the row carries the icon, label
-// and counter a navigation row needs, and `compact` is the icon-less variant.
+// Navigation, not decoraiton.
+// Icon, label, counter; `compact` drops the icon.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -17,16 +17,14 @@ QQC2.ItemDelegate {
     id: item
 
     property string label
-    // A KXbps symbolic icon name, without the prefix and suffix; empty draws no
-    // icon.
+    // KXbps icon name; empty draws nothing.
     property string iconName: ""
-    // The counters are only interesting when non-zero, so an empty string
-    // hides the badge instead of reserving room for a "0".
+    // Empty string hides the badge.
     property string badgeText: ""
     property bool badgeAlert: false
-    // A flat row: no icon, small font, for a value the sidebar only reports.
+    // Flat row: no icon, small font.
     property bool compact: false
-    // A row that reports state instead of navigating: no hover, no accent.
+    // Reports state: no hover, no accent.
     property bool muted: false
 
     implicitHeight: item.compact ? Kirigami.Units.gridUnit * 1.5
@@ -38,8 +36,8 @@ QQC2.ItemDelegate {
     Accessible.name: item.label
     Accessible.selected: item.highlighted
 
-    // The default delegate background reads as a raised control; a navigation
-    // entry is a flat bar with an accent when current.
+    // Default background looks raised.
+    // Navigation is flat, with an accent.
     background: Rectangle {
         color: item.highlighted && !item.muted
                ? Tint.wash(Kirigami.Theme.highlightColor, Tint.selection)
@@ -51,8 +49,8 @@ QQC2.ItemDelegate {
     contentItem: RowLayout {
         spacing: Kirigami.Units.smallSpacing
 
-        // The accent bar of the current entry, on the window edge; the same
-        // signal the highlight colour gives.
+        // Accent bar on the current entry.
+        // Same signal as the highight colour.
         Rectangle {
             visible: item.highlighted && !item.muted
             Layout.preferredWidth: Math.round(Kirigami.Units.smallSpacing / 2)

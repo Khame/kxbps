@@ -13,14 +13,15 @@
 
 namespace {
 
-// xbps prints package descriptions in UTF-8 regardless of the locale.
+// Opisy są UTF-8 w każdym locale.
 constexpr int DEFAULT_TIMEOUT_MS = 30000;
 
-// How long a killed process gets to be reaped before the reply is built anyway.
+// najpierw zabij, potem czekaj
+// Reap delay after a kill.
 constexpr int KILL_GRACE_MS = 2000;
 
-// Short enough that a GUI cancel is noticed promptly, long enough to avoid a
-// busy loop.
+// Short enough for a prompt cancel.
+// Long enough to avoid a busy loop.
 constexpr int POLL_MS = 250;
 
 QString reply(int exitCode, const QString &out, const QString &err, bool timedOut,
@@ -36,14 +37,14 @@ QString reply(int exitCode, const QString &out, const QString &err, bool timedOu
     return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
 }
 
-// A request that cannot become a process is still a reply, so Rust decodes one
-// shape.
+// A failed start is still a reply.
+// Rust decodes one shape.
 QString request_error(const QString &reason)
 {
     return reply(-1, QString(), reason, false, false, false);
 }
 
-// Splits whatever arrived into whole lines and hands each one to `line`.
+// Split input; hand lines to `line`.
 QString take_chunk(const char *data, qint64 size, QString &buffer,
                    KxbpsLineFn line, void *lineEnv, bool &initial)
 {
@@ -52,7 +53,8 @@ QString take_chunk(const char *data, qint64 size, QString &buffer,
 
     int start = 0;
     int newline = buffer.indexOf(QLatin1Char('\n'), start);
-    // A leading blank line is dropped, or it shows as an empty row at the log top.
+    // Drop a leading blank line.
+    // It would show at the log top.
     while (newline >= 0) {
         const QString piece = buffer.mid(start, newline - start);
         if (line) {
@@ -98,18 +100,19 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
         return request_error(QStringLiteral("xbps argv has no program"));
     }
 
-    // `"true"` means the GUI asked to stop while the process was starting. Once
-    // it exists a cancel stops nothing: a half-applied transaction is worse.
+    // 'true' means stop during start.
+    // Once running, cancel does nothing.
+    // A half-applied transaction is worse.
     const bool cancelled = cancelJson == QStringLiteral("true");
 
     QProcess process;
-    // Explicit program and argument list: no shell, no word splitting.
+    // Explicit argv: no shell, no spliting.
     process.setProgram(argv.first());
     process.setArguments(argv.mid(1));
-    // Separate channels: stdout is progress, stderr the failure reason.
+    // Separate channels: stdout progress, stderr failure.
     process.setProcessChannelMode(QProcess::SeparateChannels);
-    // Without a null stdin the child inherits an open pipe the parent never
-    // closes, so a key-trust prompt blocks until the timeout instead of seeing EOF.
+    // No null stdin; child inherits a pipe.
+    // A trust prompt would block until timeout.
     process.setStandardInputFile(QProcess::nullDevice());
 
     const int timeout = timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS;
@@ -117,8 +120,8 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
     elapsed.start();
 
     process.start();
-    // pkexec prints its diagnostics on stderr; nothing here interprets them. A
-    // missing program is reported through the reply, never thrown.
+    // pkexec writes diagnostics to stderr.
+    // A missing program goes in the reply.
     if (!process.waitForStarted(timeout)) {
         return request_error(process.errorString());
     }
@@ -126,8 +129,8 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
         spawned(spawnedEnv);
     }
     if (cancelled) {
-        // Cancelled before the process existed: killing it cannot leave the
-        // system half-configured.
+        // Cancelled before start: nothing to kill.
+        // The system stays untouuched.
         process.kill();
         process.waitForFinished(KILL_GRACE_MS);
         return reply(-1, QString(), process.readAllStandardError(), false, true, true);
@@ -161,7 +164,7 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
         err += take_chunk(chunkErr.constData(), chunkErr.size(), errBuffer, line, lineEnv, errInitial);
     }
 
-    // Whatever the child wrote without a trailing newline.
+    // Output without a trailing newline.
     const QByteArray tailOut = process.readAllStandardOutput();
     out += take_chunk(tailOut.constData(), tailOut.size(), outBuffer, line, lineEnv, outInitial);
     const QByteArray tailErr = process.readAllStandardError();
@@ -182,7 +185,7 @@ QString kxbps_run_xbps_streaming_hooks(const QString &argvJson,
 
 namespace {
 
-// The two adapters that turn the bridge's `rust::Fn` back into a C callback.
+// Adapters: `rust::Fn` to C callback.
 void bridge_line(const QString &text, void *env)
 {
     (*static_cast<rust::Fn<void(const QString &)> *>(env))(text);
@@ -207,8 +210,8 @@ QString kxbps_run_xbps_streaming(const QString &argvJson,
                                  rust::Fn<void()> spawned,
                                  rust::Fn<void()> timedOut)
 {
-    // The bridge passes each hook by value; the adapters need a stable address,
-    // which is this function.
+    // Hooks arrive by value; adapters need addresses.
+    // This function is that address.
     return kxbps_run_xbps_streaming_hooks(argvJson,
                                           timeoutMs,
                                           cancelJson,
@@ -223,8 +226,8 @@ QString kxbps_run_xbps_streaming(const QString &argvJson,
 
 QString kxbps_run_xbps(const QString &argvJson, int timeoutMs)
 {
-    // None of the callers of the plain runner consume output early: they want
-    // the whole text once the command is done.
+    // Plain-runner callers want the whole text.
+    // They read it when the command ends.
     return kxbps_run_xbps_streaming_hooks(argvJson,
                                           timeoutMs,
                                           QStringLiteral("false"),

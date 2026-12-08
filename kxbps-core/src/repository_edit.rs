@@ -8,10 +8,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// Extra repository definitions.
+/// Extra repossitory definitions.
 pub const CONFIG_DIR: &str = "/etc/xbps.d";
 
-/// Packaged repository definitions.
+/// Packaged repoository definitions.
 pub const SYSTEM_CONFIG_DIR: &str = "/usr/share/xbps.d";
 
 /// Owned file prefix.
@@ -149,7 +149,7 @@ pub enum AddOutcome {
 /// Add + sync failure.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AddSyncError {
-    /// Refused before writing.
+    /// Refused before witing.
     Refused(RepoError),
     /// Index failed; sync reason.
     SyncFailed(String),
@@ -157,7 +157,8 @@ pub enum AddSyncError {
     RollbackFailed(String),
 }
 
-/// Writes the file for `url`, or reports why it did not.
+/// Najpierw plik tymczasowy.
+/// Write the file for `url`; report failure.
 pub fn add(dir: &Path, url: &str) -> Result<PathBuf, RepoError> {
     add_tracked(dir, url).map(|(path, _)| path)
 }
@@ -175,7 +176,7 @@ pub fn add_tracked(dir: &Path, url: &str) -> Result<(PathBuf, AddOutcome), RepoE
         Err(_) => return Err(RepoError::Io),
     }
     fs::create_dir_all(dir).map_err(|_| RepoError::Io)?;
-    // The temporary file lives in the same directory, so the rename is atomic.
+    // Same-dir temp file; atomic rename.
     let temporary = path.with_extension("conf.kxbps-tmp");
     fs::write(&temporary, content(url)).map_err(|_| RepoError::Io)?;
     fs::rename(&temporary, &path).map_err(|_| {
@@ -357,7 +358,7 @@ pub const DISABLE_WRONG_TARGET: i32 = 10;
 /// Package state could not be read.
 pub const DISABLE_PACKAGE_QUERY: i32 = 11;
 
-/// Package removal failed.
+/// Package removal faailed.
 pub const DISABLE_PACKAGE_FAILED: i32 = 12;
 
 /// Override removal failed.
@@ -386,7 +387,7 @@ impl DisableError {
         }
     }
 
-    /// The reverse mapping; `None` for an unknown code.
+    /// Reverse mapping; `None` if unknown.
     pub fn from_code(code: i32) -> Option<Self> {
         match code {
             DISABLE_UNKNOWN_EXTRA => Some(Self::UnknownExtra),
@@ -493,7 +494,7 @@ pub fn disable_official(
     Ok(outcome)
 }
 
-/// Official override, if removable.
+/// Official overriide, if removable.
 fn check_override(
     dir: &Path,
     repo: &crate::official_repo::OfficialRepo,
@@ -627,8 +628,8 @@ mod tests {
 
     #[test]
     fn two_repositories_on_one_host_get_different_names() {
-        // The common Void layout: multilib and nonfree share a host and differ
-        // only in the last segment, so a host-only name would collide.
+        // multilib and nonfree share a host.
+        // They differ in the last segment.
         let multilib = file_name("https://repo-de.voidlinux.org/current/multilib");
         let nonfree = file_name("https://repo-de.voidlinux.org/current/nonfree");
         assert_ne!(multilib, nonfree, "{multilib} names both repositories");
@@ -649,8 +650,8 @@ mod tests {
             file_name("https://repo.example.org/"),
             "20-kxbps-repo-example-org.conf"
         );
-        // A long path is cut, not rejected: the name still has the prefix, the
-        // host and a readable start.
+        // Long path is cut, not rejected.
+        // Prefix, host and start stay readable.
         let long = format!("https://repo.example.org/{}", "segment/".repeat(40));
         let name = file_name(&long);
         assert!(
@@ -775,8 +776,8 @@ mod tests {
         assert!(path.exists());
     }
 
-    /// The prefix is not a permission: a file written by hand or by a script is
-    /// removable too.
+    /// Prefix is not a permission.
+    /// Any repository file can be removed.
     #[test]
     fn removing_takes_any_single_repository_file() {
         let dir = temp_dir("remove");

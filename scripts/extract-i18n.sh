@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Regenerate the gettext template and check every catalog against it.
+# Regenerte the template; check every catalog.
 #
 # Usage:
 #   scripts/extract-i18n.sh            check only; exit 1 when the tree uses an
@@ -11,44 +11,42 @@
 #                                      po/pl.po
 #
 # Options:
-#   --include FILE   also read translation keys from FILE (repeatable); use it
-#                    for a Rust key file that is not in TRUSTED_FILES yet.
+#   --include FILE   read keys from FILE too (repeatable);
+#                    for Rust keys outside TRUSTED_FILES.
 #
 # What is read, and how
 # ---------------------
-# QML (kxbps-qt/qml/**/*.qml) is read by xgettext in JavaScript mode with the
-# three KI18n helpers the UI calls:
+# QML is read by xgettext, JavaScript mode.
+# The UI calls three KI18n helpers:
 #
 #   i18nd("kxbps", "msgid", args…)        msgid is the second argument
 #   i18ndc("kxbps", "context", "msgid")   --keyword=i18ndc:2c,3
 #   i18ndp("kxbps", "one", "many", n)     --keyword=i18ndp:2,3
 #
-# Identifiers rather than sentences (KXbps, kxbps, xbps, Void Linux, pkexec)
-# are dropped: a program name is not translated.
+# Nazwy programów zostają.
+# (KXbps, xbps, Void Linux, pkexec).
 #
-# Rust never holds a finished sentence. It holds a key that QML turns into one
-# (`i18nd("kxbps", …)` inside a `switch (plan.titleKey)`), so those keys have to
-# be in the template too. scripts/i18n-rust-keys.py reads the `key()` functions
-# of the files in TRUSTED_FILES and keeps every camelCase value they return,
-# resolving `pub const` constants (`plan_keys::ERROR_…`) on the way. Paths,
-# argv and polkit action ids fail the camelCase test and drop out.
+# Rust holds keys, not sentences.
+# QML turns a key into a sentence.
+# scripts/i18n-rust-keys.py reads `key()`.
+# It keeps camelCase values.
+# It resolves `pub const` constants.
+# Paths, argv and polkit ids drop out.
 #
 # What is NOT read, and what happens then
 # ---------------------------------------
-# The QML side has no known gap: on gettext 0.22.5 every `i18nd*` call in this
-# tree reaches the template, including the ones inside a `switch` before the
-# first `case`, in a ternary, or on a continuation line. scripts/check-refs.py
-# still compares every call site with the template and prints
-# `not extracted: file:line: msgid` for a miss, so a future gettext change or a
-# construct it cannot parse is caught instead of shipping an English string in
-# a Polish build. The Rust side only sees `key()`; a key produced any other way
-# (`let key = "…"; payload.key = key`) is not found — the file for it belongs in
-# TRUSTED_FILES once such a function exists.
+# QML has no known gap.
+# Every `i18nd*` call reaches the templlate.
+# scripts/check-refs.py compares call sites.
+# It prints `not extracted: file:line: msgid`.
+# The Rust side only sees `key()`.
+# Other key sources are missed.
+# Put such files in TRUSTED_FILES.
 #
-# This script never edits QML or Rust: a miss is reported, not repaired.
+# Never edits code; misses are reported.
 #
 # Requirements: xgettext, msgfmt, msguniq (Void `gettext`), python3.
-# packaging/install.sh needs `msgfmt` from the same package.
+# install.sh needs `msgfmt` from the same package.
 
 set -eu
 
@@ -57,11 +55,12 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 QML_DIR=$ROOT/kxbps-qt/qml
 POT=$ROOT/po/$DOMAIN.pot
 PL=$ROOT/po/pl.po
-# pl.po is the reference catalog: check-coverage.py compares the pot against it
+# pl.po is the reference catalog.
+# check-coverage.py compares the pot.
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/kxbps-i18n.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT INT TERM
 
-# Every Rust file whose `key()` returns an i18n key QML renders.
+# Rust files whose `key()` returns i18n keys.
 TRUSTED_FILES="
 kxbps-core/src/probe.rs
 kxbps-core/src/mirror_config.rs
@@ -125,10 +124,10 @@ xgettext --language=JavaScript --from-code=UTF-8 \
 
 # --- 1b. C++ entries --------------------------------------------------------
 #
-# The tray menu is built in C++ (`tray_item.h`) and calls the same KI18n
-# helpers as QML. Without this step the next `--write` would drop those two
-# labels and the plural from the catalogs, and the tray would fall back to
-# English in every language.
+# Tray menu is built in C++.
+# It calls the same KI18n helpers.
+# Without this, `--write` drops its labels.
+# The tray falls back to English.
 
 find "$ROOT/kxbps-qt/src" \( -name '*.h' -o -name '*.cpp' \) -print \
     | LC_ALL=C sort >"$WORK/cpp-files"
@@ -139,7 +138,7 @@ xgettext --language=C++ --from-code=UTF-8 \
     --directory="$ROOT" \
     --output="$WORK/cpp.pot" $(sed "s|^$ROOT/||" "$WORK/cpp-files")
 
-# One template for both languages: msguniq merges the duplicates later.
+# One template; msguniq merges duplicates later.
 msgcat --no-wrap --output-file="$WORK/strings.pot" "$WORK/qml.pot" "$WORK/cpp.pot"
 cat "$WORK/qml-files" "$WORK/cpp-files" >"$WORK/source-files"
 
@@ -160,8 +159,9 @@ python3 "$ROOT/scripts/i18n-rust-keys.py" $rust_files >"$WORK/rust-keys.txt"
 
 python3 "$ROOT/scripts/assemble-pot.py" \
     "$WORK/strings.pot" "$WORK/rust-keys.txt" "$WORK/$DOMAIN.unsorted.pot"
-# msguniq merges duplicate msgids (reference lists are concatenated); it has no
-# stable sort of its own, so assemble-pot.py already wrote the entries sorted.
+# msguniq megres duplicate msgids.
+# It has no stable sort.
+# assemble-pot.py writes entries sorted.
 msguniq --no-wrap --output-file="$WORK/$DOMAIN.pot" "$WORK/$DOMAIN.unsorted.pot"
 
 # --- 4. Checks --------------------------------------------------------------

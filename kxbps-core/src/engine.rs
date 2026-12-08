@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The parts of a transaction plan that xbps does not print: the totals, the
-//! installed map it leaves behind and the held-update note.
+//! Części planu, których xbps nie drukuje.
+//! Ttoals, installed map, held updates.
 
 use crate::types::{Blocked, Inst, InstalledMap, PlanAction, PlanItem, PlanReason, Repos};
 use crate::xbps::UpdateEntry;
 
-/// Ordered steps of a plan, plus the packages that blocked a removal. A
-/// blocked removal carries no steps.
+/// Plan steps plus blocking packages.
+/// A blocked removal has no steps.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Plan {
     pub items: Vec<PlanItem>,
@@ -16,13 +16,13 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// Whether the removal was refused because other packages need it.
+    /// Removal refused: other packages need it.
     pub fn is_blocked(&self) -> bool {
         !self.blocked.is_empty()
     }
 }
 
-/// Download and disk-size totals of a plan, in bytes.
+/// Download and disk totals, in bytes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PlanTotals {
     pub download: u64,
@@ -30,7 +30,7 @@ pub struct PlanTotals {
     pub removed: u64,
 }
 
-/// Sums the byte counts of a plan, as they appear on each [`PlanItem`].
+/// Sum the bytes on each [`PlanItem`].
 pub fn plan_totals(items: &[PlanItem]) -> PlanTotals {
     let mut totals = PlanTotals::default();
     for item in items {
@@ -44,13 +44,13 @@ pub fn plan_totals(items: &[PlanItem]) -> PlanTotals {
     totals
 }
 
-/// The updates the application shows: what xbps reported, minus held packages.
+/// Shown updates: xbps' list minus held.
 pub fn effective_updates(pending: &[UpdateEntry], installed: &InstalledMap) -> Vec<UpdateEntry> {
     pending
         .iter()
         .filter(|entry| !installed.get(&entry.name).is_some_and(|inst| inst.held))
-        // A transaction may have installed the version this entry names while
-        // the list stays memory-only; without this the entry can be queued again.
+        // Job may have installed this version.
+        // Clear it, or it queues again.
         .filter(|entry| {
             !installed
                 .get(&entry.name)
@@ -68,15 +68,15 @@ pub fn pending_updates(entries: Vec<UpdateEntry>) -> Vec<UpdateEntry> {
         .collect()
 }
 
-/// Drops the update entries a finished plan applied, because the badge, the
-/// signature and the next plan all read the pending list.
+/// Drop enties the finished plan applied.
+/// Badge, signature and next plan read this.
 pub fn drop_applied_updates(updates: &mut Vec<UpdateEntry>, items: &[PlanItem]) {
     let applied: std::collections::HashSet<&str> =
         items.iter().map(|item| item.name.as_str()).collect();
     updates.retain(|entry| !applied.contains(entry.name.as_str()));
 }
 
-/// Held packages that the reported updates want to touch, sorted by name.
+/// Held packages the updates touch, by name.
 pub fn held_updates_in(pending: &[UpdateEntry], installed: &InstalledMap) -> Vec<String> {
     let mut names: Vec<String> = pending
         .iter()
@@ -88,7 +88,7 @@ pub fn held_updates_in(pending: &[UpdateEntry], installed: &InstalledMap) -> Vec
     names
 }
 
-/// Applies a finished plan to the installed database.
+/// Apply a finished plan to the database.
 pub fn apply_installed(installed: &InstalledMap, plan: &[PlanItem], now: i64) -> InstalledMap {
     let mut next = installed.clone();
     for item in plan {
@@ -127,7 +127,7 @@ pub fn apply_installed(installed: &InstalledMap, plan: &[PlanItem], now: i64) ->
     next
 }
 
-/// Enabled repositories inferred from the installed `void-repo-*` packages.
+/// Repos inferred from installed `void-repo-*`.
 pub fn repos_from_installed(installed: &InstalledMap) -> Repos {
     Repos {
         nonfree: installed.contains_key("void-repo-nonfree"),
@@ -136,7 +136,7 @@ pub fn repos_from_installed(installed: &InstalledMap) -> Repos {
     }
 }
 
-/// Stable fingerprint of a pending update list.
+/// Stable finegrprint of a pending update list.
 pub fn update_signature_of(pending: &[UpdateEntry]) -> u64 {
     signature_of(pending)
 }
@@ -354,8 +354,8 @@ mod tests {
         );
     }
 
-    /// A transaction installed the version the list still names, which is the
-    /// state a finished job leaves before the next read replaces the list.
+    /// Job installed this version already.
+    /// Next read replaces the list.
     #[test]
     fn effective_updates_drops_an_update_the_installed_set_already_has() {
         let pending = vec![update("vim", "9.2_1"), update("git", "2.0_1")];
@@ -373,8 +373,8 @@ mod tests {
         );
     }
 
-    /// `xbps-install -un` prints new dependencies as `install` lines; a queue
-    /// entry for one asks xbps to update a package the system does not hold.
+    /// `-un` prints new deps as `install`.
+    /// Queuueing one would update a missing package.
     #[test]
     fn pending_updates_keeps_only_the_updates() {
         let mut install = update("libquickjs-ng", "0.18.0_1");

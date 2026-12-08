@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The window must start offscreen and stay silent: a QML warning, a binding
-//! loop or a missing import is a bug, and this is the only thing that sees them.
+//! Cicho i bez okna.
+//! Winodw starts offscreen and stays silent.
+//! Any QML warning is a bug.
 
 use std::os::unix::fs::PermissionsExt;
 use std::process::{Child, Command, Stdio};

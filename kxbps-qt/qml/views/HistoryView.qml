@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The transactions that ran, newest first: what changed, how it ended and what
-// the commands were.
+// Ran transactions, newest first.
+// What changed, how it ended.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -20,7 +20,7 @@ Item {
     property string searchText: ""
     property string appliedSearch: ""
 
-    // The store keeps the oldest first; the page reads like a log, newest on top.
+    // Store keeps oldest first; page shows newest.
     readonly property var rows: {
         const all = installedBackend === null
                     ? [] : installedBackend.historyEntries.slice().reverse()
@@ -35,7 +35,7 @@ Item {
     readonly property var current: currentIndex >= 0 && currentIndex < rows.length
                                    ? rows[currentIndex] : null
 
-    // A row matches on what the user can name it by: a package or a command.
+    // Match on package name or command.
     function matches(row, needle) {
         if (row.commands.some(line => line.toLowerCase().indexOf(needle) >= 0)) {
             return true
@@ -82,7 +82,7 @@ Item {
         return key
     }
 
-    // ISO order reads the same in every locale and sorts as text.
+    // ISO order sorts as text, any locale.
     function dateText(milliseconds) {
         return Qt.formatDateTime(new Date(milliseconds), "yyyy-MM-dd HH:mm")
     }
@@ -177,8 +177,8 @@ Item {
             onTextChanged: view.searchText = text
         }
 
-        // The column titles carry the meaning of the three numbers; a header
-        // word per column beats a legend under the table.
+        // Column titles explain the three numbers.
+        // Header word beats a legend.
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -478,7 +478,7 @@ Item {
         }
     }
 
-    // Typing narrows the list once the pattern settles, like the package list.
+    // Debounce typing, like the package list.
     Timer {
         id: searchDebounce
         interval: 200

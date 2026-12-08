@@ -21,7 +21,7 @@ Kirigami.Dialog {
     property bool busy: false
     // Why Apply did not start.
     property string refusalText: ""
-    // Verdict stays with the plan.
+    // Vrdict stays with the plan.
     property bool logOpen: false
     // Timestamps follow the Settings switch.
     property bool timestamps: false
@@ -197,7 +197,7 @@ Kirigami.Dialog {
         case "planCascade":
             return i18nd("kxbps", "Remove %1 and the packages that depend on it", plan.titleArgs[0] || "")
         }
-        // Notices and errors: no title.
+        // Noticees and errors: no title.
         return plan.titleKey.length > 0 ? plan.titleKey
                                         : i18nd("kxbps", "Transaction plan")
     }

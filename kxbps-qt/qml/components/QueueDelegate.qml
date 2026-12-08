@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One row of the queue: what Apply will do to one package.
+// One queue row: what Apply does.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -16,15 +16,13 @@ QQC2.ItemDelegate {
 
     property var installedBackend
 
-    // The row's own identity, as real properties: `model` is a context property
-    // injected into this file's bindings only.
+    // Real properties, not injected `model` bindiings.
     readonly property string packageName: model.name === undefined ? "" : model.name
-    // The queue model's own role is `action`, not the package table's
-    // `queuedAction`: the two models describe the same store, not the same row.
+    // Queue role is `action`, not `queuedAction`.
+    // Same store, different row.
     readonly property string packageQueuedAction: model.action === undefined ? "" : model.action
     readonly property bool removal: row.packageQueuedAction === "remove"
-    // The backend fills these from the read: the version the update would install, or the
-    // installed one a removal takes away, and the bytes the transaction moves.
+    // From the read: version and bytes moved.
     readonly property string versionText: model.version !== undefined && model.version !== ""
                                            ? model.version : row.dash
     readonly property string sizeText: model.size !== undefined && model.size !== ""
@@ -40,7 +38,7 @@ QQC2.ItemDelegate {
         }
         return i18nd("kxbps", "Installation")
     }
-    // A minus for what leaves the system, a plus for what arrives.
+    // Minus leaves; plus arrives.
     readonly property string sign: row.removal ? "−" : "+"
     readonly property string dash: "—"
 
@@ -70,7 +68,7 @@ QQC2.ItemDelegate {
         spacing: Kirigami.Units.largeSpacing
 
         QQC2.Label {
-            // Fixed lane so every sign sits over the next.
+            // Fixed lane lines up the signs.
             Layout.preferredWidth: Kirigami.Units.gridUnit
             text: row.sign
             font.bold: true

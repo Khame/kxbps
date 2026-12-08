@@ -1,25 +1,26 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Parsers for the xbps command output the read layer consumes; strict about every line,
-//! because xbps prints human-readable tables with no versioned interface.
+//! xbps wypisuje tabele, nie JSON.
+//! Parsers for xbps command output.
+//! Strict: xbps tables have no versioned interface.
 
 use serde::{Deserialize, Serialize};
 
-/// A line of xbps output that could not be understood.
+/// xbps output line that could not parse.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum XbpsError {
-    /// The line did not match the documented format.
+    /// Line did not match the format.
     #[error("xbps output line {line} is not understood ({reason}): {text:?}")]
     MalformedLine {
         /// One-based line number in the command's output.
         line: usize,
         /// The line as printed, untrimmed.
         text: String,
-        /// What the parser expected, short enough for a log line.
+        /// What the parser expected, log-sized.
         reason: &'static str,
     },
-    /// The command printed nothing where at least one line was expected.
+    /// Expected a line, got nothing.
     #[error("xbps printed no output where at least one line was expected")]
     Empty,
 }
@@ -57,7 +58,7 @@ impl InstallState {
         matches!(self, Self::Installed | Self::Unpacked)
     }
 
-    /// Parses the state column; `None` for anything xbps did not document.
+    /// Parse the state; `None` if unknown.
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "ii" => Some(Self::Installed),
@@ -80,11 +81,11 @@ pub struct InstalledPackage {
     /// The raw `name-version_revision` field (`lib32-glibc-2.41_1`).
     pub pkgver: String,
     pub state: InstallState,
-    /// Short description; empty when the package database has none.
+    /// Short description; empty if none.
     pub description: String,
 }
 
-/// Action column of `xbps-install -un` and of every `-n` dry run.
+/// Action column of `-un` and `-n`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum XbpsAction {
@@ -107,7 +108,7 @@ impl XbpsAction {
         }
     }
 
-    /// Parses the action column; `None` for a word xbps has not used so far.
+    /// Parse the action; `None` if unknown.
     pub fn parse(value: &str) -> Option<Self> {
         match value {
             "install" => Some(Self::Install),
@@ -120,8 +121,8 @@ impl XbpsAction {
     }
 }
 
-/// One line of `xbps-install -un`, also the format of a `-n` dry run, so the
-/// Updates list and the Plan dialog read the same type.
+/// One `-un` line; `-n` prints the same.
+/// Updates and Plan share this type.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateEntry {
@@ -134,7 +135,7 @@ pub struct UpdateEntry {
     pub action: XbpsAction,
     /// Target architecture (`x86_64`, `noarch`, …).
     pub arch: String,
-    /// Repository URL the package comes from.
+    /// Repository URL the package coomes from.
     pub repository: String,
     /// Installed size in bytes.
     pub installed_size: u64,
@@ -146,7 +147,7 @@ pub struct UpdateEntry {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchHit {
-    /// `[*]` in the output: the package is installed (`[-]` means it is not).
+    /// `[*]` means installed; `[-]` means not.
     pub installed: bool,
     /// Package name without the version.
     pub name: String,
@@ -157,14 +158,14 @@ pub struct SearchHit {
     pub description: String,
 }
 
-/// One repository of `xbps-query -L`.
+/// One reposiitory of `xbps-query -L`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepoEntry {
-    /// Package count in the repository index; `-1` when it is unavailable.
+    /// Index package count; `-1` if unavailable.
     pub count: i64,
     pub url: String,
-    /// The index is signed (the `(RSA signed)` note is present).
+    /// Index is signed (`(RSA signed)` present).
     pub signed: bool,
 }
 
@@ -175,8 +176,8 @@ impl RepoEntry {
     }
 }
 
-/// Splits `name-version_revision` into name and version; split at the last `-`,
-/// and the version must end in a numeric `_revision`.
+/// Split `name-version_revision` at the last `-`.
+/// Version must end in numeric `_revision`.
 ///
 /// # Examples
 ///
@@ -204,8 +205,8 @@ pub fn split_pkgver(pkgver: &str) -> Option<(&str, &str)> {
     Some((name, version))
 }
 
-/// Joins a name and a version into the `pkgver` xbps uses everywhere: the
-/// inverse of [`split_pkgver`] and the one place that spells the separator.
+/// Join name and version into `pkgver`.
+/// Inverse of [`split_pkgver`]; one separator.
 ///
 /// ```
 /// use kxbps_core::xbps::pkgver;
@@ -215,7 +216,7 @@ pub fn pkgver(name: &str, version: &str) -> String {
     format!("{name}-{version}")
 }
 
-/// Parses `xbps-query -l`: `ii <pkgver> <description>`, one package per line.
+/// Parse `xbps-query -l`, one package per line.
 pub fn parse_installed(input: &str) -> Result<Vec<InstalledPackage>, XbpsError> {
     let mut packages = Vec::new();
     for (line_no, line) in body_lines(input) {
@@ -242,8 +243,8 @@ pub fn parse_installed(input: &str) -> Result<Vec<InstalledPackage>, XbpsError> 
     Ok(packages)
 }
 
-/// Parses `xbps-install -un` and `-n`: six fields starting `<pkgver> <action>
-/// <arch>`; empty output (up to date) is a valid empty list.
+/// Parse `-un` and `-n`: six fields.
+/// Empty output means up to date.
 pub fn parse_updates(input: &str) -> Result<Vec<UpdateEntry>, XbpsError> {
     let mut entries = Vec::new();
     for (line_no, line) in body_lines(input) {
@@ -279,8 +280,8 @@ pub fn parse_updates(input: &str) -> Result<Vec<UpdateEntry>, XbpsError> {
     Ok(entries)
 }
 
-/// Parses `xbps-query -Rs <pattern>`: `[-]` or `[*]` (installed), `<pkgver>`,
-/// `<description>`; xbps never prints `[ii]` here. Empty output is valid.
+/// Parse `-Rs`: flag, pkgver, description.
+/// No `[ii]` here; empty is valid.
 pub fn parse_search(input: &str) -> Result<Vec<SearchHit>, XbpsError> {
     let mut hits = Vec::new();
     for (line_no, line) in body_lines(input) {
@@ -309,8 +310,8 @@ pub fn parse_search(input: &str) -> Result<Vec<SearchHit>, XbpsError> {
     Ok(hits)
 }
 
-/// Parses `xbps-query -L`: `<count> <url> (RSA signed)` per repository; `-1`
-/// means no readable index, and an unknown note fails.
+/// Parse `-L`: count, URL, note.
+/// `-1` means unreadable; unknown note fails.
 pub fn parse_repos(input: &str) -> Result<Vec<RepoEntry>, XbpsError> {
     let mut repos = Vec::new();
     for (line_no, line) in body_lines(input) {
@@ -323,7 +324,7 @@ pub fn parse_repos(input: &str) -> Result<Vec<RepoEntry>, XbpsError> {
             .map_err(|_| malformed(line_no, line, "repository count is not a number"))?;
         let (url, note) = split_first_field(rest)
             .ok_or_else(|| malformed(line_no, line, "missing repository URL"))?;
-        // `(Staged)` carries nothing for the caller, so it is skipped.
+        // `(Staged)` is skipped, nothing for the caller.
         let note = match note.strip_prefix("(Staged)") {
             Some(rest) => rest.trim_start(),
             None => note,
@@ -345,8 +346,8 @@ pub fn parse_repos(input: &str) -> Result<Vec<RepoEntry>, XbpsError> {
     Ok(repos)
 }
 
-/// Parses the pkgver-per-line listings `xbps-query -m`, `-H` and `-O` into
-/// package names. Empty output is a valid empty list.
+/// Parse `-m`, `-H`, `-O` into names.
+/// Empty output is valid.
 pub fn parse_pkgver_list(input: &str) -> Result<Vec<String>, XbpsError> {
     let mut names = Vec::new();
     for (line_no, line) in body_lines(input) {
@@ -366,8 +367,8 @@ pub fn parse_pkgver_list(input: &str) -> Result<Vec<String>, XbpsError> {
     Ok(names)
 }
 
-/// Parses `xbps-query -p <prop> <pkg>`: one raw property value, trimmed.
-/// Empty output is an error: a property that exists always prints something.
+/// Parse `-p`: one raw value, trimmed.
+/// Empty output is an error.
 pub fn parse_property(input: &str) -> Result<String, XbpsError> {
     let value = input.trim();
     if value.is_empty() {
@@ -376,8 +377,8 @@ pub fn parse_property(input: &str) -> Result<String, XbpsError> {
     Ok(value.to_owned())
 }
 
-/// Parses `xbps-query -p <prop>[,<prop>…] <pkg>`: one value per line, keyed by
-/// name. A mismatched count is a format change; empty output is an error.
+/// Parse multi-prop `-p`: one value per line.
+/// Wrong count is a format change.
 pub fn parse_properties(
     input: &str,
     properties: &[&str],
@@ -412,8 +413,8 @@ pub fn parse_properties(
         .collect())
 }
 
-/// Parses `xbps-query -x <pkg>`: one `<name>[<op> <version>]` per line; empty
-/// output is a valid empty list.
+/// Prse `-x`, one dependenccy per line.
+/// Empty output is valid.
 pub fn parse_depends(input: &str) -> Result<Vec<String>, XbpsError> {
     let mut depends = Vec::new();
     for (line_no, line) in body_lines(input) {
@@ -426,7 +427,7 @@ pub fn parse_depends(input: &str) -> Result<Vec<String>, XbpsError> {
     Ok(depends)
 }
 
-/// One-based `(line number, line)` pairs, with trailing blank lines dropped.
+/// One-based line pairs, trailing blanks dropped.
 fn body_lines(input: &str) -> impl Iterator<Item = (usize, &str)> {
     input
         .trim_end()
@@ -435,8 +436,8 @@ fn body_lines(input: &str) -> impl Iterator<Item = (usize, &str)> {
         .map(|(index, line)| (index + 1, line))
 }
 
-/// Splits the first whitespace-delimited field from the rest and trims it. The
-/// remainder keeps its internal spacing, which matters for descriptions.
+/// Split first field, trim it.
+/// The rest keeps internal spacing.
 fn split_first_field(rest: &str) -> Option<(&str, &str)> {
     let rest = rest.trim_start();
     if rest.is_empty() {
@@ -456,22 +457,22 @@ fn malformed(line: usize, text: &str, reason: &'static str) -> XbpsError {
     }
 }
 
-/// One size from a bulk `xbps-query -p <property> -s ''` listing. xbps prints a
-/// humanised size, so [`SizeEntry::bytes`] is a reconstruction.
+/// One bulk size line.
+/// xbps prints humanised; bytes are rebuilt.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SizeEntry {
     /// Package name without the version.
     pub name: String,
-    /// Version and revision the size belongs to.
+    /// Verson and revision the size belongs to.
     pub version: String,
-    /// Size in bytes, as reconstructed from xbps' humanised field.
+    /// Bytes, rebuilt from the humanised field.
     pub bytes: u64,
-    /// Repository URL when the line came from a `-R` take.
+    /// Repo URL for a `-R` line.
     pub repository: Option<String>,
 }
 
-/// Parses `xbps-query [-R] -p <size-property> -s ''`: `<pkgver>: <size>
-/// [(<repository>)]` per line. An empty answer is valid.
+/// Paarse bulk sizes: `pkgver: size` per line.
+/// An empty answer is vaid.
 pub fn parse_size_list(input: &str) -> Result<Vec<SizeEntry>, XbpsError> {
     let mut entries = Vec::new();
     for (line_no, line) in body_lines(input) {
@@ -781,7 +782,7 @@ mod tests {
         let (line, text) = line_error(parse_search("[-] good-1.0_1 Fine\n[iu] bad-1.0_1 Odd\n"));
         assert_eq!(line, 2);
         assert_eq!(text, "[iu] bad-1.0_1 Odd");
-        // `ii` belongs to `xbps-query -l`, not to search output.
+        // `ii` belongs to `-l`, not search.
         assert!(parse_search("[ii] vim-9.2.1031_1 Editor\n").is_err());
     }
 
@@ -1023,7 +1024,7 @@ mod tests {
 
     #[test]
     fn split_pkgver_handles_a_hyphenated_name() {
-        // xbps splits at the last hyphen, so the name is `foo-1.0`.
+        // Split at the last hyphen: `foo-1.0`.
         assert_eq!(split_pkgver("foo-1.0-rc1_1"), Some(("foo-1.0", "rc1_1")));
     }
 
@@ -1056,8 +1057,8 @@ mod tests {
 
     #[test]
     fn pkgver_list_accepts_empty_output() {
-        // Nothing held, nothing orphaned and nothing installed manually are all
-        // real answers; those commands exit 0 with no output then.
+        // Empty answers are real: held, orphaned, manual.
+        // Those commands exit 0 with no output.
         assert_eq!(parse_pkgver_list(""), Ok(Vec::new()));
         assert_eq!(parse_pkgver_list("\n \n"), Ok(Vec::new()));
     }
@@ -1148,8 +1149,8 @@ mod tests {
 
     #[test]
     fn size_list_parses_the_four_digit_megabytes_the_repository_printer_emits() {
-        // The real `-R` take prints past 1024 MB without switching unit
-        // (`0ad-data-1: 1633MB`), so a GB-only parser would reject it.
+        // `-R` prints 1633MB, no unit switch.
+        // A GB-only parser would reject it.
         let entries =
             parse_size_list("0ad-data-0.28.0_1: 1633MB (https://repo-de.voidlinux.org/current)\n")
                 .expect("a four-digit megabyte value parses");

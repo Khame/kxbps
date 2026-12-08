@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What this application is, in one screen and without a marketing page; the version comes
-// from `AppBackend.version()` in Rust and the libraries from `about_shim.cpp`.
+// What this application is, one screen.
+// Version from Rust; libraries from `about_shim.cpp`.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -18,8 +18,8 @@ Kirigami.Dialog {
     property string qtVersion: ""
     property string kfVersion: ""
     property string platformName: ""
-    // Built by `AppBackend.libraries_text()` in Rust, so the clipboard block is
-    // the one the tests cover.
+    // Built by `libraries_text()` in Rust.
+    // The tests cover this clipboard block.
     property string librariesText: ""
 
     readonly property string licenseName: "GPL-3.0-or-later"
@@ -37,8 +37,7 @@ Kirigami.Dialog {
         implicitWidth: Kirigami.Units.gridUnit * 48
         spacing: Kirigami.Units.smallSpacing
 
-        // Takes the initial focus so the first action row does not open with a
-        // focus ring; Tab still reaches every row.
+        // Takes focus; Tab still reaches rows.
         Item {
             focus: true
             Layout.preferredWidth: 0
@@ -180,8 +179,7 @@ Kirigami.Dialog {
                             ActionButton {
                                 caption: i18nd("kxbps", "Copy to clipboard")
                                 icon.name: "edit-copy-symbolic"
-                                // Keep the initial focus off the button; Tab
-                                // still reaches it when wanted.
+                                // No initial focus; Tab still reachhes it.
                                 focusPolicy: Qt.TabFocus
                                 activeFocusOnTab: true
                                 onClicked: {
@@ -245,7 +243,7 @@ Kirigami.Dialog {
         }
     }
 
-    // The shared footer keeps the close action an ActionButton like every dialog.
+    // Shared footer: close is an ActionButton.
     footer: DialogFooter {
         Item {
             Layout.fillWidth: true

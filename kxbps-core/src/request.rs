@@ -1,15 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What should be planned, as one dry run asks for it: the shapes both the Qt
-//! layer and the core agree on. The argv lists live next to the process runner.
+//! Jedno polecenie, jeden plan.
+//! What one dry run should plan.
+//! Shared shapes for Qt and core.
+//! Argv lives with the process runner.
 
 use crate::types::{InstalledMap, QueueAction, QueueItem};
 
 /// Which dry run answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DryRun {
-    /// `xbps-install -n <packages>`: install or update the named packages.
+    /// `xbps-install -n <packages>`: install or update.
     Install,
     /// `xbps-install -n -Su`: every available update.
     System,
@@ -18,8 +20,8 @@ pub enum DryRun {
 }
 
 impl DryRun {
-    /// Whether the run asks xbps to remove packages, where a refused
-    /// transaction is an answer rather than an error.
+    /// Does the run remove packages?
+    /// A refusal is an anwer there.
     pub fn removes(self) -> bool {
         self == Self::Remove
     }
@@ -28,21 +30,21 @@ impl DryRun {
 /// What one dry run should plan.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlanRequest {
-    /// The names the user asks for, in queue order.
+    /// Requested names, in queue order.
     pub names: Vec<String>,
     /// Install or update exactly `names`.
     pub install: bool,
-    /// Update everything xbps has a newer version of.
+    /// Update everything with a newer version.
     pub system: bool,
     /// Remove `names`.
     pub remove: bool,
-    /// Remove unneeded dependencies too (`xbps-remove -R`). Dry run and
-    /// transaction must use the same value, or they name different sets.
+    /// Also remove unneeded deps (`-R`).
+    /// Dry run and apply must macth.
     pub recursive: bool,
-    /// Reinstall an installed package (`xbps-install -f`). Without the flag
-    /// xbps answers "already installed" and plans nothing.
+    /// Reinstall with `xbps-install -f`.
+    /// Without it, xbps plans nothing.
     pub force: bool,
-    /// The local repository a file install reads from; `None` for the others.
+    /// Local repo for file installs; else `None`.
     pub repository: Option<String>,
 }
 
@@ -56,7 +58,7 @@ impl PlanRequest {
         }
     }
 
-    /// `xbps-install -f -n <names>`: install the same version again.
+    /// `xbps-install -f -n <names>`: reinstall.
     pub fn reinstall(names: Vec<String>) -> Self {
         Self {
             names,
@@ -89,14 +91,13 @@ impl PlanRequest {
         }
     }
 
-    /// The same request, reading from one local repository as well.
+    /// Same requst, plus one local repo.
     pub fn with_repository(mut self, repository: Option<String>) -> Self {
         self.repository = repository;
         self
     }
 
-    /// The dry run this request asks for, or `None` when it asks for neither
-    /// installing nor removing anything.
+    /// The dry run, or `None` if empty.
     pub fn dry_run(&self) -> Option<DryRun> {
         if self.remove {
             Some(DryRun::Remove)
@@ -109,14 +110,14 @@ impl PlanRequest {
         }
     }
 
-    /// Whether xbps would do nothing: an empty name list for an install, or a
-    /// removal with nothing to remove.
+    /// Pusta lista znaczy: nic nie robimy.
+    /// True when xbps would do nothing.
     pub fn is_empty(&self) -> bool {
         !self.system && self.names.is_empty()
     }
 }
 
-/// The names a queue asks to install or update.
+/// Queue names to install or update.
 pub fn install_names(queue: &[QueueItem]) -> Vec<String> {
     queue
         .iter()
@@ -143,7 +144,7 @@ pub fn remove_names(queue: &[QueueItem]) -> Vec<String> {
         .collect()
 }
 
-/// Update entries the queue asks for packages that are not installed.
+/// Queued updates for missing packages.
 pub fn not_installed(queue: &[QueueItem], installed: &InstalledMap) -> Vec<String> {
     queue
         .iter()
@@ -152,8 +153,8 @@ pub fn not_installed(queue: &[QueueItem], installed: &InstalledMap) -> Vec<Strin
         .collect()
 }
 
-/// The queue with every install of an installed package turned into an update, because the
-/// label is what the plan and the log say.
+/// Installed packages become updates.
+/// The label drives plan and log.
 pub fn installs_as_updates(queue: &[QueueItem], installed: &InstalledMap) -> Vec<QueueItem> {
     queue
         .iter()
@@ -165,8 +166,8 @@ pub fn installs_as_updates(queue: &[QueueItem], installed: &InstalledMap) -> Vec
                 QueueItem {
                     name: item.name.clone(),
                     action: QueueAction::Update,
-                    // A local file stays the source: xbps still reads the
-                    // package from the private repository.
+                    // Local file stays the source.
+                    // xbps reads the private repo copy.
                     source: item.source.clone(),
                 }
             } else {
@@ -223,7 +224,7 @@ mod tests {
         assert!(!PlanRequest::system().is_empty());
     }
 
-    /// A removal is recursive unless it says otherwise.
+    /// Removal is recursive by default.
     #[test]
     fn a_removal_is_recursive_unless_it_says_otherwise() {
         let names = vec!["vim".to_owned()];

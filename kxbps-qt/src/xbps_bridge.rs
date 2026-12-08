@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Bridge to the C++ `QProcess` runner in `src/xbps_shim.cpp`.
+//! Szew między Rust i C++.
 
 use std::cell::RefCell;
 
@@ -19,13 +19,11 @@ pub mod qobject {
     unsafe extern "C++" {
         include!("xbps_shim.h");
 
-        // `QString kxbps_run_xbps(const QString &argvJson, int timeoutMs)`;
-        // the reply shape is documented in `xbps_shim.h`.
+        // The reply shape is in `xbps_shim.h`.
         #[cxx_name = "kxbps_run_xbps"]
         fn run_xbps(argv_json: &QString, timeout_ms: i32) -> QString;
 
-        // The streaming variant of the same call: `line` and `spawned` fire while
-        // the process runs.
+        // Streming variant: `line` and `spawned` fire live.
         #[cxx_name = "kxbps_run_xbps_streaming"]
         fn run_xbps_streaming(
             argv_json: &QString,
@@ -38,7 +36,7 @@ pub mod qobject {
     }
 }
 
-/// How a streaming run ended.
+/// How a srteaming run ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StreamEnd {
     /// The process never existed.
@@ -51,7 +49,7 @@ pub enum StreamEnd {
     Exited { code: i32 },
 }
 
-/// The hooks [`run_streaming`] installs for the shim call.
+/// Hooks [`run_streaming`] installs for the shim.
 struct Hooks {
     line: Box<dyn Fn(&str) + Send>,
     spawned: Box<dyn Fn() + Send>,
@@ -59,11 +57,11 @@ struct Hooks {
 }
 
 thread_local! {
-    /// The hooks of the streaming call running on this thread, if any.
+    /// Streaming hooks on this thread, if any.
     static HOOKS: RefCell<Option<Hooks>> = const { RefCell::new(None) };
 }
 
-/// The function pointer handed to the shim: runs the installed line hook.
+/// Shim poitner; runs the line hook.
 fn line_trampoline(text: &QString) {
     let line = text.to_string();
     HOOKS.with_borrow(|hooks| {
@@ -73,7 +71,7 @@ fn line_trampoline(text: &QString) {
     });
 }
 
-/// The function pointer handed to the shim for the spawn notification.
+/// Pointer for the shim's spawn notification.
 fn spawned_trampoline() {
     HOOKS.with_borrow(|hooks| {
         if let Some(hooks) = hooks.as_ref() {
@@ -91,7 +89,8 @@ fn timed_out_trampoline() {
     });
 }
 
-/// Clears the slot on drop, so no exit path leaves a stale hook behind.
+/// Clear the slot on drop.
+/// No exit leaves a stale hook.
 struct HooksGuard;
 
 impl Drop for HooksGuard {
@@ -100,8 +99,8 @@ impl Drop for HooksGuard {
     }
 }
 
-/// The shim-backed transport the application installs; a timeout above
-/// `i32::MAX` ms is clamped so it cannot wrap negative.
+/// The application's shim-backed transport.
+/// Timeouts clamp below `i32::MAX`.
 pub fn production_invoke() -> SharedInvoke {
     std::sync::Arc::new(|request: &str, timeout_ms: u32| {
         let timeout = i32::try_from(timeout_ms).unwrap_or(i32::MAX);
@@ -109,9 +108,9 @@ pub fn production_invoke() -> SharedInvoke {
     })
 }
 
-/// The transport of one privileged transaction; `may_start` may abort before the
-/// process runs, `line` gets every output line, `timed_out` fires once at the
-/// deadline, and the answer keeps the process fate.
+/// Transport for one privileged transaction.
+/// `may_start` can abort before the run.
+/// `line` gets output; `timed_out` fires once.
 pub fn run_streaming(
     argv: &[String],
     may_start: impl Fn() -> bool + 'static,
@@ -182,15 +181,15 @@ mod tests {
     use super::*;
     use crate::xbps_runner::decode_reply;
 
-    /// Locks a mutex whose owner never panics mid-assertion.
+    /// Lock a mutex that never panics.
     fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
         mutex.lock().unwrap_or_else(|poison| poison.into_inner())
     }
 
     #[test]
     fn the_shim_answers_a_well_formed_reply_for_a_missing_program() {
-        // The one process this test starts cannot exist; the reply is the
-        // documented object with `exitCode: -1`.
+        // The process cannot exist.
+        // Reply: documented object, `exitCode: -1`.
         let reply = production_invoke()(r#"["kxbps-no-such-program"]"#, 5_000);
         let output =
             decode_reply(&reply).expect("the shim always replies with the documented object");
@@ -203,7 +202,7 @@ mod tests {
 
     #[test]
     fn a_real_streaming_run_hands_every_line_to_the_sink() {
-        // `/bin/echo` prints one line and exits 0; no root, no xbps involved.
+        // `/bin/echo` prits one line; no xbps.
         let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
         let did_spawn = std::sync::Arc::new(AtomicBool::new(false));
         let sink = std::sync::Arc::clone(&seen);
@@ -252,7 +251,7 @@ mod tests {
 
     #[test]
     fn stderr_lines_stream_too_and_the_exit_code_is_passed_through() {
-        // A child writes to stderr and exits 19; the code is passed through.
+        // Child writes stderr, exits 19; code passes.
         let seen = std::sync::Arc::new(Mutex::new(Vec::new()));
         let sink = std::sync::Arc::clone(&seen);
         let end = run_streaming(
@@ -289,7 +288,7 @@ mod tests {
             HOOKS.with_borrow(Option::is_none),
             "the slot must not outlive the call"
         );
-        // A trampoline with no slot is a no-op rather than a panic.
+        // No slot: no-op, not a panic.
         line_trampoline(&QString::from("ignored"));
         spawned_trampoline();
     }

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A click on the notification popup, delivered to the backend that sent it.
+// Klik w powiadomienie.
+// Ppup click, delivered to the sending backend.
 
 #pragma once
 
@@ -14,16 +15,16 @@ class NotificationWatcher : public QObject
     Q_OBJECT
 
 public:
-    // `owner` is the CXX-Qt backend; the watcher is parented to it and never
-    // outlives it.
+    // `owner` is the CXX-Qt backend.
+    // The watcher never outlives it.
     explicit NotificationWatcher(QObject &owner)
         : QObject(&owner)
         , m_owner(owner)
     {
     }
 
-    // Subscribes to the signal once per process. False when the session bus
-    // refused the connection, which the caller reports.
+    // Subscribe once per process.
+    // False if the session bus refuses.
     bool watch()
     {
         return QDBusConnection::sessionBus().connect(
@@ -39,8 +40,7 @@ public:
 private Q_SLOTS:
     void onActionInvoked(uint id, const QString &key)
     {
-        // Queued: the handler shows and raises the window, which does not
-        // belong inside the D-Bus dispatch.
+        // Queued: raise the window, not in D-Bus.
         QMetaObject::invokeMethod(&m_owner,
                                   "onNotificationAction",
                                   Qt::QueuedConnection,

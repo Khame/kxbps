@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The privileged transaction: one `pkexec` run of `xbps-install`/`xbps-remove`.
+//! Privileged `pkexec` transaction for xbps install/remove.
 
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -100,10 +100,11 @@ pub fn start_repository_write(
 pub enum SlotAsk {
     /// This job now owns the slot.
     Taken,
-    /// Another job owns the slot; this one reported `jobBusy`.
+    /// Another job holds it; `jobBusy` returned.
     Busy,
-    /// The GUI never answered inside `END_SLICE`; the queued `begin` may still
-    /// run, so the caller must queue the rollback.
+    /// The GUI never answered inside `END_SLICE`.
+    /// The queued `begin` may still run.
+    /// Caller must queue the rollback.
     Unanswered,
 }
 
@@ -227,7 +228,7 @@ pub mod qobject {
         #[qproperty(QObjectMutPtr, lines, READ, CONSTANT)]
         type JobBackend = super::JobBackendRust;
 
-        /// Stops a job whose process does not exist yet; a no-op afterwards.
+        /// Stops before spawn; a no-op later.
         #[qinvokable]
         fn cancel(self: Pin<&mut JobBackend>);
 
@@ -242,21 +243,21 @@ pub mod qobject {
         /// Claim if needed.
         fn begin_transaction(self: Pin<&mut JobBackend>) -> bool;
 
-        /// The process exists: a cancel from here on is ignored.
+        /// Process exists: later cancels are ignored.
         fn mark_spawned(self: Pin<&mut JobBackend>);
 
         /// Deadline passed; still running.
         fn mark_timed_out(self: Pin<&mut JobBackend>);
 
-        /// The GUI's 250 ms pass, called by `JobDialog.qml`.
+        /// 250 ms poll pass from `JobDialog.qml`.
         #[qinvokable]
         fn tick(self: Pin<&mut JobBackend>, elapsed_ms: i64) -> bool;
 
-        /// Records the final state and applies the plan on success; a `finish`
-        /// after a rollback is ignored.
+        /// Records outcome; applies plan on success.
+        /// Late `finish` after rollback is ignored.
         fn finish(self: Pin<&mut JobBackend>, outcome_json: &QString);
 
-        /// Closes a job whose `begin` the worker never saw answered.
+        /// Closes a job `begin` never answered.
         fn rollback_transaction(self: Pin<&mut JobBackend>);
     }
 
@@ -272,7 +273,7 @@ pub mod qobject {
     }
 }
 
-/// Translation keys for the job label; QML maps them with `i18nd()`.
+/// Label keys QML maps with `i18nd()`.
 pub mod keys {
     /// Waiting for polkit to authenticate.
     pub const START: &str = "jobStart";
@@ -284,7 +285,7 @@ pub mod keys {
     pub const CANCELLED: &str = "jobCancelled";
     /// xbps exited 0.
     pub const DONE: &str = "jobDone";
-    /// pkexec exit 126: the dialog was dismissed or polkit refused to start.
+    /// pkexec 126: dialog dismissed, polkit refused.
     pub const AUTH_DISMISSED: &str = "jobAuthDismissed";
     /// pkexec exit 127: not authorized.
     pub const AUTH_DENIED: &str = "jobAuthDenied";
@@ -302,13 +303,13 @@ pub mod keys {
     pub const XPBS_FAILED: &str = "jobXbpsFailed";
     /// Another transaction is running.
     pub const BUSY: &str = "jobBusy";
-    /// The mirror helper wrote, synced and verified (`%1` = the URL).
+    /// Mirror applied (`%1` = the URL).
     pub const MIRROR_APPLY_DONE: &str = "mirrorApplyDone";
-    /// The mirror helper exited with a code it does not document for itself.
+    /// Mirror helper returned an undocumented code.
     pub const MIRROR_APPLY_FAILED: &str = "errorMirrorHelper";
-    /// The repository helper wrote one file (`%1` = the URL).
+    /// Repo written (`%1` = the URL).
     pub const REPO_ADD_DONE: &str = "repoAddDone";
-    /// The repository helper removed one file (`%1` = the file name).
+    /// Repo removed (`%1` = the name).
     pub const REPO_REMOVE_DONE: &str = "repoRemoveDone";
     /// Official extra disabled (`%1` = its id).
     pub const REPO_DISABLE_DONE: &str = "repoDisableDone";
@@ -316,9 +317,9 @@ pub mod keys {
     pub const REPO_SYNC_FAILED: &str = "repoSyncFailed";
     /// Sync failed, file stays.
     pub const REPO_ROLLBACK_FAILED: &str = "repoRollbackFailed";
-    /// `xbps-pkgdb` pinned the package (`%1` = its name).
+    /// `xbps-pkgdb` pinned it (`%1` = name).
     pub const HOLD_DONE: &str = "holdDone";
-    /// `xbps-pkgdb` released the package again (`%1` = its name).
+    /// `xbps-pkgdb` released it (`%1` = name).
     pub const UNHOLD_DONE: &str = "unholdDone";
 }
 
@@ -336,31 +337,31 @@ pub struct JobPayload {
     /// One repository edit.
     #[serde(default)]
     pub repo: Option<RepoRequest>,
-    /// One hold change for `xbps-pkgdb`; `None` for the other jobs.
+    /// Hold change; `None` for other jobs.
     #[serde(default)]
     pub hold: Option<HoldRequest>,
-    /// `true` for `xbps-install -S`: fetch the repository indexes and write them
-    /// to disk. The only job with no subject and no arguments.
+    /// `true` for `xbps-install -S`: fetch and write
+    /// the indexes. No subject, no arguments.
     #[serde(default)]
     pub sync: bool,
-    /// `Some(deep)` for `xbps-remove -O`: `true` also drops the cached
-    /// packages no installed package needs any more.
+    /// `Some(deep)` for `xbps-remove -O`: `true` drops
+    /// cached packages no installed package needs.
     #[serde(default)]
     pub cache: Option<bool>,
-    /// The local repository a file install reads from; `None` for the others.
+    /// File install source repo; `None` otherwise.
     #[serde(default)]
     pub repository: Option<String>,
 }
 
-/// One hold change: the package and the state it should end in.
+/// One hold: package and target state.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HoldRequest {
     pub name: String,
     pub held: bool,
 }
 
-/// One repository edit: the verb the helper takes and its value (a URL for
-/// `add`, a bare file name for `remove`).
+/// One repo edit: verb and value.
+/// URL for `add`, name for `remove`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepoRequest {
     pub verb: String,
@@ -368,12 +369,12 @@ pub struct RepoRequest {
 }
 
 impl JobPayload {
-    /// The commands the worker runs for this payload, in order.
+    /// Commands the worker runs, in order.
     pub fn commands(&self) -> Vec<Vec<String>> {
         self.commands_with(&kxbps_core::transaction::HelperPaths::installed())
     }
 
-    /// The same commands, driving the helpers the running binary owns.
+    /// Same commands, via this binary's helpers.
     pub fn commands_with(
         &self,
         helpers: &kxbps_core::transaction::HelperPaths,
@@ -422,12 +423,12 @@ impl JobPayload {
         commands
     }
 
-    /// Whether this payload pins or releases one package.
+    /// Whether this payload pins or releases.
     pub fn is_hold(&self) -> bool {
         self.hold.as_ref().is_some_and(|hold| !hold.name.is_empty())
     }
 
-    /// Whether this payload only fetches the repository indexes.
+    /// Whether this payload only syncs indexes.
     pub fn is_sync(&self) -> bool {
         self.sync
     }
@@ -452,7 +453,7 @@ impl JobPayload {
             .is_some_and(|repo| repo.verb == DISABLE_EXTRA_VERB && !repo.value.is_empty())
     }
 
-    /// Whether this payload is a mirror apply, i.e. not a package transaction.
+    /// Whether this is a mirror apply.
     pub fn is_mirror(&self) -> bool {
         TransactionPlan::for_items(&self.items, self.recursive, self.repository.as_deref())
             .is_none()
@@ -460,7 +461,7 @@ impl JobPayload {
     }
 }
 
-/// The payload JSON of one mirror apply, as `kxbps_start_job` takes it.
+/// Mirror apply payload JSON for `kxbps_start_job`.
 pub fn mirror_payload_json(base: &str) -> String {
     serde_json::to_string(&JobPayload {
         items: Vec::new(),
@@ -475,7 +476,7 @@ pub fn mirror_payload_json(base: &str) -> String {
     .unwrap_or_else(|_| String::from("{}"))
 }
 
-/// The payload JSON of one repository edit, as `kxbps_start_job` takes it.
+/// Repository edit payload JSON for `kxbps_start_job`.
 pub fn repo_payload_json(verb: &str, value: &str) -> String {
     serde_json::to_string(&JobPayload {
         items: Vec::new(),
@@ -493,7 +494,7 @@ pub fn repo_payload_json(verb: &str, value: &str) -> String {
     .unwrap_or_else(|_| String::from("{}"))
 }
 
-/// The payload JSON of one hold change, as `kxbps_start_job` takes it.
+/// Hold change payload JSON for `kxbps_start_job`.
 pub fn hold_payload_json(name: &str, held: bool) -> String {
     serde_json::to_string(&JobPayload {
         items: Vec::new(),
@@ -511,7 +512,7 @@ pub fn hold_payload_json(name: &str, held: bool) -> String {
     .unwrap_or_else(|_| String::from("{}"))
 }
 
-/// The payload JSON that installs one official repository package.
+/// Installs one official repository package.
 pub fn repo_extra_install_payload_json(package: &str) -> String {
     let items = vec![PlanItem {
         name: package.to_owned(),
@@ -535,7 +536,7 @@ pub fn repo_extra_install_payload_json(package: &str) -> String {
     .unwrap_or_else(|_| String::from("{}"))
 }
 
-/// The payload JSON that disables one official extra.
+/// Payload that disables one official extra.
 pub fn repo_extra_disable_payload_json(id: &str) -> String {
     serde_json::to_string(&JobPayload {
         items: Vec::new(),
@@ -553,7 +554,7 @@ pub fn repo_extra_disable_payload_json(id: &str) -> String {
     .unwrap_or_else(|_| String::from("{}"))
 }
 
-/// The payload JSON of one cache cleanup, as `kxbps_start_job` takes it.
+/// Cache cleanup payload JSON for `kxbps_start_job`.
 pub fn cache_payload_json(deep: bool) -> String {
     serde_json::to_string(&JobPayload {
         items: Vec::new(),
@@ -568,7 +569,7 @@ pub fn cache_payload_json(deep: bool) -> String {
     .unwrap_or_else(|_| String::from("{}"))
 }
 
-/// The payload JSON of one index sync, as `kxbps_start_job` takes it.
+/// Index sync payload JSON for `kxbps_start_job`.
 pub fn sync_payload_json() -> String {
     serde_json::to_string(&JobPayload {
         items: Vec::new(),
@@ -587,10 +588,10 @@ pub fn sync_payload_json() -> String {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum End {
-    /// Stopped before the process existed; nothing was applied.
+    /// Stopped before spawn; nothing was applied.
     Cancelled,
-    /// The transaction never started because another one owns the slot, or
-    /// because the GUI never confirmed that this one took it.
+    /// Never started: another job owns the slot,
+    /// or the GUI never confirmed this `begin`.
     Busy,
     /// The process never existed.
     StartFailed { missing_pkexec: bool },
@@ -598,12 +599,12 @@ pub enum End {
     TimedOut { code: i32 },
     /// Signal death; code is -1.
     Signalled { code: i32 },
-    /// The process ran; `code` is its raw exit code.
+    /// Process ran; `code` is its exit code.
     Exit { code: i32 },
 }
 
 impl End {
-    /// The outcome of an exit code, or a cancel.
+    /// Exit code outcome, or a cancel.
     pub fn of(exit_code: i32) -> Self {
         Self::Exit { code: exit_code }
     }
@@ -621,7 +622,7 @@ impl End {
     }
 }
 
-/// What one exit code means for one kind of job.
+/// Exit code meaning, per job kind.
 fn plan_repo_verdict(code: i32, repo: &RepoRequest) -> Option<Verdict> {
     if code == 0 {
         return None;
@@ -690,8 +691,7 @@ fn success_log_lines(
     vec![String::new(), success_line(kind, subject, item_count)]
 }
 
-/// [`kxbps_core::transaction::Outcome`] first so the pkexec codes stay one
-/// definition.
+/// [`kxbps_core::transaction::Outcome`] owns each code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JobKind {
     /// `pkexec xbps-install` / `pkexec xbps-remove`.
@@ -704,7 +704,7 @@ pub enum JobKind {
     RepoDisableExtra,
     /// `pkexec /usr/bin/xbps-pkgdb -m hold|unhold <name>`.
     HoldApply { held: bool },
-    /// `pkexec /usr/bin/xbps-install -S`: fetch and write the repository indexes.
+    /// `pkexec /usr/bin/xbps-install -S`: fetch indexes.
     Sync,
     /// `pkexec /usr/bin/xbps-remove -O`: drop cached packages.
     CacheClean { deep: bool },
@@ -912,7 +912,7 @@ fn hold_verdict(code: i32, name: &str, held: bool) -> Verdict {
     Verdict::of(End::of(code))
 }
 
-/// The mirror helper's verdict; `0` is "written, synced and verified".
+/// Mirror verdict; `0` means it applied.
 fn mirror_verdict(code: i32, detail: &str, url: &str) -> Verdict {
     let outcome = Outcome::from_exit_code(code);
     match outcome {
@@ -973,7 +973,7 @@ pub struct Verdict {
     pub done: bool,
     pub failed: bool,
     pub cancelled: bool,
-    /// xbps/pkexec exit code; `0` after a cancel, because nothing ran.
+    /// Exit code; `0` after a cancel.
     pub exit_code: i32,
     pub key: &'static str,
     pub args: Vec<String>,
@@ -1045,13 +1045,13 @@ impl Verdict {
         }
     }
 
-    /// Whether the plan reached the system and the store may be updated.
+    /// Plan landed; the store may be updated.
     pub fn applied(&self) -> bool {
         self.done && !self.failed && !self.cancelled
     }
 }
 
-/// The job close the GUI reports when another transaction owns the slot.
+/// Close report for a busy slot.
 fn busy_verdict() -> Verdict {
     Verdict {
         done: true,
@@ -1063,7 +1063,7 @@ fn busy_verdict() -> Verdict {
     }
 }
 
-/// The lines the worker printed and no GUI pass has shown yet.
+/// Worker lines no pass has shown yet.
 #[derive(Debug, Default)]
 pub struct LineRegistry {
     lines: Mutex<std::collections::VecDeque<String>>,
@@ -1075,7 +1075,7 @@ impl LineRegistry {
         Self::default()
     }
 
-    /// Appends one line for the next pass, and remembers it as the tail.
+    /// Queues a line for the next pass.
     fn push(&self, line: &str) {
         let mut lines = match self.lines.lock() {
             Ok(lines) => lines,
@@ -1084,7 +1084,7 @@ impl LineRegistry {
         lines.push_back(line.to_owned());
     }
 
-    /// The oldest line, or `None` once the queue is empty.
+    /// Oldest line, or `None` when empty.
     fn take_first(&self) -> Option<String> {
         let mut lines = match self.lines.lock() {
             Ok(lines) => lines,
@@ -1094,7 +1094,7 @@ impl LineRegistry {
     }
 }
 
-/// A callback run on the job's thread after its pending lines are shown.
+/// Callback on the job thread, after lines.
 type AfterShow = Box<dyn FnOnce(Pin<&mut qobject::JobBackend>) + Send>;
 
 /// Job the worker drives.
@@ -1102,12 +1102,12 @@ pub struct Job {
     thread: cxx_qt::CxxQtThread<qobject::JobBackend>,
     /// Set by `cancel` on the GUI thread.
     cancel: Arc<AtomicBool>,
-    /// Set by the worker once the process exists.
+    /// Set by the worker after spawn.
     spawned: Arc<AtomicBool>,
-    /// The text of every line, until the GUI takes it.
+    /// Line text, until the GUI takes it.
     lines: Arc<LineRegistry>,
-    /// Whether a publish is already queued; the next `line` joins it, so a burst
-    /// costs one closure.
+    /// Publish already queued: the next line joins
+    /// it, so a burst costs one closure.
     publishing: Arc<AtomicBool>,
 }
 
@@ -1128,7 +1128,7 @@ impl Job {
         }
     }
 
-    /// Whether the user asked to stop before the process existed.
+    /// Prawda, gdy użytkownik anulował start.
     pub fn cancelled(&self) -> bool {
         self.cancel.load(Ordering::SeqCst) && !self.spawned.load(Ordering::SeqCst)
     }
@@ -1205,7 +1205,7 @@ impl Job {
         rx.recv_timeout(END_SLICE).ok()
     }
 
-    /// Shows the last lines; `false` once the job is gone.
+    /// Shows remaining lines, `false` if gone.
     pub fn show_remaining(&self) -> bool {
         self.show(Box::new(|_| {})).is_some()
     }
@@ -1243,7 +1243,7 @@ pub fn history_entry(
 /// Writes the settled job to history.
 fn record_history(job: &JobBackendRust, verdict: &Verdict) {
     if job.started_at == 0 {
-        // Nothing ran, so there is nothing to remember.
+        // Nothing ran; nothing to remember.
         return;
     }
     let Ok(dir) = kxbps_core::store::data_dir() else {
@@ -1295,14 +1295,14 @@ where
         Box<dyn Fn(&str) + Send>,
     ) -> StreamEnd,
 {
-    // A cancel before spawn stops the job before polkit is asked anything.
+    // A pre-spawn cancel stops before polkit asks.
     if job.cancelled() {
         job.finish(End::Cancelled);
         return;
     }
 
     let end = run_sequence(commands, |argv| {
-        // `cancellable` is only true before spawn; from then on a cancel is ignored.
+        // `cancellable` is true only before spawn.
         let may_start: Box<dyn Fn() -> bool> = {
             let job = Arc::clone(&job);
             Box::new(move || !job.cancelled())
@@ -1328,7 +1328,7 @@ where
         end
     };
     if !job.show_remaining() {
-        // The job is gone: nothing left to show or apply.
+        // Job gone; nothing left to apply.
         return;
     }
     job.finish(end);
@@ -1359,19 +1359,19 @@ impl cxx_qt::Constructor<(QString, QObjectMutPtr)> for qobject::JobBackend {
 
 /// Rust side of [`qobject::JobBackend`].
 pub struct JobBackendRust {
-    /// The commands, in order; empty for an empty plan.
+    /// In order; empty for an empty plan.
     commands: Vec<Vec<String>>,
-    /// Plan or mirror apply; decides what an exit code means.
+    /// Kind; decides what an exit code means.
     kind: JobKind,
-    /// The base URL of a mirror apply, `None` for a package transaction.
+    /// Mirror base URL; `None` for a transaction.
     mirror: Option<String>,
-    /// The repo edit a package transaction runs first; its refusals are the helper's.
+    /// Repo edit run first; it reports refusals.
     repo: Option<RepoRequest>,
-    /// Whether the job finished: `cancel`, `pump` and `finish` are no-ops then.
+    /// Job finished; `cancel`, `pump`, `finish` are no-ops.
     done: bool,
-    /// Epoch milliseconds when the worker was handed the commands; `0` until then.
+    /// Hand-off time in epoch ms; `0` before.
     started_at: i64,
-    /// This job's claim on the single-transaction slot; shared with the worker.
+    /// Slot claim; shared with the worker.
     slot: Arc<JobSlotState>,
     progress: i32,
     label_key: QString,
@@ -1380,30 +1380,29 @@ pub struct JobBackendRust {
     failed: bool,
     exit_code: i32,
     cancellable: bool,
-    /// Lines the worker delivered and no `tick` has shown yet.
+    /// Worker lines no `tick` has shown yet.
     pending_lines: QList_QString,
-    /// The text behind those lines, shared with the worker.
+    /// Text behind those lines, shared with worker.
     registry: Arc<LineRegistry>,
-    /// The log model; Qt owns it and destroys it with the job.
+    /// Log model; Qt owns and frees it.
     lines: QObjectMutPtr,
-    /// The store owner, as an address: `start` copies it, `finish` uses it.
+    /// Store owner address; `start` copies it.
     owner_addr: usize,
     /// The plan `finish` applies on success.
     items_json: String,
-    /// The last helper line; a mirror verdict shows it.
+    /// Last helper line; mirror verdicts show it.
     last_line: String,
-    /// Whether the job is waiting for a lock right now; see [`lock_state`].
+    /// Waits for a lock; see [`lock_state`].
     waiting_for_lock: bool,
-    /// The slot holding the cancel flag, so `cancel` can set it.
+    /// Cancel flag `cancel` can set.
     cancel: Arc<AtomicBool>,
 }
 
 impl JobBackendRust {
-    /// Builds the job from its payload; an empty plan has nothing to run.
+    /// Builds the job from its payload.
     fn new(payload: &JobPayload) -> Self {
         let kind = JobKind::of(payload);
-        // The value the verdict names: a mirror base URL or the repository/hold
-        // value the helper was given.
+        // Verdict value: mirror URL or repo/hold value.
         let mirror = if kind.is_repo() {
             payload.repo.as_ref().map(|repo| repo.value.clone())
         } else if matches!(kind, JobKind::HoldApply { .. }) {
@@ -1443,17 +1442,17 @@ impl JobBackendRust {
         }
     }
 
-    /// The commands the worker runs, in order; empty for an empty literal plan.
+    /// Commands; empty for an empty plan.
     pub fn commands(&self) -> &[Vec<String>] {
         &self.commands
     }
 
-    /// What kind of job this is, which decides the verdict of its exit code.
+    /// Job kind; decides the exit code verdict.
     pub fn kind(&self) -> JobKind {
         self.kind
     }
 
-    /// The base URL of a mirror apply; `None` for a package transaction.
+    /// Mirror base URL; `None` for a transaction.
     pub fn mirror(&self) -> Option<&str> {
         self.mirror.as_deref()
     }
@@ -1468,7 +1467,7 @@ impl JobBackendRust {
         Arc::clone(&self.cancel)
     }
 
-    /// How many plan items the closing log line reports.
+    /// Plan items countd in the closing line.
     fn item_count(&self) -> usize {
         serde_json::from_str::<Vec<serde_json::Value>>(&self.items_json)
             .map(|items| items.len())
@@ -1477,7 +1476,7 @@ impl JobBackendRust {
 }
 
 impl qobject::JobBackend {
-    /// Asks the user to stop; only before the process exists.
+    /// Asks to stop; only before spawn.
     fn cancel(self: Pin<&mut Self>) {
         if self.done || !self.cancellable {
             return;
@@ -1499,8 +1498,8 @@ impl qobject::JobBackend {
         true
     }
 
-    /// Closes a job whose `begin` the worker never saw answered; it runs right
-    /// behind the queued one and releases the slot if it took it.
+    /// Closes a job whose `begin` went unanswered.
+    /// Runs after it; releases the slot.
     fn rollback_transaction(mut self: Pin<&mut Self>) {
         if self.done {
             return;
@@ -1513,7 +1512,7 @@ impl qobject::JobBackend {
         settle(self.as_mut(), &verdict);
     }
 
-    /// The process exists: from here on a cancel is a no-op.
+    /// Process exists: cancels are a no-op now.
     fn mark_spawned(mut self: Pin<&mut Self>) {
         if !self.cancellable {
             return;
@@ -1540,8 +1539,8 @@ impl qobject::JobBackend {
         append_line(self.as_ref(), "kxbps: timeout reached; still running");
     }
 
-    /// Reads every line no pass has taken into `pendingLines`; the registry
-    /// drops each entry as it is copied.
+    /// Copies every untaken line into `pendingLines`.
+    /// Registry drops each entry as copied.
     fn publish_lines(mut self: Pin<&mut Self>, lines: &LineRegistry) {
         let mut shown = QList_QString::default();
         while let Some(line) = lines.take_first() {
@@ -1562,7 +1561,7 @@ impl qobject::JobBackend {
         }
     }
 
-    /// Appends everything in `pendingLines` to the log model and empties it.
+    /// Moves `pendingLines` into the log model.
     fn flush_pending(mut self: Pin<&mut Self>) {
         let shown = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
@@ -1573,7 +1572,7 @@ impl qobject::JobBackend {
         }
     }
 
-    /// The GUI's 250 ms pass: shows what arrived since the last one.
+    /// 250 ms pass: shows new lines only.
     fn tick(mut self: Pin<&mut Self>, elapsed_ms: i64) -> bool {
         self.as_mut().flush_pending();
         if self.done || self.cancellable {
@@ -1590,17 +1589,17 @@ impl qobject::JobBackend {
         true
     }
 
-    /// The process is gone: records the result, applies the plan on success.
+    /// Process gone; record result and apply.
     fn finish(mut self: Pin<&mut Self>, outcome_json: &QString) {
         if self.done {
-            // A rollback already closed it; a late finish must not revive or apply.
+            // A rollback closed it; ignore late finishes.
             return;
         }
         let end: End = serde_json::from_str(&outcome_json.to_string()).unwrap_or(End::Cancelled);
         self.as_mut().flush_pending();
-        // A cancel that raced the spawn shows as a cancel, never as failure.
+        // A spawn-time cancel shows as a cancel.
         let end = if self.cancelled { End::Cancelled } else { end };
-        // The worker only queues onto the GUI thread, so this lands there.
+        // The worker queues onto the GUI thread.
         let owner = unsafe { QObjectMutPtr::from_raw(self.owner_addr as *mut QObject) };
         let detail = self.last_line.to_string();
         let verdict = match end {
@@ -1705,8 +1704,8 @@ impl qobject::JobBackend {
                 <qobject::JobBackend as Upcast<cxx_qt::QObject>>::upcast_ptr(&*self).cast_mut(),
             )
         };
-        // A package transaction shares the owner's log, so the copy and index lines of a
-        // local install stay above the transaction output.
+        // Transactions share the owner's log, so copy
+        // lines stay above the transaction output.
         let lines = if log_model.as_ptr().is_null() {
             qobject::create_log_model(self_ptr)
         } else {
@@ -1745,8 +1744,8 @@ impl qobject::JobBackend {
     }
 }
 
-/// One line naming the commands the worker will run, in order. Empty for an
-/// empty plan, which is what the dialog's hidden line means.
+/// One line naming the commands in order.
+/// Empty plan means an empty line.
 pub fn command_text(commands: &[Vec<String>]) -> String {
     commands
         .iter()
@@ -1755,7 +1754,7 @@ pub fn command_text(commands: &[Vec<String>]) -> String {
         .join(" ; ")
 }
 
-/// Writes the job's label from a key and one argument.
+/// Label from a key and one argument.
 fn set_label(mut job: Pin<&mut qobject::JobBackend>, key: &str, arg: &str) {
     {
         let data = Pin::get_mut(job.as_mut().rust_mut());
@@ -1766,7 +1765,7 @@ fn set_label(mut job: Pin<&mut qobject::JobBackend>, key: &str, arg: &str) {
     job.as_mut().label_arg_changed();
 }
 
-/// Appends one line to the job's log model; a null model is not an error.
+/// Appends a line to the log model.
 fn append_line(job: Pin<&qobject::JobBackend>, line: &str) {
     let lines = job.lines;
     if !lines.as_ptr().is_null() {
@@ -1787,14 +1786,14 @@ fn apply_verdict(data: &mut JobBackendRust, verdict: &Verdict) {
     data.cancelled = verdict.cancelled;
     data.exit_code = verdict.exit_code;
     data.cancellable = false;
-    // The wait ends with the job, however the job ends.
+    // Czekanie kończy się z zadaniem.
     data.waiting_for_lock = false;
     data.label_key = QString::from(verdict.key);
     data.label_arg = QString::from(verdict.args.first().map_or("", String::as_str));
     data.slot.release();
 }
 
-/// Records the final state and releases the slot if this job holds it.
+/// Final state, then free the slot.
 fn settle(mut job: Pin<&mut qobject::JobBackend>, verdict: &Verdict) {
     {
         let data = Pin::get_mut(job.as_mut().rust_mut());
@@ -1897,7 +1896,7 @@ mod tests {
         );
     }
 
-    /// `-R` lands before `-y`; an old payload stays non-recursive.
+    /// `-R` before `-y`; old payloads stay flat.
     #[test]
     fn a_recursive_payload_removes_with_r() {
         let items = vec![item("tzdata", PlanAction::Remove, Some("2025.1_1"), None)];
@@ -2037,8 +2036,7 @@ mod tests {
             payload.mirror.as_deref(),
             Some("https://repo-default.voidlinux.org/")
         );
-        // A payload written before the mirror field existed still lands as a
-        // plan, not as a mirror apply.
+        // Payloads without a mirror field stay plans.
         let old: JobPayload = serde_json::from_str(r#"{"items":[]}"#).expect("the old shape");
         assert_eq!(old.mirror, None);
         assert_eq!(JobKind::of(&old), JobKind::Plan);
@@ -2256,7 +2254,7 @@ mod tests {
         let reverted = JobKind::MirrorApply.verdict(6, "index fetch failed", url);
         assert_eq!(reverted.key, "mirrorSyncFailed");
         assert!(reverted.failed && !reverted.applied());
-        // pkexec keeps its own codes on both kinds of job.
+        // pkexec codes match on both job kinds.
         for code in [126, 127, -1] {
             assert_eq!(
                 JobKind::MirrorApply.verdict(code, "", url).key,
@@ -2341,8 +2339,8 @@ mod tests {
     #[test]
     fn a_mirror_failure_key_carries_the_arguments_the_brief_names() {
         let eval_url = "https://repo-de.voidlinux.org/";
-        // `errorMirrorUrlRefused` %1 = the URL the job asked for, never the
-        // helper's sentence, which would say it twice.
+        // `errorMirrorUrlRefused` %1 = the requested URL,
+        // so the helper sentence is left out.
         let refused = JobKind::MirrorApply.verdict(
             2,
             "plain HTTP is not allowed",
@@ -2356,8 +2354,8 @@ mod tests {
                 .any(|arg| arg == "plain HTTP is not allowed")
         );
 
-        // `errorMirrorVerify` %1 = the helper's sentence: the URL was written
-        // but xbps-query -L does not list it.
+        // `errorMirrorVerify` %1 = the helper's sentence:
+        // written, yet `xbps-query -L` misses it.
         let verify = JobKind::MirrorApply.verdict(
             4,
             "https://repo-de.voidlinux.org/current is not listed by xbps-query -L",
@@ -2368,11 +2366,11 @@ mod tests {
             ["https://repo-de.voidlinux.org/current is not listed by xbps-query -L"]
         );
 
-        // `errorMirrorRevert` %1 = the helper's sentence, which names the path.
+        // `errorMirrorRevert` %1 = the helper's sentence.
         let revert = JobKind::MirrorApply.verdict(5, "revert failed: /etc/xbps.d denied", eval_url);
         assert_eq!(revert.args, ["revert failed: /etc/xbps.d denied"]);
 
-        // `errorMirrorWrite` %1 = the helper's sentence; it names the path.
+        // `errorMirrorWrite` %1 = the helper's sentence.
         let write = JobKind::MirrorApply.verdict(
             3,
             "/etc/xbps.d/00-repository-main.conf is a symlink",
@@ -2578,8 +2576,8 @@ mod tests {
 
     #[test]
     fn an_unanswered_begin_leaves_the_slot_free_after_its_rollback() {
-        // The GUI's `begin` runs after the worker stopped waiting; the rollback that
-        // follows it must give the process-wide slot back.
+        // `begin` runs after the worker stopped waiting.
+        // The rollback must give the slot back.
         let _guard = slot_test_guard();
         assert!(claim_slot(), "the queued begin takes the slot");
         let slot = JobSlotState::default();
@@ -2591,8 +2589,8 @@ mod tests {
 
     #[test]
     fn a_rollback_that_never_claimed_anything_leaves_the_new_owners_slot_alone() {
-        // This job's `begin` may have run after a newer transaction already took
-        // the slot. Releasing an unclaimed job would clear that newcomer's flag.
+        // A newer job may own the slot.
+        // Freeing an unclaimed job clears its flag.
         let _guard = slot_test_guard();
         assert!(claim_slot(), "a newer transaction owns the slot");
         let slot = JobSlotState::default();
@@ -2632,8 +2630,8 @@ mod tests {
         assert_eq!(registry.take_first(), None);
     }
 
-    /// The command loop, with a transport that records every argv it is given
-    /// and answers a fixed list of exit codes.
+    /// Command loop with a transport recording argv
+    /// and returning fixed exit codes.
     fn run_commands(
         commands: &[Vec<String>],
         codes: &[i32],
@@ -2668,8 +2666,8 @@ mod tests {
         assert_eq!(seen, commands);
     }
 
-    /// The property an arriving line leaves behind: a lock line raises it, any other line
-    /// lowers it.
+    /// A lock line raises the flag.
+    /// Any other line lowers it again.
     #[test]
     fn a_lock_line_raises_the_waiting_flag_and_the_next_other_line_lowers_it() {
         let mut waiting = false;
@@ -2700,8 +2698,8 @@ mod tests {
         assert!(!waiting);
     }
 
-    /// A line that is not a lock line leaves the flag down, so the caller can
-    /// skip the property write entirely.
+    /// Plain lines keep the flag down.
+    /// Callers then skip the property write.
     #[test]
     fn an_ordinary_line_reports_no_change_when_no_lock_was_seen() {
         let mut waiting = false;

@@ -28,7 +28,7 @@ Item {
     readonly property real signatureWidth: Kirigami.Units.gridUnit * 8
     readonly property real fileWidth: Kirigami.Units.gridUnit * 18
 
-    // Repository rows from xbps-query -L.
+    // Repository rows from xbps-qeury -L.
     property var repos: []
     // Scrollbar strip; keeps badge uncut.
     readonly property real mirrorScrollBarSpace: mirrorBar.visible ? mirrorBar.width : 0
@@ -122,7 +122,7 @@ Item {
     onMirrorBackendChanged: repos = Wire.array(mirrorBackend ? mirrorBackend.systemRepos : "[]")
     Component.onCompleted: {
         repos = Wire.array(mirrorBackend ? mirrorBackend.systemRepos : "[]")
-        // Europe first: nearest mirrors are likely.
+        // Europe first: nearest mirrors are likkely.
         if (mirrorBackend && mirrorBackend.model.regionFilter.length === 0) {
             mirrorBackend.model.regionFilter = "EU"
         }

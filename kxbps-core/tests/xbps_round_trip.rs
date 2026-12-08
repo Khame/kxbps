@@ -15,8 +15,8 @@ const SEARCH: &str = include_str!("fixtures/xbps/search.txt");
 const REPOS: &str = include_str!("fixtures/xbps/repos.txt");
 const REPOS_0607: &str = include_str!("fixtures/xbps/repos-0.60.7.txt");
 
-/// The store's installed map for the captured `-l` and `-m` answers, with no
-/// install dates: xbps has no bulk source for them, so the store keeps zero.
+/// Installed map from the `-l` capture.
+/// No install dates; store keeps zero.
 fn store_of_fixtures() -> InstalledMap {
     let records = parse_installed(INSTALLED).expect("the captured -l listing parses");
     let explicit = parse_pkgver_list(MANUAL).expect("the captured -m listing parses");
@@ -28,8 +28,8 @@ fn the_installed_list_becomes_the_store_the_window_opens_with() {
     let store = store_of_fixtures();
 
     assert_eq!(store.len(), 6, "every package xbps listed is in the store");
-    // xbps splits `name-version` at the last hyphen, and the version may start with a digit
-    // or a letter.
+    // Split `name-version` at the last hyphen.
+    // Version may start with a digit.
     assert_eq!(
         store
             .get("linux6.18-headers")
@@ -48,7 +48,7 @@ fn the_installed_list_becomes_the_store_the_window_opens_with() {
         Some("1.1.2_1")
     );
 
-    // `-m` is the only source of "the user asked for this".
+    // `-m` is the only manual source.
     let explicit: Vec<&str> = store
         .iter()
         .filter(|(_, inst)| inst.explicit)
@@ -78,8 +78,8 @@ fn the_updates_list_shows_the_version_the_dry_run_writes() {
     assert_eq!(chromium.installed_size, 426_243_959);
     assert_eq!(chromium.download_size, 153_176_879);
 
-    // The plan row reads `installed → repo`: the new version is xbps' answer,
-    // the old one is the only thing the store can supply.
+    // Plan row: installed arrow repo.
+    // New version from xbps; old from store.
     let items = items_from(DryRun::System, &store, &[], &pending);
     let headers = items
         .iter()
@@ -94,7 +94,7 @@ fn the_updates_list_shows_the_version_the_dry_run_writes() {
         "the user named nothing, so every row is a dependency"
     );
 
-    // The status strip's numbers are the sum of the rows it shows.
+    // Strip numbers sum the rows shown.
     let totals = plan_totals(&items);
     assert_eq!(totals.added, 1_024_149_048);
     assert_eq!(totals.download, 569_992_657);
@@ -137,8 +137,8 @@ fn a_search_row_separates_the_tag_the_name_and_the_version() {
         kakoune.description,
         "Selection-based vim-like editor with less keystrokes"
     );
-    // The row shows name and version separately; the raw field is kept for the
-    // queue, which asks xbps for a pkgver, not for a name.
+    // Row shows name and version separately.
+    // Queue asks xbps for a pkgver.
     assert_eq!(kakoune.pkgver, "kakoune-2026.05.21_1");
     assert!(
         hits.iter().all(|hit| hit.name != "gvim-huge-extra"),
@@ -164,8 +164,8 @@ fn the_repository_list_marks_an_unavailable_index_as_unavailable() {
         "every readable index in this capture is signed"
     );
 
-    // The 0.60.7 capture is the one with a `-1` row: xbps could not read that
-    // index at all, which is neither "empty" nor "verified".
+    // 0.60.7 has a `-1` row.
+    // Unreadable index: neither empty nor verified.
     let old = parse_repos(REPOS_0607).expect("the older -L listing parses");
     let unavailable: Vec<&str> = old
         .iter()
@@ -211,8 +211,8 @@ fn a_dry_run_that_prints_nothing_is_an_empty_plan_not_an_error() {
 #[test]
 fn a_refused_removal_names_the_packages_that_need_the_target() {
     let store = store_of_fixtures();
-    // Captured wording of xbps 0.60.7: one refusal line per installed package, then xbps'
-    // own summary.
+    // Słowa xbps 0.60.7: jedna linia na pakiet.
+    // Then its own summary.
     let stderr = "\
 acpid-2.0.34_4 in transaction breaks installed pkg `base-system-0.114_2'
 acpid-2.0.34_4 in transaction breaks installed pkg `NetworkManager-1.58.1_2'
@@ -237,8 +237,8 @@ ERROR: Transaction aborted due to unresolved dependencies.
 
 #[test]
 fn a_line_this_version_does_not_understand_is_reported_with_its_text() {
-    // The window shows `(line N): <text>`, so the number and the raw line have
-    // to survive the parser untouched.
+    // Window shows `(line N): <text>`.
+    // Number and raw line must survive.
     let text = "ii vim-9.2.1031_1 Editor\nnot a package line\n";
     let error = parse_installed(text).expect_err("the second line is not a package");
     match error {
@@ -252,11 +252,11 @@ fn a_line_this_version_does_not_understand_is_reported_with_its_text() {
 
 #[test]
 fn an_empty_installed_list_is_a_failure_not_an_empty_system() {
-    // `xbps-query -l` prints at least one line on any working system, so no
-    // output is xbps being broken, and an empty list would be a lie.
+    // `-l` always prints at least one line.
+    // Emtpy output would be a lie.
     assert_eq!(parse_installed(""), Err(XbpsError::Empty));
     assert_eq!(parse_repos("\n"), Err(XbpsError::Empty));
-    // A search that matches nothing is a real answer and stays one.
+    // No search hits is a real answer.
     assert_eq!(parse_search(""), Ok(Vec::new()));
     // No updates is a real answer too.
     assert_eq!(parse_updates(""), Ok(Vec::new()));
@@ -264,8 +264,8 @@ fn an_empty_installed_list_is_a_failure_not_an_empty_system() {
 
 #[test]
 fn a_lock_waited_on_is_recognised_as_a_lock_and_not_as_a_failure() {
-    // The real wording, from libxbps' format strings: a second xbps run waits for the
-    // holder instead of failing.
+    // libxbps wording: a second run waits.
+    // It does not fail.
     let database = "package database locked, waiting...\n";
     let repository = "repository locked: https://repo-de.voidlinux.org/current: waiting...\n";
     assert!(lock_waited_on(database), "the database lock is recognised");
@@ -276,12 +276,12 @@ fn a_lock_waited_on_is_recognised_as_a_lock_and_not_as_a_failure() {
     assert!(!lock_waited_on("ERROR: Package `bash' already installed."));
     assert!(!lock_waited_on("repository locked: but nobody is waiting"));
 
-    // The holder can be another user's process: nothing in the text names the
-    // caller, so recognition must not depend on who owns the lock.
+    // Holder can be another user's process.
+    // Recognition ignores the lock owner.
     assert!(lock_waited_on(database.trim()));
 
-    // A lock line is not a plan row and not a refusal: the window stays honest
-    // with an empty plan rather than inventing steps from the message.
+    // Lock line is neither row nor refusal.
+    // Empty plan stays honest.
     let store = store_of_fixtures();
     let outcome =
         read_dry_run(DryRun::Install, &store, &["vim".to_owned()], "", database).expect("read");

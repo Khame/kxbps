@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Read-only `QAbstractItemModel` over the installed records xbps reports.
+//! Read-only model over xbps installed records.
 
 use std::collections::{HashMap, HashSet};
 use std::pin::Pin;
@@ -39,7 +39,7 @@ pub mod qobject {
         include!("cxx-qt-lib/qvariant.h");
         type QVariant = cxx_qt_lib::QVariant;
 
-        // Base class of the model; the header comes from `model_shim.h`.
+        // Model base class from `model_shim.h`.
         include!("model_shim.h");
         type QAbstractItemModel;
 
@@ -53,13 +53,13 @@ pub mod qobject {
         #[cxx_name = "kxbps_model_create_index"]
         fn model_create_index(model: &QAbstractItemModel, row: i32, column: i32) -> QModelIndex;
 
-        // `dataChanged` is a signal and cannot be emitted from Rust.
+        // `dataChanged` is a signal; C++ emits it.
         #[cxx_name = "kxbps_model_data_changed"]
         fn model_data_changed(model: Pin<&mut QAbstractItemModel>, first: i32, last: i32);
     }
 
-    // `auto_cxx_name` makes the properties and the overridden model methods
-    // visible to QML under their camelCase Qt names (`rowCount`, `roleNames`).
+    // `auto_cxx_name` gives camelCase Qt names
+    // to properties and overridden methods in QML.
     #[auto_cxx_name]
     unsafe extern "RustQt" {
         #[qobject]
@@ -68,19 +68,20 @@ pub mod qobject {
         #[qml_uncreatable]
         #[qproperty(QString, filter, READ, WRITE = set_filter, NOTIFY)]
         #[qproperty(QString, search, READ, WRITE = set_search, NOTIFY)]
-        // `name` (default) or `size`; `compute_rows` sorts every candidate
-        // before filtering. `sortDescending` is its direction.
+        // `name` (default) or `size`; `compute_rows` sorts
+        // every candidate first. `sortDescending` sets direction.
         #[qproperty(QString, sort, READ, WRITE = set_sort, NOTIFY)]
         #[qproperty(bool, sort_descending, READ, WRITE = set_sort_descending, NOTIFY)]
         #[qproperty(i32, count, READ, NOTIFY)]
-        // Whether the list shows the ranked repository answer of a non-empty
-        // search field rather than the filter's own rows.
+        // Shows the ranked repository answer while
+        // the search field is non-empty.
         #[qproperty(bool, searching, READ, NOTIFY)]
-        // Whether a repository read the list asked for is still in flight; the
-        // Available page says so instead of counting rows.
+        // Whether a repository read is in flight;
+        // Available shows this, not a row count.
         #[qproperty(bool, search_loading, READ, NOTIFY)]
-        // The failure the newest search read reported: an i18n key and its
-        // arguments, empty on success. An unknown key shows nothing.
+        // The newest search failure: an i18n key
+        // and its arguments. Emty means success.
+        // An unknown key renders nothing.
         #[qproperty(QString, search_error, READ, NOTIFY)]
         #[qproperty(QStringList, search_error_args, READ, NOTIFY)]
         type PackageModel = super::PackageModelRust;
@@ -114,13 +115,14 @@ pub mod qobject {
         fn set_sort(self: Pin<&mut PackageModel>, value: QString);
         fn set_sort_descending(self: Pin<&mut PackageModel>, value: bool);
 
-        /// A search asked for the repository hits of `pattern`; an empty
-        /// pattern means the whole repository listing.
+        /// A search asked repository hits of `pattern`;
+        /// an empty pattern means the whole listing.
         #[qsignal]
         fn search_requested(self: Pin<&mut PackageModel>, pattern: QString);
 
-        /// Applies the repository answer for the current pattern: hits as JSON,
-        /// plus the failure key and its arguments. Not invokable from QML.
+        /// Applies the repository answer: hits as JSON,
+        /// plus the failure key and arguments.
+        /// QML cannot invoke this.
         fn set_search_results(
             self: Pin<&mut PackageModel>,
             hits_json: &QString,
@@ -128,28 +130,28 @@ pub mod qobject {
             error_args: &QStringList,
         );
 
-        // Pushes a whole `Snapshot` (see `xbps_snapshot`) plus the queue; called
-        // by the installed backend through `kxbps_package_model_set_snapshot`.
+        // Pushes a whole `Snapshot` plus the queue;
+        // the backend calls it through the shim.
         fn set_snapshot(
             self: Pin<&mut PackageModel>,
             snapshot_json: &QString,
             queue_json: &QString,
         );
 
-        // Pushes the installed map and the queue after a store mutation; the
-        // records, updates and orphans xbps reported are kept.
+        // Pushes the installed map and queue after
+        // a store change; updates and orphans stay.
         fn set_state(self: Pin<&mut PackageModel>, installed_json: &QString, queue_json: &QString);
     }
 
-    // QML never creates the model: `InstalledBackend` owns it and hands it out
-    // as a `QObject*`.
+    // `InstalledBackend` owns the model, hands it out
+    // as a `QObject*`; QML cannot create it.
     impl cxx_qt::Constructor<(QObjectMutPtr,), BaseArguments = (QObjectMutPtr,), NewArguments = ()>
         for PackageModel
     {
     }
 }
 
-/// Role ids handed to `data()`; QML reads the names from [`ROLES`].
+/// Role ids for `data()`; names in [`ROLES`].
 pub mod role {
     /// `Qt::UserRole`.
     const USER_ROLE: i32 = 256;
@@ -169,12 +171,12 @@ pub mod role {
     pub const UPDATE_SIZE_BYTES: i32 = USER_ROLE + 12;
     pub const DOWNLOAD: i32 = USER_ROLE + 13;
     pub const DOWNLOAD_BYTES: i32 = USER_ROLE + 14;
-    /// The `name-version_revision` xbps printed, for the details pane and the
-    /// selection tuple. Not in [`ROLES`]: only a search row carries it.
+    /// `name-version_revision` as xbps printed it,
+    /// for details and selection. Search rows only.
     pub const PKGVER: i32 = USER_ROLE + 15;
 }
 
-/// Role ids and the names QML sees, in declaration order.
+/// Role ids and QML names, in order.
 pub const ROLES: [(i32, &str); 15] = [
     (role::NAME, "name"),
     (role::VERSION, "version"),
@@ -193,9 +195,9 @@ pub const ROLES: [(i32, &str); 15] = [
     (role::DOWNLOAD_BYTES, "downloadBytes"),
 ];
 
-/// Everything one row needs beyond the record itself.
+/// Everything a row needs beyond its record.
 pub struct RowView<'a> {
-    /// Name and version as displayed; the version is the installed one.
+    /// Displayed name and version; installed version.
     pub name: &'a str,
     pub version: &'a str,
     pub installed: Option<&'a Inst>,
@@ -203,29 +205,29 @@ pub struct RowView<'a> {
     pub update_to: Option<&'a str>,
     /// The record's own description.
     pub description: Option<&'a str>,
-    /// The installed size of the installed version, if the read reported one.
+    /// Installed size, when the read reported one.
     pub size: Option<u64>,
-    /// The unpacked size of the version an update would install: the exact
-    /// `xbps-install -un` value, otherwise the repository's rounded one.
+    /// Unpacked size an update would install: the
+    /// exact `xbps-install -un` value, else rounded.
     pub update_size: Option<u64>,
-    /// The archive a queued install or update would download: the exact
-    /// `-un` value for an update, otherwise the repository's `filename-size`.
+    /// Archive a queued install or update downloads:
+    /// exact `-un` value, else repository `filename-size`.
     pub download: Option<u64>,
 }
 
 impl RowView<'_> {
-    /// The size the list shows: the new version's when the row has an update,
-    /// the installed one otherwise.
+    /// Displayed size: the new version on updates,
+    /// the installed size otherwisse.
     pub fn displayed_size(&self) -> Option<u64> {
         self.update_size.or(self.size)
     }
 }
 
-/// Updates and orphans derived from one installed snapshot.
+/// Updates and orphans derived from a snasphot.
 pub(crate) struct InstalledState {
-    /// name -> version, for packages that have an update.
+    /// name -> version for packages with updates.
     pub(crate) update_to: HashMap<String, String>,
-    /// Installed packages nothing depends on, as `xbps-query -O` reported.
+    /// Packages nothing depends on, per `-O` output.
     pub(crate) orphans: HashSet<String>,
 }
 
@@ -252,22 +254,22 @@ impl InstalledState {
     }
 }
 
-/// Whether an empty search box on `filter` means the whole repository listing.
+/// Whether `filter` with empty search means everything.
 fn wants_repository_listing(filter: &str) -> bool {
     filter == "all"
 }
 
-/// The read a page asks for when the user enters it, if any.
+/// The page's read on entry, if any.
 pub(crate) fn listing_read_on_filter(filter: &str, search: &str) -> Option<String> {
     (wants_repository_listing(filter) && search.trim().is_empty()).then(String::new)
 }
 
-/// Whether an answer belongs on the page the user is looking at now.
+/// Whether an answer fits the currennt page.
 pub(crate) fn accepts_search_answer(filter: &str, search: &str) -> bool {
     !search.trim().is_empty() || wants_repository_listing(filter)
 }
 
-/// Whether one repository hit takes a row while the list filters by `filter`.
+/// Whether one repository hit survives `filter`.
 fn search_hit_visible(
     filter: &str,
     installed: Option<&Inst>,
@@ -278,8 +280,8 @@ fn search_hit_visible(
     let installed_here = installed.is_some();
     let held = installed.is_some_and(|inst| inst.held);
     match filter {
-        // The Available page reads the repositories, so its filter keeps every
-        // hit: there is no installed set to narrow.
+        // Available reads the repositories, so keep every
+        // hit; there is no installed set.
         "all" => true,
         "installed" => installed_here,
         "updates" => installed_here && update_to.is_some() && !held,
@@ -291,11 +293,11 @@ fn search_hit_visible(
     }
 }
 
-/// Whether `pattern` is a plain word, so a substring match answers what
-/// `xbps-query -Rs` would. Regex syntax goes to the repository read instead.
+/// Whether `pattern` is a plain word:
+/// substring like `xbps-query -Rs`, regex reads.
 fn is_plain_pattern(pattern: &str) -> bool {
-    // A dot is a regex wildcard but also common in names (`python3.12`); a
-    // literal match only narrows, and an empty one falls through to the read.
+    // A dot is common in names (`python3.12`);
+    // a literal match narrows; empty falls through.
     !pattern.is_empty()
         && !pattern.chars().any(|c| {
             matches!(
@@ -305,8 +307,8 @@ fn is_plain_pattern(pattern: &str) -> bool {
         })
 }
 
-/// The listing rows matching `pattern`, exact name first and the rest in the
-/// order the listing holds them.
+/// Listing rows matching `pattern`, exact name first,
+/// the rest in listing order.
 fn local_search(listing: &[SearchRow], pattern: &str) -> Vec<SearchRow> {
     let needle = pattern.to_lowercase();
     let mut hits: Vec<SearchRow> = listing
@@ -332,7 +334,7 @@ fn local_search(listing: &[SearchRow], pattern: &str) -> Vec<SearchRow> {
     hits
 }
 
-/// Value of `role` for one row; an invalid `QVariant` for unknown roles.
+/// Value of `role`; invalid for unknown roles.
 pub fn role_value(role: i32, row: &RowView<'_>) -> QVariant {
     match role {
         role::NAME => text(row.name),
@@ -354,7 +356,7 @@ pub fn role_value(role: i32, row: &RowView<'_>) -> QVariant {
     }
 }
 
-/// Value for a map key, using the shared role table.
+/// Map-key value from the shared role table.
 pub fn field_value(name: &str, row: &RowView<'_>) -> Option<QVariant> {
     ROLES
         .iter()
@@ -362,8 +364,8 @@ pub fn field_value(name: &str, row: &RowView<'_>) -> Option<QVariant> {
         .map(|(id, _)| role_value(*id, row))
 }
 
-/// One visible row as the tests compare two pushes: the name plus the two
-/// columns a store mutation can move.
+/// A visible row for comparing two pushes:
+/// name plus two columns a mutation moves.
 #[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VisibleRow {
@@ -374,66 +376,66 @@ pub struct VisibleRow {
 
 /// Rust side of [`qobject::PackageModel`].
 pub struct PackageModelRust {
-    /// The records `xbps-query -l` answered, sorted by name; empty until the
-    /// worker thread has read the system.
+    /// Recods `xbps-query -l` answered, sorted by name;
+    /// empty until the worker reads the system.
     snapshot: Vec<InstalledPackage>,
-    /// The installed set derived from `snapshot`, as the store holds it.
+    /// Installed set derived from `snapshot`, as stored.
     installed: InstalledMap,
-    /// The pending updates xbps reported, held ones included.
+    /// Pending updates xbps reported, held ones too.
     updates: Vec<UpdateEntry>,
-    /// The names `xbps-query -O` reported.
+    /// The names `xbps-query -O` reporteed.
     orphans: Vec<String>,
     /// Indices into `snapshot`, in display order.
     rows: Vec<u32>,
-    /// The lowercase name of each record, indexed like `snapshot`: the search
-    /// runs over these instead of lowercasing every name per keystroke.
+    /// Lowercase name per record, indexed like `snapshot`;
+    /// search reads these on every keystroke.
     name_lower: Vec<String>,
-    /// The lowercase description of each record, same indexing.
+    /// Lowercase description per record, same indexing.
     description_lower: Vec<String>,
     queue: HashMap<String, QueueAction>,
-    /// Updates, held names and orphans derived from the snapshot.
+    /// Updates, held names, orphans from the snapshot.
     state: InstalledState,
     held_names: HashSet<String>,
-    /// name -> bytes, from the installed size take of the last read.
+    /// name -> bytes from the installed-size take.
     installed_sizes: HashMap<String, u64>,
-    /// name -> bytes, from the repository unpacked-size take.
+    /// name -> bytes from the unpacked-size take.
     repo_installed_sizes: HashMap<String, u64>,
-    /// name -> bytes, from the repository archive-size take.
+    /// name -> bytes from the archive-size take.
     repo_download_sizes: HashMap<String, u64>,
-    /// name -> exact sizes of a pending update, from `xbps-install -un`.
+    /// name -> exact update sizes from `-un`.
     update_sizes: HashMap<String, (u64, u64)>,
     filter: QString,
     search: QString,
     sort: QString,
     sort_descending: bool,
     count: i32,
-    /// Whether the list shows a repository answer; kept as a field because a
-    /// `#[qproperty]` reads it directly.
+    /// Whether the list shows a repsoitory answer;
+    /// a field because `#[qproperty]` reads it directly.
     searching: bool,
-    /// Whether a repository read the list asked for is still in flight. The
-    /// header says so instead of counting rows that are about to be replaced.
+    /// Whether a repository read is in flight;
+    /// the headr shows this instead of counting.
     search_loading: bool,
-    /// The failure the newest search read reported, as a key and its
-    /// arguments; both empty on success.
+    /// Newest search failure: a key and arguments;
+    /// both empty on success.
     search_error: QString,
     search_error_args: QStringList,
-    /// The repository answer the list is showing, when the search field holds
-    /// a pattern; `None` means the filter's own rows.
+    /// Repository answer on screen while the search
+    /// has a pattern; `None` means filter rows.
     active_search: Option<ActiveSearch>,
-    /// The last repository listing read with an empty pattern, kept so a typed
-    /// pattern can be answered from memory. Only an empty answer fills it.
+    /// Last empty-pattern listng, kept for typed patterns.
+    /// Only an empty answer replaces it.
     listing: Option<Vec<SearchRow>>,
 }
 
-/// The ranked repository answer the list is showing.
+/// Ranked repository answer on screen.
 struct ActiveSearch {
-    /// The pattern the rows were read for, trimmed.
+    /// Trimmed pattern the rows were read for.
     pattern: String,
-    /// The hits in the order `read_list_search` returned them: ranked, exact
+    /// Hits in `read_list_search` order: ranked, exact
     /// name first.
     hits: Vec<SearchRow>,
-    /// The failure the read reported; a failed search keeps its pattern so the
-    /// field is not silently emptied. Its sentence args live in `searchErrorArgs`.
+    /// Failure the read reported; a failed search
+    /// keeps its pattern. Args live in `searchErrorArgs`.
     error_key: String,
 }
 
@@ -444,8 +446,8 @@ struct SearchRow {
     version: String,
     pkgver: String,
     description: String,
-    /// The installed record the hit's tag implies: `Some` when xbps printed
-    /// `[*]`, so the row reports an install the store has not read yet.
+    /// Installed record the hit's tag implies: `Some`
+    /// when xbps printed `[*]`; the store lags.
     tagged: Option<Inst>,
 }
 
@@ -466,7 +468,7 @@ impl SearchRow {
         }
     }
 
-    /// The `RowView` this hit renders as, read against the live store.
+    /// The `RowView` for this hit, read live.
     fn view<'a>(&'a self, model: &'a PackageModelRust) -> RowView<'a> {
         let installed = model.installed.get(&self.name).or(self.tagged.as_ref());
         RowView {
@@ -476,8 +478,8 @@ impl SearchRow {
             queued: model.queue.get(&self.name).copied(),
             update_to: model.state.update_to(&self.name),
             description: Some(&self.description),
-            // A `-Rs` line names no size, so the row borrows the repository's
-            // unpacked size, the same number the installed list shows.
+            // `-Rs` names no size; the row borrows
+            // the repository unpacked size, as installed rows.
             size: model.repo_installed_sizes.get(&self.name).copied(),
             update_size: None,
             download: model.repo_download_sizes.get(&self.name).copied(),
@@ -518,8 +520,8 @@ impl Default for PackageModelRust {
     }
 }
 
-/// What one visible row showed before a change: enough to tell whether the
-/// row's data moved, without comparing every field of the model.
+/// A visible row before a change: enough
+/// to tell whether the row's data moved.
 #[derive(PartialEq, Eq)]
 struct RowFingerprint {
     name: String,
@@ -529,7 +531,7 @@ struct RowFingerprint {
 }
 
 impl PackageModelRust {
-    /// Replaces the installed set, updates, orphans and queue in one commit.
+    /// Replaces installed set, updates, orphans and queue.
     pub(crate) fn snapshot(
         &mut self,
         records: Vec<InstalledPackage>,
@@ -538,8 +540,8 @@ impl PackageModelRust {
         updates: Vec<UpdateEntry>,
         orphans: Vec<String>,
     ) -> (bool, Vec<u32>, Vec<i32>) {
-        // The caller's records are the authority when it has them; otherwise
-        // the map becomes records and each keeps its known description.
+        // Caller records win when present; otherwise
+        // the map becomes records, descriptions kept.
         self.snapshot = if records.is_empty() {
             self.records_from_map(&installed)
         } else {
@@ -553,7 +555,7 @@ impl PackageModelRust {
         self.install(installed, queue)
     }
 
-    /// Turns an installed map into the records the list shows.
+    /// Turns an installed map into list records.
     fn records_from_map(&self, installed: &InstalledMap) -> Vec<InstalledPackage> {
         installed
             .iter()
@@ -571,7 +573,7 @@ impl PackageModelRust {
             .collect()
     }
 
-    /// Applies a store change on top of the records the last read produced.
+    /// Applies a store change to current records.
     pub(crate) fn store_state(
         &mut self,
         installed: InstalledMap,
@@ -588,8 +590,8 @@ impl PackageModelRust {
         installed: InstalledMap,
         queue: Vec<QueueItem>,
     ) -> (bool, Vec<u32>, Vec<i32>) {
-        // The records may have been replaced, so an old row index can point
-        // past the new set: fingerprint per visible name, not per row number.
+        // Records may change, so old row indices
+        // can be stale: fingerprint visible names.
         let before: Vec<RowFingerprint> = self
             .rows
             .iter()
@@ -639,15 +641,15 @@ impl PackageModelRust {
         let version = installed
             .map(|inst| inst.version.as_str())
             .unwrap_or(record.version.as_str());
-        // The size on disk: the installed one, or what the repository's unpacked
-        // version weighs. Unknown stays empty, never zero.
+        // Size on disk: installed, or the repository
+        // unpacked size. Unknown is empty, never zero.
         let size = self
             .installed_sizes
             .get(name)
             .or_else(|| self.repo_installed_sizes.get(name))
             .copied();
-        // Only a pending update has a "new version" size, the exact `-un` one;
-        // the repository archive size is reported even without an update.
+        // Only pending upddates have a new size,
+        // exactly `-un`; archive size shows regardless.
         let (update_size, download) = match self.update_sizes.get(name) {
             Some((installed_size, download_size)) => (Some(*installed_size), Some(*download_size)),
             None => (None, self.repo_download_sizes.get(name).copied()),
@@ -665,7 +667,7 @@ impl PackageModelRust {
         }
     }
 
-    /// Recomputes the state derived from the installed snapshot.
+    /// Recomputes state derived from the installed snapshot.
     fn refresh_derived(&mut self) {
         let held: HashSet<String> = self
             .installed
@@ -690,10 +692,9 @@ impl PackageModelRust {
         }
     }
 
-    /// Visible rows for the current filter and search.
     fn compute_rows(&self) -> Vec<u32> {
-        // The name sort below relies on this: `snapshot` and `store_state`
-        // both sort the records by name, so index order is name order.
+        // The name sort reliies on this: `snapshot`
+        // and `store_state` sort records by name.
         debug_assert!(
             self.snapshot
                 .windows(2)
@@ -701,12 +702,12 @@ impl PackageModelRust {
             "the records must stay sorted by name"
         );
         let mut candidates: Vec<u32> = (0..self.snapshot.len() as u32).collect();
-        // The order belongs to the whole snapshot: sorting after filtering
-        // would let the same package move when a keystroke narrows the list.
+        // Kolejność należy do całego stanu; sortowanie
+        // after filtering would move rows on keystrokes.
         match self.sort.to_string().as_str() {
             "size" => self.sort_by_size(&mut candidates),
-            // The records arrive sorted by name, so ascending needs no second sort;
-            // descending reverses, which is valid because names are unique.
+            // Records arrive sorted by name, so ascending
+            // needs no sort; descending just reverses.
             _ if self.sort_descending => candidates.reverse(),
             _ => {}
         }
@@ -718,14 +719,15 @@ impl PackageModelRust {
             .collect()
     }
 
-    /// Orders candidates by their displayed size, the unknown ones last.
+    /// Orders candidates by displayed size, unknown last.
     fn sort_by_size(&self, candidates: &mut [u32]) {
         let descending = self.sort_descending;
         candidates.sort_by(|left, right| {
             let left_size = self.display_size_of(left);
             let right_size = self.display_size_of(right);
-            // A row with no size is not a zero-byte row: it goes to the end in
-            // both directions, so the unknown tail stays out of the top.
+            // No size means unknown, not zero bytes;
+            // it sorts last in both directions.
+            // brak rozmiaru idzie na koniec
             match (left_size, right_size) {
                 (Some(left_size), Some(right_size)) => {
                     let order = left_size.cmp(&right_size);
@@ -739,8 +741,8 @@ impl PackageModelRust {
         });
     }
 
-    /// The size the list shows for a row: the new version's when it has an
-    /// update, the installed size otherwise.
+    /// Displayed size: new version when updated,
+    /// installed size otherwise.
     fn display_size_of(&self, row: &u32) -> Option<u64> {
         let name = self.name_of(row);
         match self.update_sizes.get(name) {
@@ -761,14 +763,13 @@ impl PackageModelRust {
         self.repo_download_sizes = repo_download_sizes;
     }
 
-    /// Commits `rows` as the visible set and keeps `count` in step.
     pub(crate) fn assign_rows(&mut self, rows: Vec<u32>) {
         self.rows = rows;
         self.count = self.visible_count();
     }
 
-    /// The number of rows the view is showing: the ranked repository hits while
-    /// a search is on screen, the filter's own rows otherwise.
+    /// Rows the view shows: ranked repository hits
+    /// during a search, filter rows otherwise.
     fn visible_count(&self) -> i32 {
         let rows = self
             .active_search
@@ -777,7 +778,7 @@ impl PackageModelRust {
         i32::try_from(rows).unwrap_or(i32::MAX)
     }
 
-    /// Recomputes `rows` and `count` in place, without resetting the model.
+    /// Recomputes `rows` and `count` without a reset.
     #[cfg(test)]
     fn rebuild(&mut self) -> bool {
         let rows = self.compute_rows();
@@ -788,8 +789,8 @@ impl PackageModelRust {
         true
     }
 
-    /// Sets the sort key and direction the way the Qt setters do, for the
-    /// tests that drive the model without a `Pin`.
+    /// Sets sort key and direction, for tests
+    /// that drive the model without a `Pin`.
     #[cfg(test)]
     fn set_sort(&mut self, key: &str, descending: bool) {
         self.sort = QString::from(key);
@@ -808,7 +809,6 @@ impl PackageModelRust {
         }
     }
 
-    /// Whether the derived state calls `name` an orphan, for the tests.
     #[cfg(test)]
     pub(crate) fn is_orphan_for_test(&self, name: &str) -> bool {
         self.state.is_orphan(name)
@@ -820,8 +820,8 @@ impl PackageModelRust {
         self.rows.clone()
     }
 
-    /// What each visible row stands for, for the tests: the name and the
-    /// queue action, which is all a queue or hold click can move.
+    /// Test view of visible rows: name plus
+    /// queue action, all a click can move.
     #[cfg(test)]
     pub(crate) fn visible_rows(&self) -> Vec<VisibleRow> {
         self.rows
@@ -834,15 +834,15 @@ impl PackageModelRust {
             .collect()
     }
 
-    /// Sets the filter and recomputes the visible rows, as the Qt setter does.
+    /// Sets the filter and recomputes visible rows.
     #[cfg(test)]
     pub(crate) fn set_filter(&mut self, filter: &str) {
         self.filter = QString::from(filter);
         self.rebuild();
     }
 
-    /// Enters a filter page the way the Qt setter does, and answers with the repository
-    /// read that page asks for.
+    /// Enters a filter page like Qt, returning
+    /// the read that page asks for.
     #[cfg(test)]
     fn set_filter_and_report(&mut self, filter: &str) -> Option<String> {
         self.filter = QString::from(filter);
@@ -855,19 +855,19 @@ impl PackageModelRust {
         read
     }
 
-    /// All visible names, for the tests.
+    /// All visble names, for the tests.
     #[cfg(test)]
     pub(crate) fn visible_names(&self) -> Vec<&str> {
-        // While a search is active the visible rows are the repository hits, in
-        // the backend's order; the filter's rows still wait in `rows`.
+        // While searching, visible rows are repository hits
+        // in backend order; filter rows stay put.
         if let Some(search) = &self.active_search {
             return search.hits.iter().map(|hit| hit.name.as_str()).collect();
         }
         self.rows.iter().map(|row| self.name_of(row)).collect()
     }
 
-    /// Sets the search text and answers with the pattern the list must read from the
-    /// repositories, if any.
+    /// Sets search text and returns the pattern
+    /// the list must read, if any.
     #[cfg(test)]
     fn set_search_and_report(&mut self, text: &str) -> Option<String> {
         self.search = QString::from(text);
@@ -883,20 +883,20 @@ impl PackageModelRust {
         {
             return None;
         }
-        // The rows stay as they are until the answer lands: an empty list on
-        // every keystroke would flash.
+        // Rows stay until the answer lands; empty
+        // lists on every keystroke would flash.
         Some(pattern)
     }
 
-    /// Drops the repository answer and shows the filter's rows again.
+    /// Drops the answer, shows filter rows again.
     fn clear_search_rows(&mut self) {
         if self.active_search.take().is_some() {
             self.count = self.visible_count();
         }
     }
 
-    /// Applies a repository answer the way `set_search_results` does; empty `hits` with an
-    /// error key is a failed read that keeps the pattern.
+    /// Applies a repository answer like the setter;
+    /// epmty hits with an error keep it.
     #[cfg(test)]
     fn apply_search_results(&mut self, hits: &[kxbps_core::SearchHit], key: &str, _args: &[&str]) {
         if !accepts_search_answer(&self.filter.to_string(), &self.search.to_string()) {
@@ -934,7 +934,7 @@ impl PackageModelRust {
             .map_or_else(String::new, |search| search.error_key.clone())
     }
 
-    /// The visible rows while a search is active: name, the tag, the version.
+    /// Visiible search rows: name, tag, version.
     #[cfg(test)]
     fn search_row_fingerprints(&self) -> Vec<(String, bool, String)> {
         self.active_search.as_ref().map_or_else(Vec::new, |search| {
@@ -946,7 +946,6 @@ impl PackageModelRust {
         })
     }
 
-    /// The queue action each visible search row shows.
     #[cfg(test)]
     fn search_row_actions(&self) -> Vec<String> {
         self.active_search.as_ref().map_or_else(Vec::new, |search| {
@@ -962,12 +961,12 @@ impl PackageModelRust {
         })
     }
 
-    /// Re-derives what a search row shows from the live store, without a new
-    /// read: a queue toggle or a finished plan must move the pill.
+    /// Re-derivs search rows from the live store,
+    /// so a queue toggle moves the pill.
     #[cfg(test)]
     fn refresh_search_rows(&mut self) {}
 
-    /// Answers `pattern` from the listing in memory, under the current filter.
+    /// Asnwers `pattern` from the listing in memory.
     fn apply_local_search(&mut self, pattern: &str) -> bool {
         if !is_plain_pattern(pattern) {
             return false;
@@ -981,8 +980,8 @@ impl PackageModelRust {
             .filter(|hit| self.hit_visible(hit))
             .collect();
         if hits.is_empty() {
-            // A wildcard or description match may still find something in
-            // the repositories.
+            // A wildcard or description match may still
+            // exist in the repositories.
             return false;
         }
         self.active_search = Some(ActiveSearch {
@@ -998,8 +997,8 @@ impl PackageModelRust {
         true
     }
 
-    /// Whether one repository hit the search returned takes a row now, under
-    /// the filter the list currently shows.
+    /// Whether a repository hit takes a row,
+    /// under the filter now shown.
     fn hit_visible(&self, hit: &SearchRow) -> bool {
         let filter = self.filter.to_string();
         let view = hit.view(self);
@@ -1015,8 +1014,8 @@ impl PackageModelRust {
     fn matches(&self, row: &u32, filter: &str, search: &str) -> bool {
         let name = self.name_of(row);
         if !search.is_empty() {
-            // The cache is filled in `install`, right after the records and
-            // the derived state are final, and indexed like `snapshot`.
+            // Cache is filled in `install`, after records
+            // and derived state settle; indexed like `snapshot`.
             let index = *row as usize;
             let name_hit = self
                 .name_lower
@@ -1032,8 +1031,8 @@ impl PackageModelRust {
         }
         let installed = self.installed.get(name);
         match filter {
-            // Every row the list has: xbps has no command that lists what is
-            // not installed, so this is the system's own set.
+            // Every row: xbps has no uninstalled listing;
+            // this is the system's own set.
             "all" => true,
             "installed" => installed.is_some(),
             "updates" => self.state.is_update(name) && !self.held_names.contains(name),
@@ -1076,8 +1075,8 @@ impl qobject::PackageModel {
     }
 
     fn data(&self, index: &cxx_qt_lib::QModelIndex, role: i32) -> cxx_qt_lib::QVariant {
-        // While a search is active the rows are the ranked repository hits,
-        // rendered against the live store so a queue toggle moves the pill.
+        // During a search rows are ranked hits,
+        // read live; a toggle moves the pill.
         if let Some(search) = &self.active_search {
             let Some(hit) = usize::try_from(index.row())
                 .ok()
@@ -1085,8 +1084,8 @@ impl qobject::PackageModel {
             else {
                 return cxx_qt_lib::QVariant::default();
             };
-            // `pkgver` is not a role of the snapshot rows, but the details pane
-            // reads it from every row: a search row carries the printed name.
+            // `pkgver` is no snapshot row role, but
+            // details reads it from every row.
             if role == role::PKGVER {
                 return QVariant::from(&QString::from(hit.pkgver.as_str()));
             }
@@ -1099,8 +1098,8 @@ impl qobject::PackageModel {
     }
 
     fn role_names(&self) -> QHash_i32_QByteArray {
-        // `pkgver` rides with the other roles so a search row reads
-        // `model.pkgver`; a snapshot row answers an invalid variant.
+        // `pkgver` joins the roles; search rows read
+        // `model.pkgver`; snapshhot rows get invalid.
         ROLES
             .iter()
             .copied()
@@ -1130,8 +1129,8 @@ impl qobject::PackageModel {
         if self.filter == value {
             return;
         }
-        // A filter chip narrows the installed set; a search asks a different
-        // question, so picking a chip leaves the search and shows its own rows.
+        // A chip narrows the installed set; search
+        // asks differently, so a chip drops it.
         let had_search = self.active_search.is_some();
         {
             let data = Pin::get_mut(self.as_mut().rust_mut());
@@ -1143,8 +1142,8 @@ impl qobject::PackageModel {
         }
         self.as_mut().search_loading_changed();
         apply_change(self.as_mut(), |model| model.filter = value);
-        // Rolling back to the filter's rows is a different set from the search
-        // hits, so the view rebuilds: `apply_change` resets only its own rows.
+        // Filter rows differ from search hits, so
+        // the view rebuilds: `apply_change` resets its rows.
         if had_search {
             qobject::model_begin_reset(base(self.as_mut()));
             qobject::model_end_reset(base(self.as_mut()));
@@ -1156,8 +1155,8 @@ impl qobject::PackageModel {
             self.as_mut().search_error_changed();
             self.as_mut().search_error_args_changed();
         }
-        // Available is the repository listing, not a view of the installed set:
-        // with an empty search box it asks for every hit.
+        // Available lists the repository; an empty search
+        // box asks for every hit.
         if let Some(pattern) =
             listing_read_on_filter(&self.filter.to_string(), &self.search.to_string())
         {
@@ -1171,7 +1170,7 @@ impl qobject::PackageModel {
             return;
         }
         let pattern = value.to_string().trim().to_owned();
-        // An emptied field goes back to the filter's rows, with no read.
+        // Epty field restores filter rows, no read.
         if pattern.is_empty() {
             let had_search = self.active_search.is_some();
             {
@@ -1197,8 +1196,8 @@ impl qobject::PackageModel {
             }
             return;
         }
-        // The answer already on screen is not read again: padding and case are
-        // not a new question.
+        // An answer on screen is not re-read:
+        // padding and case do not ask anew.
         let answered = self.active_search.as_ref().is_some_and(|search| {
             search.pattern.eq_ignore_ascii_case(&pattern) && search.error_key.is_empty()
         });
@@ -1208,8 +1207,8 @@ impl qobject::PackageModel {
         }
         self.as_mut().search_changed();
         if !answered {
-            // The listing read at start-up is the whole repository: a plain
-            // word is answered from it, only regex syntax goes to a read.
+            // Start-up listing is the whole repository: plain
+            // words answer locally; regex triggers a read.
             if self.as_mut().show_local_search(&pattern) {
                 return;
             }
@@ -1219,7 +1218,7 @@ impl qobject::PackageModel {
         }
     }
 
-    /// Answers `pattern` from the listing already in memory.
+    /// Answers `pattern` from the listing in memory.
     fn show_local_search(mut self: Pin<&mut Self>, pattern: &str) -> bool {
         let applied = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
@@ -1244,8 +1243,8 @@ impl qobject::PackageModel {
         error_key: &cxx_qt_lib::QString,
         error_args: &cxx_qt_lib::QStringList,
     ) {
-        // An answer the window no longer asks for belongs to a page the user has
-        // left; the loading mark is still cleared, or the page waits forever.
+        // An answer for a page already left:
+        // clear loading, or the page waits forever.
         if !accepts_search_answer(&self.filter.to_string(), &self.search.to_string()) {
             self.as_mut().mark_search_settled();
             return;
@@ -1282,8 +1281,8 @@ impl qobject::PackageModel {
                 .map(|arg| QString::from(arg.as_str()))
                 .collect::<QStringList>();
         }
-        // The rows are a different set, not a re-read of the same one: a full
-        // reset tells the view to rebuild its delegates.
+        // New rows are a different set; reset
+        // makes the view rebild its delegates.
         qobject::model_begin_reset(base(self.as_mut()));
         qobject::model_end_reset(base(self.as_mut()));
         self.as_mut().count_changed();
@@ -1293,8 +1292,8 @@ impl qobject::PackageModel {
         self.as_mut().search_error_args_changed();
     }
 
-    /// Marks a repository read as in flight, so the header says it is reading
-    /// instead of counting rows the answer replaces.
+    /// Marks a repository read as in flight;
+    /// the header shows this, not row counts.
     fn mark_search_loading(mut self: Pin<&mut Self>) {
         if self.search_loading {
             return;
@@ -1306,7 +1305,6 @@ impl qobject::PackageModel {
         self.as_mut().search_loading_changed();
     }
 
-    /// Clears the in-flight mark without applying an answer.
     fn mark_search_settled(mut self: Pin<&mut Self>) {
         if !self.search_loading {
             return;
@@ -1319,8 +1317,8 @@ impl qobject::PackageModel {
     }
 
     fn set_sort(mut self: Pin<&mut Self>, value: cxx_qt_lib::QString) {
-        // Only the two keys the model knows: an unknown word is the name
-        // order, which is what the header falls back to.
+        // Two known keys only; an unnown word
+        // is name order, the header's fallback.
         let value = match value.to_string().as_str() {
             "size" => cxx_qt_lib::QString::from("size"),
             _ => cxx_qt_lib::QString::from("name"),
@@ -1340,7 +1338,7 @@ impl qobject::PackageModel {
         self.as_mut().sort_descending_changed();
     }
 
-    /// Replaces the whole state from the backend, with the snapshot the read layer took.
+    /// Replaces all sttae from the backend snapshot.
     fn set_snapshot(
         mut self: Pin<&mut Self>,
         snapshot_json: &cxx_qt_lib::QString,
@@ -1374,7 +1372,7 @@ impl qobject::PackageModel {
         commit(self.as_mut(), rows_changed, rows, affected);
     }
 
-    /// Replaces the installed and queue snapshots after a store mutation.
+    /// Replaces installed and queue state after mutations.
     fn set_state(
         mut self: Pin<&mut Self>,
         installed_json: &cxx_qt_lib::QString,
@@ -1392,7 +1390,7 @@ impl qobject::PackageModel {
     }
 }
 
-/// Commits the result of a snapshot change and notifies QML.
+/// Commits a snapshot change and notifies QML.
 fn commit(
     mut model: Pin<&mut qobject::PackageModel>,
     rows_changed: bool,
@@ -1414,7 +1412,6 @@ fn commit(
     }
 }
 
-/// Groups ascending row ids into inclusive `[first, last]` ranges.
 fn ranges(rows: &[i32]) -> Vec<(i32, i32)> {
     let mut ranges: Vec<(i32, i32)> = Vec::new();
     for &row in rows {
@@ -1426,7 +1423,7 @@ fn ranges(rows: &[i32]) -> Vec<(i32, i32)> {
     ranges
 }
 
-/// Applies a property change and resets the model only if the visible set moved.
+/// Applies a change; resets on row movement.
 fn apply_change(
     mut model: Pin<&mut qobject::PackageModel>,
     mutate: impl FnOnce(&mut PackageModelRust),
@@ -1440,6 +1437,7 @@ fn apply_change(
         let data = Pin::get_mut(model.as_mut().rust_mut());
         data.rows == rows
     };
+    // zmiana bez ruchu wierszy
     if unchanged {
         return;
     }
@@ -1465,20 +1463,20 @@ fn boolean(value: bool) -> QVariant {
     QVariant::from(&value)
 }
 
-/// The humanised size, or an empty string when the read reported none: a row
-/// with no size must not render `0 B`.
+/// Humanised size, empty when none was read;
+/// a size-less row must not rendder zero.
 fn size_text(bytes: Option<u64>) -> QVariant {
     match bytes {
-        // Zero bytes is a real answer for a transitional package and must not
-        // render as `0 B`.
+        // Zero bytes is real for transitional packages;
+        // it must not render as `0 B`.
         Some(0) => text(""),
         Some(bytes) => text(&format_size(bytes)),
-        // Unknown is not zero: an invalid variant keeps QML from printing "0 B".
+        // Unknown means an invalid variant, not zero.
         None => QVariant::default(),
     }
 }
 
-/// The raw byte count for sorting; invalid when unknown, never zero.
+/// Raw bytes for sorting; unknown is invalid.
 fn size_bytes(bytes: Option<u64>) -> QVariant {
     match bytes {
         Some(bytes) => QVariant::from(&bytes),
@@ -1486,7 +1484,7 @@ fn size_bytes(bytes: Option<u64>) -> QVariant {
     }
 }
 
-/// `4.0 MiB`, using the core's thresholds and the web app's decimal count.
+/// `4.0 MiB`, core thresholds and app decimals.
 pub(crate) fn format_size(bytes: u64) -> String {
     let bytes = i64::try_from(bytes).unwrap_or(i64::MAX);
     let (value, unit) = format_bytes(bytes);
@@ -1498,7 +1496,7 @@ pub(crate) fn format_size(bytes: u64) -> String {
     )
 }
 
-/// Wire key of a queue action, the same spelling the store persists.
+/// Queue action wire key, the store's spelling.
 pub(crate) fn queue_key(action: QueueAction) -> &'static str {
     match action {
         QueueAction::Install => "install",
@@ -1508,8 +1506,8 @@ pub(crate) fn queue_key(action: QueueAction) -> &'static str {
     }
 }
 
-/// A size list as the `name -> bytes` map the model sorts on: a repeated name
-/// (a broken answer) keeps its first entry rather than being summed.
+/// Sizes as a name -> bytes map;
+/// names (broken answers) keep their first entry.
 pub(crate) fn sizes_of(entries: &[kxbps_core::SizeEntry]) -> HashMap<String, u64> {
     let mut sizes: HashMap<String, u64> = HashMap::with_capacity(entries.len());
     for entry in entries {
@@ -1518,7 +1516,6 @@ pub(crate) fn sizes_of(entries: &[kxbps_core::SizeEntry]) -> HashMap<String, u64
     sizes
 }
 
-/// The exact sizes of the pending updates, keyed by package name.
 fn update_sizes_of(updates: &[UpdateEntry]) -> HashMap<String, (u64, u64)> {
     updates
         .iter()
@@ -1548,7 +1545,7 @@ mod tests {
         }
     }
 
-    /// One repository hit as the model holds it.
+    /// One repository hit in model form.
     fn hit(name: &str, description: &str) -> SearchRow {
         SearchRow {
             name: name.to_owned(),
@@ -1612,8 +1609,8 @@ mod tests {
 
     use kxbps_core::test_support::inst_held as inst;
 
-    /// A small installed set: vim and curl explicit, bash and linux as
-    /// dependencies.
+    /// Small installed set: vim and curl explicit,
+    /// bash and linux as dependencies.
     fn installed() -> InstalledMap {
         [
             ("bash", inst("5.2.037_1", false, false)),
@@ -1763,7 +1760,7 @@ mod tests {
         set_filter(&mut model, "updates");
         assert_eq!(model.visible_names(), vec!["linux"]);
 
-        // The hold lives in the store, not in the reported list: the model must
+        // Holdds are store state, not report state;
         // hide the row anyway.
         let mut held = installed();
         held.get_mut("linux").unwrap().held = true;
@@ -1804,8 +1801,8 @@ mod tests {
 
     #[test]
     fn an_orphan_that_is_still_installed_and_explicit_is_in_both_filters() {
-        // The two filters answer different questions ("installed on purpose",
-        // "nothing needs it"), so a package can be in both.
+        // Two filters ask different questions ("installed on
+        // purpose", "nothing needs it"); both can match.
         let mut orphans = model();
         install(
             &mut orphans,
@@ -1856,7 +1853,7 @@ mod tests {
         assert!(model.rebuild(), "first narrowing changes the rows");
         let before = model.rows.clone();
 
-        // Same matches, different spelling: QML must not reset the model.
+        // Same matches, diferent spelling: no model reset.
         model.search = QString::from("VIM");
         assert!(!model.rebuild(), "same visible set, no reset");
         assert_eq!(model.rows, before);
@@ -1885,7 +1882,7 @@ mod tests {
 
     #[test]
     fn filter_names_match_the_core_enum() {
-        // Guards against a QML-side typo drifting from `ListFilter`.
+        // Guards against QML typos drifting from `ListFilter`.
         for (id, filter) in [
             (0, ListFilter::All),
             (1, ListFilter::Installed),
@@ -1969,8 +1966,8 @@ mod tests {
         );
     }
 
-    /// The model's installed set plus `ark`: a store change after a read, so
-    /// the tests that use it go through `store_state`.
+    /// Installed set plus `ark`, for store changes;
+    /// tests using it go through `store_state`.
     fn installed_with_ark() -> InstalledMap {
         let mut installed = installed();
         installed.insert("ark".to_string(), inst("25.08.0_1", true, false));
@@ -1979,8 +1976,8 @@ mod tests {
 
     #[test]
     fn a_store_change_reports_only_the_rows_that_moved() {
-        // A finished job, a queue toggle: the store gains a package, the list
-        // gains one row and nothing else is rebuilt.
+        // Finished job, queue togggle: the store gains
+        // one row; nothing else rebuilds.
         let mut model = model();
         set_filter(&mut model, "installed");
         assert_eq!(model.count, 4);
@@ -2019,7 +2016,7 @@ mod tests {
         set_filter(&mut model, "queued");
         assert_eq!(model.rows.len(), 0);
 
-        // The store's own wire format: `[{name, action}]`, not a map.
+        // Wire format: `[{name, action}]`, not a map.
         let queue = vec![QueueItem {
             name: "vim".into(),
             action: QueueAction::Install,
@@ -2048,8 +2045,8 @@ mod tests {
         assert_eq!(ranges(&[1, 2, 3, 7, 9, 10]), vec![(1, 3), (7, 7), (9, 10)]);
     }
 
-    /// The size maps a snapshot carries: installed sizes, the repository's
-    /// unpacked sizes, and the repository's archive sizes.
+    /// Size maps a snapshot carries: installed sizes,
+    /// repository unpacked sizes, repository arcive sizes.
     fn sizes() -> (
         HashMap<String, u64>,
         HashMap<String, u64>,
@@ -2099,7 +2096,6 @@ mod tests {
         variant.value::<u64>()
     }
 
-    /// The six size roles of the row called `name`.
     fn size_roles(model: &PackageModelRust, name: &str) -> [QVariant; 6] {
         let row = model
             .rows
@@ -2142,8 +2138,8 @@ mod tests {
 
     #[test]
     fn an_update_row_shows_the_new_size_and_the_exact_download() {
-        // The exact sizes the dry run reported win over the rounded repository
-        // metadata: the index only printed a humanised value.
+        // Exact dry-run sizes win over rounded repository
+        // metadata; the index printed a humanised value.
         let mut update = update("linux-6.19.0_1");
         update.installed_size = 600_000_000;
         update.download_size = 160_000_000;
@@ -2174,8 +2170,8 @@ mod tests {
 
     #[test]
     fn sorting_uses_the_size_the_column_shows() {
-        // An update row shows the new version's size, so that is the sort key: curl's
-        // installed size is 1.2 MB but its update is 700 MB.
+        // Update rows sort by the new size:
+        // curl: 1.2 MB installed, 700 MB updated.
         let mut update = update("curl-8.17.0_1");
         update.installed_size = 700_000_000;
         update.download_size = 200_000_000;
@@ -2193,8 +2189,8 @@ mod tests {
     fn a_row_without_a_size_reports_nothing_rather_than_zero() {
         let (installed_sizes, repo_installed, repo_download) = sizes();
         let mut model = PackageModelRust::default();
-        // The maps arrive with `curl` missing from all three takes: the row is
-        // still there, its sizes are simply unknown.
+        // `curl` mssing from all three size maps;
+        // the row stays, its sizes unknown.
         let without = |map: HashMap<String, u64>| {
             map.into_iter()
                 .filter(|(name, _)| name != "curl")
@@ -2239,8 +2235,8 @@ mod tests {
             "descending by installed bytes"
         );
 
-        // The order belongs to the whole snapshot: a search keeps the relative order of the
-        // rows it keeps.
+        // Order is the snapshot's; a search keeps
+        // the relative order of its rows.
         model.search = QString::from("i");
         model.rebuild();
         assert_eq!(model.visible_names(), vec!["linux", "bash", "vim", "curl"]);
@@ -2257,8 +2253,8 @@ mod tests {
 
     #[test]
     fn sorting_by_size_before_filtering_is_not_a_visible_rows_sort() {
-        // `ark` (5 MB) sorts last by name among the visible rows, and a visible-only sort
-        // that ran after filtering would have left it there.
+        // `ark` sorts last by name; a visible-only
+        // sort after filtering would leave it there.
         let (mut installed_sizes, repo_installed, repo_download) = sizes();
         installed_sizes.insert("ark".to_owned(), 5_000_000);
         let mut model = PackageModelRust::default();
@@ -2317,8 +2313,8 @@ mod tests {
         );
     }
 
-    /// 1340 records, names sorted, descriptions two words each — the size of
-    /// this machine's installed set, so a test can time the real code paths.
+    /// 1340 records, names sorted, two-word descriptions,
+    /// this machine's set, for timing real paths.
     fn scale_records(n: usize) -> Vec<InstalledPackage> {
         (0..n)
             .map(|i| {
@@ -2336,7 +2332,7 @@ mod tests {
             .collect()
     }
 
-    /// A model over `n` synthetic packages, sorted by name, Installed filter.
+    /// A model over `n` synthetic packages, name-sorted.
     fn scale_model(n: usize) -> PackageModelRust {
         let mut model = PackageModelRust::default();
         install_records(
@@ -2351,7 +2347,7 @@ mod tests {
 
     #[test]
     fn name_order_is_the_snapshot_order_reversed_for_descending() {
-        // The records arrive name-sorted and the ascending path must not sort them again;
+        // Records arrive name-sorted; ascending sorts nothing again.
         // descending reverses.
         let mut model = scale_model(1340);
         let sorted = {
@@ -2379,8 +2375,8 @@ mod tests {
 
     #[test]
     fn a_store_change_refreshes_the_cached_lowercase_text() {
-        // A stale lowercase cache would keep matching a description the record
-        // no longer has: the old text must stop matching after the change.
+        // A stale cache would match a description
+        // the record dropped; old text must stop.
         let mut model = model();
         set_filter(&mut model, "all");
         model.search = QString::from("bourne");
@@ -2407,8 +2403,8 @@ mod tests {
 
     #[test]
     fn the_lowercase_cache_tracks_the_records_it_was_built_from() {
-        // The cache is indexed like `snapshot`: every record change that replaces the list
-        // must rebuild it, or a row would be tested against another row's text.
+        // Cache is indexed like `snapshot`; every change
+        // must rebuild it, or rows read wrong.
         let mut model = scale_model(3);
         set_filter(&mut model, "all");
         model.search = QString::from("package number 1");
@@ -2446,8 +2442,8 @@ mod tests {
 
     #[test]
     fn scale_search_timing_is_a_smoke_bound_not_a_budget() {
-        // Smoke bound only: a loaded machine must never fail the suite. The
-        // numbers are printed for the report; nothing asserts their size.
+        // Smoke bound only: loaded machines must pass.
+        // Numbers are printed; nothing asserts their size.
         use std::time::Instant;
 
         let mut model = scale_model(1340);
@@ -2474,7 +2470,6 @@ mod tests {
         );
     }
 
-    /// A repository hit as the list receives it from `read_list_search`.
     fn search_hit(name: &str, version: &str, installed: bool) -> kxbps_core::SearchHit {
         kxbps_core::SearchHit {
             installed,
@@ -2487,8 +2482,8 @@ mod tests {
 
     #[test]
     fn a_non_empty_search_asks_for_repository_hits_on_every_filter() {
-        // The search box is one box for packages: it does not matter which tab
-        // the user is on, typing asks xbps about the repositories.
+        // Search is one box for all tabs:
+        // typing asks xbps about the repositories.
         for filter in ["installed", "all", "updates", "queued", "held", "orphans"] {
             let mut model = model();
             set_filter(&mut model, filter);
@@ -2537,8 +2532,8 @@ mod tests {
         );
         assert_eq!(model.count, 2);
 
-        // The startup read lands after the listing: the header must keep
-        // counting what the view shows, not the filter's rows behind it.
+        // Starrtup read lands after the listing; count
+        // what the view shows, not filter rows.
         install_records(&mut model, &installed(), records(), Vec::new(), Vec::new());
         assert_eq!(model.count, 2, "the answer is still on screen");
         assert_eq!(model.visible_names(), ["ark", "vim"]);
@@ -2546,7 +2541,7 @@ mod tests {
 
     #[test]
     fn a_listing_answer_clears_the_loading_mark_and_sets_the_count() {
-        // The model enters `searchLoading` before it asks for the listing; the answer is
+        // `searchLoading` is set before the listing read;
         // the only thing that clears it.
         let mut model = model();
         set_filter(&mut model, "all");
@@ -2571,8 +2566,8 @@ mod tests {
 
     #[test]
     fn an_answer_under_installed_with_an_empty_search_is_dropped_and_settles() {
-        // The read belonged to a page the user already left: applying it would put
-        // repository rows under a filter that does not show them.
+        // Read for an outdated page: applying it
+        // would show repository rows the filter hides.
         let mut model = model();
         set_filter(&mut model, "installed");
         let before: Vec<String> = model
@@ -2597,8 +2592,8 @@ mod tests {
 
     #[test]
     fn available_asks_for_the_listing_every_time_the_page_is_entered() {
-        // The backend may answer from its cache, but the model may never assume it: every
-        // entry asks, and the loading mark exists only together with that request.
+        // Backend may answer from cache, but every
+        // entry asks, and loading marks that request.
         let mut model = model();
         assert_eq!(
             model.set_filter_and_report("all"),
@@ -2670,8 +2665,8 @@ mod tests {
 
     #[test]
     fn an_empty_search_on_available_asks_for_the_whole_repository_listing() {
-        // Available is not a view of the installed set: an empty box there means
-        // "everything the repositories have", which is a read of its own.
+        // Available lists repositories; an empty box there
+        // means everything, a read of its own.
         let mut model = model();
         set_filter(&mut model, "all");
         assert_eq!(
@@ -2680,7 +2675,7 @@ mod tests {
             "the empty pattern is the repository listing"
         );
 
-        // Every other filter keeps its rows and reads nothing.
+        // Other filters keep rows and read nothing.
         set_filter(&mut model, "installed");
         assert_eq!(model.set_search_and_report(""), None);
     }
@@ -2690,7 +2685,7 @@ mod tests {
         let mut model = model();
         set_filter(&mut model, "all");
         model.set_search_and_report("vim");
-        // The Available page reads the repositories, so every hit is in.
+        // Available reads repositories, so all hits count.
         model.apply_search_results(
             &[
                 search_hit("vim", "9.2.1031_1", false),
@@ -2700,7 +2695,7 @@ mod tests {
             "",
             &[],
         );
-        // The order is the backend's: ranking happens before the list sees it.
+        // Backend order: ranking happens before it arrives.
         assert_eq!(model.visible_names(), vec!["vim", "vimb", "bash"]);
         assert_eq!(model.count, 3);
     }
@@ -2746,8 +2741,8 @@ mod tests {
         let mut model = model();
         model.set_search_and_report("retext");
         model.apply_search_results(&[search_hit("retext", "8.0.2_1", true)], "", &[]);
-        // The row now shows the state a plan left behind: the same hits, read
-        // again against the live queue.
+        // Row shows a plan's state: same hits
+        // read again against the live queue.
         model.store_state(
             InstalledMap::new(),
             vec![QueueItem {
@@ -2762,8 +2757,8 @@ mod tests {
 
     #[test]
     fn a_local_search_answer_respects_the_filter() {
-        // The filter applies to the local listing too; without that, typing on
-        // Installed showed repository-only packages.
+        // The filter applies to local listing too;
+        // without it, Installed showed repository-only packages.
         let mut model = model();
         set_filter(&mut model, "installed");
         model.listing = Some(vec![
@@ -2781,8 +2776,8 @@ mod tests {
 
     #[test]
     fn installed_filter_plus_a_search_returns_only_installed_hits() {
-        // The search box is one box for packages, but it must not escape the filter: with
-        // Installed active, a repository hit that is not installed must not take a row.
+        // One search box; the filter still applies:
+        // Installled hides an uninstalled repository hit.
         let mut model = model();
         set_filter(&mut model, "installed");
         model.set_search_and_report("vim");

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-    // KI18n glue for QML: `import org.kde.ki18n` does not define the `i18n*`
-    // functions; `KLocalization::setupLocalizedContext()` installs them.
+    // Tłumaczenia dla QML.
+    // `setupLocalizedContext()` instals the `i18n*` functions.
 
 #include <QQmlEngine>
 

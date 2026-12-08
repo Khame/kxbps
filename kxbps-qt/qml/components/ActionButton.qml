@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The one action button: the details pane's native KDE button, shared by every
-// page. The style draws the fill and the border from the Button palette; this
-// component only fixes the height, the font, the icon size and the optional
-// KXbps glyph, so a button looks the same wherever it is used.
+// The one action button.
+// Style draws fill and border.
+// This fixes height, font, icon size.
+// A KXbps glyph is optional.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -14,12 +14,12 @@ import org.kde.kirigami as Kirigami
 QQC2.Button {
     id: actionButton
 
-    // The label. The KDE style paints it, unless a KXbps glyph or an icon-only
-    // button takes the content row.
+    // The label; style paints it.
+    // A glph or icon-only takes the row.
     property string caption: ""
-    // A glyph from the KXbps set, for example `Icons.log`.
+    // A KXbps glyph, for example `Icons.log`.
     property string symbolName: ""
-    // The style draws the icon alone; `caption` stays the accessible name.
+    // Icon only; `caption` stays the accessible name.
     property bool iconOnly: false
 
     Kirigami.Theme.colorSet: Kirigami.Theme.Button
@@ -37,9 +37,9 @@ QQC2.Button {
     icon.width: Kirigami.Units.iconSizes.small
     icon.height: Kirigami.Units.iconSizes.small
 
-    // A glyph from the KXbps set draws its own row: a `QQuickIcon` from a file
-    // keeps the SVG's `currentColor`. With no glyph the Loader stays empty and
-    // the style paints the caption and the icon, as it does for every button.
+    // KXbps glyph draws its own row.
+    // The SVG keeps `currentColor`.
+    // No glyph: style paints caption and icon.
     contentItem: Loader {
         active: actionButton.symbolName.length > 0
         sourceComponent: symbolRow
@@ -51,9 +51,8 @@ QQC2.Button {
         RowLayout {
             spacing: Kirigami.Units.smallSpacing
 
-            // The style centres the icon and the caption as one pair; two
-            // spacers do the same here, so the glyph stays next to the word
-            // instead of drifting to the edge.
+            // Style centres icon and caption togetheer.
+            // Spacers keep the glyph near the word.
             Item {
                 Layout.fillWidth: true
             }

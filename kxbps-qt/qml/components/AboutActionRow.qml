@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One external action in the About page; each action is its own card rather
-// than a row in a shared frame, so the whole card is the button.
+// Jedna akcja, jedna karta.
+// One About action, one card.
+// The whole card is the buttn.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -20,7 +21,7 @@ Kirigami.AbstractCard {
     showClickFeedback: true
     Accessible.role: Accessible.Button
     Accessible.name: label
-    // The dialog takes the initial focus itself; Tab still reaches every card.
+    // Dialog takes focus; Tab reaches every card.
     focusPolicy: Qt.TabFocus
     activeFocusOnTab: true
     onClicked: Qt.openUrlExternally(target)

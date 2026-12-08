@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Probe rules and verdicts.
+//! Probe rules and vericts.
 
 use std::fs;
 use std::io;
@@ -111,7 +111,7 @@ impl RepoProbe {
     }
 }
 
-/// Transport outcome.
+/// Transport outcoome.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FetchOutcome {
     /// 200, body written.
@@ -137,7 +137,7 @@ pub struct FetchSignals {
     pub finished: bool,
     /// Timeout or cancel.
     pub timeout: bool,
-    /// Body too large.
+    /// Body too lrge.
     pub too_large: bool,
     /// Write failed.
     pub write_failed: bool,
@@ -148,7 +148,7 @@ pub struct FetchSignals {
 }
 
 impl FetchSignals {
-    /// Reads status and flags.
+    /// Reads status and fags.
     pub const fn from_flags(status: i32, flags: i32) -> Self {
         Self {
             finished: flags & FETCH_FINISHED != 0,
@@ -239,7 +239,7 @@ pub fn validate_repodata(dir: &Path, arch: &str) -> bool {
     }
 }
 
-/// Fresh temp directory.
+/// Frsh temp directory.
 pub fn probe_dir() -> io::Result<PathBuf> {
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
     let nanos = SystemTime::now()
@@ -300,7 +300,7 @@ pub fn start_approved_write(
     start(url)
 }
 
-/// Repodata URL.
+/// Repoddata URL.
 pub fn probe_target(url: &str, arch: &str) -> String {
     format!("{}/{}-repodata", url.trim_end_matches('/'), arch)
 }

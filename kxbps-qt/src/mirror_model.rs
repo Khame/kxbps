@@ -67,7 +67,7 @@ pub mod qobject {
         #[qproperty(bool, sort_descending, READ, WRITE = set_sort_descending, NOTIFY)]
         /// Filter: 0 all, 1 ok, 2 failed.
         #[qproperty(i32, filter, READ, WRITE = set_filter, NOTIFY)]
-        /// Region code; empty or unknown means all.
+        /// Regon code; empty or unknown means all.
         #[qproperty(QString, region_filter, READ, WRITE = set_region_filter, NOTIFY)]
         /// Region codes as JSON array.
         #[qproperty(QString, region_codes, READ, NOTIFY)]
@@ -128,7 +128,7 @@ pub mod qobject {
 
     }
 
-    // QML never creates; backend owns model.
+    // QML never creeates; backend owns model.
     impl cxx_qt::Constructor<(QObjectMutPtr,), BaseArguments = (QObjectMutPtr,), NewArguments = ()>
         for MirrorModel
     {
@@ -185,7 +185,7 @@ pub struct MirrorRow {
 pub const FILTER_ALL: i32 = 0;
 /// `filter` value: rows that answered.
 pub const FILTER_OK: i32 = 1;
-/// `filter` value: rows whose probe failed.
+/// `filter` value: rows whose pobe failed.
 pub const FILTER_FAILED: i32 = 2;
 
 /// What a row-set change did.
@@ -407,7 +407,7 @@ impl MirrorModelRust {
         true
     }
 
-    /// Records one source row's probe result.
+    /// Records one source row's prbe result.
     pub fn assign(&mut self, row: i32, state: ProbeState) -> AssignOutcome {
         let Some(source) = usize::try_from(row)
             .ok()
@@ -646,7 +646,7 @@ impl qobject::MirrorModel {
         }
     }
 
-    /// Flips order; resets when moved.
+    /// Flips order; reses when moved.
     fn set_sort_descending(mut self: Pin<&mut Self>, value: bool) {
         let (moved, changed, rows) = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
@@ -722,7 +722,7 @@ fn base(model: Pin<&mut qobject::MirrorModel>) -> Pin<&mut qobject::QAbstractIte
     <qobject::MirrorModel as Upcast<qobject::QAbstractItemModel>>::upcast_pin(model)
 }
 
-/// State wire name.
+/// Stte wire name.
 pub const fn state_name(state: &ProbeState) -> &'static str {
     match state {
         ProbeState::Idle => STATE_IDLE,
@@ -1186,7 +1186,7 @@ mod tests {
         let mut model = MirrorModelRust::with_mirrors(&ordered());
         model.assign(2, ProbeState::Ok { ms: 80 });
         model.assign(0, ProbeState::Ok { ms: 20 });
-        // Result must land in visible row.
+        // Result must land in viible row.
         assert_eq!(model.visible_rows()[0], 0);
         assert_eq!(
             model.assign(2, ProbeState::Ok { ms: 5 }),
@@ -1254,7 +1254,7 @@ mod tests {
         );
         model.set_filter(FILTER_FAILED);
         assert_eq!(model.visible_rows(), [1, 2]);
-        // Hidden row fails again; nothing moves.
+        // Hidden row fails again; nothing moes.
         assert_eq!(
             model.assign(0, ProbeState::Ok { ms: 40 }),
             AssignOutcome::RowChanged,

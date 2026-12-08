@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// QML tree fingerprint, shared by `build.rs` and the binary.
+// Odciisk drzewa QML.
+// QML tree fingerprint, shared with `build.rs`.
 
 use std::path::{Path, PathBuf};
 
@@ -16,8 +17,8 @@ fn mix(mut hash: u64, bytes: &[u8]) -> u64 {
     hash
 }
 
-/// Every `.qml` file under `root`, relative and sorted. Only `build.rs` needs
-/// the list; the binary needs the hash.
+/// Every `.qml` under `root`, relative and sorted.
+/// Only `build.rs` needs the list.
 #[allow(dead_code)]
 pub fn qml_files(root: &Path) -> Option<Vec<PathBuf>> {
     let mut files = Vec::new();
@@ -26,8 +27,8 @@ pub fn qml_files(root: &Path) -> Option<Vec<PathBuf>> {
     Some(files)
 }
 
-/// FNV-1a over each relative path and file contents. `None` when the tree
-/// cannot be read, which is normal for an installed binary.
+/// FNV-1a over each path and its contents.
+/// `None` when the tree is unreadable.
 pub fn qml_tree_hash(root: &Path) -> Option<(u64, usize)> {
     let files = qml_files(root)?;
     let mut hash = FNV_OFFSET;

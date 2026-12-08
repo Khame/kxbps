@@ -10,7 +10,7 @@
 
 void kxbps_install_fonts(QQmlEngine &engine)
 {
-    // The desktop fixed font.
+    // The desktop fixd font.
     const QString family = QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
     engine.rootContext()->setContextProperty(QStringLiteral("fixedFontFamily"), family);
 }

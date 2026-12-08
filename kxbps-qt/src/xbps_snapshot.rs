@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! One consistent take of the system state, read through the xbps runner.
+//! One consistent take of system state.
 
 use kxbps_core::{
     InstalledPackage, SearchHit, SizeEntry, UpdateEntry, XbpsError, parse_depends, parse_installed,
@@ -17,11 +17,11 @@ use crate::xbps_runner::{
     updates_remote_argv,
 };
 
-/// The injectable process transport: the encoded argv and the timeout go in, the shim's
+/// Injectable transport: argv in, reply out.
 /// JSON reply comes out.
 pub type Invoke = dyn Fn(&str, u32) -> String + Send + Sync;
 
-/// Everything the five read commands answered in one consistent take.
+/// One take of all read commands.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -29,25 +29,22 @@ pub struct Snapshot {
     pub installed: Vec<InstalledPackage>,
     /// `xbps-install -un`, sorted by package name.
     pub updates: Vec<UpdateEntry>,
-    /// Package names from `xbps-query -m`, sorted and deduplicated.
+    /// Explicit names, sorted and deduplicated.
     pub explicit: Vec<String>,
-    /// Package names from `xbps-query -H`, sorted and deduplicated.
+    /// Held names, sorted and deduplicated.
     pub held: Vec<String>,
-    /// Package names from `xbps-query -O`, sorted and deduplicated.
+    /// Orphan names, sorted and deduplicated.
     pub orphans: Vec<String>,
-    /// `xbps-query -p installed_size -s ''`: the installed size of every
-    /// installed package, sorted by name.
+    /// Installed sizes, sorted by name.
     pub installed_sizes: Vec<SizeEntry>,
-    /// `xbps-query -R -p installed_size -s ''`: the unpacked size of every
-    /// package the repository indexes offer, sorted by name.
+    /// Unpacked repository sizes, sorted by name.
     pub repo_installed_sizes: Vec<SizeEntry>,
-    /// `xbps-query -R -p filename-size -s ''`: the archive size of every
-    /// package the repository indexes offer, sorted by name.
+    /// Archive repository sizes, sorted by name.
     pub repo_download_sizes: Vec<SizeEntry>,
 }
 
 impl Snapshot {
-    /// The version the pending update of `name` would install, if any.
+    /// The version `name` would update to.
     pub fn update_of(&self, name: &str) -> Option<&str> {
         self.updates
             .iter()
@@ -55,23 +52,23 @@ impl Snapshot {
             .map(|entry| entry.version.as_str())
     }
 
-    /// The installed size of `name`, reconstructed from xbps' humanised field.
+    /// Installed size of `name`, in bytes.
     pub fn installed_size_of(&self, name: &str) -> Option<u64> {
         size_of(&self.installed_sizes, name)
     }
 
-    /// The unpacked size the repositories report for `name`.
+    /// Repository unpacked size of `name`.
     pub fn repo_installed_size_of(&self, name: &str) -> Option<u64> {
         size_of(&self.repo_installed_sizes, name)
     }
 
-    /// The archive size the repositories report for `name`.
+    /// Repository archive size of `name`.
     pub fn repo_download_size_of(&self, name: &str) -> Option<u64> {
         size_of(&self.repo_download_sizes, name)
     }
 }
 
-/// The byte count one size list reports for `name`.
+/// Bytes one size list reports.
 fn size_of(entries: &[SizeEntry], name: &str) -> Option<u64> {
     entries
         .iter()
@@ -79,12 +76,12 @@ fn size_of(entries: &[SizeEntry], name: &str) -> Option<u64> {
         .map(|entry| entry.bytes)
 }
 
-/// Why a snapshot could not be taken, as an i18n key plus its arguments.
+/// Why a snapshot failed; i18n key.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SnapshotError {
-    /// The process could not be started: xbps is missing or not executable.
+    /// xbps is missing or not executable.
     Start { program: String, reason: String },
-    /// The process did not finish within the read timeout.
+    /// The read timeout was exceeded.
     Timeout { program: String },
     /// The process exited non-zero.
     Exit {
@@ -92,27 +89,27 @@ pub enum SnapshotError {
         code: i32,
         stderr: String,
     },
-    /// A line of output did not match the documented format.
+    /// Output line did not match the format.
     Output {
         program: String,
         line: usize,
         text: String,
     },
-    /// A fresh check ran but at least one repository could not be read.
+    /// Fresh check: a repository failed.
     Repositories {
         program: String,
         failed: usize,
         total: usize,
         detail: String,
     },
-    /// The command printed nothing where output was expected.
+    /// The command printed nothing at all.
     Empty { program: String },
-    /// The shim's reply could not be decoded; an internal error.
+    /// The shim reply did not decode.
     Reply { reason: String },
 }
 
 impl SnapshotError {
-    /// The i18n key QML knows; `PackagesView.qml` maps it to a sentence.
+    /// The i18n key QML maps.
     pub fn key(&self) -> &'static str {
         match self {
             Self::Start { .. } => "errorXbpsStart",
@@ -125,10 +122,10 @@ impl SnapshotError {
         }
     }
 
-    /// The arguments of the translated sentence, in `%1…` order.
+    /// Arguments of the sentence, in order.
     pub fn args(&self) -> Vec<String> {
         match self {
-            // A failed start reports its reason in stderr; so does a killed timeout.
+            // Failed start keeps stderr as reason.
             Self::Start { program, reason } => vec![program.clone(), reason.clone()],
             Self::Timeout { program } => {
                 vec![program.clone(), (READ_TIMEOUT_MS / 1000).to_string()]
@@ -187,7 +184,6 @@ impl std::fmt::Display for SnapshotError {
 
 impl std::error::Error for SnapshotError {}
 
-/// Runs one command through `invoke` and parses its stdout.
 pub(crate) fn run_parsed<T>(
     argv: &[String],
     parse: fn(&str) -> Result<T, XbpsError>,
@@ -197,7 +193,7 @@ pub(crate) fn run_parsed<T>(
     let output = run(argv, READ_TIMEOUT_MS, invoke).map_err(|err| SnapshotError::Reply {
         reason: err.to_string(),
     })?;
-    // Checked first: the shim reports `-1` for both, and only `timedOut` tells them apart.
+    // Only `timedOut` tells the two apart.
     if output.timed_out {
         return Err(SnapshotError::Timeout { program });
     }
@@ -227,7 +223,7 @@ pub(crate) fn run_parsed<T>(
     })
 }
 
-/// Reads the pending updates against freshly fetched repository indexes.
+/// Pending updates against fetched indexes.
 pub fn command_lines(argv: &[String], output: &XbpsOutput) -> Vec<String> {
     let mut lines = vec![kxbps_core::format::logged_command(argv)];
     lines.extend(output.stdout.lines().map(str::to_owned));
@@ -235,11 +231,11 @@ pub fn command_lines(argv: &[String], output: &XbpsOutput) -> Vec<String> {
     lines
 }
 
-/// The answer of a fresh check, plus the lines it printed.
+/// Fresh check answer, plus its output.
 pub struct RemoteUpdates {
-    /// What the check found, or why it failed.
+    /// What the check found, or why.
     pub result: Result<Vec<UpdateEntry>, SnapshotError>,
-    /// The command and its output, for the log drawer.
+    /// Command and output, for the log.
     pub lines: Vec<String>,
 }
 
@@ -271,7 +267,7 @@ pub fn read_remote_updates_logged(invoke: &Invoke, total: usize) -> RemoteUpdate
     }
 }
 
-/// Turns one `xbps-install -M -un` answer into the pending list or an error.
+/// One -M answer becomes pending updates.
 fn judge_remote(
     argv: &[String],
     output: &XbpsOutput,
@@ -295,8 +291,8 @@ fn judge_remote(
         .collect();
     if let Some(first) = errors.first() {
         eprintln!("kxbps: {program} -M: {first}");
-        // One error line per repository. `total` comes from `xbps-query -L`, which
-        // may itself have failed; never report more failures than the total claims.
+        // Jeden błąd na repozytorium.
+        // `total` came from `-L`; clamp failures.
         let failed = errors.len();
         let total = total.max(failed);
         return Err(SnapshotError::Repositories {
@@ -314,7 +310,7 @@ fn judge_remote(
         });
     }
     if !output.stderr.trim().is_empty() {
-        // Not a failure, but xbps said something; the log keeps it for a report.
+        // xbps said something; the log keeps it.
         eprintln!("kxbps: {program} -M: {}", output.stderr.trim());
     }
     parse_updates(&output.stdout)
@@ -332,8 +328,8 @@ fn judge_remote(
         })
 }
 
-/// Reads the whole system snapshot through `invoke`: `xbps-query -l`, `xbps-install -un`,
-/// `xbps-query -m`, `-H` and `-O`, plus the three bulk size takes.
+/// One take of the whole snapshot.
+/// Five reads plus three size takes.
 pub fn read_snapshot(invoke: &Invoke) -> Result<Snapshot, SnapshotError> {
     let mut installed = run_parsed(&installed_argv(), parse_installed, invoke)?;
     let mut updates = pending_updates(run_parsed(&updates_argv(), parse_updates, invoke)?);
@@ -358,25 +354,26 @@ pub fn read_snapshot(invoke: &Invoke) -> Result<Snapshot, SnapshotError> {
     })
 }
 
-/// Runs one bulk size take, answering with an empty list when it fails.
+/// A failed size take returns empty.
 fn read_sizes(argv: &[String], invoke: &Invoke) -> Vec<SizeEntry> {
     match run_parsed(argv, parse_size_list, invoke) {
         Ok(entries) => entries,
         Err(err) => {
+            // Rozmiary to tylko ozdoba.
             eprintln!("kxbps: sizes unavailable: {err}");
             Vec::new()
         }
     }
 }
 
-/// Sorted and deduplicated by name, so a repeated line cannot double a size.
+/// Dedup, so a size cannot double.
 fn sorted_sizes(mut entries: Vec<SizeEntry>) -> Vec<SizeEntry> {
     entries.sort_by(|left, right| left.name.cmp(&right.name));
     entries.dedup_by(|left, right| left.name == right.name);
     entries
 }
 
-/// Sorted and deduplicated, so a repeated answer cannot double a count.
+/// Dedup, żeby liczba się nie zdublowała.
 fn sorted_names(mut names: Vec<String>) -> Vec<String> {
     names.sort();
     names.dedup();
@@ -388,8 +385,8 @@ fn sorted_names(mut names: Vec<String>) -> Vec<String> {
 pub enum SearchSource {
     /// `xbps-query -Rs <pattern>`: the repository pool.
     Repository,
-    /// `xbps-query -M -Rs <pattern>`: the repository pool against freshly fetched
-    /// indexes, requested when due, so a new package shows without root or a write.
+    /// Repository pool against freshly fetched indexes.
+    /// Fetches when due, without root.
     RepositoryRemote,
     /// `xbps-query -s <pattern>`: the installed packages only.
     Installed,
@@ -405,7 +402,6 @@ impl SearchSource {
     }
 }
 
-/// Reads the hits of one pattern through `invoke`.
 pub fn read_search(
     invoke: &Invoke,
     source: SearchSource,
@@ -414,7 +410,7 @@ pub fn read_search(
     run_parsed(&source.argv(pattern), parse_search, invoke)
 }
 
-/// Runs one `xbps-query` take and answers with its output verbatim.
+/// One take, output answered verbatim.
 pub fn read_raw(invoke: &Invoke, command: &[String]) -> Result<RawOutput, SnapshotError> {
     let Some(program) = command.first().cloned() else {
         return Err(SnapshotError::Start {
@@ -447,18 +443,18 @@ pub fn read_raw(invoke: &Invoke, command: &[String]) -> Result<RawOutput, Snapsh
     })
 }
 
-/// What a take that is not a package list printed, and the command that
-/// printed it.
+/// What a non-list take printed, plus
+/// the command that printed it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RawOutput {
-    /// The argv that produced `text`, for the label above the block.
+    /// The argv that produced `text`.
     pub command: String,
     /// Standard output, verbatim.
     pub text: String,
 }
 
-/// The property list of the plain answer: what the details pane shows for a
-/// package that is installed.
+/// Properties the plain answer carries,
+/// for a package that is installed.
 const FACT_PROPERTIES: &[&str] = &[
     "pkgver",
     "short_desc",
@@ -467,25 +463,25 @@ const FACT_PROPERTIES: &[&str] = &[
     "installed_size",
     "repository",
     "state",
-    // The installed record carries the download size of the version on the system;
-    // the index may not know that version (a local build, a removed repository).
+    // Installed record has its download size.
+    // The index may not know it.
     "filename-size",
     "maintainer",
     "architecture",
-    // Only an installed package has one: xbps omits the line otherwise, and a take
-    // with fewer lines is a format error, so it cannot ride in the repository take.
+    // Only installed packages have this field.
+    // A short take fails; keep it here.
     "install-date",
 ];
 
-/// The property list of the repository-mode answer, which also carries the download size
-/// the plain take cannot, and answers for a package that is not installed.
+/// Repository-mode properties, which also carry
+/// the download size, and answer uninstalled.
 const DOWNLOAD_PROPERTIES: &[&str] = &[
     "pkgver",
     "short_desc",
     "homepage",
     "license",
-    // The unpacked size of the version in the index; the plain take only has it
-    // for an installed package, and the page wants it before the install too.
+    // Unpacked size from the index, which
+    // the page needs before the install.
     "installed_size",
     "filename-size",
     "repository",
@@ -493,7 +489,7 @@ const DOWNLOAD_PROPERTIES: &[&str] = &[
     "architecture",
 ];
 
-/// What one package reports, from the `-p` takes and the two dependency lists.
+/// What one package's takes report.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackageFacts {
     pub installed: bool,
@@ -502,29 +498,29 @@ pub struct PackageFacts {
     pub short_desc: String,
     pub homepage: String,
     pub license: String,
-    /// The installed size, as xbps prints it; empty when not installed.
+    /// Instaled size, as xbps prints it.
     pub installed_size: String,
     /// The repository the package comes from.
     pub repository: String,
-    /// `installed` / `not installed`, derived from which take answered.
+    /// Derived from which take answered.
     pub state: String,
-    /// The compressed download size, from the repository-mode take.
+    /// Compressed download size, from the repository take.
     pub filename_size: String,
     /// The dependencies, as the `-x` lines.
     pub depends: Vec<String>,
     /// The reverse dependencies, as the `-X` lines.
     pub required_by: Vec<String>,
-    /// The package's maintainer, as xbps prints it: `Name <address>`.
+    /// The maintainer, as xbps prints it.
     pub maintainer: String,
     /// The architecture the package was built for.
     pub architecture: String,
-    /// When the package was installed, in xbps' own wording. Empty for a
-    /// package the system does not hold.
+    /// Installed date, in xbps' own wording.
+    /// Empty for a package not held.
     pub install_date: String,
 }
 
 impl PackageFacts {
-    /// The version part of the pkgver a take printed.
+    /// The version part of the pkgver.
     pub fn version(&self) -> &str {
         split_pkgver(&self.pkgver)
             .map(|(_, version)| version)
@@ -532,25 +528,26 @@ impl PackageFacts {
     }
 }
 
-/// Reads the facts of one package: the two property takes and the dependency
-/// lists. The takes are not all-or-nothing:
+/// Reads the facts of one package: two
+/// property takes and two dependency lists.
 pub fn read_package(
     invoke: &Invoke,
     name: &str,
     pkgver: &str,
 ) -> Result<PackageFacts, SnapshotError> {
     let plain_argv = property_argv(&FACT_PROPERTIES.join(","), pkgver);
+    // Zapytanie do repozytorium.
     let download_argv = property_repo_argv(&DOWNLOAD_PROPERTIES.join(","), pkgver);
     let plain = optional_properties(invoke, &plain_argv, FACT_PROPERTIES)?;
     let download = optional_properties(invoke, &download_argv, DOWNLOAD_PROPERTIES)?;
-    // The plain take failing means "not installed", an answer as long as the
-    // repository take knows the package.
+    // A failed plain take means not installed
+    // when the repository take knows it.
     let download = match download {
         Some(download) => download,
-        // Installed but the index cannot see it (a local package, a removed
-        // repository): the installed record alone is a complete answer.
+        // Installed, but the index cannot see it:
+        // the installed record is the answer.
         None if plain.is_some() => std::collections::HashMap::new(),
-        // Nobody knows it. Ask again so the user reads xbps' own error.
+        // Unknown package: rerun so xbps reports.
         None => {
             return run_parsed(&download_argv, parse_repository_properties, invoke).and_then(
                 |_| {
@@ -577,13 +574,13 @@ pub fn read_package(
     Ok(PackageFacts {
         installed,
         pkgver: preferred(&plain, &download, "pkgver"),
-        // The repository take carries the definition; the plain take is the
-        // installed record and wins where it has something to say.
+        // The repository take carries the definition;
+        // the plain take wins where it answers.
         short_desc: preferred(&plain, &download, "short_desc"),
         homepage: preferred(&plain, &download, "homepage"),
         license: preferred(&plain, &download, "license"),
-        // The unpacked size: the installed record's when installed, otherwise what
-        // installing the repository version would take on disk.
+        // Unpacked size from the installed record,
+        // or what the repository version needs.
         installed_size: preferred(&plain, &download, "installed_size"),
         repository: preferred(&plain, &download, "repository"),
         state: if installed {
@@ -601,13 +598,13 @@ pub fn read_package(
     })
 }
 
-/// One value of a property take, by name; a property that was not reported is
-/// empty rather than invented.
+/// One property value by name; unreported
+/// stays empty, never made up.
 fn value_of(facts: &std::collections::HashMap<String, String>, key: &str) -> String {
     facts.get(key).cloned().unwrap_or_default()
 }
 
-/// The plain value when it says something, the repository value otherwise.
+/// Plain value when set, else repository.
 fn preferred(
     plain: &std::collections::HashMap<String, String>,
     download: &std::collections::HashMap<String, String>,
@@ -621,8 +618,8 @@ fn preferred(
     }
 }
 
-/// A property take that may legitimately fail: `None` when xbps rejected the package, the
-/// parsed map when it answered.
+/// A take that may legitimately fail:
+/// None if xbps rejected the package.
 fn optional_properties(
     invoke: &Invoke,
     argv: &[String],
@@ -642,8 +639,8 @@ fn optional_properties(
         });
     }
     if output.exit_code != 0 {
-        // xbps rejected the package: "not installed" or "not found". Not a broken
-        // answer; the caller decides what it means.
+        // xbps rejected it: not installed, not found.
+        // The caller decides what that means.
         return Ok(None);
     }
     parse_properties(&output.stdout, properties)
@@ -651,8 +648,8 @@ fn optional_properties(
         .map_err(|err| output_error(argv, err))
 }
 
-/// A dependency list: empty when xbps rejects the package, because a package
-/// the installed database does not know has nothing to list.
+/// Dependency list, empty when xbps rejects.
+/// An unknown package has nothing to list.
 fn read_list<T>(invoke: &Invoke, argv: &[String], parse: fn(&str) -> Result<T, XbpsError>) -> T
 where
     T: Default,
@@ -666,20 +663,20 @@ where
     parse(&output.stdout).unwrap_or_default()
 }
 
-/// The parse half of the repository take, for the one case that has to report
-/// its error rather than treat it as "not installed".
+/// The parse half of the repository take,
+/// the one case that must report.
 fn parse_repository_properties(
     input: &str,
 ) -> Result<std::collections::HashMap<String, String>, XbpsError> {
     parse_properties(input, DOWNLOAD_PROPERTIES)
 }
 
-/// The program of an argv list; every builder starts with it.
+/// The first element: the program.
 fn program_of(argv: &[String]) -> String {
     argv.first().cloned().unwrap_or_default()
 }
 
-/// Turns a rejected parse into the error the user sees, and logs the line.
+/// A rejected parse becomes a user error.
 fn output_error(argv: &[String], err: XbpsError) -> SnapshotError {
     let program = program_of(argv);
     match err {
@@ -703,7 +700,7 @@ mod tests {
     use super::*;
     use crate::xbps_runner::repos_argv;
 
-    /// A shim reply with the given stdout and a clean exit.
+    /// Shim reply: given stdout, clean exit.
     fn ok_reply(stdout: &str) -> String {
         format!(
             r#"{{"exitCode":0,"stdout":{},"stderr":"","timedOut":false}}"#,
@@ -711,12 +708,12 @@ mod tests {
         )
     }
 
-    /// A shim reply for a process that could not be started.
+    /// Shim reply: the process did not start.
     const START_FAILURE: &str =
         r#"{"exitCode":-1,"stdout":"","stderr":"No such file or directory","timedOut":false}"#;
 
-    /// A shim reply with a given exit code, stdout and stderr; the shape xbps
-    /// uses when a repository fails but it still exits 0.
+    /// A reply with chosen code, stdout, stderr,
+    /// the shape a failed repository makes.
     fn reply_of(exit_code: i32, stdout: &str, stderr: &str, timed_out: bool) -> String {
         format!(
             r#"{{"exitCode":{exit_code},"stdout":{},"stderr":{},"timedOut":{timed_out}}}"#,
@@ -725,10 +722,10 @@ mod tests {
         )
     }
 
-    /// The documented answer of a fresh check: one line per pending update.
+    /// Fresh check answer: one line per update.
     const REMOTE_ONE_UPDATE: &str = "vim-9.2.2000_1 update x86_64 https://r/current 10 20\n";
 
-    /// A transport that answers every request with the reply.
+    /// Every request gets the same reply.
     fn fixed(reply: String) -> impl Fn(&str, u32) -> String {
         move |_, _| reply.clone()
     }
@@ -742,8 +739,8 @@ mod tests {
         assert_eq!(remote[0].version, "9.2.2000_1");
     }
 
-    /// The command also prints the dependencies it will install; a row for one
-    /// would ask xbps to update a package the system does not hold.
+    /// The command lists dependencies it will install;
+    /// a row for one would update nothing.
     #[test]
     fn a_fresh_check_drops_the_new_dependencies_of_the_update() {
         let reply = ok_reply(
@@ -801,7 +798,7 @@ mod tests {
 
     #[test]
     fn a_failing_repository_fails_the_check_even_with_exit_zero() {
-        // Measured on this machine: xbps prints the error and exits 0.
+        // Measured here: error printed, exit 0.
         let reply = reply_of(
             0,
             REMOTE_ONE_UPDATE,
@@ -886,8 +883,8 @@ mod tests {
         assert_eq!(*timeout, REMOTE_TIMEOUT_MS);
     }
 
-    /// The command an argv selects, as the fake's table spells it: the program is dropped
-    /// and every leading flag kept (`-R -p` and `-R` differ).
+    /// The key a fake's table matches on:
+    /// program dropped, leading flags kept.
     fn command_key(argv: &[String]) -> String {
         let mut key: Vec<&str> = Vec::new();
         let mut property_next = false;
@@ -904,8 +901,8 @@ mod tests {
         key.join(" ")
     }
 
-    /// A transport that answers each request by the command its argv selects, so one fake
-    /// covers a whole read.
+    /// A transport that answers by command key,
+    /// one fake covers a whole read.
     fn transport_by_mode(modes: Vec<(&str, String)>) -> impl Fn(&str, u32) -> String {
         move |request, _| {
             let argv: Vec<String> = serde_json::from_str(request).expect("request decodes");
@@ -928,8 +925,8 @@ mod tests {
         }
     }
 
-    /// The canned answers of a healthy system: two installed packages, one
-    /// pending update, one explicit package, nothing held, nothing orphaned.
+    /// A healthy system's canned answers: two
+    /// packages, one update, nothing held.
     fn healthy_modes() -> Vec<(&'static str, String)> {
         vec![
             (
@@ -968,7 +965,7 @@ mod tests {
     fn read_snapshot_assembles_and_sorts_the_five_answers() {
         let snapshot = read_snapshot(&|request, timeout| {
             let argv: Vec<String> = serde_json::from_str(request).expect("request decodes");
-            // Every command uses the same transport and the read timeout.
+            // Every command shares transport and timeout.
             assert_eq!(timeout, READ_TIMEOUT_MS);
             assert!(
                 argv.len() >= 2,
@@ -1049,8 +1046,8 @@ mod tests {
             "the installed take is sorted by name and keeps xbps' version"
         );
         assert_eq!(snapshot.installed_sizes[1].version, "9.2.1031_1");
-        // A swapped take in `read_snapshot` would show here: the two repository
-        // commands carry different canned values.
+        // A swapped take would show here:
+        // the two takes carry different values.
         assert_eq!(
             snapshot
                 .repo_installed_sizes
@@ -1078,8 +1075,8 @@ mod tests {
 
     #[test]
     fn a_failing_size_take_keeps_the_package_lists() {
-        // Sizes are decoration, the package list is the answer: a failed take must
-        // not take the snapshot down.
+        // Sizes are decoration; the list matters.
+        // a failed take keeps the snapshot alive.
         let modes: Vec<(&str, String)> = healthy_modes()
             .into_iter()
             .map(|(flag, reply)| {
@@ -1119,8 +1116,8 @@ mod tests {
 
     #[test]
     fn a_size_take_with_an_empty_answer_is_not_a_repository_failure() {
-        // `-s ''` over an index that was never synced prints nothing and exits 0:
-        // an empty size list, not an error.
+        // An unsynced index prints nothing, exits 0:
+        // an empty list still counts.
         let modes: Vec<(&str, String)> = healthy_modes()
             .into_iter()
             .map(|(flag, reply)| {
@@ -1220,7 +1217,8 @@ mod tests {
 
     #[test]
     fn a_failure_in_a_later_command_still_fails_the_whole_snapshot() {
-        // `-l` answers, `-un` cannot start: the snapshot is all or nothing.
+        // `-l` works, `-un` cannot start.
+        // The snapshot is all or nothing.
         let modes = vec![
             ("-l", ok_reply("ii vim-9.2.1031_1 Editor\n")),
             ("-un", START_FAILURE.to_owned()),
@@ -1232,8 +1230,8 @@ mod tests {
 
     #[test]
     fn every_key_is_a_translation_key() {
-        // QML maps these names to sentences; a rename here without one there shows
-        // the key itself.
+        // QML maps these names to sentences;
+        // a rename here shows the raw key.
         let keys = [
             SnapshotError::Start {
                 program: String::new(),
@@ -1412,7 +1410,7 @@ mod tests {
             ("-x", ok_reply("glibc>=2.41_1\n")),
             ("-X", ok_reply("base-system-0.114_2\n")),
         ]);
-        // The same shape production hands a worker thread: a shared transport.
+        // Podglądamy wysyłane polecenia.
         let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let log = seen.clone();
         let spy: std::sync::Arc<Invoke> =
@@ -1464,8 +1462,8 @@ mod tests {
 
     #[test]
     fn read_package_answers_a_package_that_is_not_installed_from_the_repository_take() {
-        // xbps 0.60.7 exits 2 on `-p` and `-x`/`-X` for a package that is not
-        // installed. That is an answer, not an error: the repository take tells the rest.
+        // For an uninstalled package xbps exits 2,
+        // an answer the repository take completes.
         let invoke = transport_by_mode(vec![
             (
                 "-p",
@@ -1519,8 +1517,8 @@ mod tests {
 
     #[test]
     fn read_package_keeps_the_installed_record_when_the_repository_is_newer() {
-        // The installed record is what the user has; the repository take only adds
-        // what the installed database cannot say (the download size).
+        // The installed record is the user's package;
+        // the repository take adds the download size.
         let invoke = transport_by_mode(vec![
             (
                 "-p",
@@ -1556,8 +1554,8 @@ mod tests {
 
     #[test]
     fn the_download_size_survives_a_missing_repository_record() {
-        // The installed record knows the download size; the index does not know this
-        // version (a local build, a removed repository). The pane shows both numbers.
+        // The installed record knows its download size;
+        // an index that lacks it; show both.
         let invoke = transport_by_mode(vec![
             (
                 "-p",
@@ -1599,7 +1597,7 @@ mod tests {
                     "nope-1_1\nNot here\nhttps://example.org\nMIT\n4321B\n1234B\nhttps://repo-de.voidlinux.org/current\nVoid Team <team@example.org>\nx86_64\n",
                 ),
             ),
-            // `-x`/`-X` are not in the table: a call to them panics the fake.
+            // `-x`/`-X` are absent: a call panics.
         ]);
         let spy: std::sync::Arc<Invoke> =
             std::sync::Arc::new(move |request: &str, timeout: u32| {

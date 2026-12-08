@@ -94,7 +94,7 @@ pub mod qobject {
         #[qinvokable]
         fn append(self: Pin<&mut LogModel>, line: &QString);
 
-        /// Failure event; the drawer opens once.
+        /// Failrue event; the drawer opens once.
         #[qinvokable]
         fn append_failure(self: Pin<&mut LogModel>, summary: &QString);
 
@@ -163,7 +163,7 @@ fn failure_line(summary: &str) -> Option<String> {
 }
 
 impl LogModelRust {
-    /// Appends a stamped row.
+    /// Appeds a stamped row.
     fn push_at(&mut self, line: &str, date: &str, time: &str) -> usize {
         let timestamp = if self.last_date == date {
             time.to_string()

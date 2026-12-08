@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Staging local binary packages in a private repository under the state dir.
+//! Stage local packages in a private repo.
 
 use std::fmt;
 use std::fs;
@@ -17,18 +17,18 @@ pub struct LocalPackage {
     pub name: String,
     /// The full `<name>-<version>_<revision>` xbps package version.
     pub pkgver: String,
-    /// The copied file inside the local repository.
+    /// The copied file insde the local repository.
     pub file: PathBuf,
 }
 
-/// Why a file could not be staged or discarded.
+/// Why staging or discard failed.
 #[derive(Debug)]
 pub enum LocalError {
     /// The source path does not exist.
     Missing(PathBuf),
-    /// The source path is not a regular file.
+    /// Source is not a regular file.
     NotFile(PathBuf),
-    /// The file name is not an xbps binary package name.
+    /// Not an xbps package file name.
     BadName(String),
     /// A filesystem operation failed.
     Io(PathBuf, io::Error),
@@ -47,7 +47,7 @@ impl fmt::Display for LocalError {
 
 impl std::error::Error for LocalError {}
 
-/// Parses `<name>-<version>_<revision>.<arch>.xbps` into name and pkgver.
+/// Rozbija nazwę pliku na nazwę i wersję.
 pub fn parse_binpkg_file_name(file_name: &str) -> Option<(String, String)> {
     let stem = file_name.strip_suffix(".xbps")?;
     let (pkgver, arch) = stem.rsplit_once('.')?;
@@ -65,12 +65,12 @@ pub fn parse_binpkg_file_name(file_name: &str) -> Option<(String, String)> {
     Some((name.to_owned(), pkgver.to_owned()))
 }
 
-/// The private repository directory under the application state directory.
+/// Private repo dir under teh state dir.
 pub fn local_repo_dir(store_dir: &Path) -> PathBuf {
     store_dir.join("local-repo")
 }
 
-/// Validates `source` as a binary package without copying it.
+/// Check `source` without copying it.
 pub fn inspect(source: &Path) -> Result<LocalPackage, LocalError> {
     let metadata = fs::metadata(source).map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
@@ -95,7 +95,7 @@ pub fn inspect(source: &Path) -> Result<LocalPackage, LocalError> {
     })
 }
 
-/// Copies `source` into the private repository, creating it if needed.
+/// Copy `source` into the private repo.
 pub fn stage(store_dir: &Path, source: &Path) -> Result<LocalPackage, LocalError> {
     let inspected = inspect(source)?;
     let repo_dir = local_repo_dir(store_dir);
@@ -110,8 +110,8 @@ pub fn stage(store_dir: &Path, source: &Path) -> Result<LocalPackage, LocalError
         .ok_or_else(|| LocalError::BadName(inspected.file.display().to_string()))?
         .to_owned();
     let file = repo_dir.join(file_name);
-    // A queue written by an older build named the copy itself as its source;
-    // copying a file onto itself would truncate it.
+    // Older queue named the copy as source.
+    // Copying onto itself truncates.
     if fs::canonicalize(source).ok() == fs::canonicalize(&file).ok() {
         return Ok(LocalPackage { file, ..inspected });
     }
@@ -120,7 +120,7 @@ pub fn stage(store_dir: &Path, source: &Path) -> Result<LocalPackage, LocalError
     Ok(LocalPackage { file, ..inspected })
 }
 
-/// A private temporary directory for one dry run; it lives only for the run.
+/// Temp dir for one dry run.
 pub fn plan_repo_dir() -> PathBuf {
     let base = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
@@ -133,7 +133,7 @@ pub fn plan_repo_dir() -> PathBuf {
     base.join(format!("kxbps-plan-{}-{unique}", std::process::id()))
 }
 
-/// Links `source` into `dir`, so a dry run reads it without a copy.
+/// Link `source` into `dir`; no copy.
 pub fn link(source: &Path, dir: &Path) -> Result<LocalPackage, LocalError> {
     let inspected = inspect(source)?;
     fs::DirBuilder::new()
@@ -155,7 +155,7 @@ pub fn link(source: &Path, dir: &Path) -> Result<LocalPackage, LocalError> {
     Ok(LocalPackage { file, ..inspected })
 }
 
-/// The argv that adds one staged file to the repository index.
+/// Argv that indexes one staged file.
 pub fn index_argv(file: &Path) -> Vec<String> {
     vec![
         "xbps-rindex".to_owned(),
@@ -164,7 +164,7 @@ pub fn index_argv(file: &Path) -> Vec<String> {
     ]
 }
 
-/// The argv that drops missing files from the repository index.
+/// Argv that drops missing files.
 pub fn clean_argv(dir: &Path) -> Vec<String> {
     vec![
         "xbps-rindex".to_owned(),
@@ -173,7 +173,7 @@ pub fn clean_argv(dir: &Path) -> Vec<String> {
     ]
 }
 
-/// Removes every staged file of `pkgver`, whatever its architecture.
+/// Remove every staged file of `pkgver`.
 pub fn discard(repo_dir: &Path, pkgver: &str) -> Result<(), LocalError> {
     let entries = match fs::read_dir(repo_dir) {
         Ok(entries) => entries,
@@ -193,7 +193,7 @@ pub fn discard(repo_dir: &Path, pkgver: &str) -> Result<(), LocalError> {
     Ok(())
 }
 
-/// Every staged file in `repo_dir`, sorted by package name and pkgver.
+/// Staged files in `repo_dir`, sorted by name.
 pub fn staged_packages(repo_dir: &Path) -> Vec<LocalPackage> {
     let Ok(entries) = fs::read_dir(repo_dir) else {
         return Vec::new();

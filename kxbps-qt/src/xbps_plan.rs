@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Plans read from xbps dry runs, not a second resolver; every process call is
-//! injected, so tests never run xbps.
+//! Plan z suchego przebiegu.
+//! Plans come from xbps dry runs.
+//! Calls are injected; tests never run xbps.
 
 use crate::xbps_runner::{READ_TIMEOUT_MS, REMOTE_TIMEOUT_MS, XPBS_INSTALL, XPBS_REMOVE, argv};
 use crate::xbps_snapshot::{Invoke, SnapshotError};
@@ -13,21 +14,19 @@ use kxbps_core::{
 
 use crate::plan_backend::{PlanPayload, keys as plan_keys};
 
-/// Why a plan could not be produced: the i18n key plus its `%1…` arguments.
+/// Failure: i18n key plus `%1…` arguments.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlanError {
-    /// The package is not in any repository (`%1` = name).
+    /// Package not in any repository.
     UnknownPackage(String),
-    /// An update was requested for a package that is not installed (`%1` =
-    /// joined names).
+    /// Update requested for a missing package.
     NotInstalled(Vec<String>),
-    /// The command could not run, timed out or exited non-zero for a reason
-    /// that is not one of the documented answers.
+    /// Command failed, timed out, or exited oddly.
     Xbps(SnapshotError),
 }
 
 impl PlanError {
-    /// The translation key QML maps to a sentence.
+    /// Translation key QML maps to a sentence.
     pub fn key(&self) -> &'static str {
         match self {
             Self::UnknownPackage(_) => plan_keys::ERROR_UNKNOWN_PACKAGE,
@@ -36,7 +35,7 @@ impl PlanError {
         }
     }
 
-    /// The arguments of that sentence, in `%1…` order.
+    /// Arguments for it, in `%1…` order.
     pub fn args(&self) -> Vec<String> {
         match self {
             Self::UnknownPackage(name) => vec![name.clone()],
@@ -46,11 +45,12 @@ impl PlanError {
     }
 }
 
-/// `xbps-install -M -n <names>`: install or update exactly the named packages.
+/// `xbps-install -M -n <names>`: install or update.
 pub fn install_argv(names: &[String], force: bool, repository: Option<&str>) -> Vec<String> {
     let mut args = Vec::new();
-    // `-M` fetches the indexes into memory; a local install reads the index the
-    // staging step wrote instead, so the dry run needs no network.
+    // `-M` fetches indexes into memory.
+    // A local install reads the staged index.
+    // No network needed.
     if repository.is_none() {
         args.push("-M");
     }
@@ -58,8 +58,8 @@ pub fn install_argv(names: &[String], force: bool, repository: Option<&str>) -> 
     if force {
         args.push("-f");
     }
-    // `--repository` adds one to the configured ones, so dependencies still
-    // resolve from the system repositories.
+    // `--repository` adds one to the configured.
+    // Dependecies still come from system repos.
     if let Some(dir) = repository {
         args.push("--repository");
         args.push(dir);
@@ -68,13 +68,13 @@ pub fn install_argv(names: &[String], force: bool, repository: Option<&str>) -> 
     argv(XPBS_INSTALL, &args)
 }
 
-/// `xbps-install -M -n -Su`: every update the repositories hold.
+/// `-M -n -Su`: every update available.
 pub fn system_argv() -> Vec<String> {
     argv(XPBS_INSTALL, &["-M", "-n", "-Su"])
 }
 
-/// The timeout a dry run needs: a fetching run reads the network, the rest only
-/// the local database.
+/// Dry-run timeout: fetching runs use the network.
+/// The rest read the local database.
 fn dry_run_timeout(command: &[String]) -> u32 {
     if command.iter().any(|arg| arg == "-M") {
         REMOTE_TIMEOUT_MS
@@ -94,7 +94,7 @@ pub fn remove_argv(names: &[String], recursive: bool) -> Vec<String> {
     argv(XPBS_REMOVE, &args)
 }
 
-/// The queue split into the three dry runs it needs.
+/// Queue split into three dry runs.
 pub fn queue_requests(
     queue: &[QueueItem],
     repository: Option<String>,
@@ -111,16 +111,16 @@ pub fn queue_requests(
 pub struct DryOutcome {
     /// The steps, in xbps' order.
     pub items: Vec<kxbps_core::PlanItem>,
-    /// Packages xbps refused to remove, for the Blocked dialog.
+    /// Refused removals for the Blocked dialog.
     pub blocked: Vec<kxbps_core::Blocked>,
-    /// `true` when the run printed no rows and exited 0.
+    /// No rows and exit 0.
     pub empty: bool,
-    /// Names xbps called already installed: the queue entry has nothing to do.
+    /// Already installed; the queue entry is done.
     pub satisfied: Vec<String>,
 }
 
 impl DryOutcome {
-    /// The steps and the blockers as one plan.
+    /// Steps and blockers as one plan.
     pub fn plan(&self) -> Plan {
         Plan {
             items: self.items.clone(),
@@ -129,7 +129,7 @@ impl DryOutcome {
     }
 }
 
-/// Runs one dry run through `invoke` and parses its answer.
+/// Najpierw sprawdź, potem rób.
 pub fn dry_run(
     request: &PlanRequest,
     installed: &InstalledMap,
@@ -219,8 +219,8 @@ pub fn dry_run(
             }))
         }
         code => {
-            // An aborted transaction carries the same sentence, so only a stderr
-            // that says nothing else counts.
+            // An abort carries the same sentence.
+            // Only a stderr with nothing else counts.
             if kxbps_core::is_only_already_installed(&output.stderr) {
                 return Ok(DryOutcome {
                     empty: true,
@@ -237,7 +237,7 @@ pub fn dry_run(
     }
 }
 
-/// The names xbps called already installed that the table does not carry.
+/// Installed names the table omits.
 fn satisfied_names(stderr: &str, items: &[kxbps_core::PlanItem]) -> Vec<String> {
     kxbps_core::already_installed_names(stderr)
         .into_iter()
@@ -245,8 +245,7 @@ fn satisfied_names(stderr: &str, items: &[kxbps_core::PlanItem]) -> Vec<String> 
         .collect()
 }
 
-/// Parses the plan table, logging the unreadable line the way the read layer
-/// does.
+/// Parse the table; log unreadable lines.
 fn parse_table(program: String, stdout: &str) -> Result<Vec<kxbps_core::UpdateEntry>, PlanError> {
     parse_updates(stdout).map_err(|err| match err {
         XbpsError::MalformedLine { line, text, .. } => {
@@ -257,8 +256,8 @@ fn parse_table(program: String, stdout: &str) -> Result<Vec<kxbps_core::UpdateEn
                 text,
             })
         }
-        // Unreachable, since an empty table is a valid empty list; mapped to keep
-        // every `?` honest.
+        // Unreachable: empty tables are valid.
+        // Mapped to keep every `?` honest.
         XbpsError::Empty => PlanError::Xbps(SnapshotError::Empty { program }),
     })
 }
@@ -332,7 +331,7 @@ pub fn queue_payload(
     payload
 }
 
-/// Plan payload for the system upgrade: `xbps-install -n -Su`.
+/// Plan payload for the system upgrade.
 pub fn system_payload(installed: &InstalledMap, invoke: &Invoke) -> PlanPayload {
     match dry_run(&PlanRequest::system(), installed, invoke) {
         Ok(outcome) if outcome.empty => PlanPayload::notice(plan_keys::NOTICE_EMPTY_SYSTEM),
@@ -364,7 +363,7 @@ pub fn named_payload(
     }
 }
 
-/// Plan payload for a removal, blocked list included.
+/// Plan payload for a removal, with blockers.
 pub fn remove_payload(
     installed: &InstalledMap,
     names: &[String],
@@ -402,7 +401,7 @@ pub fn remove_payload(
     }
 }
 
-/// Keeps the first mention of each name and its position.
+/// Keep first mention and position.
 fn precheck(request: &PlanRequest) -> PlanRequest {
     let mut request = request.clone();
     let mut seen = std::collections::HashSet::new();
@@ -436,7 +435,7 @@ mod tests {
         .to_string()
     }
 
-    /// A transport answering one canned reply, remembering every argv.
+    /// Transport: one canned reply, all argv kept.
     fn one_answer(reply: &str) -> (SharedInvoke, Arc<Mutex<Vec<Vec<String>>>>) {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let recorder = Arc::clone(&seen);
@@ -449,8 +448,8 @@ mod tests {
         (invoke, seen)
     }
 
-    /// A plan read from the on-disk index would describe an older set: every queued update
-    /// comes back as "already installed".
+    /// The on-disk index describes an older set.
+    /// Every queued update is already installed.
     #[test]
     fn the_install_dry_runs_read_the_index_the_update_check_reads() {
         let names = vec!["hello".to_owned(), "vim".to_owned()];
@@ -476,8 +475,8 @@ mod tests {
         assert_eq!(remove_argv(&names, false), ["xbps-remove", "-n", "hello"]);
     }
 
-    /// A dry run that fetches the indexes is a network read, so it gets the
-    /// network timeout instead of the local one.
+    /// Fetching dry runs are network reads.
+    /// They get the network timeout.
     #[test]
     fn a_fetching_dry_run_uses_the_remote_timeout() {
         let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -546,8 +545,8 @@ mod tests {
         );
     }
 
-    /// The one case that reads like a failure and is not: xbps exits 0 and
-    /// prints `ERROR: Package `bash' already installed.`
+    /// Looks like failure but exits 0.
+    /// It prints 'already installed'.
     #[test]
     fn already_installed_is_an_empty_plan_not_a_failure() {
         let (invoke, _) = one_answer(&reply(0, "", "ERROR: Package `bash' already installed."));
@@ -559,8 +558,8 @@ mod tests {
         assert!(outcome.blocked.is_empty());
     }
 
-    /// xbps says `already installed` for a name it already put in the transaction
-    /// as a dependency, and prints it as an `update` row too:
+    /// xbps says 'already installed' for a dependency.
+    /// It also prints an `update` row:
     ///
     /// ```text
     /// $ xbps-install -M -n fribidi fribidi-devel
@@ -588,8 +587,8 @@ mod tests {
         );
     }
 
-    /// An aborted transaction is a failure even when it carries the notice:
-    /// reading that as "nothing to do" hides the failure.
+    /// Abort is a failure, notice or not.
+    /// Reading it as nothing hides the failure.
     #[test]
     fn an_aborted_transaction_is_a_failure_not_a_notice() {
         let (invoke, _) = one_answer(&reply(
@@ -605,7 +604,7 @@ mod tests {
         assert_eq!(error.key(), "errorXbpsExit");
     }
 
-    /// A build that exits non-zero for the notice alone is still a notice.
+    /// Non-zero, notice alone: still a notice.
     #[test]
     fn a_non_zero_exit_that_says_nothing_else_is_still_a_notice() {
         let (invoke, _) = one_answer(&reply(1, "", "ERROR: Package `bash' already installed."));
@@ -616,8 +615,8 @@ mod tests {
         assert_eq!(outcome.satisfied, ["bash".to_owned()]);
     }
 
-    /// The queue's Apply drops the names the plan called satisfied; a mixed queue
-    /// keeps the steps.
+    /// Apply drops names the plan satisfied.
+    /// A mixed queue keeps its stepps.
     #[test]
     fn a_mixed_queue_keeps_its_steps_and_drops_only_the_left_out_name() {
         let (invoke, _) = one_answer(&reply(
@@ -662,8 +661,8 @@ mod tests {
         assert_eq!(error.args(), vec!["nosuchpkg".to_owned()]);
     }
 
-    /// Blocked comes from the removal dry run's exit code and stderr, and from
-    /// nowhere else.
+    /// Blocked comes from the removal dry run.
+    /// Exit code and stderr only.
     #[test]
     fn a_blocked_removal_lists_the_dependents_and_offers_no_steps() {
         let (invoke, _) = one_answer(&reply(
@@ -820,7 +819,7 @@ mod tests {
         assert_eq!(remove.names, ["zramen"]);
     }
 
-    /// A queued removal carries the same flag the dialog shows.
+    /// Queued removal keeps the dialog's flag.
     #[test]
     fn a_queued_removal_asks_with_r_only_when_recursive() {
         let queue = vec![QueueItem {
@@ -848,8 +847,8 @@ mod tests {
         );
     }
 
-    /// A queued reinstall asks xbps with `-f`; without it the answer is
-    /// "already installed" and the plan is empty.
+    /// Queued renstall asks with `-f`.
+    /// Without it: already installed, empty plan.
     #[test]
     fn a_queued_reinstall_asks_with_force() {
         let queue = vec![QueueItem {

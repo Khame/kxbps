@@ -5,26 +5,27 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 
-# The privileged helper polkit runs as root; the package installs it as
-# `/usr/libexec/kxbps-mirror-apply`, which is the path the policy annotates.
+# Trzy helpery, trzy uprawnienia.
+# polkit runs this helper as root.
+# Installed as `/usr/libexec/kxbps-mirror-apply`.
 [[bin]]
 name = "kxbps-mirror-apply"
 path = "src/bin/kxbps-mirror-apply.rs"
 
-# The second privileged helper: add or remove one repository file under
-# `/etc/xbps.d`. polkit runs it as `/usr/libexec/kxbps-repo-apply`.
+# Scond helper: one repo file under `/etc/xbps.d`.
+# polkit path: `/usr/libexec/kxbps-repo-apply`.
 [[bin]]
 name = "kxbps-repo-apply"
 path = "src/bin/kxbps-repo-apply.rs"
 
-# The privileged helper behind one whole transaction plan; polkit runs it as
-# `/usr/libexec/kxbps-transaction-apply` under one authorization.
+# Helper for one whole transaction plan.
+# polkit runs it once per plan.
 [[bin]]
 name = "kxbps-transaction-apply"
 path = "src/bin/kxbps-transaction-apply.rs"
 
 [features]
-# Test fixtures for kxbps-qt's tests; nothing in the crate needs it.
+# Fixtures for kxbps-qt tests; crate ignores it.
 test-support = []
 
 [dependencies]

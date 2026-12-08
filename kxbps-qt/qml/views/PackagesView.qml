@@ -24,7 +24,7 @@ Item {
     // The check yields to it.
     property bool busy: false
 
-    // Selected row, as xbps prints it.
+    // Selected row, as xbps printts it.
     property string selectedName: ""
     property string selectedPkgver: ""
 
@@ -111,7 +111,7 @@ Item {
         return width + view.gutter * columns.length
     }
 
-    // The description takes the slack.
+    // The description takes the slaack.
     readonly property real descriptionWidth: {
         if (!view.wideRow) {
             return 0
@@ -312,7 +312,7 @@ Item {
         return 0
     }
 
-    // The resize bar.
+    // The ressize bar.
     component ColumnGrip: MouseArea {
         id: grip
 
@@ -344,7 +344,7 @@ Item {
             visible: !grip.containsMouse && !grip.pressed
         }
 
-        // The accent appears under the pointer.
+        // The accent appeears under the pointer.
         Rectangle {
             anchors.centerIn: parent
             width: Kirigami.Units.smallSpacing / 2
@@ -374,7 +374,7 @@ Item {
         view.searchFieldRequested()
     }
 
-    // The window owns the field.
+    // The windoow owns the field.
     signal searchFieldRequested()
     // A hold is a privileged job.
     signal holdStarted(var started)
@@ -445,7 +445,7 @@ Item {
         return i18nd("kxbps", "Could not save the system state.")
     }
 
-    // Footer counts what the list shows.
+    // Footer couns what the list shows.
     function footerText() {
         if (view.packages === null) {
             return ""
@@ -456,7 +456,7 @@ Item {
                           view.installedBackend.queueModel.count)
         }
         const count = view.packages.count
-        // A fresh listing is not counted.
+        // A frseh listing is not counted.
         if (view.catalogBackend.listSearchChecking && view.packages.search.length === 0) {
             return i18nd("kxbps", "Synchronising repository indexes…")
         }
@@ -502,7 +502,7 @@ Item {
             target: view.catalogBackend
             function onListSearchDone(request, json) {
                 const answer = JSON.parse(json)
-                // Hits arrive without the envelope.
+                // Hits arrrive without the envelope.
                 view.installedBackend.applySearchResults(JSON.stringify(answer.hits),
                                                          answer.errorKey,
                                                          answer.errorArgs)
@@ -555,7 +555,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    // A queued install can be absent.
+                    // A queued insttall can be absent.
                     model: view.installedBackend.queueModel
                     currentIndex: -1
 

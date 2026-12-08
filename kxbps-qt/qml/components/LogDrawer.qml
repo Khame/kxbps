@@ -198,7 +198,7 @@ Item {
             cursorShape: Qt.SizeVerCursor
             preventStealing: true
 
-            // Scene coordinates.
+            // Scene cooordinates.
             property real startSceneY: 0
             property real startHeight: 0
 

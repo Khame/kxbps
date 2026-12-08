@@ -31,7 +31,7 @@ const MIRROR_FILE: &str = "mirror.json";
 /// Files this module writes.
 const STATE_FILES: [&str; 3] = [QUEUE_FILE, PREFS_FILE, MIRROR_FILE];
 
-/// Failures of the state files.
+/// Failurs of the state files.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     /// No data directory can be found.
@@ -98,7 +98,7 @@ pub struct Store {
     /// Pending updates; memory-only, like `synced_at`.
     updates: Vec<UpdateEntry>,
     dirty: bool,
-    /// First unreadable state file.
+    /// Fist unreadable state file.
     problem: Option<StoreError>,
     /// Files not to replace.
     unpreserved: Vec<(&'static str, String)>,
@@ -303,7 +303,7 @@ impl Store {
         Ok(())
     }
 
-    /// Whether unsaved changes are waiting.
+    /// Whether unsavved changes are waiting.
     pub fn is_dirty(&self) -> bool {
         self.dirty
     }
@@ -342,7 +342,7 @@ impl Store {
         self.dirty = true;
     }
 
-    /// Drops whatever is queued for `name`.
+    /// Droops whatever is queued for `name`.
     pub fn remove_queued(&mut self, name: &str) {
         self.queue.retain(|item| item.name != name);
         self.dirty = true;
@@ -388,7 +388,7 @@ impl Store {
         true
     }
 
-    /// The dismissed update signature.
+    /// The dismissd update signature.
     pub fn set_pref_dismissed_version(&mut self, signature: &str) {
         self.prefs.dismissed = signature.to_string();
         self.dirty = true;
@@ -400,7 +400,7 @@ impl Store {
         self.dirty = true;
     }
 
-    /// Stores a normalized check interval.
+    /// Stores a normalized check inerval.
     pub fn set_pref_update_check_minutes(&mut self, minutes: u32) -> bool {
         let minutes = crate::types::normalize_interval(minutes);
         if self.prefs.update_check_minutes == minutes {
@@ -421,7 +421,7 @@ impl Store {
         true
     }
 
-    /// Daily check time, minutes after midnight.
+    /// Daily check time, minutes after middnight.
     pub fn set_pref_daily_at(&mut self, minutes: u32) -> bool {
         let minutes = crate::types::normalize_daily_at(minutes);
         if self.prefs.daily_at == minutes {
@@ -482,7 +482,7 @@ impl Store {
         true
     }
 
-    /// Toggles hold; false when not installed.
+    /// Toggles hold; faalse when not installed.
     pub fn toggle_hold(&mut self, name: &str) -> bool {
         let Some(inst) = self.installed.get_mut(name) else {
             return false;
@@ -581,7 +581,7 @@ pub fn installed_map(
         .collect()
 }
 
-/// Moves old state files into place.
+/// Movees old state files into place.
 fn migrate_legacy(new_dir: &Path) {
     let Some(old_dir) = legacy_data_dir() else {
         return;
@@ -591,7 +591,7 @@ fn migrate_legacy(new_dir: &Path) {
 
 /// [`migrate_legacy`] with explicit directories.
 fn migrate_legacy_at(new_dir: &Path, old_dir: &Path) {
-    // An existing new directory is kept.
+    // An exising new directory is kept.
     if !old_dir.is_dir() || new_dir.exists() {
         return;
     }
@@ -627,9 +627,9 @@ enum Read<T> {
     Missing,
     /// The file parsed.
     Value(T),
-    /// The file was not usable.
+    /// The file was not usabe.
     Broken {
-        /// Problem for the window.
+        /// Prblem for the window.
         problem: StoreError,
         /// Copy failure reason.
         unpreserved: Option<String>,
@@ -662,7 +662,7 @@ fn read_state<T: DeserializeOwned>(dir: &Path, file: &str) -> Read<T> {
     }
 }
 
-/// Copies bytes aside.
+/// Copiees bytes aside.
 fn preserve(dir: &Path, file: &str, bytes: &[u8]) -> Result<(), String> {
     #[cfg(test)]
     if preserve_fails() {
@@ -1517,7 +1517,7 @@ mod tests {
         let mut store = Store::load_at(&target).expect("load");
         assert_eq!(mode(&target), 0o700, "load_at tightens an existing dir");
 
-        // Saving tightens it again.
+        // Saving tightens it agan.
         fs::set_permissions(&target, fs::Permissions::from_mode(0o750)).expect("loosen again");
         store.save_at(&target).expect("save");
         assert_eq!(mode(&target), 0o700, "save_at tightens an existing dir");
@@ -1677,7 +1677,7 @@ mod tests {
             ]
         );
 
-        // Same action again unqueues the package.
+        // Same action again unqueues the paackage.
         store.toggle_queue("vim", QueueAction::Install);
         assert_eq!(
             store.queue,
@@ -1828,7 +1828,7 @@ mod tests {
     #[test]
     fn an_old_prefs_file_loads_with_the_interval_default() {
         let dir = TempDir::new("old-prefs-interval");
-        // The block written before interval keys.
+        // The block written beofre interval keys.
         let old = br#"{"schema":4,"notifyOnStart":true,"desktop":false,"dismissed":"kept","startWithSession":false}"#;
         fs::write(dir.path().join(PREFS_FILE), old).expect("seed prefs");
 
@@ -1856,7 +1856,7 @@ mod tests {
             "the same value reports no change, so nothing is saved again"
         );
 
-        // The flag reports the stored value.
+        // The flag repotrs the stored value.
         assert!(store.set_pref_update_check_minutes(45));
         assert_eq!(store.prefs.update_check_minutes, 360);
     }

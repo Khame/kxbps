@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Test fixtures shared with `kxbps-qt`.
+//! Test fixturs shared with `kxbps-qt`.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -47,12 +47,12 @@ pub fn temp_dir(tag: &str) -> PathBuf {
     unique(tag)
 }
 
-/// One installed package record.
+/// One instaled package record.
 pub fn inst(version: &str, explicit: bool) -> Inst {
     inst_held(version, explicit, false)
 }
 
-/// The same, with a chosen hold state.
+/// The same, with a chsen hold state.
 pub fn inst_held(version: &str, explicit: bool, held: bool) -> Inst {
     Inst {
         version: version.to_owned(),

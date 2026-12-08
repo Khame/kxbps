@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A resolved transaction plan, ready for the confirm dialog.
+//! Plan gotowy do pokazania.
+//! Resolved plan, ready for the dialog.
 
 use crate::xbps_plan::PlanError;
 use cxx_qt_lib::{
@@ -47,13 +48,13 @@ pub mod qobject {
         #[qproperty(QStringList, error_args, READ, CONSTANT)]
         #[qproperty(QString, notice_key, READ, CONSTANT)]
         #[qproperty(bool, is_blocked, READ, CONSTANT)]
-        /// A plan with rows: items and no blocking message.
+        /// Plan with rows, no blocking message.
         #[qproperty(bool, has_rows, READ, CONSTANT)]
         /// The `-R` choice applies to this plan.
         #[qproperty(bool, is_removal, READ, CONSTANT)]
         #[qproperty(QString, items_json, READ, CONSTANT)]
         #[qproperty(bool, recursive, READ, CONSTANT)]
-        /// The local repository a file install reads from; empty when none.
+        /// Local repo for file installs; else empty.
         #[qproperty(QString, repository, READ, CONSTANT)]
         type PlanBackend = super::PlanBackendRust;
     }
@@ -68,19 +69,20 @@ pub mod qobject {
     }
 }
 
-/// Translation keys the Qt layer emits instead of sentences.
+/// Keys the Qt layer emits, not sentences.
 pub mod keys {
+    /// nazwa planu i tyle
     /// Title of the queue plan.
     pub const PLAN_QUEUE: &str = "planQueue";
     /// Title of the system upgrade plan.
     pub const PLAN_SYSTEM: &str = "planSystem";
     /// Title of a caller-named install plan.
     pub const PLAN_INSTALL: &str = "planInstall";
-    /// Title of `xbps-remove <arg>`.
+    /// Tilte of `xbps-remove <arg>`.
     pub const PLAN_REMOVE: &str = "planRemove";
     /// Title of the removal with dependents.
     pub const PLAN_CASCADE: &str = "planCascade";
-    /// Note under a plan that skipped held packages (`%1` = joined names).
+    /// Note when held packages were skipped.
     pub const NOTE_HELD: &str = "noteHeld";
     /// The queue does not change the system.
     pub const NOTICE_EMPTY_QUEUE: &str = "emptyQueue";
@@ -88,15 +90,15 @@ pub mod keys {
     pub const NOTICE_EMPTY_INSTALL: &str = "emptyInstall";
     /// The system is up to date.
     pub const NOTICE_EMPTY_SYSTEM: &str = "emptySystem";
-    /// The selection is not installed, so there is nothing to remove.
+    /// Selection not installed; nothing to remove.
     pub const NOTICE_EMPTY_REMOVE: &str = "emptyRemove";
-    /// xbps does not know the package (`%1` = name).
+    /// xbps does not know the package.
     pub const ERROR_UNKNOWN_PACKAGE: &str = "errorUnknownPackage";
-    /// The update targets are not installed (`%1` = joined names).
+    /// Update targets are not installed.
     pub const ERROR_NOT_INSTALLED: &str = "errorNotInstalled";
 }
 
-/// Everything the dialog needs, built in Rust and handed over as JSON.
+/// Dialog payload, built in Rust as JSON.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PlanPayload {
@@ -110,17 +112,17 @@ pub struct PlanPayload {
     pub names: Vec<String>,
     pub items: Vec<PlanItem>,
     pub blocked: Vec<Blocked>,
-    /// Names the dry run called already installed; the backend drops those queue
-    /// entries.
+    /// Names the dry run found innstalled.
+    /// The backend drops those entries.
     pub satisfied: Vec<String>,
-    /// The removal runs with `-R`; `applyPlan` replays it.
+    /// Removal runs with `-R`; `applyPlan` replays it.
     pub recursive: bool,
-    /// The local repository a file install reads from; `None` for the others.
+    /// Local repo for file installs; else `None`.
     pub repository: Option<String>,
 }
 
 impl PlanPayload {
-    /// A payload that only carries a "nothing to do" notice.
+    /// Payload with only a nothing-to-do notice.
     pub fn notice(key: &str) -> Self {
         Self {
             notice_key: key.to_string(),
@@ -128,7 +130,7 @@ impl PlanPayload {
         }
     }
 
-    /// A payload that only carries a planning failure as a translation key.
+    /// Payload with only a planning failure key.
     pub fn from_error(err: &PlanError) -> Self {
         Self {
             error_key: err.key().to_string(),
@@ -137,7 +139,7 @@ impl PlanPayload {
         }
     }
 
-    /// A payload for a plan the user can apply (or that is blocked).
+    /// Payload for an appliable or blocked plan.
     pub fn from_plan(
         plan: Plan,
         title_key: &str,
@@ -157,8 +159,8 @@ impl PlanPayload {
     }
 }
 
-/// Rust side of [`qobject::PlanBackend`]; every field is prebuilt at
-/// construction because the dialog never changes once it is open.
+/// Rust side of [`qobject::PlanBackend`].
+/// Fields are prebuilt; the dialog is fixed.
 pub struct PlanBackendRust {
     items: QList<QVariant>,
     blocked: QList<QVariant>,
@@ -183,7 +185,7 @@ pub struct PlanBackendRust {
 }
 
 impl PlanBackendRust {
-    /// Turns a payload into the values QML reads.
+    /// Payload to the values QML reads.
     pub fn from_payload(payload: &PlanPayload) -> Self {
         let totals = plan_totals(&payload.items);
         let added = i64::try_from(totals.added).unwrap_or(i64::MAX);
@@ -203,7 +205,7 @@ impl PlanBackendRust {
             count: i32::try_from(payload.items.len()).unwrap_or(i32::MAX),
             disk_delta: added.saturating_sub(removed),
             download_text: QString::from(crate::package_model::format_size(totals.download)),
-            // Unsigned on purpose: the sign glyph belongs to the dialog.
+            // Unsigned; the dialog draws the sign.
             disk_delta_text: QString::from(crate::package_model::format_size(
                 totals.added.abs_diff(totals.removed),
             )),
@@ -270,13 +272,13 @@ fn string_list(values: &[String]) -> QStringList {
         .collect()
 }
 
-/// One plan step as a `QVariantMap`, keyed for QML delegates.
-/// Whether the dialog has rows to show: items, and no blocking message.
+/// One plan step as a `QVariantMap`.
+/// Dialog has rows: items, no blocker.
 pub fn has_rows(count: usize, blocked: bool, notice: bool, error: bool) -> bool {
     !blocked && !notice && !error && count > 0
 }
 
-/// Whether the `-R` choice applies: a removal title or a removal row.
+/// `-R` applies: removal title or row.
 pub fn is_removal(blocked: bool, title_key: &str, removal_row: bool) -> bool {
     !blocked && (title_key == keys::PLAN_REMOVE || title_key == keys::PLAN_CASCADE || removal_row)
 }
@@ -397,7 +399,7 @@ mod tests {
         assert_eq!(items, plan().items);
     }
 
-    /// The flag the dialog shows is the one `applyPlan` replays.
+    /// The dialog flag `applyPlan` replays.
     #[test]
     fn the_recursive_flag_survives_the_payload() {
         let backend = PlanBackendRust::from_payload(&PlanPayload::from_plan(

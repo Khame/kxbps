@@ -18,8 +18,8 @@ for msgid, forms in entries(path):
         if got != want:
             problems += 1
             print(f"placeholder mismatch [{form}] {msgid!r} -> {value!r} (want {want}, got {got})")
-        # An entry must not add a placeholder the source does not have, must not
-        # drop one, and must not carry a stray percent sign.
+        # Bez zbędnych procentów.
+        # No stray percent sign.
         if "%" in re.sub(r"%\d|%%|%n", "", value):
             problems += 1
             print(f"stray percent [{form}] {msgid!r} -> {value!r}")

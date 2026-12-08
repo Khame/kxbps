@@ -7,7 +7,8 @@ use cxx_qt_lib::QByteArray;
 use cxx_qt_lib::QHash;
 use cxx_qt_lib::QHashPair_i32_QByteArray;
 
-/// The role ids and names a model answers, in the form `roleNames` wants.
+/// Role widziane z QML.
+/// Role ids and names for `roleNames`.
 pub(crate) fn role_names(roles: &[(i32, &str)]) -> QHash<QHashPair_i32_QByteArray> {
     roles
         .iter()

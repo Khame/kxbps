@@ -9,7 +9,9 @@ fn io_error() -> std::io::Error {
     std::io::Error::other("Read-only file system")
 }
 
-/// Each variant names a key QML knows; the key is one camelCase word.
+/// Klucz widzi QML.
+/// Each variant names a QML key.
+/// Keys are one camelCase word.
 #[test]
 fn every_store_error_variant_has_its_own_key() {
     let cases = [
@@ -39,7 +41,7 @@ fn every_store_error_variant_has_its_own_key() {
     }
 }
 
-/// The path and the underlying error travel as arguments, in `%1…` order.
+/// Path and error travel as `%1…` args.
 #[test]
 fn a_write_error_carries_the_path_and_the_os_reason() {
     let error = StoreError::Io {
@@ -55,7 +57,8 @@ fn a_write_error_carries_the_path_and_the_os_reason() {
     );
 }
 
-/// The format error names the file; the parser's own wording stays technical.
+/// Format error names the file.
+/// Parser wording stays technical.
 #[test]
 fn a_format_error_carries_the_path_and_the_parser_reason() {
     let parse = serde_json::from_str::<u8>("nope").expect_err("not a u8");
@@ -73,13 +76,13 @@ fn a_format_error_carries_the_path_and_the_parser_reason() {
     );
 }
 
-/// A machine with no data directory has nothing to name.
+/// No data directory, nothing to name.
 #[test]
 fn a_missing_data_directory_carries_no_arguments() {
     assert!(StoreError::NoDataDir.args().is_empty());
 }
 
-/// `Display` keeps the full technical text: it is what the log shows.
+/// `Display` keeps text the log shows.
 #[test]
 fn display_still_carries_the_path_and_the_reason() {
     let error = StoreError::Io {

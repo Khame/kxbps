@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The details of the selected package, to the right of the table. The header and the
-// actions stay put while the facts and the dependency lists scroll.
+// Szczegóły wybranego pakietu.
+// Header and actions stay; facts scroll.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -16,25 +16,26 @@ Rectangle {
 
     property var catalogBackend
     property var installedBackend
-    // The selected package as `name-version_revision`; empty closes the pane.
+    // Selected `name-version_revision`; empty closes the pane.
     property string packageName: ""
-    // The name without the version, for the title before the facts arrive: a `pkgver`
-    // cannot be split on "-", because names like `lib32-glibc` have hyphens of their own.
+    // Name without version, for the title.
+    // A pkgver cannot be split on '-'.
+    // Names like `lib32-glibc` contain hyphens.
     property string packageLabel: ""
 
-    // The job the hold toggle started, so the window can show its prompt, log
-    // and result like any other privileged action.
+    // Job the hold toggle started.
+    // The window shows prompt, log, result.
     signal holdStarted(var started)
-    // The header's `×`: the page drops the selection and closes the pane.
+    // `×` drops the selection and closes.
     signal closeRequested()
 
-    // Bumped when the store changes, so `info` re-reads the snapshot: the
-    // backend hands out a copy and has no notify signal for `get()`.
+    // Bumped on store changes; `info` re-reads.
+    // The backend hands out copies, no signal.
     property int refreshToken: 0
 
-    // The panel is its own surface, not the page behind it: the page is the data
-    // area and carries the View colour set, so the panel takes the window colour
-    // and the palette's Base stays with the table.
+    // Panel is its own surface.
+    // Page carries View colours.
+    // Panel takes the window coluor.
     Kirigami.Theme.colorSet: Kirigami.Theme.Window
     Kirigami.Theme.inherit: false
     color: Kirigami.Theme.backgroundColor
@@ -46,7 +47,7 @@ Rectangle {
             return ({})
         }
         if (pane.catalogBackend.factsPkgver !== pane.packageName) {
-            // The selection moved on: the previous facts are not this package.
+            // Selection moved; old facts do not apply.
             return ({})
         }
         return pane.catalogBackend.get(pane.packageName)
@@ -54,22 +55,21 @@ Rectangle {
     readonly property bool installed: pane.info.installed === true
     readonly property var dependents: pane.info.requiredBy !== undefined && pane.info.requiredBy.length > 0
                                      ? pane.info.requiredBy.split(", ") : []
-    // xbps hands the dependencies over as one comma-separated string.
+    // xbps sends dependencies as one comma string.
     readonly property var dependsList: pane.info.depends !== undefined && pane.info.depends.length > 0
                                        ? pane.info.depends.split(", ") : []
     readonly property bool orphan: pane.installed && !pane.info.explicit && pane.dependents.length === 0
 
-    // The version, even before the facts arrive: the pkgver carries it.
+    // Version from pkgver, before facts arrive.
     readonly property string version: pane.catalogBackend ? pane.catalogBackend.versionOf(pane.packageName) : ""
     readonly property string name: pane.info.name !== undefined ? pane.info.name : pane.packageLabel
-    // The one-line description xbps keeps for the package. Empty for a package
-    // xbps refused to describe, and the header then shows only the name.
+    // One-line description from xbps.
+    // Empty if xbps refused to describe it.
     readonly property string summary: pane.info.short !== undefined ? pane.info.short : ""
-    // The facts failed to load: say so rather than showing blanks.
+    // Facts failed; say so, no blaks.
     readonly property string errorKey: pane.catalogBackend ? pane.catalogBackend.factsError : ""
     readonly property var errorArgs: pane.catalogBackend ? pane.catalogBackend.factsErrorArgs : []
-    // The half of the read that mirrors `packageName`, so a check that needs
-    // `info` waits for the facts instead of reading a map for another package.
+    // Mirrors `packageName`; checks wait for facts.
     readonly property string factsPkgver: pane.catalogBackend ? pane.catalogBackend.factsPkgver : ""
     readonly property bool factsReady: pane.factsPkgver === pane.packageName && pane.info.name !== undefined
     readonly property bool loading: pane.packageName.length > 0 && !pane.factsReady
@@ -77,14 +77,14 @@ Rectangle {
     readonly property bool failed: pane.packageName.length > 0 && !pane.factsReady
                                    && pane.errorKey.length > 0
 
-    // The action the queue already holds for this package, empty when it is not queued.
+    // Queued action for this package, or empty.
     readonly property string queuedAction: {
         pane.refreshToken
         return pane.installedBackend ? pane.installedBackend.queuedAction(pane.name) : ""
     }
 
-    // What the one button does. An update outranks "installed", because the
-    // reason the user opened the page is usually the new version.
+    // What the button does.
+    // Update outranks installed: the new versiion matters.
     readonly property string actionToken: pane.info.isUpdate ? "update"
                                         : (pane.installed ? "remove" : "install")
     readonly property string actionLabel: pane.queuedAction.length > 0
@@ -95,11 +95,10 @@ Rectangle {
     readonly property string actionIcon: pane.queuedAction.length > 0 ? "edit-clear"
                                         : (pane.info.isUpdate ? "system-software-update"
                                            : (pane.installed ? "" : "document-save"))
-    // The remove state has a glyph of our own, so the theme's red bin stays out.
+    // Remove: our glyph, no red bin.
     readonly property string actionSymbol: pane.actionIcon.length === 0 ? Icons.remove : ""
 
-    // The installed → available arrow belongs only to a package whose two
-    // versions are both known and actually differ.
+    // Arrow only when both versions differ.
     readonly property string versionValue: {
         const available = pane.version
         const installedVersion = pane.info.installedVersion !== undefined ? pane.info.installedVersion : ""
@@ -118,8 +117,8 @@ Rectangle {
                                         ? Kirigami.Theme.disabledTextColor
                                         : Kirigami.Theme.positiveTextColor
 
-    // Two dependency columns need room for a name and its constraint in each;
-    // below that every row takes the full width.
+    // Two columns need name and constraint.
+    // Narrower rows take the full width.
     readonly property bool wideDeps: pane.width >= Kirigami.Units.gridUnit * 26
 
     XbpsErrors { id: xbpsErrors }
@@ -133,8 +132,9 @@ Rectangle {
                      args.length > 0 ? args[0] : "")
     }
 
-    // `glibc>=2.41_1` is one token from xbps; the name and the constraint are
-    // drawn apart so the versions line up, and neither half is dropped.
+    // `glibc>=2.41_1` is one xbps token.
+    // Draw name and constraint apart.
+    // Neither half is dropped.
     function splitConstraint(token) {
         const operators = [">=", "<=", ">", "<", "="]
         for (let i = 0; i < operators.length; ++i) {
@@ -160,12 +160,12 @@ Rectangle {
 
     Connections {
         target: pane.installedBackend
-        // One revision per store mutation, including hold toggles that change
-        // neither the installed nor the queue counter.
+        // One revision per store change.
+        // Even a hold toggle counts.
         function onStateRevisionChanged() {
             pane.refreshToken++
-            // The backend drops its cached facts when the installed records move — a hold
-            // changes one — so ask again for the package on screen.
+            // Installed records moved; cached facts are gone.
+            // Ask again for the shown package.
             if (pane.packageName.length > 0 && pane.catalogBackend) {
                 pane.catalogBackend.requestFacts(pane.packageName)
             }
@@ -176,8 +176,7 @@ Rectangle {
     component Field: ColumnLayout {
         id: field
 
-        // No inline initialisers: a `property string value: ""` would replace
-        // the binding the instance passes in.
+        // No inline initalisers; they replace the binding.
         property string label
         property string value
 
@@ -204,8 +203,8 @@ Rectangle {
         }
     }
 
-    // One line of the package information: a label column and the value, which
-    // takes the rest and wraps instead of eliding.
+    // One info line: label and value.
+    // The value wraps, never elides.
     component InfoRow: RowLayout {
         id: row
 
@@ -296,15 +295,15 @@ Rectangle {
         }
     }
 
-    // The section title: bold and in the text colour, so a heading is told from
-    // a value by weight, not by being dimmed.
+    // Section title: bold, text colour.
+    // Weight separates heading from value.
     component Heading: QQC2.Label {
         font.bold: true
         font.pointSize: Kirigami.Theme.defaultFont.pointSize
         color: Kirigami.Theme.textColor
     }
 
-    // The header: what the package is, at a glance.
+    // Header: what the package is.
     RowLayout {
         id: header
         anchors.left: parent.left
@@ -313,8 +312,8 @@ Rectangle {
         anchors.margins: Kirigami.Units.largeSpacing
         spacing: Kirigami.Units.largeSpacing
 
-        // One generic package icon, never a per-package picture: the catalogue
-        // has none, and an invented one would be decoration.
+        // One generic icon, never a package picture.
+        // The catalogue has none.
         Rectangle {
             implicitWidth: Kirigami.Units.iconSizes.large + Kirigami.Units.smallSpacing * 2
             implicitHeight: implicitWidth
@@ -349,8 +348,9 @@ Rectangle {
                     elide: Text.ElideRight
                 }
 
-                // The state only once the facts say it: a read in flight is not
-                // "not installed".
+                // tutaj nic nie zgadujemy
+                // State only when facts arrive.
+                // In flight is not 'not installed'.
                 Rectangle {
                     visible: pane.factsReady
                     implicitWidth: Kirigami.Units.smallSpacing * 0.6
@@ -403,8 +403,8 @@ Rectangle {
         anchors.topMargin: Kirigami.Units.smallSpacing
     }
 
-    // The body scrolls under the header and above the actions; the scrollbar
-    // takes its own strip, or it covers the values.
+    // Body scrolls between header and actions.
+    // Scrollbar gets its own strip.
     Flickable {
         id: body
         anchors.left: parent.left
@@ -429,8 +429,7 @@ Rectangle {
             width: body.contentWidth
             spacing: Kirigami.Units.largeSpacing
 
-            // A read in flight: a spinner, and nothing that could be mistaken
-            // for the package's data.
+            // Read in flight: a spinner only.
             QQC2.BusyIndicator {
                 visible: pane.loading
                 running: visible
@@ -439,7 +438,7 @@ Rectangle {
                 implicitHeight: Kirigami.Units.gridUnit * 2
             }
 
-            // A package xbps refused to describe: the sentence, not empty fields.
+            // xbps refused: show the sentence.
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -449,7 +448,7 @@ Rectangle {
                 wrapMode: Text.WordWrap
             }
 
-            // Nothing selected: say so rather than showing a grid of blanks.
+            // Nothing selected: say so, no blanks.
             QQC2.Label {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -459,7 +458,7 @@ Rectangle {
                 wrapMode: Text.WordWrap
             }
 
-            // The four numbers a decision needs, in one block.
+            // Four numbers for a decision.
             GridLayout {
                 visible: pane.factsReady
                 Layout.fillWidth: true
@@ -494,8 +493,8 @@ Rectangle {
                 Layout.fillWidth: true
             }
 
-            // Where it comes from and who built it: every field on screen, no
-            // section to unfold first.
+            // Source and builder, all on screen.
+            // No section to unfold.
             ColumnLayout {
                 visible: pane.factsReady
                 Layout.fillWidth: true
@@ -544,7 +543,7 @@ Rectangle {
                 Layout.fillWidth: true
             }
 
-            // The two xbps lists, each with its real count from the backend.
+            // Two xbps lists, real counts.
             ColumnLayout {
                 visible: pane.factsReady
                 Layout.fillWidth: true
@@ -572,7 +571,7 @@ Rectangle {
                     twoColumns: pane.wideDeps
                 }
 
-                // An empty field reads as "not read"; say it instead.
+                // Empty means 'not read'; say it.
                 QQC2.Label {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
@@ -619,14 +618,13 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: actions.top
-        // The same distance the block keeps at the bottom, so the row does not
-        // look glued to the line above it.
+        // Same gap as the block bottom.
+        // The row must not look glued.
         anchors.bottomMargin: Kirigami.Units.largeSpacing
     }
 
-    // The actions, pinned: a long list scrolls under them instead of carrying
-    // them away. The queue action closes the panel, where the destructive
-    // gesture belongs.
+    // Actions stay pinned; the list scrolls under.
+    // The queue action closes the panel.
     ColumnLayout {
         id: actions
         anchors.left: parent.left

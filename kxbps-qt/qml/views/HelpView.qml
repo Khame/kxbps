@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The user guide, in the window and in the user's language.
+// Podręcznik w języku użytkownika.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -13,8 +13,8 @@ import "../components"
 Item {
     id: view
 
-    // The window's shortcut table, rendered below: one list, so the keys the
-    // window binds and the keys the help prints cannot disagree.
+    // The window's shortcut table.
+    // One list, so help and bindings agree.
     property var shortcutTable: []
 
     signal aboutRequested()
@@ -135,7 +135,7 @@ Item {
         Math.min(parent.width - Kirigami.Units.largeSpacing * 2,
                  Kirigami.Units.gridUnit * 34)
 
-    // A bullet is "Term: the sentence that explains it".
+    // A bullet: term plus explanation.
     function bulletHtml(text) {
         const at = text.indexOf(": ")
         if (at <= 0) {
@@ -144,8 +144,8 @@ Item {
         return "<b>" + escapeHtml(text.slice(0, at)) + "</b>: " + escapeHtml(text.slice(at + 2))
     }
 
-    // The strings are plain text, but `Text.StyledText` reads angle brackets as markup: a
-    // translation carrying `~/.local/share` is safe, one carrying a `<` is not.
+    // Plain text, but StyledText parses markup.
+    // `~/.local/share` is safe; `<` is not.
     function escapeHtml(text) {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     }
@@ -153,8 +153,8 @@ Item {
     QQC2.ScrollView {
         anchors.fill: parent
         clip: true
-        // The page is a column of text: a horizontal scroll bar would mean a
-        // line the user has to drag to read.
+        // A column of text.
+        // No horizontal srolll bar.
         contentWidth: availableWidth
         QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
 
@@ -163,8 +163,8 @@ Item {
                         (parent.width - view.readingWidth) / 2)
             y: Kirigami.Units.largeSpacing
             width: view.readingWidth
-            // The rhythm is the delegate's: a section owns the air above it, so
-            // the rule between two sections sits at the same distance from both.
+            // Rhythm comes from the delegate.
+            // The rule sits evenly between sections.
             spacing: 0
 
             Repeater {
@@ -177,8 +177,8 @@ Item {
                     Layout.fillWidth: true
                     spacing: 0
 
-                    // The rule is what turns a wall of paragraphs into a page:
-                    // it separates two sections without a box or a colour.
+                    // The rule seperates sections.
+                    // No box, no colour.
                     Kirigami.Separator {
                         Layout.fillWidth: true
                         Layout.topMargin: section.index === 0 ? 0 : Kirigami.Units.gridUnit
@@ -194,8 +194,8 @@ Item {
                         wrapMode: Text.WordWrap
                     }
 
-                    // Paragraphs are one block with air between them; the block itself
-                    // starts tight under its heading.
+                    // Paragraphs form one block with air.
+                    // The block starts tight under the heading.
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Kirigami.Units.smallSpacing * 2
@@ -213,8 +213,8 @@ Item {
                         }
                     }
 
-                    // The list is indented from the paragraph it follows, and
-                    // every bullet hangs off one lane so the terms line up.
+                    // The list is indented from the paragraph.
+                    // One lane lines up the terms.
                     ColumnLayout {
                         Layout.fillWidth: true
                         Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -249,8 +249,9 @@ Item {
                 }
             }
 
-            // The keys, in the table's order. A row without a handler is a key
-            // another surface owns; it is listed here all the same.
+            // Keys, in table order.
+            // A handlerless row belongs elsewhere.
+            // Still listed here.
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: Kirigami.Units.gridUnit
@@ -283,8 +284,8 @@ Item {
                             wrapMode: Text.WordWrap
                         }
 
-                        // The label is Qt's own wording for the sequence, not a
-                        // hand-typed "Ctrl+F": the platform and the layout decide.
+                        // Qt words the sequence, not hand-typed text.
+                        // Platform and layout decide.
                         QQC2.Label {
                             id: keyLabel
                             Layout.alignment: Qt.AlignRight | Qt.AlignTop
@@ -293,8 +294,7 @@ Item {
                             color: Kirigami.Theme.disabledTextColor
                         }
 
-                        // Disabled, so it labels the row without taking the key
-                        // from the window.
+                        // Disabled: labels the row, takes no key.
                         Shortcut {
                             id: probe
                             enabled: false
@@ -327,8 +327,8 @@ Item {
                 }
             }
 
-            // The scroll ends where the content does, so the last line needs
-            // air under it: a paragraph flush against the edge reads as cut off.
+            // The scroll ends with the content.
+            // Leave air under the last line.
             Item {
                 Layout.preferredHeight: Kirigami.Units.gridUnit
             }

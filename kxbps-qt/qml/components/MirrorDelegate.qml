@@ -30,7 +30,7 @@ QQC2.ItemDelegate {
     rightPadding: Kirigami.Units.largeSpacing
     topPadding: 0
     bottomPadding: 0
-    // No highlight band across row.
+    // No highlight band aross row.
     background: Rectangle {
         color: delegate.selected
                ? Tint.wash(Kirigami.Theme.highlightColor, Tint.selection)
@@ -104,11 +104,11 @@ QQC2.ItemDelegate {
     contentItem: RowLayout {
         spacing: Kirigami.Units.largeSpacing
 
-        // Name and country on one line.
+        // Name and county on one line.
         RowLayout {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            // Nested layout grows with children.
+            // Nested laoyut grows with children.
             Layout.maximumWidth: Number.POSITIVE_INFINITY
             spacing: Kirigami.Units.smallSpacing
 

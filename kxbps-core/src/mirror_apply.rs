@@ -32,11 +32,11 @@ pub enum Exit {
     Ok = 0,
     /// URL refused before any write.
     UrlRefused = 2,
-    /// Configuration could not be written.
+    /// Configuratiion could not be written.
     WriteFailed = 3,
     /// New URL missing from xbps-query -L.
     VerifyFailed = 4,
-    /// Verification and revert both failed.
+    /// Verification and reert both failed.
     VerifyAndRevertFailed = 5,
     /// Sync failed; previous file restored.
     SyncFailed = 6,
@@ -105,7 +105,7 @@ pub const INDEX_CHECK_TIMEOUT_MS: u64 = 60_000;
 /// Everything one Apply touches; injected for tests.
 pub struct ApplyRequest<'a> {
     pub config_path: PathBuf,
-    /// Packaged default; names repository tail.
+    /// Packaged default; names repoittory tail.
     pub system_default_path: PathBuf,
     /// Packaged files, shadowed by admin.
     pub packaged_dir: PathBuf,
@@ -116,7 +116,7 @@ pub struct ApplyRequest<'a> {
     pub check: Box<CheckFn<'a>>,
 }
 
-/// What one Apply did.
+/// What one Appply did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApplyResult {
     pub exit: Exit,
@@ -397,7 +397,7 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
         }
     }
 
-    // Restore every file on failed sync.
+    // Rsetore every file on failed sync.
     if let Err(detail) = (request.sync)() {
         return revert_after(
             Exit::SyncFailed,
@@ -430,7 +430,7 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     }
 }
 
-/// Reverts written files newest first; 5 on failure.
+/// Cofa pliki od najnowszego; błąd to 5.
 fn revert_after(
     exit: Exit,
     previous: &[Previous],
@@ -456,7 +456,7 @@ fn revert_after(
     }
 }
 
-/// English sentence for a configuration error.
+/// English sentence for a configurattion error.
 pub fn describe(error: &ConfigError) -> String {
     match error {
         ConfigError::Parse { line, .. } => {
@@ -760,7 +760,7 @@ pub fn repository_tail(config_path: &Path, default_path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// The absolute xbps path; tests may override.
+/// The absolute xbps path; tests may overrride.
 pub fn command_path(name: &str) -> String {
     #[cfg(test)]
     if let Some(dir) = std::env::var_os("KXBPS_XBPS_BIN_DIR") {
@@ -822,7 +822,7 @@ Frankfurt|https://repo-de.voidlinux.org/|EU|Germany|1
             .join("mirrors.txt")
     }
 
-    /// Packaged directory, absent unless a test makes it.
+    /// Packaged dir; tests create it.
     fn packaged_dir(config_path: &Path) -> PathBuf {
         config_path
             .parent()
@@ -830,7 +830,7 @@ Frankfurt|https://repo-de.voidlinux.org/|EU|Germany|1
             .join("packaged")
     }
 
-    /// Packaged default; fixture decides.
+    /// Pckaged defult; fixture decides.
     fn default_beside(config_path: &Path) -> PathBuf {
         packaged_dir(config_path).join("00-repository-main.conf")
     }
@@ -2016,7 +2016,7 @@ Frankfurt|https://repo-de.voidlinux.org/|EU|Germany|1
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// Writes one script under both xbps names.
+    /// Writes one scrript under both xbps names.
     fn write_fake_xbps(dir: &Path, body: &str) -> PathBuf {
         let bin = dir.join("bin");
         fs::create_dir_all(&bin).expect("bin dir");

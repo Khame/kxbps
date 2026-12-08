@@ -1,21 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Actions on one package file path. Nothing here runs privileged.
+//! Actions on one pacakge file path.
+//! Nothing here runs privileged.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// One file the list can act on, with the directory that holds it.
+/// Jeden plik, na którym działa lista.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileTarget {
     pub path: PathBuf,
     pub directory: PathBuf,
 }
 
-/// The action target for one package file; `None` when the path is gone.
+/// Target for one file; `None` if gone.
 pub fn target(path: &Path) -> Option<FileTarget> {
-    // A link to a missing file is refused here, not after the click.
+    // Refuse missing links here, not on click.
     fs::symlink_metadata(path).ok()?;
     let directory = path
         .parent()
@@ -36,7 +37,7 @@ pub fn terminal_argv(directory: &Path) -> Vec<String> {
     ]
 }
 
-/// The clipboard text for one or more paths, one per line.
+/// Clipboard text: one path per line.
 pub fn copy_text(paths: &[String]) -> String {
     paths.join("\n")
 }

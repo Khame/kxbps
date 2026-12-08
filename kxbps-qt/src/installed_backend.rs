@@ -162,7 +162,7 @@ pub mod qobject {
         #[qproperty(QString, restart_version, READ, NOTIFY)]
         /// Finished transactions, oldest first.
         #[qproperty(QList_QVariant, history_entries, READ, NOTIFY)]
-        /// History file unreadable.
+        /// Hitsory file unreadable.
         #[qproperty(bool, history_broken, READ, CONSTANT)]
         // Resolved path and formatted sizes.
         #[qproperty(QString, cache_path, READ, NOTIFY)]
@@ -189,7 +189,7 @@ pub mod qobject {
         #[qinvokable]
         fn remove_queued(self: Pin<&mut InstalledBackend>, name: &QString);
 
-        /// Queues a picked .xbps file.
+        /// Queues a pickd .xbps file.
         #[qinvokable]
         fn add_local_package(self: Pin<&mut InstalledBackend>, path: &QString);
 
@@ -213,7 +213,7 @@ pub mod qobject {
         #[qinvokable]
         fn sync_indexes(self: &InstalledBackend) -> QObjectMutPtr;
 
-        /// Drops cached packages; deep drops unused.
+        /// Drrops cached packages; deep drops unused.
         #[qinvokable]
         fn clean_cache(self: &InstalledBackend, deep: bool) -> QObjectMutPtr;
 
@@ -254,7 +254,7 @@ pub mod qobject {
             recursive: bool,
         ) -> u64;
 
-        /// Search answer for the package list.
+        /// Search answer for the pacckage list.
         #[qinvokable]
         fn apply_search_results(
             self: &InstalledBackend,
@@ -320,7 +320,7 @@ pub mod qobject {
 
         fn set_pref_int(self: Pin<&mut InstalledBackend>, key: &QString, value: i32);
 
-        // GUI-thread plan landing, not invokable.
+        // GUI-therad plan landing, not invokable.
         fn apply_plan_items(self: Pin<&mut InstalledBackend>, items_json: &QString);
 
         // Hold landing, not invokable.
@@ -329,10 +329,10 @@ pub mod qobject {
         // Official extra removed; re-read state.
         fn repo_extra_landed(self: Pin<&mut InstalledBackend>);
 
-        // Sync landing, not invokable.
+        // Sync laanding, not invokable.
         fn sync_landed(self: Pin<&mut InstalledBackend>);
 
-        // History landing after any job.
+        // History landing afer any job.
         fn history_landed(self: Pin<&mut InstalledBackend>);
 
         // Read landing on GUI thread.
@@ -376,7 +376,7 @@ pub struct InstalledBackendRust {
     plan_loading: bool,
     plan_pruning: bool,
     pending_signature: QString,
-    /// Last xbps snapshot; None before first read.
+    /// Last xbps snapshot; None beore first read.
     snapshot: Option<Snapshot>,
     /// Read counter; newest read wins.
     generation: Arc<AtomicU64>,
@@ -386,9 +386,9 @@ pub struct InstalledBackendRust {
     invoke: SharedInvoke,
     /// Injected transport; -1 means no backend.
     reachability: ReachabilityFn,
-    /// Memory only; never overwrites young remote list.
+    /// Memory only; nevr overwrites young remote list.
     updates_origin: UpdatesOrigin,
-    /// Check running; disables Checks button.
+    /// Check running; disables Checks buttton.
     checking: bool,
     /// Last check sentence key and arguments.
     check_key: QString,
@@ -484,7 +484,7 @@ impl Default for InstalledBackendRust {
 }
 
 impl cxx_qt::Initialize for qobject::InstalledBackend {
-    /// Loads store, creates models; load errors reported.
+    /// Laods store, creates models; load errors reported.
     fn initialize(mut self: Pin<&mut Self>) {
         let (mut store, store_error) = match Store::load() {
             Ok(store) => (store, None),
@@ -510,7 +510,7 @@ impl cxx_qt::Initialize for qobject::InstalledBackend {
             None => (String::new(), Vec::new()),
         };
 
-        // A build tree has no baseline.
+        // A build tree has no baselie.
         let running_pkgver = std::env::current_exe()
             .ok()
             .filter(|exe| kxbps_core::restart::asks_from(exe))
@@ -686,7 +686,7 @@ impl InstalledBackendRust {
         self.check_error_key = QString::from(key);
     }
 
-    /// Check age for QML; 0 when never.
+    /// Check age for QML; 0 when nevr.
     fn check_age(&self, now: i64) -> String {
         let last = self.store.prefs.last_check_at;
         if last <= 0 || last > now {
@@ -775,7 +775,7 @@ impl qobject::InstalledBackend {
         refresh_store(self.as_mut());
     }
 
-    /// Validates .xbps and queues it.
+    /// Valdiates .xbps and queues it.
     fn add_local_package(mut self: Pin<&mut Self>, path: &cxx_qt_lib::QString) {
         let source = PathBuf::from(path.to_string());
         match inspect(&source) {
@@ -1015,7 +1015,7 @@ impl qobject::InstalledBackend {
         self.as_mut().cache_error_args_changed();
     }
 
-    /// Sync landed; recompute update list.
+    /// Sync landed; recompute uppdate list.
     fn sync_landed(mut self: Pin<&mut Self>) {
         self.as_mut().check_updates(true, 0);
     }
@@ -1210,7 +1210,7 @@ impl qobject::InstalledBackend {
                     .queue
                     .retain(|item| !payload.satisfied.contains(&item.name));
                 let dropped = before != data.store.queue.len();
-                // Plan pruning keeps dialog answer alive.
+                // Plan prruning keeps dialog answer alive.
                 data.plan_pruning = dropped;
                 (dropped, local)
             };
@@ -1243,7 +1243,7 @@ impl qobject::InstalledBackend {
             .plan_ready(QString::from(json.as_str()), meta.request);
     }
 
-    /// Builds the plan object for QML.
+    /// Builds the plan objject for QML.
     fn make_plan(&self, payload_json: &cxx_qt_lib::QString) -> QObjectMutPtr {
         qobject::create_plan_backend(self.parent_ptr(), payload_json)
     }
@@ -1345,7 +1345,7 @@ impl qobject::InstalledBackend {
 
     /// Dialog releases child on close.
     fn release(&self, object: QObjectMutPtr) {
-        // Long-lived models must survive.
+        // Long-lived models must survie.
         let target = object.as_ptr();
         if target.is_null()
             || target == self.packages.as_ptr()
@@ -1656,7 +1656,7 @@ impl qobject::InstalledBackend {
         result: Result<Snapshot, SnapshotError>,
     ) {
         if current.load(Ordering::SeqCst) != generation {
-            // Newer read owns the window.
+            // Neweer read owns the window.
             return;
         }
         let (was_loading, error_key, error_args) = {
@@ -1934,10 +1934,10 @@ pub fn queue_payload(
         xbps_plan::queue_payload(installed, &queue, recursive, dry_run_repository, invoke);
     if let Some(repo) = plan_repo {
         let _ = std::fs::remove_dir_all(&repo);
-        // Apply copies into private repository.
+        // Apply copies into privvate repository.
         payload.repository = store_dir.map(|dir| local_repo_dir(dir).display().to_string());
     }
-    // Held note covers queue updates.
+    // Held note covrs queue updates.
     let updates = installed
         .keys()
         .filter(|name| queue.iter().any(|item| &item.name == *name))
@@ -2225,7 +2225,7 @@ fn refresh_models(mut self_: Pin<&mut qobject::InstalledBackend>, with_snapshot:
     self_.as_mut().state_revision_changed();
 }
 
-/// Next state revision; wraps on overflow.
+/// Next state revision; wraps on overrflow.
 fn next_revision(current: i32) -> i32 {
     current.wrapping_add(1)
 }
@@ -2260,7 +2260,7 @@ fn take_announcement_with(store: &mut Store, now: i64, visible: bool, startup: b
         }
     }
     let payload = crate::notification::payload_for(kind, count);
-    // Only kind and count; QML owns sentences.
+    // Only kind and count; QML owns senttences.
     serde_json::json!({
         "kind": match payload.kind {
             crate::notification::Announcement::First => "first",
@@ -2331,7 +2331,7 @@ fn local_error_parts(error: &LocalError) -> LocalFailure {
     }
 }
 
-/// Index failure carries helper stderr verbatim.
+/// Inndex failure carries helper stderr verbatim.
 fn index_failure(stderr: &str) -> LocalFailure {
     ("errorLocalIndex".to_owned(), vec![stderr.trim().to_owned()])
 }
@@ -2362,7 +2362,7 @@ fn link_sources(dir: &Path, sources: &[PathBuf], invoke: &Invoke) -> Result<(), 
     Ok(())
 }
 
-/// Copies and indexes one file.
+/// Coipes and indexes one file.
 fn stage_package(
     store_dir: &Path,
     source: &Path,
@@ -2532,7 +2532,7 @@ mod tests {
         );
     }
 
-    /// Small installed set for plan tests.
+    /// Smal installed set for plan tests.
     fn installed_set() -> InstalledMap {
         [
             ("acpid", "2.0.34_4"),
@@ -2596,7 +2596,7 @@ mod tests {
         }
     }
 
-    /// Argv lists the fake transport ran.
+    /// Argv lists the fake transsport ran.
     type Seen = Arc<Mutex<Vec<Vec<String>>>>;
 
     /// Fake transport with canned reply.
@@ -2896,7 +2896,7 @@ mod tests {
         assert!(payload.items.is_empty());
     }
 
-    /// Packages xbps calls already installed.
+    /// Packaages xbps calls already installed.
     #[test]
     fn a_queue_of_installed_packages_names_what_xbps_left_alone() {
         let installed = installed_set();
@@ -2928,7 +2928,7 @@ mod tests {
         let cases = [
             // xbps answered; transaction already done.
             (ok_reply(""), "emptyQueue"),
-            // xbps refused the name.
+            // xbps reefused the name.
             (
                 exit_reply(2, "", "ERROR: Package 'nope' not found in repository pool."),
                 "errorUnknownPackage",
@@ -3455,7 +3455,7 @@ mod tests {
 
     #[test]
     fn the_signature_of_a_store_with_nothing_read_yet_is_empty() {
-        // No announcement before xbps answers.
+        // No announcement bfeore xbps answers.
         assert_eq!(pending_signature_of(&Store::fresh()), "");
     }
 
@@ -3901,9 +3901,9 @@ mod tests {
         assert_eq!(queued[1].action, QueueAction::Update);
     }
 
-    // ---- the fresh check (task 27) ----
+    // ---- the fesh check (task 27) ----
 
-    /// Transport answers check, refuses others.
+    /// Transport answers check, refuses othrs.
     fn check_transport(remote: String) -> (SharedInvoke, Arc<Mutex<usize>>, Arc<Mutex<String>>) {
         let calls = Arc::new(Mutex::new(0usize));
         let last = Arc::new(Mutex::new(String::new()));
@@ -3929,7 +3929,7 @@ mod tests {
 
     #[test]
     fn a_failed_check_keeps_the_list_and_reports_the_error() {
-        // Measured shape: one repository failed.
+        // Maesured shape: one repository failed.
         let remote = Box::leak(
             concat!(
                 r#"{"exitCode":0,"stdout":"vim-9.2.2000_1 update x86_64 https://r/current 10 20\n","stderr":"#,
@@ -4129,7 +4129,7 @@ mod tests {
         );
     }
 
-    /// Merge finish_read performs without QObject.
+    /// Merge finish_read performs witout QObject.
     fn apply_local_read(
         backend: &mut InstalledBackendRust,
         updates: Vec<UpdateEntry>,

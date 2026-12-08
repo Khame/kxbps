@@ -21,7 +21,8 @@ pub fn base(state_dir: &Path) -> PathBuf {
     state_dir.to_path_buf()
 }
 
-/// How long a restart waits for the previous instance.
+/// Drugi start czeka.
+/// Restart wait for the old instance.
 pub const RESTART_WAIT: Duration = Duration::from_secs(5);
 
 /// The pause between lock attempts.
@@ -93,7 +94,7 @@ fn value_after(args: &[String], flag: &str) -> Option<String> {
     args.get(at + 1).cloned()
 }
 
-/// Encodes one activation request.
+/// Enccodes one activation request.
 pub fn encode(navigation: &Navigation) -> String {
     let mut line = if navigation.show {
         String::from("show")

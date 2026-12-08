@@ -73,7 +73,7 @@ pub enum PlanReason {
     Dependency,
     /// No longer needed by anything.
     Reverse,
-    /// Removed because it is orphaned.
+    /// Removeed because it is orphaned.
     Orphan,
 }
 
@@ -121,7 +121,7 @@ pub enum ListFilter {
     Queued,
 }
 
-/// The open modal dialog.
+/// The open mdal dialog.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum DialogState {
@@ -146,7 +146,7 @@ pub enum DialogState {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum CheckSchedule {
-    /// Every `update_check_minutes`.
+    /// Everry `update_check_minutes`.
     #[default]
     Interval,
     /// Once a day at `daily_at`.
@@ -301,7 +301,7 @@ mod tests {
 
     #[test]
     fn a_prefs_block_without_the_new_key_starts_with_autostart_on() {
-        // Old files still load with defaults.
+        // Old files still load with defautls.
         let prefs: Prefs =
             serde_json::from_str(r#"{"notifyOnStart":false,"desktop":true,"dismissed":"7"}"#)
                 .expect("the old block still reads");

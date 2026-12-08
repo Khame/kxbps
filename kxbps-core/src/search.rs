@@ -1,24 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Ordering of a repository search answer: exact name, then prefix matches, then the rest,
-//! keeping xbps' order inside each group (a reordering of the same lines.
+//! Porządkuje odpowiedź wyszukiwania repozytorium.
+//! Exact, prefix, then the rest.
+//! xbps' order stays inside each group.
 
 use crate::xbps::SearchHit;
 
-/// Puts the exact name first, then the names that start with the pattern, then
-/// the rest; xbps' order is kept inside each group. Case-insensitive.
+/// Exact name, prefix hits, then the rest.
+/// Case-insensitive; xbps' order inside groups.
 pub fn rank_search_hits(hits: &mut [SearchHit], pattern: &str) {
     let pattern = pattern.to_lowercase();
     if pattern.is_empty() {
         return;
     }
-    // A stable sort by a three-valued key keeps each group in xbps' order.
+    // Stable sort keeps xbps' order.
     hits.sort_by_key(|hit| group_of(hit, &pattern));
 }
 
-/// Which group a hit belongs to, as the sort key: `0` exact name, `1` prefix,
-/// `2` everything else.
+/// Which group a hit is in.
+/// `0` exact, `1` prefix, `2` rest.
 fn group_of(hit: &SearchHit, pattern: &str) -> u8 {
     let name = hit.name.to_lowercase();
     if name == pattern {
@@ -34,7 +35,7 @@ fn group_of(hit: &SearchHit, pattern: &str) -> u8 {
 mod tests {
     use super::*;
 
-    /// One hit as `xbps-query -Rs` printed it: `[*]` means installed.
+    /// One `xbps-query -Rs` line; `[*]` is installed.
     fn hit(tag_installed: bool, name: &str, version: &str) -> SearchHit {
         SearchHit {
             installed: tag_installed,
@@ -49,8 +50,8 @@ mod tests {
         hits.iter().map(|hit| hit.name.as_str()).collect()
     }
 
-    /// The lines `xbps-query -Rs vim` answered on this machine, in xbps' order.
-    /// `vim` itself is the eighteenth.
+    /// `xbps-query -Rs vim` output from this machine.
+    /// `vim` is the eighteenth line.
     fn vim_hits() -> Vec<SearchHit> {
         [
             "apvlv",
@@ -106,8 +107,8 @@ mod tests {
     fn the_groups_are_exact_then_prefix_then_the_rest() {
         let mut hits = vim_hits();
         rank_search_hits(&mut hits, "vim");
-        // `vimb-32bit` is xbps' last line and still a prefix hit, so it closes
-        // the group: the sort is stable, not a second alphabetisation.
+        // `vimb-32bit` closes the prefix gorup.
+        // Stable sort, not a second alphabetisation.
         let prefix_count = vim_hits()
             .iter()
             .filter(|hit| hit.name.starts_with("vim"))
@@ -139,7 +140,7 @@ mod tests {
 
     #[test]
     fn a_hit_that_only_mentions_the_pattern_keeps_its_xbps_order() {
-        // The tail is exactly the input order: a partition, not a ranking.
+        // Tail keepps input order, a partition.
         let mut hits = vim_hits();
         let tail_before: Vec<String> = names(&hits)
             .into_iter()
@@ -190,7 +191,7 @@ mod tests {
 
     #[test]
     fn an_installed_tag_does_not_move_a_hit() {
-        // The tag says whether the package is installed; it is not a rank.
+        // Tag means installed, not rank.
         let mut hits = vec![
             hit(false, "vimb", "1_1"),
             hit(true, "vim", "1_1"),

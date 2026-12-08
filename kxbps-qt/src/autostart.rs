@@ -1,16 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The per-user autostart entry: `~/.config/autostart/io.github.khame.kxbps.desktop`.
+//! The per-user autosart entry: `~/.config/autostart/io.github.khame.kxbps.desktop`.
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// File name of the entry; the desktop file id equals the application id.
+/// Entry file name; id equals application id.
 pub const ENTRY_NAME: &str = "io.github.khame.kxbps.desktop";
 
-/// The command a session start runs: hidden window, tray icon up.
+/// Session start: hidden window, tray icon.
 pub const ENTRY_EXEC: &str = "kxbps --tray";
 
 /// Key for a failed write.
@@ -21,7 +21,7 @@ pub const ERROR_NO_PATH: &str = "errorAutostartNoPath";
 /// Why a sync failed.
 #[derive(Debug)]
 enum SyncError {
-    /// No config home.
+    /// No conig home.
     NoPath,
     /// The file operation failed.
     Io(io::Error),
@@ -57,7 +57,7 @@ pub fn sync_error(enabled: bool, path: Option<&Path>) -> (String, String) {
     }
 }
 
-/// Writes the entry, or removes it, so the disk matches `enabled`.
+/// Write or remove; disk matches `enabled`.
 pub fn sync(enabled: bool, path: &Path) -> io::Result<()> {
     if enabled {
         write_entry(path)
@@ -71,8 +71,8 @@ pub fn is_enabled(path: &Path) -> bool {
     path.is_file()
 }
 
-/// The rendered desktop entry; `Exec` carries `--tray`, and GNOME reads
-/// `X-GNOME-Autostart-enabled`.
+/// Rendered entry: `Exec` carries `--tray`.
+/// GNOME reads `X-GNOME-Autostart-enabled`.
 pub fn entry_contents() -> String {
     format!(
         "[Desktop Entry]\n\
@@ -88,7 +88,8 @@ pub fn entry_contents() -> String {
     )
 }
 
-/// Writes the entry under its own name, replacing an old copy atomically.
+/// najpierw kopia, potem podmiana
+/// Write the entry; atmoic replace.
 fn write_entry(path: &Path) -> io::Result<()> {
     let contents = entry_contents();
     if let Ok(existing) = fs::read_to_string(path)
@@ -102,13 +103,13 @@ fn write_entry(path: &Path) -> io::Result<()> {
     let tmp = path.with_extension("desktop.tmp");
     fs::write(&tmp, contents.as_bytes())?;
     fs::rename(&tmp, path).inspect_err(|_| {
-        // A failed rename leaves the temp file behind; the next sync overwrites
-        // it, but removing it now keeps the directory clean either way.
+        // Failed rename leaves the temp file.
+        // Remove it now; the direectory stays clean.
         let _ = fs::remove_file(&tmp);
     })
 }
 
-/// Removes the entry; a missing file is already "off".
+/// Remove the entry; missing is alerady off.
 fn remove_entry(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
@@ -117,8 +118,9 @@ fn remove_entry(path: &Path) -> io::Result<()> {
     }
 }
 
-/// `$XDG_CONFIG_HOME/autostart`, or `$HOME/.config/autostart` when unset;
-/// relative paths are ignored per the XDG spec. Mirrors the store home rule.
+/// `$XDG_CONFIG_HOME/autostart`, or `$HOME/.config/autostart`.
+/// Relative paths are ignored per XDG.
+/// Mirrors the store home rule.
 pub fn autostart_dir() -> Option<PathBuf> {
     let base = match std::env::var_os("XDG_CONFIG_HOME") {
         Some(dir) if Path::new(&dir).is_absolute() => PathBuf::from(dir),
@@ -130,7 +132,7 @@ pub fn autostart_dir() -> Option<PathBuf> {
     Some(base.join("autostart"))
 }
 
-/// The production entry path, under the resolved config home.
+/// Production path under the resolved config home.
 pub fn entry_path() -> Option<PathBuf> {
     autostart_dir().map(|dir| dir.join(ENTRY_NAME))
 }
@@ -141,7 +143,7 @@ mod tests {
 
     use kxbps_core::test_support::TempDir;
 
-    /// The path the production helper would use under `dir` as its config home.
+    /// Production path with `dir` as config home.
     fn entry_in(dir: &Path) -> PathBuf {
         dir.join("autostart").join(ENTRY_NAME)
     }
@@ -169,7 +171,7 @@ mod tests {
 
     #[test]
     fn the_entry_has_no_trailing_space_before_the_newline() {
-        // A desktop-file value ending in a space is silently different from what a reader expects.
+        // A trailing space changes the value silenty.
         let text = entry_contents();
         for line in text.lines() {
             assert_eq!(line.trim_end(), line, "line {line:?} ends in whitespace");
@@ -219,7 +221,7 @@ mod tests {
 
     #[test]
     fn a_stale_temp_file_does_not_block_the_write() {
-        // A previous run died between `write` and `rename`.
+        // Previous run died between write and rename.
         let dir = TempDir::new("stale-tmp");
         let path = entry_in(dir.path());
         fs::create_dir_all(path.parent().expect("parent")).expect("autostart dir");
@@ -289,15 +291,15 @@ mod tests {
 mod path_tests {
     use super::*;
 
-    /// Environment variables are process-wide, so the two tests that read them
-    /// take this lock instead of relying on the test harness.
+    /// Environment variables are process-wide.
+    /// Two tests take this lock.
     static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn with_config_home<T>(value: Option<&std::ffi::OsStr>, body: impl FnOnce() -> T) -> T {
         let _guard = ENV.lock().unwrap_or_else(|poison| poison.into_inner());
         let saved = std::env::var_os("XDG_CONFIG_HOME");
         let saved_home = std::env::var_os("HOME");
-        // SAFETY: the lock above is the only access to these two variables.
+        // SAFETY: the lock guards both variables.
         unsafe {
             match value {
                 Some(value) => std::env::set_var("XDG_CONFIG_HOME", value),
@@ -327,10 +329,10 @@ mod path_tests {
 
     #[test]
     fn a_relative_config_home_is_ignored_in_favour_of_home() {
-        // The XDG spec says a relative path is invalid; falling back keeps the
-        // entry out of the process' working directory.
+        // XDG rejects relative paths.
+        // Fallback avoids the working directory.
         let resolved = with_config_home(Some(std::ffi::OsStr::new("relative")), || {
-            // SAFETY: inside the guard taken by `with_config_home`.
+            // SAFETY: inside the `with_config_home` guard.
             unsafe { std::env::set_var("HOME", "/home/fallback") };
             autostart_dir()
         });
@@ -343,7 +345,7 @@ mod path_tests {
     #[test]
     fn no_config_home_and_no_home_means_no_path() {
         let resolved = with_config_home(None, || {
-            // SAFETY: inside the guard taken by `with_config_home`.
+            // SAFETY: inside the `with_config_home` guard.
             unsafe { std::env::remove_var("HOME") };
             autostart_dir()
         });

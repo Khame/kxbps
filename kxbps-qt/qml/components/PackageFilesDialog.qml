@@ -15,35 +15,33 @@ QQC2.Dialog {
     property var catalogBackend
     // The selected package as `name-version_revision`.
     property string packageName: ""
-    // The name without the version, for the heading.
+    // Name without version, for the heading.
     property string packageLabel: ""
 
     // The rows the filter lets through.
     property var shownFiles: []
 
-    // Indices into `shownFiles`; the last one is the row the buttons act on.
+    // Indices into `shownFiles`; last is active.
     property var selected: []
     property int anchorIndex: -1
-    // The sentence for an action that could not start, empty when none failed.
+    // Sentence when an action fails; else empty.
     property string actionError: ""
 
     title: i18nd("kxbps", "Package files")
     modal: true
     closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
-    // Centred over the window, not over the pane: the pane is short and the
-    // dialog would inherit its height.
+    // Centred over the window, not the pane.
+    // The pane would constrain the height.
     parent: QQC2.Overlay.overlay
     anchors.centerIn: parent
-    // Most of the window: the list is what the dialog is for. Still capped, so
-    // the window behind stays visible and this never becomes a second window.
+    // Big, but the window stays visible.
     width: Math.min(Kirigami.Units.gridUnit * 100,
                     parent ? parent.width * 0.9 : Kirigami.Units.gridUnit * 100)
     height: Math.min(Kirigami.Units.gridUnit * 48,
                      parent ? parent.height * 0.85 : Kirigami.Units.gridUnit * 48)
     padding: Kirigami.Units.largeSpacing
 
-    // The key names the failure; the sentence for the read itself is the one
-    // only this window can write.
+    // Key names failure; window writes sentence.
     XbpsErrors { id: xbpsErrors }
 
     function errorText(key, args) {
@@ -58,7 +56,7 @@ QQC2.Dialog {
     function refilter() {
         const source = dialog.catalogBackend ? dialog.catalogBackend.files : []
         const needle = filterField.text.trim().toLowerCase()
-        // A new row set makes the old indices meaningless.
+        // New rows make old indices meaningless.
         dialog.selected = []
         dialog.anchorIndex = -1
         if (needle.length === 0) {
@@ -81,7 +79,7 @@ QQC2.Dialog {
         return dialog.shownFiles[dialog.selected[dialog.selected.length - 1]]
     }
 
-    // Whether the row the buttons act on names a path that exists now.
+    // Does the active row still exist?
     readonly property bool currentExists: {
         const path = dialog.currentPath()
         return path.length > 0 && dialog.catalogBackend
@@ -180,8 +178,8 @@ QQC2.Dialog {
         dialog.actionError = ""
     }
 
-    // Reading on open, not on construction: the dialog is built with the pane
-    // and the package changes while it is closed.
+    // Read on open, not construction.
+    // The package changes while closed.
     onOpened: {
         dialog.selected = []
         dialog.anchorIndex = -1
@@ -200,7 +198,7 @@ QQC2.Dialog {
         }
     }
 
-    // QML has no clipboard API; a hidden TextEdit is what the log drawer uses.
+    // No QML clipboard API; hidden TextEdit.
     TextEdit {
         id: clipboard
         visible: false
@@ -224,7 +222,7 @@ QQC2.Dialog {
             Layout.fillWidth: true
             placeholderText: i18nd("kxbps", "Filter paths…")
             onTextChanged: dialog.refilter()
-            // Enter hands the list the first match; the next Enter opens it.
+            // Enter picks the first match.
             onAccepted: {
                 if (dialog.shownFiles.length > 0) {
                     dialog.selectRow(0, false, false)

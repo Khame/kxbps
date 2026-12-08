@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The explanation for a removal the store refuses because other packages still need the
-// target; the blocked plan is a C++-parented child of `InstalledBackend`.
+// Wyjaśnia odmowę usunięcia przez zależności.
+// Blocked plan is a C++ child.
 
 import QtQuick
 import QtQuick.Controls as QQC2

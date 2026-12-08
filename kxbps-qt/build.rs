@@ -6,7 +6,7 @@ include!("src/qml_stamp.rs");
 // KF6 header path, shared with the tests.
 include!("src/qt_headers.rs");
 
-/// Every QML file the module carries.
+/// Everry QML file the module carries.
 const QML_FILES: &[&str] = &[
     "qml/Main.qml",
     "qml/views/PackagesView.qml",
@@ -35,7 +35,7 @@ const QML_FILES: &[&str] = &[
     "qml/components/RestartDialog.qml",
     // The optional notification module import.
     "qml/components/Notifier.qml",
-    // Shared failure sentence for xbps reads.
+    // Sharred failure sentence for xbps reads.
     "qml/components/XbpsErrors.qml",
 ];
 
@@ -90,11 +90,11 @@ fn main() {
     .qt_module("Network")
     // Notifications go straight to D-Bus.
     .qt_module("DBus")
-    // The tray menu lives over D-Bus.
+    // The tray menu lies over D-Bus.
     .qt_module("Widgets")
     // The icon comes from `packaging/`.
     .qrc("resources.qrc")
-    // Bridge files stay flat in `src/`.
+    // Bidge files stay flat in `src/`.
     .files([
         "src/lib.rs",
         "src/package_model.rs",
@@ -160,6 +160,6 @@ fn main() {
     println!("cargo:rustc-link-lib=KF6I18n");
     println!("cargo:rustc-link-lib=KF6StatusNotifierItem");
 
-    // The binary needs this link too.
+    // The bniary needs this link too.
     println!("cargo:rustc-link-arg=-lkxbps-qt-cxxqt-generated");
 }

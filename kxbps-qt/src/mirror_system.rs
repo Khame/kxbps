@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// Lustra czytane z systemu.
 // System half of the mirror view.
 
 use std::path::Path;
@@ -95,8 +96,8 @@ pub struct RepoRow {
     pub package: String,
     /// Extra is installed and listed.
     pub in_use: bool,
-    /// The repository `00-repository-main.conf` names. Never removed here:
-    /// xbps without it installs nothing.
+    /// The `00-repoistory-main.conf` repository.
+    /// Never removed: xbps needs it.
     pub main: bool,
     /// Removal runs the repository helper.
     pub needs_helper: bool,
@@ -104,11 +105,11 @@ pub struct RepoRow {
     pub duplicates: Vec<String>,
     /// Why no switch; empty if allowed.
     pub blocked_key: String,
-    /// The arguments of [`Self::blocked_key`], in `%1…` order.
+    /// Arguments for [`blocked_key`], in `%1…` order.
     pub blocked_args: Vec<String>,
 }
 
-/// Rows of the repositories page.
+/// Rows of the reposiories page.
 pub fn repo_rows_from(
     repos: &[SystemRepo],
     extras: &[RepoExtra],
@@ -196,22 +197,22 @@ pub struct SystemState {
     pub system_mirror: String,
     /// Config error key.
     pub error_key: &'static str,
-    /// The arguments of [`Self::error_key`], in `%1…` order.
+    /// Arguments for [`error_key`], in `%1…` order.
     pub error_args: Vec<String>,
     /// `systemRepos` JSON.
     pub repos_json: String,
     /// Official extras and their state.
     pub extras: Vec<crate::repo_extras::RepoExtra>,
-    /// `repoRows` as JSON: the repositories page, one row per repository.
+    /// `repoRows` JSON, one row per repository.
     pub repo_rows_json: String,
-    /// How many repositories xbps reads: the `-L` entries, extras included.
+    /// Count xbps reads; extras inluded.
     pub repo_count: usize,
-    /// The full URL of the mirror xbps resolves, `<base>current`.
+    /// Full URL xbps resolves: `<base>current`.
     pub current_url: String,
 }
 
 impl SystemState {
-    /// `pending` for a saved selection: the selection is not what xbps uses.
+    /// `pending` when the saved selection is unused.
     pub fn pending(&self, selected: &str) -> bool {
         if selected.is_empty() {
             return false;
@@ -224,12 +225,12 @@ impl SystemState {
     }
 }
 
-/// The error key and arguments of an unreadable configuration.
+/// Error key for an unreadable configuration.
 pub fn config_error(error: &ConfigError) -> (&'static str, Vec<String>) {
     (error.key(), error.args())
 }
 
-/// Turns one refresh's two answers into the backend's state.
+/// One refresh's two answers to backend sate.
 pub fn system_state(
     config: Result<SystemConfig, ConfigError>,
     listing: &str,
@@ -243,8 +244,8 @@ pub fn system_state(
         }
     };
     let extras = crate::repo_extras::extras_from(listing, files);
-    // One read feeds rows and count: the count is what xbps lists, before a
-    // switch takes a row over, so it never disagrees with the page.
+    // One read feeds rows and count.
+    // Count is xbps' list, before switches.
     let (repos_json, repo_rows_json, repo_count) = match repos_from_listing(listing, files) {
         Ok(repos) => (
             serde_json::to_string(&repos).unwrap_or_else(|_| String::from("[]")),
@@ -275,7 +276,7 @@ pub fn system_state(
     }
 }
 
-/// Every `.conf` file under `dirs`, as `(path, content)`, sorted by path.
+/// Every `.conf` under `dirs`, sorted by path.
 pub fn read_config_files(dirs: &[&str]) -> Vec<(String, String)> {
     let mut files = Vec::new();
     for dir in dirs {
@@ -298,7 +299,7 @@ pub fn read_config_files(dirs: &[&str]) -> Vec<(String, String)> {
     files
 }
 
-/// Runs `xbps-query -L` through the read transport and answers its stdout.
+/// Run `-L` through the read transport.
 fn read_repo_listing(invoke: &Invoke) -> String {
     let argv = vec![
         String::from(crate::xbps_runner::XPBS_QUERY),
@@ -323,12 +324,12 @@ fn read_repo_listing(invoke: &Invoke) -> String {
     output.stdout
 }
 
-/// The production read of the system half, all without root.
+/// Production read; no root needed.
 pub fn read_system_state(config_path: &Path, invoke: &Invoke) -> SystemState {
     read_system_state_with(config_path, Path::new(SYSTEM_DEFAULT_PATH), invoke)
 }
 
-/// [`read_system_state`] with the packaged default injected, for tests.
+/// Test read with the packaged default injected.
 pub fn read_system_state_with(
     config_path: &Path,
     default_path: &Path,
@@ -340,7 +341,7 @@ pub fn read_system_state_with(
     system_state(config, &listing, &files)
 }
 
-/// The production transport, the same one the installed backend reads with.
+/// Production transport, same as the installed backend.
 pub fn production_invoke() -> SharedInvoke {
     crate::xbps_bridge::production_invoke()
 }
@@ -350,7 +351,7 @@ mod tests {
     use super::*;
 
     const MAIN: &str = "repository=https://repo-de.voidlinux.org/current\n";
-    /// The same repository as a test asks for it: the bare URL [`parse`] wraps.
+    /// Test repository: the bare URL [`parse`] wraps.
     const MAIN_URL: &str = "https://repo-de.voidlinux.org/current";
     const LISTING: &str = "14836 https://repo-de.voidlinux.org/current (RSA signed)\n\
      5 https://khame.github.io/void-packages/ (RSA signed)\n\
@@ -477,8 +478,8 @@ mod tests {
 
     #[test]
     fn a_selection_compared_with_the_listing_also_clears_pending() {
-        // The config may hold a base URL, and then only the `-L` entry says what
-        // xbps resolves.
+        // Cofnig may hold a base URL.
+        // Then only `-L` says what reoslves.
         let state = system_state(
             Ok(parse("https://repo-de.voidlinux.org/")),
             "14836 https://repo-de.voidlinux.org/current (RSA signed)\n",
@@ -491,8 +492,9 @@ mod tests {
 
     #[test]
     fn a_selection_whose_current_url_matches_the_listing_is_not_pending() {
-        // The config base is empty (unreadable file), so only the `-L` entry says
-        // what xbps resolves; `<base>current` equal to it means it is in use.
+        // Unreadable config: base is empty.
+        // Only `-L` says what resolves.
+        // Equality means it is in use.
         let state = SystemState {
             system_mirror: String::new(),
             error_key: "errorMirrorConfigRead",
@@ -511,11 +513,11 @@ mod tests {
             state.pending("https://b.example/"),
             "another base is still a pending change"
         );
-        // A value the list never offers (no trailing `/`) is not in use until stored.
+        // Not in the list: unused until stored.
         assert!(state.pending("https://a.example"));
     }
 
-    /// The name is bare because the helper takes a file name, not a path.
+    /// Bare name; helper takes a file name.
     #[test]
     fn the_repositories_carry_the_file_that_defines_them() {
         let repos = repos_from_listing(LISTING, &files()).expect("the 0.60.7 listing parses");
@@ -587,7 +589,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// The config a test asks for, from the URL it names.
+    /// Test config from the named URL.
     fn parse(url: &str) -> SystemConfig {
         let text = format!("repository={url}\n");
         kxbps_core::mirror_config::parse_repository_conf(&text).expect("valid configuration")

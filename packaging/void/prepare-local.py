@@ -80,13 +80,12 @@ def main() -> int:
     name = f"kxbps-{version_}.tar.gz"
     out = Path(args.output) / name
 
-    # `git archive` honours `export-ignore` in .gitattributes, so the maintainer
-    # notes and packaging/void stay out of the release. Its tar also records the
-    # commit id and the commit time, which would change the digest on every
-    # commit even when the tree did not change — and a checksum that invalidates
-    # itself in the commit that writes it is worse than none. The archive is
-    # rewritten with a fixed timestamp and no global header, so the digest
-    # depends on the tree alone.
+    # Stały znacznik czasu.
+    # Notes and packaging/void stay out.
+    # Its tar records commit id and time.
+    # That changes the digest every commit.
+    # Archive rewrittten with a fixed time.
+    # The digest then depends on the tree.
     archive = subprocess.run(
         ["git", "-C", str(ROOT), "archive", "--format=tar", f"--prefix=kxbps-{version_}/", "HEAD"],
         capture_output=True,

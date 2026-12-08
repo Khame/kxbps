@@ -12,7 +12,7 @@
 
 namespace {
 
-// Drops the `&` mnemonic markers; `&&` becomes one literal `&`.
+// Usuwa znaczniki `&` z etykiet.
 QString labelWithoutMnemonics(const QString &text)
 {
     QString plain;
@@ -39,7 +39,7 @@ public:
     void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
                      const QWidget *widget) const override
     {
-        // Bevel and label are separate elements a style may paint in one call.
+        // Bevel and label may paint together.
         if (element == CE_PushButton || element == CE_PushButtonLabel) {
             if (const auto *button = qstyleoption_cast<const QStyleOptionButton *>(option)) {
                 if (button->text.contains(QLatin1Char('&'))) {
@@ -63,7 +63,8 @@ void kxbps_set_plain_buttons()
         return;
     }
 
-    // A fresh style of the same kind: `QProxyStyle` takes ownership of the style
-    // it wraps. An unknown key falls back to the desktop style.
+    // Fresh style of the same kind.
+    // `QProxyStyle` owns the wrapped style.
+    // Unknown key: desktop style.
     QApplication::setStyle(new PlainButtonStyle(current->objectName()));
 }

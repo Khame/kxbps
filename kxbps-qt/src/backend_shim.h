@@ -85,10 +85,10 @@ void kxbps_installed_history_landed(QObject *owner);
 // Marks cache numbers stale.
 void kxbps_installed_cache_stale(QObject *owner);
 
-// Transaction started; take the job slot.
+// Trnasaction started; take the job slot.
 bool kxbps_job_begin(QObject *job);
 
-// Process exists; job no longer cancellable.
+// Process eists; job no longer cancellable.
 void kxbps_job_spawned(QObject *job);
 
 // Records waiting mirror backend by address.
@@ -111,7 +111,7 @@ void kxbps_query_backend_set_state(QObject *backend,
                                    const QString &updatesJson,
                                    const QString &orphansJson);
 
-// Deletes object next event-loop pass.
+// Deletes object next evennt-loop pass.
 void kxbps_release_object(QObject *object);
 
 // Selected mirror, stored in mirror.json.

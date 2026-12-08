@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Where the KF6 headers sit, shared by `build.rs` and its tests.
+// Gdzie leżą nagłówki KF6.
 
-/// The directory holding both `qt6/` and `KF6/`. Falls back to `/usr/include`
-/// when KF6 is not next to Qt.
+/// Directory holding `qt6/` and `KF6/`.
+/// Falls back to `/usr/include`.
 pub fn include_root(qt_headers: &std::path::Path) -> std::path::PathBuf {
     match qt_headers.parent() {
         Some(root) if root.join("KF6").is_dir() => root.to_path_buf(),

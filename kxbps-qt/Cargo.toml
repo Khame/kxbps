@@ -20,7 +20,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
-# The test fixtures the crate shares with its own tests.
+# Fixtures shared with the crate's tests.
 kxbps-core = { path = "../kxbps-core", features = ["test-support"] }
 
 [build-dependencies]

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The one dialog footer: the same padding, spacing and right alignment for every
-// dialog. The buttons are `ActionButton`s, so a dialog action looks like every
-// other button in the window.
+// Wspólna stopka wszystkich dialogów.
+// Same padding, spacing and right alignment.
+// Buttons are `ActionButton`s.
 
 import QtQuick
 import QtQuick.Controls as QQC2

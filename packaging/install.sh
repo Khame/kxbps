@@ -9,13 +9,14 @@
 #   PREFIX=/usr/local ./packaging/install.sh    # into /usr/local
 #   DESTDIR=/tmp/stage ./packaging/install.sh   # staged package tree
 #
-# This script does not use sudo; run it as the user who may write to PREFIX,
-# or point DESTDIR at a staging directory.
+# Instalacja bez roota.
+# No sudo; run as the PREFIX owner.
+# Or point DESTDIR at a staging dir.
 #
 # Environment overrides:
-#   PREFIX   installation prefix for bin/, share/ and the QML module (default /usr)
-#   DESTDIR  staging root prepended to every destination (default empty)
-#   PO_DIR   directory holding the gettext catalogs (default <repo>/po)
+#   PREFIX   install prefix (default /usr)
+#   DESTDIR  staging root (default empty)
+#   PO_DIR   gettext catalogs (default <repo>/po)
 #   CARGO    cargo executable (default `cargo` from PATH)
 
 set -eu
@@ -33,7 +34,7 @@ require_dir() {
     [ -d "$1" ] || die "missing directory: $1"
 }
 
-# Install one file, creating parent directories, and record it for the summary.
+# Install one file and record it.
 install_file() {
     src=$1
     mode=$2
@@ -56,7 +57,7 @@ CARGO=${CARGO:-cargo}
 installed=
 installed_count=0
 
-# Helpers live under /usr/libexec.
+# Helpers live under /usr/libxec.
 LIBEXECDIR=/usr/libexec
 
 # --- tools ----------------------------------------------------------------
@@ -103,11 +104,12 @@ install_file "$helper_bin" 755 "$DESTDIR$LIBEXECDIR/kxbps-mirror-apply"
 install_file "$repo_helper_bin" 755 "$DESTDIR$LIBEXECDIR/kxbps-repo-apply"
 install_file "$transaction_helper_bin" 755 "$DESTDIR$LIBEXECDIR/kxbps-transaction-apply"
 
-# No QML module is installed. `cxx-qt-build` embeds every QML file in the
-# binary's resource, and the generated `qmldir` prefers that copy
-# (`prefer :/qt/qml/org/kde/kxbps/`) and names a plugin that is never built as
-# a shared object: the types are registered in the executable. A copy under
-# `QT_INSTALL_QML` would be read by nothing.
+# No QML module is installed.
+# `cxx-qt-build` embeds QML in the binary.
+# The generated `qmldir` prefres that copy.
+# The plugin is never a shared object.
+# Types live in the executable.
+# A `QT_INSTALL_QML` copy is unused.
 
 install_file "$app_icon" 644 \
     "$DESTDIR$PREFIX/share/icons/hicolor/scalable/apps/kxbps.svg"
@@ -133,7 +135,7 @@ install_file "$man_page" 644 \
 # Mirror catalogue shipped as data.
 install_file "$here/mirrors.txt" 644 "$DESTDIR$PREFIX/share/kxbps/mirrors.txt"
 
-# Translations: one .mo per po/<lang>.po at the gettext path KI18n reads.
+# Translatoins: one .mo per cataolg, KI18n path.
 if [ -d "$PO_DIR" ]; then
     for po in "$PO_DIR"/*.po; do
         [ -f "$po" ] || continue

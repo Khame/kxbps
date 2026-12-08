@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Helper behind "Apply to system", run as root by polkit with one base URL.
+//! polkit helper for 'Apply to system'.
 
 fn main() {
     let program = std::env::args_os()
@@ -10,8 +10,7 @@ fn main() {
         .unwrap_or_else(|| String::from("kxbps-mirror-apply"));
     let cli = kxbps_core::mirror_apply::Cli::parse(std::env::args_os().skip(1));
     if cli.url.is_none() {
-        // Without a URL, the usage line is the whole answer; the exit code is
-        // the "URL refused" one.
+        // No URL: print usage, exit refused.
         eprintln!("{}", kxbps_core::mirror_apply::Cli::usage(&program));
     }
     let result = cli.run();
