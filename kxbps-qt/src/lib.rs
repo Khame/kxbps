@@ -532,6 +532,7 @@ mod plan_busy_guard {
     const PLAN: &str = include_str!("../qml/components/PlanDialog.qml");
     const STRIP: &str = include_str!("../qml/components/StatusStrip.qml");
     const PACKAGES: &str = include_str!("../qml/views/PackagesView.qml");
+    const VIEW: &str = include_str!("../qml/components/LogView.qml");
 
     #[test]
     fn preparation_and_a_job_share_one_busy_state() {
@@ -688,7 +689,7 @@ mod plan_busy_guard {
         assert!(PLAN.contains("i18nd(\"kxbps\", \"The dry run failed. See the log.\")"));
         assert!(PLAN.contains("i18nd(\"kxbps\", \"Show the log\")"));
         assert!(PLAN.contains("i18nd(\"kxbps\", \"Hide the log\")"));
-        assert!(PLAN.contains("text: dialog.logText"));
+        assert!(PLAN.contains("LogView {"));
         assert!(MAIN.contains("if (planDialog.diagnosticError(plan))"));
         assert!(MAIN.contains("root.logFailure(planDialog.errorTextFor(plan))"));
     }
@@ -720,7 +721,24 @@ mod plan_busy_guard {
     fn the_dialog_log_shows_for_any_failure() {
         assert!(PLAN.contains("readonly property bool hasLog"));
         assert!(PLAN.contains("visible: dialog.hasLog"));
-        assert!(PLAN.contains("joinedText(dialog.timestamps)"));
+        assert!(
+            !PLAN.contains("text: dialog.logText"),
+            "the panel must not replace the whole text"
+        );
+        assert!(PLAN.contains("LogView {"));
+    }
+
+    #[test]
+    fn one_log_body_keeps_the_selection() {
+        assert!(VIEW.contains("function syncText()"));
+        assert!(VIEW.contains("logArea.select(Math.min(start, all.length)"));
+        assert!(VIEW.contains("persistentSelection: true"));
+        assert!(VIEW.contains("function showLatest()"));
+    }
+
+    #[test]
+    fn the_dialog_uses_the_shared_log_body() {
+        assert!(PLAN.contains("LogView {"));
     }
 
     #[test]
@@ -1451,30 +1469,32 @@ mod button_guard {
 #[cfg(test)]
 mod log_drawer_guard {
     const DRAWER: &str = include_str!("../qml/components/LogDrawer.qml");
+    const VIEW: &str = include_str!("../qml/components/LogView.qml");
     const MAIN: &str = include_str!("../qml/Main.qml");
     const SETTINGS: &str = include_str!("../qml/views/SettingsView.qml");
 
     #[test]
     fn the_log_is_selectable_text() {
-        assert!(DRAWER.contains("QQC2.TextArea.flickable: QQC2.TextArea"));
-        assert!(DRAWER.contains("readOnly: true"));
-        assert!(DRAWER.contains("selectByMouse: true"));
-        assert!(DRAWER.contains("persistentSelection: true"));
-        assert!(DRAWER.contains("font.family: fixedFontFamily"));
-        assert!(DRAWER.contains("Kirigami.Theme.defaultFont.pointSize + 1"));
-        assert!(!DRAWER.contains("ListView"));
-        assert!(!DRAWER.contains("delegate:"));
+        assert!(VIEW.contains("QQC2.TextArea.flickable: QQC2.TextArea"));
+        assert!(VIEW.contains("readOnly: true"));
+        assert!(VIEW.contains("selectByMouse: true"));
+        assert!(VIEW.contains("persistentSelection: true"));
+        assert!(VIEW.contains("font.family: fixedFontFamily"));
+        assert!(VIEW.contains("Kirigami.Theme.defaultFont.pointSize + 1"));
+        assert!(DRAWER.contains("LogView {"), "the drawer uses one body");
+        assert!(!VIEW.contains("ListView"));
+        assert!(!VIEW.contains("delegate:"));
     }
 
     #[test]
     fn incoming_lines_keep_selection_and_scroll() {
-        assert!(DRAWER.contains("selectionStart"));
-        assert!(DRAWER.contains("selectionEnd"));
-        assert!(DRAWER.contains("logArea.select(Math.min(start, all.length)"));
-        assert!(DRAWER.contains("const atBottom"));
-        assert!(DRAWER.contains("logScroll.contentY = y"));
-        assert!(DRAWER.contains("Qt.callLater(function()"));
-        assert!(DRAWER.contains("joinedText(drawer.timestamps)"));
+        assert!(VIEW.contains("selectionStart"));
+        assert!(VIEW.contains("selectionEnd"));
+        assert!(VIEW.contains("logArea.select(Math.min(start, all.length)"));
+        assert!(VIEW.contains("const atBottom"));
+        assert!(VIEW.contains("contentY = y"));
+        assert!(VIEW.contains("Qt.callLater(function()"));
+        assert!(VIEW.contains("joinedText(view.timestamps)"));
     }
 
     #[test]
@@ -1516,11 +1536,12 @@ mod log_drawer_guard {
     fn a_failure_opens_on_its_own_line() {
         assert!(DRAWER.contains("function onFailureRevisionChanged()"));
         assert!(DRAWER.contains("drawer.expandToLatest()"));
-        assert!(DRAWER.contains("function expandToLatest()"));
-        let sync = DRAWER
+        assert!(DRAWER.contains("logView.showLatest()"));
+        assert!(VIEW.contains("function showLatest()"));
+        let sync = VIEW
             .split("function syncText()")
             .nth(1)
-            .expect("the drawer has no syncText");
+            .expect("the body has no syncText");
         let body = &sync[..sync
             .find("Component.onCompleted")
             .expect("syncText never ends")];
@@ -1529,8 +1550,9 @@ mod log_drawer_guard {
 
     #[test]
     fn the_log_timestamps_switch_is_wired() {
-        assert!(DRAWER.contains("property bool timestamps: false"));
-        assert!(DRAWER.contains("joinedText(drawer.timestamps)"));
+        assert!(VIEW.contains("property bool timestamps: false"));
+        assert!(VIEW.contains("joinedText(view.timestamps)"));
+        assert!(DRAWER.contains("timestamps: drawer.timestamps"));
         assert!(MAIN.contains("timestamps: prefsBackend.logTimestamps"));
         assert!(SETTINGS.contains("Show timestamps in the log"));
         assert!(SETTINGS.contains("prefsBackend.logTimestamps = checked"));
@@ -1538,11 +1560,11 @@ mod log_drawer_guard {
 
     #[test]
     fn selection_blocks_queued_follow() {
-        assert!(DRAWER.contains("property int followToken"));
-        assert!(DRAWER.contains("const hasSelection = end > start"));
-        assert!(DRAWER.contains("atBottom && !hasSelection"));
-        assert!(DRAWER.contains("logArea.selectedText.length === 0"));
-        assert!(DRAWER.contains("token === logScroll.followToken"));
+        assert!(VIEW.contains("property int followToken"));
+        assert!(VIEW.contains("const hasSelection = end > start"));
+        assert!(VIEW.contains("atBottom && !hasSelection"));
+        assert!(VIEW.contains("logArea.selectedText.length === 0"));
+        assert!(VIEW.contains("token === view.followToken"));
     }
 }
 
@@ -1573,7 +1595,7 @@ mod font_guard {
     fn fixed_width_content_reads_the_desktop_fixed_font() {
         let root = qml_root();
         for name in [
-            "components/LogDrawer.qml",
+            "components/LogView.qml",
             "components/PackageFilesDialog.qml",
             "views/HelpView.qml",
             "views/HistoryView.qml",

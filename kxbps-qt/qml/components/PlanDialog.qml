@@ -228,22 +228,18 @@ Kirigami.Dialog {
         return dialog.errorTextFor(dialog.plan)
     }
 
-    // Session log, re-read on every line.
-    readonly property string logText: {
-        if (!dialog.installedBackend || !dialog.installedBackend.checkLog) {
-            return ""
-        }
-        const log = dialog.installedBackend.checkLog
-        log.count
-        return log.joinedText(dialog.timestamps)
-    }
-
     // Any failure stays reachable here.
     readonly property bool hasLog: {
         if (!dialog.installedBackend || !dialog.installedBackend.checkLog) {
             return false
         }
         return dialog.installedBackend.checkLog.count > 0
+    }
+
+    onLogOpenChanged: {
+        if (logOpen && logView) {
+            logView.showLatest()
+        }
     }
 
     // Repeat-only verdict logged; actionable stays.
@@ -528,23 +524,12 @@ Kirigami.Dialog {
             Layout.topMargin: Kirigami.Units.smallSpacing
             color: Kirigami.Theme.alternateBackgroundColor
 
-            QQC2.ScrollView {
+            LogView {
+                id: logView
                 anchors.fill: parent
                 anchors.margins: Kirigami.Units.smallSpacing
-                clip: true
-
-                QQC2.TextArea {
-                    readOnly: true
-                    selectByMouse: true
-                    textFormat: TextEdit.PlainText
-                    wrapMode: TextEdit.Wrap
-                    font.family: fixedFontFamily
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize + 1
-                    color: Kirigami.Theme.textColor
-                    selectionColor: Kirigami.Theme.highlightColor
-                    selectedTextColor: Kirigami.Theme.highlightedTextColor
-                    text: dialog.logText
-                }
+                lines: dialog.installedBackend ? dialog.installedBackend.checkLog : null
+                timestamps: dialog.timestamps
             }
         }
 

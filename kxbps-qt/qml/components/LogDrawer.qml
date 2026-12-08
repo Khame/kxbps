@@ -73,17 +73,9 @@ Item {
             return
         }
         expand()
-        if (logArea.selectedText.length > 0) {
-            return
+        if (logView) {
+            logView.showLatest()
         }
-        logScroll.followToken += 1
-        const token = logScroll.followToken
-        Qt.callLater(function() {
-            if (token === logScroll.followToken
-                    && logArea.selectedText.length === 0) {
-                logScroll.scrollToEnd()
-            }
-        })
     }
 
     // A failure opens once.
@@ -97,11 +89,8 @@ Item {
 
     // Copy all text.
     function copyText() {
-        return drawer.lines === null || drawer.lines === undefined
-                ? "" : drawer.lines.joinedText(drawer.timestamps)
+        return logView ? logView.copyText() : ""
     }
-
-    onTimestampsChanged: if (logArea) logArea.syncText()
 
     QQC2.ItemDelegate {
         id: header
@@ -253,75 +242,13 @@ Item {
             wrapMode: Text.WordWrap
         }
 
-        Flickable {
-            id: logScroll
+        LogView {
+            id: logView
             anchors.fill: parent
             anchors.margins: Kirigami.Units.smallSpacing
             visible: drawer.hasLines
-            clip: true
-            flickableDirection: Flickable.VerticalFlick
-            boundsBehavior: Flickable.StopAtBounds
-
-            // Invalidates queued scroll.
-            property int followToken: 0
-
-            function scrollToEnd() {
-                contentY = Math.max(0, contentHeight - height)
-            }
-
-            QQC2.TextArea.flickable: QQC2.TextArea {
-                id: logArea
-                readOnly: true
-                selectByMouse: true
-                persistentSelection: true
-                wrapMode: TextEdit.Wrap
-                textFormat: TextEdit.PlainText
-                font.family: fixedFontFamily
-                font.pointSize: Kirigami.Theme.defaultFont.pointSize + 1
-                color: Kirigami.Theme.textColor
-                selectionColor: Kirigami.Theme.highlightColor
-                selectedTextColor: Kirigami.Theme.highlightedTextColor
-
-                // Keep selection and scroll.
-                function syncText() {
-                    const all = drawer.copyText()
-                    if (all === logArea.text) {
-                        return
-                    }
-                    const atBottom = logScroll.contentY + logScroll.height
-                                     >= logScroll.contentHeight - Kirigami.Units.smallSpacing
-                    const y = logScroll.contentY
-                    const start = logArea.selectionStart
-                    const end = logArea.selectionEnd
-                    const hasSelection = end > start
-                    logArea.text = all
-                    if (hasSelection) {
-                        logArea.select(Math.min(start, all.length),
-                                       Math.min(end, all.length))
-                    }
-                    logScroll.followToken += 1
-                    if (atBottom && !hasSelection) {
-                        const token = logScroll.followToken
-                        Qt.callLater(function() {
-                            if (token === logScroll.followToken
-                                    && logArea.selectedText.length === 0) {
-                                logScroll.scrollToEnd()
-                            }
-                        })
-                    } else {
-                        logScroll.contentY = y
-                    }
-                }
-
-                Component.onCompleted: syncText()
-
-                Connections {
-                    target: drawer.lines
-                    function onCountChanged() {
-                        logArea.syncText()
-                    }
-                }
-            }
+            lines: drawer.lines
+            timestamps: drawer.timestamps
         }
     }
 

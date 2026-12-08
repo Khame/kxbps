@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 import "../../qml/components"
 
@@ -13,7 +14,9 @@ Item {
         property int count: 0
         property var rows: []
         function joinedText(timestamps) {
-            return rows.join("\n")
+            return rows.map(function(row) {
+                return timestamps ? "12:00:00 " + row : row
+            }).join("\n")
         }
         function add(line) {
             rows.push(line)
@@ -231,6 +234,54 @@ Item {
                 (c) => c.readOnly === true && c.selectByMouse === true)
             verify(area !== null, "the dialog must carry a log view")
             verify(area.text.indexOf("ERROR: transaction failed") >= 0)
+        }
+
+        function test_the_panel_keeps_the_selection_on_a_new_line() {
+            stubLog.add("first diagnostic line")
+            planDialog.showPlan(window.diagnosticPlan())
+            planDialog.logOpen = true
+            wait(10)
+            const area = window.findControl(planDialog.contentItem,
+                (c) => c.readOnly === true && c.selectByMouse === true)
+            verify(area !== null)
+            area.select(0, 5)
+            compare(area.selectedText, "first")
+            stubLog.add("second diagnostic line")
+            wait(20)
+            compare(area.selectedText, "first", "a new line must not drop the selection")
+            verify(area.text.indexOf("second diagnostic line") >= 0)
+        }
+
+        function test_the_panel_follows_the_timestamps_switch() {
+            stubLog.add("kxbps: first line")
+            planDialog.showPlan(window.diagnosticPlan())
+            planDialog.logOpen = true
+            planDialog.timestamps = true
+            wait(10)
+            const area = window.findControl(planDialog.contentItem,
+                (c) => c.readOnly === true && c.selectByMouse === true)
+            verify(area !== null)
+            compare(area.text, stubLog.joinedText(true))
+            planDialog.timestamps = false
+            wait(10)
+            compare(area.text, stubLog.joinedText(false))
+            verify(area.text.indexOf("12:00:00") < 0)
+        }
+
+        function test_the_panel_opens_on_the_latest_line() {
+            for (let i = 0; i < 40; i++) {
+                stubLog.add("filler line " + i)
+            }
+            stubLog.add("kxbps: last failure")
+            planDialog.showPlan(window.diagnosticPlan())
+            planDialog.logOpen = true
+            wait(30)
+            const scroll = window.findControl(planDialog.contentItem,
+                (c) => c.contentY !== undefined && c.contentHeight !== undefined)
+            verify(scroll !== null)
+            verify(scroll.contentY + scroll.height
+                   >= scroll.contentHeight - Kirigami.Units.smallSpacing,
+                   "the newest line must be in view")
         }
 
         function test_a_failed_job_shows_the_outcome_only() {
