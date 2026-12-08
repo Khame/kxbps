@@ -870,6 +870,43 @@ mod tests {
         assert_eq!(payload.items[0].action, PlanAction::Reinstall);
     }
 
+    /// The install already removes them.
+    #[test]
+    fn a_replacement_row_never_becomes_a_second_remove_command() {
+        let (invoke, _) = one_answer(&reply(
+            0,
+            "libicu78-devel-78.3_1 remove x86_64 https://r/current 17947294 3683801\n\
+             libicu79-devel-79.1_1 install x86_64 https://r/current 18100133 3719041\n\
+             icu-devel-79.1_1 update x86_64 https://r/current 0 567\n",
+            "",
+        ));
+        let queue = vec![QueueItem {
+            name: "icu-devel".into(),
+            action: QueueAction::Update,
+            source: None,
+        }];
+        let installed = installed(&[("icu-devel", "78.3_1"), ("libicu78-devel", "78.3_1")]);
+        let payload = queue_payload(&installed, &queue, true, None, &*invoke);
+        assert_eq!(payload.items.len(), 3, "the removal stays visible");
+        let job = crate::job_backend::JobPayload {
+            items: payload.items.clone(),
+            recursive: payload.recursive,
+            ..Default::default()
+        };
+        assert_eq!(
+            job.commands(),
+            [vec![
+                String::from("pkexec"),
+                String::from("/usr/bin/xbps-install"),
+                String::from("-S"),
+                String::from("-y"),
+                String::from("libicu79-devel-79.1_1"),
+                String::from("icu-devel-79.1_1"),
+            ]],
+            "the install already removes the replacement"
+        );
+    }
+
     #[test]
     fn a_reason_column_separates_requested_from_dependencies() {
         let (invoke, _) = one_answer(&reply(

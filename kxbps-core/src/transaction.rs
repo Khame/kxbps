@@ -4,11 +4,12 @@
 //! The privileged transaction: what to run and what its exit code means; one
 //! install command and one remove command, through polkit and no sudo.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::types::{PlanAction, PlanItem};
+use crate::types::{PlanAction, PlanItem, PlanReason};
 
 /// Where pkexec lives; polkit matches this exact path from the policy file.
 pub const PKEXEC: &str = "pkexec";
@@ -379,8 +380,8 @@ pub fn cache_clean_argv(deep: bool) -> Vec<String> {
     Privileged::CacheClean { deep }.argv()
 }
 
-/// The commands a plan runs, installs first then removals; each removal stays out
-/// of `xbps-install`, which would reinstall it as an explicit version.
+/// Installs first, then removals.
+/// Replacement rows stay in install.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TransactionPlan {
     pub commands: Vec<Vec<String>>,
@@ -401,9 +402,19 @@ impl TransactionPlan {
             .iter()
             .filter(|item| item.action == PlanAction::Install || item.action == PlanAction::Update)
             .collect();
+        // Instalacja usuwa je sama.
+        let replaced: HashSet<&str> = items
+            .iter()
+            .filter(|item| {
+                item.action == PlanAction::Remove && item.reason == PlanReason::Dependency
+            })
+            .map(|item| item.name.as_str())
+            .collect();
         let removes: Vec<&PlanItem> = items
             .iter()
-            .filter(|item| item.action == PlanAction::Remove)
+            .filter(|item| {
+                item.action == PlanAction::Remove && !replaced.contains(item.name.as_str())
+            })
             .collect();
         let mut commands = Vec::with_capacity(3);
         // A forced install must not carry the plain list: `-f` would reinstall
@@ -523,9 +534,17 @@ mod tests {
     use super::*;
 
     use crate::test_support::item;
+    use crate::types::PlanReason;
 
     fn v(values: &[&str]) -> Vec<String> {
         values.iter().map(|value| (*value).to_owned()).collect()
+    }
+
+    /// Removal row from install run.
+    fn replaced(name: &str, from: &str) -> PlanItem {
+        let mut item = item(name, PlanAction::Remove, Some(from), None);
+        item.reason = PlanReason::Dependency;
+        item
     }
 
     /// The plan was read from memory (`-M`), but the transaction reads the disk
@@ -770,6 +789,80 @@ mod tests {
                 "/usr/libexec/kxbps-transaction-apply",
                 plan.plan_json()
             )
+        );
+    }
+
+    /// Install performs replacement rows.
+    #[test]
+    fn a_replacement_row_from_the_install_run_stays_in_the_install_command() {
+        let items = [
+            item(
+                "SDL3",
+                PlanAction::Update,
+                Some("3.4.20_1"),
+                Some("3.4.22_1"),
+            ),
+            item(
+                "icu-devel",
+                PlanAction::Update,
+                Some("78.3_1"),
+                Some("79.1_1"),
+            ),
+            replaced("libicu78-devel", "78.3_1"),
+        ];
+        let plan = TransactionPlan::for_items(&items, true, None).expect("a plan has commands");
+        assert_eq!(
+            plan.commands(),
+            [v(&[
+                "pkexec",
+                "/usr/bin/xbps-install",
+                "-S",
+                "-y",
+                "SDL3-3.4.22_1",
+                "icu-devel-79.1_1"
+            ])],
+            "the install already removes the replacement"
+        );
+    }
+
+    /// Requested removals keep their command.
+    #[test]
+    fn a_requested_removal_beside_a_replacement_keeps_its_command() {
+        let items = [
+            item("vim", PlanAction::Install, None, Some("9.2.1031_1")),
+            replaced("libicu78-devel", "78.3_1"),
+            item("nano", PlanAction::Remove, Some("8.0_1"), None),
+        ];
+        let plan = TransactionPlan::for_items(&items, true, None).expect("a plan has commands");
+        assert_eq!(
+            plan.commands(),
+            [
+                v(&[
+                    "pkexec",
+                    "/usr/bin/xbps-install",
+                    "-S",
+                    "-y",
+                    "vim-9.2.1031_1"
+                ]),
+                v(&["pkexec", "/usr/bin/xbps-remove", "-R", "-y", "nano-8.0_1"]),
+            ]
+        );
+    }
+
+    /// A queued duplicate adds nothing.
+    #[test]
+    fn a_requested_removal_of_a_replaced_package_is_already_satisfied() {
+        let items = [
+            item("vim", PlanAction::Install, None, Some("9.2.1031_1")),
+            replaced("libicu78-devel", "78.3_1"),
+            item("libicu78-devel", PlanAction::Remove, Some("78.3_1"), None),
+            item("nano", PlanAction::Remove, Some("8.0_1"), None),
+        ];
+        let plan = TransactionPlan::for_items(&items, true, None).expect("a plan has commands");
+        assert_eq!(
+            plan.commands()[1],
+            v(&["pkexec", "/usr/bin/xbps-remove", "-R", "-y", "nano-8.0_1"]),
+            "the install already removes the replaced package"
         );
     }
 

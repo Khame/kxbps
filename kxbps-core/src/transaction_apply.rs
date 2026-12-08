@@ -406,6 +406,34 @@ mod tests {
         assert_eq!(calls, 1);
     }
 
+    /// Failed install skips the removal.
+    #[test]
+    fn a_failed_install_never_reaches_the_removal() {
+        let plan = plan_of(vec![install(), remove()]);
+        let mut calls = 0;
+        let code = run(&plan, |_, _| {
+            calls += 1;
+            Ok(2)
+        })
+        .expect("valid plan");
+        assert_eq!(code, 2);
+        assert_eq!(calls, 1, "the removal must not run after a failed install");
+    }
+
+    /// Removal failure is reported.
+    #[test]
+    fn a_failed_removal_after_a_successful_install_is_reported() {
+        let plan = plan_of(vec![install(), remove()]);
+        let mut calls = 0;
+        let code = run(&plan, |_, _| {
+            calls += 1;
+            if calls == 1 { Ok(0) } else { Ok(2) }
+        })
+        .expect("valid plan");
+        assert_eq!(code, 2, "the removal failure is not hidden");
+        assert_eq!(calls, 2);
+    }
+
     #[test]
     fn a_valid_first_and_invalid_later_command_runs_nothing() {
         let plan = plan_of(vec![install(), v(&["pkexec", "/bin/echo", "hi"])]);
