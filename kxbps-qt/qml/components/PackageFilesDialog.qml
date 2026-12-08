@@ -14,9 +14,8 @@
 // comes from the backend's worker thread; nothing here invents a row while the
 // read is in flight.
 //
-// The actions work on paths that exist: a repository package lists files the
-// system does not hold, and opening one would fail in the handler after the
-// click. Copying a path stays available either way, since it is only text.
+// Actions need a path that exists: a repository package lists files the system
+// does not hold. Copying a path works either way, since it is only text.
 
 import QtQuick
 import QtQuick.Controls as QQC2

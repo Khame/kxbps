@@ -126,10 +126,7 @@ pub fn stage(store_dir: &Path, source: &Path) -> Result<LocalPackage, LocalError
     Ok(LocalPackage { file, ..inspected })
 }
 
-/// A private temporary directory for one dry run.
-///
-/// The plan has to show the packages before anything is copied, so it reads
-/// links to the user's files; the directory lives only for the dry run.
+/// A private temporary directory for one dry run; it lives only for the run.
 pub fn plan_repo_dir() -> PathBuf {
     let base = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
@@ -142,10 +139,7 @@ pub fn plan_repo_dir() -> PathBuf {
     base.join(format!("kxbps-plan-{}-{unique}", std::process::id()))
 }
 
-/// Links `source` into `dir` under its own file name.
-///
-/// A link is enough for `xbps-rindex` and the dry run to read the package, so
-/// nothing is copied before the user approves the transaction.
+/// Links `source` into `dir`, so a dry run reads it without a copy.
 pub fn link(source: &Path, dir: &Path) -> Result<LocalPackage, LocalError> {
     let inspected = inspect(source)?;
     fs::DirBuilder::new()

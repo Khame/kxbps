@@ -1,9 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the package file list can do with one path: open it, show it in its
-//! directory, start a terminal there or copy it. The window never runs anything
-//! privileged from this list.
+//! Actions on one package file path. Nothing here runs privileged.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,8 +15,7 @@ pub struct FileTarget {
 
 /// The action target for one package file; `None` when the path is gone.
 pub fn target(path: &Path) -> Option<FileTarget> {
-    // `symlink_metadata` keeps a link to a missing file out: opening it would
-    // fail in the handler, after the click.
+    // A link to a missing file is refused here, not after the click.
     fs::symlink_metadata(path).ok()?;
     let directory = path
         .parent()
