@@ -207,6 +207,7 @@ language below next to the English element that stays the default.
 
 | Language | Catalog |
 | --- | --- |
+| Czech | `po/cs.po` |
 | German | `po/de.po` |
 | Spanish | `po/es.po` |
 | French | `po/fr.po` |

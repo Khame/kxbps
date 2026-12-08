@@ -1,0 +1,1815 @@
+# SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Czech translation for KXbps.
+# Copyright (C) 2026 KXbps contributors
+# This file is distributed under the same license as the KXbps package.
+msgid ""
+msgstr ""
+"Project-Id-Version: kxbps 0.13.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-27 10:46+0000\n"
+"PO-Revision-Date: 2026-11-27 13:20+0000\n"
+"Last-Translator: KXbps translation contributors <khame.dev@protonmail.com>\n"
+"Language-Team: Czech\n"
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "checkRepositoriesFailed"
+msgstr "Repozitáře se nepodařilo načíst"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorMirrorConfigParse"
+msgstr "Konfiguraci xbps se nepodařilo zpracovat"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorMirrorConfigRead"
+msgstr "Konfiguraci xbps se nepodařilo načíst"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorMirrorHelperMissing"
+msgstr "Chybí pomocný program"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorMirrorHelperNotExecutable"
+msgstr "Pomocný program není spustitelný"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorMirrorPolicyMissing"
+msgstr "Chybí zásada polkit"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorMirrorRevert"
+msgstr "Předchozí konfiguraci se nepodařilo obnovit"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorMirrorUrlRefused"
+msgstr "Pomocný program odmítl adresu URL"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorMirrorVerify"
+msgstr "Nová adresa repozitáře nefunguje"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorMirrorWrite"
+msgstr "Konfiguraci xbps se nepodařilo zapsat"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorStoreFormat"
+msgstr "Soubor stavu se nepodařilo načíst"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorStoreNoDataDir"
+msgstr "Adresář dat nelze určit: není nastaveno XDG_DATA_HOME ani HOME"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorStoreWrite"
+msgstr "Soubor stavu se nepodařilo zapsat"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorXbpsEmpty"
+msgstr "xbps nic nevypisuje"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorXbpsExit"
+msgstr "xbps skončil chybou"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorXbpsOutput"
+msgstr "xbps vypsal řádek, který nelze načíst"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorXbpsReply"
+msgstr "Odpověď pomocného programu je nečitelná"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorXbpsStart"
+msgstr "xbps se nepodařilo spustit"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "errorXbpsTimeout"
+msgstr "xbps včas neodpověděl"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "jobAuthDenied"
+msgstr "Ověření bylo odmítnuto"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "jobAuthDismissed"
+msgstr "Ověření bylo zrušeno"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "jobPkexecMissing"
+msgstr "Chybí pkexec nebo právo spuštění"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "jobXbpsFailed"
+msgstr "xbps ohlásil chybu"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "mirrorSyncFailed"
+msgstr "Zrcadlo nastaveno, ale index balíčků se nepodařilo obnovit"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "noResponse"
+msgstr "Žádná odpověď"
+
+#. key emitted by Rust, mapped to a sentence in QML
+msgid "plainHttp"
+msgstr "Prosté HTTP"
+
+#: kxbps-qt/qml/Main.qml:125
+msgid "%1 can be updated again."
+msgstr "%1 lze znovu aktualizovat."
+
+#: kxbps-qt/qml/components/PlanDialog.qml:227
+msgid "%1 could not be started: %2"
+msgstr "%1 se nepodařilo spustit: %2"
+
+#: kxbps-qt/qml/Main.qml:883
+msgid "%1 day ago"
+msgid_plural "%1 days ago"
+msgstr[0] "před %1 dnem"
+msgstr[1] "před %1 dny"
+msgstr[2] "před %1 dny"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:230
+msgid "%1 did not answer within %2 s."
+msgstr "%1 neodpověděl do %2 s."
+
+#: kxbps-qt/qml/components/XbpsErrors.qml:18
+msgid "%1 did not answer within %2 seconds."
+msgstr "%1 neodpověděl do %2 sekund."
+
+#: kxbps-qt/qml/components/PlanDialog.qml:233
+msgid "%1 exited with %2: %3"
+msgstr "%1 skončil s %2: %3"
+
+#: kxbps-qt/qml/components/XbpsErrors.qml:23
+msgid "%1 failed with exit code %2."
+msgstr "%1 selhal s návratovým kódem %2."
+
+#: kxbps-qt/qml/components/XbpsErrors.qml:22
+msgid "%1 failed with exit code %2: %3"
+msgstr "%1 selhal s návratovým kódem %2: %3"
+
+#: kxbps-qt/qml/Main.qml:880
+msgid "%1 hour ago"
+msgid_plural "%1 hours ago"
+msgstr[0] "před %1 hodinou"
+msgstr[1] "před %1 hodinami"
+msgstr[2] "před %1 hodinami"
+
+#: kxbps-qt/qml/views/PackagesView.qml:526
+msgid "%1 installed package"
+msgid_plural "%1 installed packages"
+msgstr[0] "%1 nainstalovaný balíček"
+msgstr[1] "%1 nainstalované balíčky"
+msgstr[2] "%1 nainstalovaných balíčků"
+
+#: kxbps-qt/qml/Main.qml:123
+msgid "%1 is now held at its current version."
+msgstr "%1 je nyní držen na aktuální verzi."
+
+#: kxbps-qt/qml/Main.qml:876
+msgid "%1 minute ago"
+msgid_plural "%1 minutes ago"
+msgstr[0] "před %1 minutou"
+msgstr[1] "před %1 minutami"
+msgstr[2] "před %1 minutami"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:369
+msgid "%1 mirror"
+msgid_plural "%1 mirrors"
+msgstr[0] "%1 zrcadlo"
+msgstr[1] "%1 zrcadla"
+msgstr[2] "%1 zrcadel"
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:90
+msgid "%1 ms"
+msgstr "%1 ms"
+
+#. The batch covers the visible rows, so the total is the list's
+#. count, not the snapshot size.
+#: kxbps-qt/qml/views/MirrorsView.qml:366
+msgid "%1 of %2 mirrors probed"
+msgstr "%1 z %2 zrcadel otestováno"
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:404
+msgid "%1 of %2 paths shown"
+msgstr "%1 z %2 cest zobrazeno"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:514
+#: kxbps-qt/qml/views/PackagesView.qml:532
+msgid "%1 package"
+msgid_plural "%1 packages"
+msgstr[0] "%1 balíček"
+msgstr[1] "%1 balíčky"
+msgstr[2] "%1 balíčků"
+
+#: kxbps-qt/qml/components/Notifier.qml:33 kxbps-qt/src/tray_item.h:94
+msgid "%1 package can be updated."
+msgid_plural "%1 packages can be updated."
+msgstr[0] "%1 balíček lze aktualizovat."
+msgstr[1] "%1 balíčky lze aktualizovat."
+msgstr[2] "%1 balíčků lze aktualizovat."
+
+#: kxbps-qt/qml/components/Notifier.qml:31
+msgid "%1 package is still waiting to be installed."
+msgid_plural "%1 packages are still waiting to be installed."
+msgstr[0] "%1 balíček stále čeká na instalaci."
+msgstr[1] "%1 balíčky stále čekají na instalaci."
+msgstr[2] "%1 balíčků stále čeká na instalaci."
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:406
+msgid "%1 path"
+msgid_plural "%1 paths"
+msgstr[0] "%1 cesta"
+msgstr[1] "%1 cesty"
+msgstr[2] "%1 cest"
+
+#: kxbps-qt/qml/components/XbpsErrors.qml:25
+msgid "%1 printed a line this version does not understand (line %2): %3"
+msgstr "%1 vypsal řádek, kterému tato verze nerozumí (řádek %2): %3"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:236
+msgid "%1 printed a line xbps cannot be read from: %3 (line %2)"
+msgstr "%1 vypsal řádek, ze kterého xbps nelze načíst: %3 (řádek %2)"
+
+#: kxbps-qt/qml/views/PackagesView.qml:469
+msgid "%1 printed no packages."
+msgstr "%1 nevypisuje žádné balíčky."
+
+#: kxbps-qt/qml/components/XbpsErrors.qml:27
+msgid "%1 printed nothing."
+msgstr "%1 nic nevypisuje."
+
+#: kxbps-qt/qml/views/PackagesView.qml:503
+#: kxbps-qt/qml/views/PackagesView.qml:530
+msgid "%1 queued package"
+msgid_plural "%1 queued packages"
+msgstr[0] "%1 balíček ve frontě"
+msgstr[1] "%1 balíčky ve frontě"
+msgstr[2] "%1 balíčků ve frontě"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:401
+msgid "%1 repository"
+msgid_plural "%1 repositories"
+msgstr[0] "%1 repozitář"
+msgstr[1] "%1 repozitáře"
+msgstr[2] "%1 repozitářů"
+
+#: kxbps-qt/qml/views/PackagesView.qml:522
+msgid "%1 search result"
+msgid_plural "%1 search results"
+msgstr[0] "%1 výsledek hledání"
+msgstr[1] "%1 výsledky hledání"
+msgstr[2] "%1 výsledků hledání"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:378
+msgid "%1 unneeded dependency goes too"
+msgid_plural "%1 unneeded dependencies go too"
+msgstr[0] "%1 nepotřebná závislost odejde také"
+msgstr[1] "%1 nepotřebné závislosti odejdou také"
+msgstr[2] "%1 nepotřebných závislostí odejde také"
+
+#: kxbps-qt/qml/views/PackagesView.qml:528
+msgid "%1 update"
+msgid_plural "%1 updates"
+msgstr[0] "%1 aktualizace"
+msgstr[1] "%1 aktualizace"
+msgstr[2] "%1 aktualizací"
+
+#: kxbps-qt/qml/Main.qml:900
+msgid "%1 update available"
+msgid_plural "%1 updates available"
+msgstr[0] "k dispozici %1 aktualizace"
+msgstr[1] "k dispozici %1 aktualizace"
+msgstr[2] "k dispozici %1 aktualizací"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:102
+msgid "%1 → %2"
+msgstr "%1 → %2"
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:68
+msgid "%1, %2"
+msgstr "%1, %2"
+
+#: kxbps-qt/qml/views/HelpView.qml:75
+msgid "A check that is not due starts no process. The timer runs while KXbps runs; with the window closed nothing checks unless the autostart entry starts KXbps in the tray."
+msgstr "Kontrola, která není na řadě, nespouští žádný proces. Časovač běží, dokud KXbps běží; se zavřeným oknem nic nekontroluje, pokud KXbps nespustí položka automatického spuštění v oznamovací oblasti."
+
+#: kxbps-qt/qml/views/HelpView.qml:58
+msgid "A click on a row adds the package to the queue; the same click removes it. Apply runs the queue."
+msgstr "Kliknutí na řádek přidá balíček do fronty; stejné kliknutí jej odebere. Použít spustí frontu."
+
+#: kxbps-qt/qml/Main.qml:133
+msgid "A file for %1 already exists."
+msgstr "Soubor pro %1 už existuje."
+
+#: kxbps-qt/qml/components/AboutDialog.qml:93
+msgid "A graphical front end for xbps, the Void Linux package manager."
+msgstr "Grafické rozhraní pro xbps, správce balíčků Void Linux."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:226
+msgid "A repository added here is written to %1 and read by xbps for every user."
+msgstr "Repozitář přidaný zde se zapíše do %1 a xbps jej čte pro všechny uživatele."
+
+#: kxbps-qt/qml/components/AboutDialog.qml:32
+#: kxbps-qt/qml/views/SettingsView.qml:300
+msgid "About KXbps"
+msgstr "O aplikaci KXbps"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:341
+msgid "Action"
+msgstr "Akce"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:214
+msgid "Add repository"
+msgstr "Přidat repozitář"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:176
+msgid "Adding and removing repository files needs %1, which packaging/install.sh installs."
+msgstr "Přidávání a odebírání souborů repozitářů vyžaduje %1, který instaluje packaging/install.sh."
+
+#: kxbps-qt/qml/views/MirrorsView.qml:204
+msgid "Address"
+msgstr "Adresa"
+
+#: kxbps-qt/qml/Main.qml:655
+msgid "All files (*)"
+msgstr "Všechny soubory (*)"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:294
+#: kxbps-qt/qml/views/RepositoriesView.qml:334
+#: kxbps-qt/qml/views/RepositoriesView.qml:353
+msgid "Also in %1"
+msgstr "Také v %1"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:370
+msgid "Also remove unneeded dependencies"
+msgstr "Odebrat i nepotřebné závislosti"
+
+#: kxbps-qt/qml/views/SettingsView.qml:41
+msgid "Announce available updates on startup"
+msgstr "Oznamovat dostupné aktualizace při spuštění"
+
+#: kxbps-qt/qml/Main.qml:107
+msgid "Another transaction is running"
+msgstr "Běží jiná transakce"
+
+#: kxbps-qt/qml/Main.qml:1260 kxbps-qt/qml/components/PlanDialog.qml:294
+msgid "Apply"
+msgstr "Použít"
+
+#: kxbps-qt/qml/Main.qml:1259
+msgid "Apply (%1)"
+msgid_plural "Apply (%1)"
+msgstr[0] "Použít (%1)"
+msgstr[1] "Použít (%1)"
+msgstr[2] "Použít (%1)"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:175
+msgid "Apply queued changes"
+msgstr "Použít změny ve frontě"
+
+#: kxbps-qt/qml/Main.qml:798
+msgid "Apply the queue"
+msgstr "Použít frontu"
+
+#: kxbps-qt/qml/Main.qml:1339
+msgid "Apply to system"
+msgstr "Použít na systém"
+
+#: kxbps-qt/qml/Main.qml:423
+msgid "Apply to system needs the installed helper: run packaging/install.sh."
+msgstr "Použití na systém vyžaduje nainstalovaný pomocný program: spusťte packaging/install.sh."
+
+#: kxbps-qt/qml/components/DetailsPane.qml:577
+msgid "Architecture"
+msgstr "Architektura"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:49
+msgid "Asia"
+msgstr "Asie"
+
+#: kxbps-qt/qml/Main.qml:100
+msgid "Authentication was denied"
+msgstr "Ověření bylo odmítnuto"
+
+#: kxbps-qt/qml/Main.qml:98
+msgid "Authentication was dismissed"
+msgstr "Ověření bylo zrušeno"
+
+#: kxbps-qt/qml/views/HelpView.qml:83
+msgid "Authorisation"
+msgstr "Oprávnění"
+
+#: kxbps-qt/qml/Main.qml:390 kxbps-qt/qml/Main.qml:777
+#: kxbps-qt/qml/views/PackagesView.qml:741
+msgid "Available"
+msgstr "Dostupné"
+
+#: kxbps-qt/qml/views/HelpView.qml:35
+msgid "Available: repository packages, read fresh when the window starts. Typing filters them in place; a pattern with regex syntax is sent to xbps."
+msgstr "Dostupné: balíčky z repozitářů, načtené znovu při spuštění okna. Psaní je filtruje na místě; vzor se syntaxí regulárního výrazu se posílá do xbps."
+
+#: kxbps-qt/qml/views/HelpView.qml:59
+msgid "Before anything is written, xbps runs a dry run. The plan shows the packages, the actions and the exact bytes to download and install."
+msgstr "Než se cokoli zapíše, xbps provede zkušební běh. Plán ukazuje balíčky, akce a přesné bajty ke stažení a instalaci."
+
+#: kxbps-qt/qml/views/HelpView.qml:49
+msgid "Build: license, maintainer, architecture and the homepage, which opens in the browser."
+msgstr "Sestavení: licence, správce, architektura a domovská stránka, která se otevře v prohlížeči."
+
+#: kxbps-qt/qml/views/SettingsView.qml:231
+msgid "Cache"
+msgstr "Mezipaměť"
+
+#: kxbps-qt/qml/Main.qml:127
+msgid "Cache cleaned."
+msgstr "Mezipaměť vyčištěna."
+
+#: kxbps-qt/qml/components/BlockedDialog.qml:68
+#: kxbps-qt/qml/components/PlanDialog.qml:288
+#: kxbps-qt/qml/components/StatusStrip.qml:100
+msgid "Cancel"
+msgstr "Zrušit"
+
+#: kxbps-qt/qml/views/HistoryView.qml:51
+msgid "Cancelled"
+msgstr "Zrušeno"
+
+#: kxbps-qt/qml/Main.qml:96
+msgid "Cancelled."
+msgstr "Zrušeno."
+
+#: kxbps-qt/qml/components/BlockedDialog.qml:21
+msgid "Cannot remove"
+msgstr "Nelze odebrat"
+
+#: kxbps-qt/qml/Main.qml:1327
+msgid "Check"
+msgstr "Zkontrolovat"
+
+#: kxbps-qt/qml/views/PackagesView.qml:950
+#: kxbps-qt/qml/views/PackagesView.qml:952
+msgid "Check for updates"
+msgstr "Zkontrolovat aktualizace"
+
+#: kxbps-qt/qml/views/SettingsView.qml:96
+msgid "Check for updates:"
+msgstr "Zkontrolovat aktualizace:"
+
+#: kxbps-qt/qml/Main.qml:1329
+msgid "Check the listed mirrors"
+msgstr "Zkontrolovat uvedená zrcadla"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:388
+msgid "Check the mirror before applying it."
+msgstr "Zkontrolujte zrcadlo před použitím."
+
+#: kxbps-qt/qml/Main.qml:941 kxbps-qt/qml/views/PackagesView.qml:949
+msgid "Checking for updates…"
+msgstr "Kontrola aktualizací…"
+
+#: kxbps-qt/qml/views/SettingsView.qml:256
+msgid "Clean the cache"
+msgstr "Vyčistit mezipaměť"
+
+#: kxbps-qt/qml/Main.qml:825
+msgid "Clear the search, then the selection"
+msgstr "Vymažte hledání, potom výběr"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:255
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:421
+#: kxbps-qt/qml/components/PlanDialog.qml:301
+msgid "Close"
+msgstr "Zavřít"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:434
+msgid "Close the details"
+msgstr "Zavřít podrobnosti"
+
+#: kxbps-qt/qml/views/HistoryView.qml:266
+msgid "Commands"
+msgstr "Příkazy"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:111
+msgid "Configured by %1, a file no package owns."
+msgstr "Nastaveno v %1, souboru, který nevlastní žádný balíček."
+
+#: kxbps-qt/qml/components/AboutDialog.qml:155
+msgid "Contribute"
+msgstr "Přispět"
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:272
+msgid "Copy path"
+msgstr "Kopírovat cestu"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:181
+#: kxbps-qt/qml/components/LogDrawer.qml:140
+msgid "Copy to clipboard"
+msgstr "Kopírovat do schránky"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:109
+msgid "Copyright"
+msgstr "Autorská práva"
+
+#: kxbps-qt/qml/Main.qml:921 kxbps-qt/qml/components/PlanDialog.qml:240
+msgid "Could not index the package file: %1"
+msgstr "Soubor balíčku nelze indexovat: %1"
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:141
+msgid "Could not open the file."
+msgstr "Soubor nelze otevřít."
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:153
+msgid "Could not open the folder."
+msgstr "Složku nelze otevřít."
+
+#: kxbps-qt/qml/Main.qml:904
+msgid "Could not read %1 of %2 repositories (%3). Last successful check: %4."
+msgstr "Nepodařilo se načíst %1 z %2 repozitářů (%3). Poslední úspěšná kontrola: %4."
+
+#: kxbps-qt/qml/views/PackagesView.qml:490
+msgid "Could not read %1: %2"
+msgstr "%1 nelze načíst: %2"
+
+#: kxbps-qt/qml/views/PackagesView.qml:476
+msgid "Could not read the installed packages: %1"
+msgstr "Nainstalované balíčky nelze načíst: %1"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:126
+msgid "Could not read the package: %1"
+msgstr "Balíček nelze načíst: %1"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:379
+msgid "Could not read the xbps configuration."
+msgstr "Konfiguraci xbps nelze načíst."
+
+#: kxbps-qt/qml/views/MirrorsView.qml:378
+msgid "Could not read the xbps configuration: %1."
+msgstr "Konfiguraci xbps nelze načíst: %1."
+
+#: kxbps-qt/qml/components/XbpsErrors.qml:16
+msgid "Could not run %1: %2"
+msgstr "%1 nelze spustit: %2"
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:54
+msgid "Could not run the query: %1"
+msgstr "Dotaz nelze spustit: %1"
+
+#: kxbps-qt/qml/views/PackagesView.qml:492
+msgid "Could not save the system state."
+msgstr "Stav systému nelze uložit."
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:165
+msgid "Could not start the terminal."
+msgstr "Terminál nelze spustit."
+
+#: kxbps-qt/qml/views/MirrorsView.qml:383
+msgid "Could not write %1."
+msgstr "%1 nelze zapsat."
+
+#: kxbps-qt/qml/views/PackagesView.qml:488
+msgid "Could not write %1: %2"
+msgstr "%1 nelze zapsat: %2"
+
+#: kxbps-qt/qml/Main.qml:139
+msgid "Could not write the repository configuration."
+msgstr "Konfiguraci repozitářů nelze zapsat."
+
+#: kxbps-qt/qml/views/MirrorsView.qml:384
+msgid "Could not write the xbps configuration."
+msgstr "Konfiguraci xbps nelze zapsat."
+
+#: kxbps-qt/qml/Main.qml:145
+msgid "Could not write the xbps configuration: %1"
+msgstr "Konfiguraci xbps nelze zapsat: %1"
+
+#: kxbps-qt/qml/views/SettingsView.qml:178
+msgid "Daily check:"
+msgstr "Denní kontrola:"
+
+#: kxbps-qt/qml/views/HistoryView.qml:120
+msgid "Date"
+msgstr "Datum"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:608
+msgid "Dependencies"
+msgstr "Závislosti"
+
+#: kxbps-qt/qml/views/HelpView.qml:51
+msgid "Dependencies: Depends and Required by list the names xbps reports; an empty list says so."
+msgstr "Závislosti: Závisí na a Vyžadováno uvádějí názvy, které hlásí xbps; prázdný seznam to říká."
+
+#: kxbps-qt/qml/components/DetailsPane.qml:110
+#: kxbps-qt/qml/components/PlanDialog.qml:147
+msgid "Dependency"
+msgstr "Závislost"
+
+#: kxbps-qt/qml/views/PackagesView.qml:717
+msgid "Description"
+msgstr "Popis"
+
+#: kxbps-qt/qml/views/PackagesView.qml:974
+msgid "Details of %1"
+msgstr "Podrobnosti o %1"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:267
+msgid "Disk change: +%1"
+msgstr "Změna na disku: +%1"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:272
+msgid "Disk change: 0"
+msgstr "Změna na disku: 0"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:270
+msgid "Disk change: −%1"
+msgstr "Změna na disku: −%1"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:149
+msgid "Donate"
+msgstr "Přispět finančně"
+
+#: kxbps-qt/qml/views/HistoryView.qml:53
+msgid "Done"
+msgstr "Hotovo"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:519
+#: kxbps-qt/qml/views/PackagesView.qml:779
+msgid "Download"
+msgstr "Stahování"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:520
+msgid "Download: %1"
+msgstr "Stahování: %1"
+
+#: kxbps-qt/qml/Main.qml:86
+msgid "Downloading %1…"
+msgstr "Stahování %1…"
+
+#: kxbps-qt/qml/Main.qml:87
+msgid "Downloading packages…"
+msgstr "Stahování balíčků…"
+
+#: kxbps-qt/qml/views/HistoryView.qml:154
+msgid "Duration"
+msgstr "Trvání"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:45
+msgid "Europe"
+msgstr "Evropa"
+
+#: kxbps-qt/qml/views/SettingsView.qml:126
+msgid "Every 12 hours"
+msgstr "Každých 12 hodin"
+
+#: kxbps-qt/qml/views/SettingsView.qml:128
+msgid "Every 24 hours"
+msgstr "Každých 24 hodin"
+
+#: kxbps-qt/qml/views/SettingsView.qml:122
+msgid "Every 3 hours"
+msgstr "Každé 3 hodiny"
+
+#: kxbps-qt/qml/views/SettingsView.qml:118
+msgid "Every 30 minutes"
+msgstr "Každých 30 minut"
+
+#: kxbps-qt/qml/views/SettingsView.qml:124
+msgid "Every 6 hours"
+msgstr "Každých 6 hodin"
+
+#: kxbps-qt/qml/views/SettingsView.qml:120
+msgid "Every hour"
+msgstr "Každou hodinu"
+
+#: kxbps-qt/qml/views/SettingsView.qml:246
+msgid "Everything"
+msgstr "Vše"
+
+#: kxbps-qt/qml/views/PackagesView.qml:454
+msgid "Everything is up to date."
+msgstr "Vše je aktuální."
+
+#: kxbps-qt/qml/Main.qml:394 kxbps-qt/qml/Main.qml:779
+#: kxbps-qt/qml/components/DetailsPane.qml:109
+msgid "Explicit"
+msgstr "Explicitní"
+
+#: kxbps-qt/qml/views/HelpView.qml:37
+msgid "Explicit: packages installed on purpose, not as a dependency."
+msgstr "Explicitní: balíčky nainstalované záměrně, ne jako závislost."
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:110
+#: kxbps-qt/qml/views/HistoryView.qml:49 kxbps-qt/qml/views/MirrorsView.qml:72
+msgid "Failed"
+msgstr "Selhalo"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:450
+msgid "File: %1"
+msgstr "Soubor: %1"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:694
+msgid "Files"
+msgstr "Soubory"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:697
+msgid "Files of the package"
+msgstr "Soubory balíčku"
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:216
+msgid "Files owned by %1"
+msgstr "Soubory vlastněné %1"
+
+#: kxbps-qt/qml/Main.qml:1001
+msgid "Filter"
+msgstr "Filtr"
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:226
+msgid "Filter paths…"
+msgstr "Filtrovat cesty…"
+
+#: kxbps-qt/qml/views/HelpView.qml:28
+msgid "Filters"
+msgstr "Filtry"
+
+#: kxbps-qt/qml/Main.qml:94
+msgid "Finished."
+msgstr "Dokončeno."
+
+#: kxbps-qt/qml/Main.qml:790
+msgid "Focus the package search"
+msgstr "Zaměřit hledání balíčků"
+
+#: kxbps-qt/qml/Main.qml:398 kxbps-qt/qml/components/DetailsPane.qml:532
+#: kxbps-qt/qml/components/PackageDelegate.qml:216
+msgid "Held"
+msgstr "Drženo"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:255
+msgid "Held packages skipped: %1"
+msgstr "Vynechané držené balíčky: %1"
+
+#: kxbps-qt/qml/Main.qml:379 kxbps-qt/qml/Main.qml:1089
+msgid "Help"
+msgstr "Nápověda"
+
+#: kxbps-qt/qml/components/LogDrawer.qml:155
+msgid "Hide"
+msgstr "Skrýt"
+
+#: kxbps-qt/qml/Main.qml:382 kxbps-qt/qml/Main.qml:1081
+msgid "History"
+msgstr "Historie"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:711
+msgid "Hold"
+msgstr "Držet"
+
+#: kxbps-qt/qml/views/SettingsView.qml:185
+msgid "Hour"
+msgstr "Hodina"
+
+#: kxbps-qt/qml/views/HelpView.qml:68
+msgid "If a command fails, the last lines carry the reason xbps printed."
+msgstr "Pokud příkaz selže, poslední řádky nesou důvod, který xbps vypsal."
+
+#: kxbps-qt/qml/views/HelpView.qml:88
+msgid "If the prompt is dismissed or refused, the status strip says so and nothing changes."
+msgstr "Pokud je výzva zrušena nebo odmítnuta, stavový pruh to oznámí a nic se nezmění."
+
+#: kxbps-qt/qml/views/HelpView.qml:60
+msgid "If xbps refuses the plan, the reason appears and nothing runs. The status strip keeps the result until the queue changes."
+msgstr "Pokud xbps plán odmítne, objeví se důvod a nic neběží. Stavový pruh drží výsledek, dokud se fronta nezmění."
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:79
+#: kxbps-qt/qml/components/MirrorDelegate.qml:227
+msgid "In use"
+msgstr "Používá se"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:130
+#: kxbps-qt/qml/views/HistoryView.qml:69 kxbps-qt/qml/views/HistoryView.qml:127
+msgid "Install"
+msgstr "Nainstalovat"
+
+#: kxbps-qt/qml/Main.qml:1240
+msgid "Install a package from a file"
+msgstr "Nainstalovat balíček ze souboru"
+
+#: kxbps-qt/qml/Main.qml:1237
+msgid "Install from file…"
+msgstr "Nainstalovat ze souboru…"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:179
+msgid "Install packages"
+msgstr "Nainstalovat balíčky"
+
+#: kxbps-qt/qml/components/QueueDelegate.qml:41
+msgid "Installation"
+msgstr "Instalace"
+
+#: kxbps-qt/qml/Main.qml:386 kxbps-qt/qml/Main.qml:775
+#: kxbps-qt/qml/components/PackageDelegate.qml:223
+#: kxbps-qt/qml/views/PackagesView.qml:729
+msgid "Installed"
+msgstr "Nainstalováno"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:584
+msgid "Installed on"
+msgstr "Nainstalováno dne"
+
+#: kxbps-qt/qml/views/HelpView.qml:33
+msgid "Installed: packages in the system."
+msgstr "Nainstalované: balíčky v systému."
+
+#: kxbps-qt/qml/views/HelpView.qml:87
+msgid "Installing, removing, changing the mirror and adding a repository need authorisation through polkit. The password prompt belongs to the system."
+msgstr "Instalace, odebírání, změna zrcadla a přidání repozitáře vyžadují oprávnění přes polkit. Výzva k heslu patří systému."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:102
+msgid "Installing…"
+msgstr "Instalace…"
+
+#: kxbps-qt/qml/views/HelpView.qml:24
+msgid "It installs, updates and removes packages, switches the mirror and adds repositories. It asks for authorisation through polkit before it changes anything."
+msgstr "Instaluje, aktualizuje a odebírá balíčky, přepíná zrcadlo a přidává repozitáře. Před každou změnou si vyžádá oprávnění přes polkit."
+
+#: kxbps-qt/qml/views/HelpView.qml:67
+msgid "It opens when a transaction starts. The button in the status strip opens and closes it, and the top edge can be dragged to resize."
+msgstr "Otevře se, když začne transakce. Tlačítko ve stavovém pruhu jej otevírá a zavírá a horní hranu lze tažením zvětšit."
+
+#: kxbps-qt/qml/components/AboutDialog.qml:211
+msgid "KDE Frameworks %1"
+msgstr "KDE Frameworks %1"
+
+#: kxbps-qt/qml/views/HelpView.qml:74
+msgid "KXbps checks for updates on the schedule set in Settings: an interval, once a day at a set time, or only when you ask."
+msgstr "KXbps kontroluje aktualizace podle plánu v Nastavení: v intervalu, jednou denně v určený čas, nebo jen na vyžádání."
+
+#: kxbps-qt/qml/views/SettingsView.qml:294
+msgid "KXbps is a native KDE package manager for Void Linux. It reads and changes the system through xbps."
+msgstr "KXbps je nativní správce balíčků KDE pro Void Linux. Systém čte a mění přes xbps."
+
+#: kxbps-qt/qml/views/HelpView.qml:23
+msgid "KXbps is a window onto xbps, the Void Linux package manager. Every package, version, size and error comes from an xbps command."
+msgstr "KXbps je okno do xbps, správce balíčků Void Linux. Každý balíček, verze, velikost a chyba pochází z příkazu xbps."
+
+#: kxbps-qt/qml/components/RestartDialog.qml:17
+msgid "KXbps was updated"
+msgstr "KXbps byl aktualizován"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:114
+msgid "Kept configured by %1; remove that file first."
+msgstr "Ponecháno v konfiguraci %1; nejprve tento soubor odeberte."
+
+#: kxbps-qt/qml/views/HelpView.qml:248
+msgid "Keyboard shortcuts"
+msgstr "Klávesové zkratky"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:255
+msgid "Latency, sorted fastest first"
+msgstr "Odezva, nejrychlejší první"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:254
+msgid "Latency, sorted slowest first"
+msgstr "Odezva, nejpomalejší první"
+
+#: kxbps-qt/qml/components/RestartDialog.qml:40
+msgid "Later"
+msgstr "Později"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:217
+msgid "Libraries shared by KDE applications."
+msgstr "Knihovny sdílené aplikacemi KDE."
+
+#: kxbps-qt/qml/components/AboutDialog.qml:129
+#: kxbps-qt/qml/components/DetailsPane.qml:572
+msgid "License"
+msgstr "Licence"
+
+#: kxbps-qt/qml/views/PackagesView.qml:870
+msgid "Loading the package list…"
+msgstr "Načítání seznamu balíčků…"
+
+#: kxbps-qt/qml/components/LogDrawer.qml:100
+#: kxbps-qt/qml/components/LogDrawer.qml:128
+#: kxbps-qt/qml/components/StatusStrip.qml:111
+#: kxbps-qt/qml/components/StatusStrip.qml:126
+msgid "Log"
+msgstr "Protokol"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:567
+msgid "Maintainer"
+msgstr "Správce"
+
+#: kxbps-qt/qml/components/PackageDelegate.qml:175
+msgid "Mark %1 for installation"
+msgstr "Označit %1 k instalaci"
+
+#: kxbps-qt/qml/components/PackageDelegate.qml:171
+msgid "Mark %1 for removal"
+msgstr "Označit %1 k odebrání"
+
+#: kxbps-qt/qml/components/PackageDelegate.qml:174
+msgid "Mark %1 for the update"
+msgstr "Označit %1 k aktualizaci"
+
+#: kxbps-qt/qml/Main.qml:1209 kxbps-qt/qml/Main.qml:1212
+msgid "Mark all for removal"
+msgstr "Označit vše k odebrání"
+
+#: kxbps-qt/qml/Main.qml:1223 kxbps-qt/qml/Main.qml:1226
+msgid "Mark all upgrades"
+msgstr "Označit všechny aktualizace"
+
+#: kxbps-qt/qml/Main.qml:778
+msgid "Marked"
+msgstr "Označeno"
+
+#: kxbps-qt/qml/views/HelpView.qml:36
+msgid "Marked: packages in the queue."
+msgstr "Označené: balíčky ve frontě."
+
+#: kxbps-qt/qml/views/SettingsView.qml:209
+msgid "Minute"
+msgstr "Minuta"
+
+#: kxbps-qt/qml/Main.qml:113
+msgid "Mirror applied."
+msgstr "Zrcadlo použito."
+
+#: kxbps-qt/qml/Main.qml:1300
+msgid "Mirror filter"
+msgstr "Filtr zrcadel"
+
+#: kxbps-qt/qml/Main.qml:117
+msgid "Mirror set, but the package index could not be refreshed: %1"
+msgstr "Zrcadlo nastaveno, ale index balíčků se nepodařilo obnovit: %1"
+
+#: kxbps-qt/qml/Main.qml:370 kxbps-qt/qml/Main.qml:1065
+msgid "Mirrors"
+msgstr "Zrcadla"
+
+#: kxbps-qt/qml/views/HelpView.qml:106
+msgid "More"
+msgstr "Více"
+
+#: kxbps-qt/qml/components/BlockedDialog.qml:96
+#: kxbps-qt/qml/components/PlanDialog.qml:468
+msgid "Needed by: %1"
+msgstr "Vyžadováno: %1"
+
+#: kxbps-qt/qml/views/SettingsView.qml:132
+msgid "Never (check manually)"
+msgstr "Nikdy (kontrolovat ručně)"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:628
+msgid "No dependencies"
+msgstr "Bez závislostí"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:293
+msgid "No mirror matches this filter."
+msgstr "Tomuto filtru neodpovídá žádné zrcadlo."
+
+#: kxbps-qt/qml/views/MirrorsView.qml:292
+msgid "No mirrors."
+msgstr "Žádná zrcadla."
+
+#: kxbps-qt/qml/Main.qml:902
+msgid "No network connection. The update list could not be refreshed; it is from the last successful check (%1)."
+msgstr "Žádné připojení k síti. Seznam aktualizací nešlo obnovit; je z poslední úspěšné kontroly (%1)."
+
+#: kxbps-qt/qml/views/PackagesView.qml:460
+msgid "No orphans."
+msgstr "Žádné osiřelé balíčky."
+
+#: kxbps-qt/qml/views/PackagesView.qml:458
+msgid "No package is on hold."
+msgstr "Žádný balíček není držen."
+
+#: kxbps-qt/qml/views/PackagesView.qml:448
+msgid "No package matches “%1”."
+msgstr "Žádný balíček neodpovídá „%1“."
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:217
+msgid "No package selected."
+msgstr "Není vybrán žádný balíček."
+
+#: kxbps-qt/qml/views/PackagesView.qml:452
+msgid "No packages installed."
+msgstr "Nejsou nainstalovány žádné balíčky."
+
+#: kxbps-qt/qml/views/PackagesView.qml:462
+msgid "No packages."
+msgstr "Žádné balíčky."
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:385
+msgid "No path matches the filter."
+msgstr "Filtru neodpovídá žádná cesta."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:262
+msgid "No repository is configured."
+msgstr "Není nastaven žádný repozitář."
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:108
+msgid "No response"
+msgstr "Bez odpovědi"
+
+#: kxbps-qt/qml/views/HistoryView.qml:178
+msgid "No transactions yet."
+msgstr "Zatím žádné transakce."
+
+#: kxbps-qt/qml/views/MirrorsView.qml:47
+msgid "North America"
+msgstr "Severní Amerika"
+
+#: kxbps-qt/qml/Main.qml:872
+msgid "Not checked yet"
+msgstr "Zatím nekontrolováno"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:532
+msgid "Not held"
+msgstr "Není držen"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:107
+msgid "Not installed"
+msgstr "Není nainstalován"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:225
+msgid "Not installed: %1"
+msgstr "Není nainstalován: %1"
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:96
+msgid "Not probed"
+msgstr "Neotestováno"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:659
+msgid "Nothing depends on it"
+msgstr "Nic na něm nezávisí"
+
+#: kxbps-qt/qml/components/LogDrawer.qml:237
+msgid "Nothing has run on this page yet."
+msgstr "Na této stránce ještě nic neběželo."
+
+#: kxbps-qt/qml/views/PackagesView.qml:456
+msgid "Nothing marked. Add packages from the list."
+msgstr "Nic není označeno. Přidejte balíčky ze seznamu."
+
+#: kxbps-qt/qml/views/HistoryView.qml:179
+msgid "Nothing matches."
+msgstr "Nic neodpovídá."
+
+#: kxbps-qt/qml/components/PlanDialog.qml:204
+msgid "Nothing to install."
+msgstr "Není co instalovat."
+
+#: kxbps-qt/qml/components/PlanDialog.qml:208
+msgid "Nothing to remove."
+msgstr "Není co odebrat."
+
+#: kxbps-qt/qml/Main.qml:406
+msgid "Notifications and startup"
+msgstr "Oznámení a spouštění"
+
+#: kxbps-qt/qml/views/HelpView.qml:79
+msgid "Notifications are optional. Settings can turn them off, and then only the tray icon reports."
+msgstr "Oznámení jsou volitelná. Nastavení je mohou vypnout a pak hlásí jen ikona v oznamovací oblasti."
+
+#: kxbps-qt/qml/views/SettingsView.qml:40
+msgid "Notifications:"
+msgstr "Oznámení:"
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:100
+msgid "OK"
+msgstr "OK"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:51
+msgid "Oceania"
+msgstr "Oceánie"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:525
+msgid "On disk"
+msgstr "Na disku"
+
+#: kxbps-qt/qml/Main.qml:781
+msgid "On hold"
+msgstr "Drženo"
+
+#: kxbps-qt/qml/views/HelpView.qml:39
+msgid "On hold: packages xbps keeps at their current version."
+msgstr "Držené: balíčky, které xbps drží na aktuální verzi."
+
+#: kxbps-qt/qml/views/SettingsView.qml:130
+msgid "Once a day at %1"
+msgstr "Jednou denně v %1"
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:254
+msgid "Open"
+msgstr "Otevřít"
+
+#: kxbps-qt/src/tray_item.h:47
+msgid "Open KXbps"
+msgstr "Otevřít KXbps"
+
+#: kxbps-qt/qml/Main.qml:836
+msgid "Open Settings"
+msgstr "Otevřít Nastavení"
+
+#: kxbps-qt/qml/Main.qml:652
+msgid "Open a package file"
+msgstr "Otevřít soubor balíčku"
+
+#: kxbps-qt/qml/Main.qml:839
+msgid "Open the help page"
+msgstr "Otevřít stránku nápovědy"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:108
+#: kxbps-qt/qml/components/PlanDialog.qml:151
+msgid "Orphan"
+msgstr "Osiřelý"
+
+#: kxbps-qt/qml/Main.qml:396 kxbps-qt/qml/Main.qml:780
+msgid "Orphans"
+msgstr "Osiřelé"
+
+#: kxbps-qt/qml/views/HelpView.qml:38
+msgid "Orphans: packages installed as a dependency that nothing needs now."
+msgstr "Osiřelé: balíčky nainstalované jako závislost, které nyní nic nepotřebuje."
+
+#: kxbps-qt/qml/views/SettingsView.qml:240
+msgid "Outdated packages"
+msgstr "Zastaralé balíčky"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:331
+#: kxbps-qt/qml/views/PackagesView.qml:695
+msgid "Package"
+msgstr "Balíček"
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:30
+msgid "Package files"
+msgstr "Soubory balíčku"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:550
+msgid "Package information"
+msgstr "Informace o balíčku"
+
+#: kxbps-qt/qml/views/HelpView.qml:48
+msgid "Package: version, state, hold and the repository it comes from. The version reads installed → available."
+msgstr "Balíček: verze, stav, držení a repozitář, ze kterého pochází. Verze se čte nainstalovaná → dostupná."
+
+#: kxbps-qt/qml/Main.qml:400 kxbps-qt/qml/views/HistoryView.qml:286
+msgid "Packages"
+msgstr "Balíčky"
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:104
+msgid "Plain HTTP is not probed"
+msgstr "Prosté HTTP se neotestovává"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:196
+msgid "Platform: %1"
+msgstr "Platforma: %1"
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:98
+msgid "Probing"
+msgstr "Testování"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:560
+#: kxbps-qt/qml/components/DetailsPane.qml:702
+msgid "Project page"
+msgstr "Stránka projektu"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:225
+msgid "Qt %1"
+msgstr "Qt %1"
+
+#: kxbps-qt/qml/Main.qml:392
+msgid "Queue"
+msgstr "Fronta"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:90
+msgid "Queue installation"
+msgstr "Zařadit instalaci"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:89
+msgid "Queue removal"
+msgstr "Zařadit odebrání"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:88
+msgid "Queue the update"
+msgstr "Zařadit aktualizaci"
+
+#: kxbps-qt/src/tray_item.h:48
+msgid "Quit"
+msgstr "Ukončit"
+
+#: kxbps-qt/qml/Main.qml:843
+msgid "Quit KXbps"
+msgstr "Ukončit KXbps"
+
+#: kxbps-qt/qml/views/HelpView.qml:85
+msgid "Reading package lists needs no root."
+msgstr "Čtení seznamů balíčků nevyžaduje root."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:254
+msgid "Reading repositories…"
+msgstr "Načítání repozitářů…"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:86
+msgid "Reading the plan…"
+msgstr "Načítání plánu…"
+
+#: kxbps-qt/qml/views/PackagesView.qml:517
+msgid "Reading the repository list…"
+msgstr "Načítání seznamu repozitářů…"
+
+#: kxbps-qt/qml/components/StatusStrip.qml:51
+msgid "Ready"
+msgstr "Připraveno"
+
+#: kxbps-qt/qml/Main.qml:1173 kxbps-qt/qml/Main.qml:1174
+msgid "Refresh"
+msgstr "Obnovit"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:214
+msgid "Region"
+msgstr "Oblast"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:727
+#: kxbps-qt/qml/components/PlanDialog.qml:136
+#: kxbps-qt/qml/components/QueueDelegate.qml:39
+#: kxbps-qt/qml/views/HistoryView.qml:75
+msgid "Reinstall"
+msgstr "Přeinstalovat"
+
+#: kxbps-qt/qml/Main.qml:794
+msgid "Reload the package list"
+msgstr "Znovu načíst seznam balíčků"
+
+#: kxbps-qt/qml/components/QueueDelegate.qml:35
+msgid "Removal"
+msgstr "Odebrání"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:132
+#: kxbps-qt/qml/views/HistoryView.qml:71 kxbps-qt/qml/views/HistoryView.qml:141
+msgid "Remove"
+msgstr "Odebrat"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:181
+msgid "Remove %1"
+msgstr "Odebrat %1"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:183
+msgid "Remove %1 and its dependents"
+msgstr "Odebrat %1 a jeho závislé balíčky"
+
+#: kxbps-qt/qml/components/QueueDelegate.qml:115
+msgid "Remove %1 from the queue"
+msgstr "Odebrat %1 z fronty"
+
+#: kxbps-qt/qml/views/SettingsView.qml:271
+msgid "Remove every cached package, installed or not?"
+msgstr "Odebrat všechny balíčky z mezipaměti, nainstalované i ne?"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:87
+#: kxbps-qt/qml/components/QueueDelegate.qml:113
+msgid "Remove from the queue"
+msgstr "Odebrat z fronty"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:373
+#: kxbps-qt/qml/views/RepositoriesView.qml:412
+msgid "Remove repository"
+msgstr "Odebrat repozitář"
+
+#: kxbps-qt/qml/views/SettingsView.qml:272
+msgid "Remove the cached packages no repository carries any more?"
+msgstr "Odebrat balíčky z mezipaměti, které už žádný repozitář neobsahuje?"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:379
+#: kxbps-qt/qml/views/RepositoriesView.qml:382
+msgid "Remove the repository %1"
+msgstr "Odebrat repozitář %1"
+
+#: kxbps-qt/qml/Main.qml:834
+msgid "Remove the selected package from the queue"
+msgstr "Odebrat vybraný balíček z fronty"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:433
+msgid "Remove this repository?"
+msgstr "Odebrat tento repozitář?"
+
+#: kxbps-qt/qml/components/BlockedDialog.qml:74
+msgid "Remove together with them"
+msgstr "Odebrat společně s nimi"
+
+#: kxbps-qt/qml/Main.qml:92
+msgid "Removing %1…"
+msgstr "Odebírání %1…"
+
+#: kxbps-qt/qml/Main.qml:137
+msgid "Removing it would leave xbps without a repository."
+msgstr "Odebrání by nechalo xbps bez repozitáře."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:101
+msgid "Removing…"
+msgstr "Odebírání…"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:161
+msgid "Report a bug"
+msgstr "Nahlásit chybu"
+
+#: kxbps-qt/qml/Main.qml:376 kxbps-qt/qml/Main.qml:1073
+msgid "Repositories"
+msgstr "Repozitáře"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:554
+msgid "Repository"
+msgstr "Repozitář"
+
+#: kxbps-qt/qml/Main.qml:129
+msgid "Repository %1 added, but the package index could not be refreshed"
+msgstr "Repozitář %1 přidán, ale index balíčků se nepodařilo obnovit"
+
+#: kxbps-qt/qml/Main.qml:119
+msgid "Repository %1 added."
+msgstr "Repozitář %1 přidán."
+
+#: kxbps-qt/qml/Main.qml:121
+msgid "Repository %1 removed."
+msgstr "Repozitář %1 odebrán."
+
+#: kxbps-qt/qml/components/PlanDialog.qml:145
+msgid "Requested"
+msgstr "Vyžádáno"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:640
+msgid "Required by"
+msgstr "Vyžadováno"
+
+#: kxbps-qt/qml/components/RestartDialog.qml:46
+msgid "Restart now"
+msgstr "Restartovat nyní"
+
+#: kxbps-qt/qml/views/HistoryView.qml:147
+msgid "Result"
+msgstr "Výsledek"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:149
+msgid "Reverse dependency"
+msgstr "Reverzní závislost"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:476
+msgid "Review blocked packages"
+msgstr "Zkontrolovat blokované balíčky"
+
+#: kxbps-qt/qml/Main.qml:82
+msgid "Running xbps…"
+msgstr "Spouštění xbps…"
+
+#: kxbps-qt/qml/views/HistoryView.qml:103
+msgid "Search packages or commands…"
+msgstr "Hledat balíčky nebo příkazy…"
+
+#: kxbps-qt/qml/Main.qml:1190
+msgid "Search packages…"
+msgstr "Hledat balíčky…"
+
+#: kxbps-qt/qml/views/PackagesView.qml:516
+#: kxbps-qt/qml/views/PackagesView.qml:869
+msgid "Searching the repositories…"
+msgstr "Prohledávání repozitářů…"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:498
+msgid "Select a package to see its details."
+msgstr "Vyberte balíček pro zobrazení podrobností."
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:76
+#: kxbps-qt/qml/components/MirrorDelegate.qml:220
+msgid "Selected"
+msgstr "Vybráno"
+
+#: kxbps-qt/qml/views/HelpView.qml:45
+msgid "Selecting a row opens the pane under the table. It describes one package and holds the actions that need a selection."
+msgstr "Výběrem řádku se otevře panel pod tabulkou. Popisuje jeden balíček a drží akce, které výběr vyžadují."
+
+#: kxbps-qt/qml/views/MirrorsView.qml:194
+msgid "Server"
+msgstr "Server"
+
+#: kxbps-qt/qml/Main.qml:373 kxbps-qt/qml/Main.qml:1104
+#: kxbps-qt/qml/views/HelpView.qml:92
+msgid "Settings"
+msgstr "Nastavení"
+
+#: kxbps-qt/qml/views/HelpView.qml:94
+msgid "Settings holds the update schedule, the startup switch and the two notification switches."
+msgstr "Nastavení drží plán aktualizací, přepínač spouštění a dva přepínače oznámení."
+
+#: kxbps-qt/qml/components/LogDrawer.qml:155
+#: kxbps-qt/qml/views/PackagesView.qml:980
+msgid "Show"
+msgstr "Zobrazit"
+
+#: kxbps-qt/qml/components/Notifier.qml:38
+msgid "Show KXbps"
+msgstr "Zobrazit KXbps"
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:260
+msgid "Show in folder"
+msgstr "Zobrazit ve složce"
+
+#: kxbps-qt/qml/Main.qml:801
+msgid "Show or hide the xbps log"
+msgstr "Zobrazit nebo skrýt protokol xbps"
+
+#: kxbps-qt/qml/Main.qml:804 kxbps-qt/qml/Main.qml:807
+#: kxbps-qt/qml/Main.qml:810 kxbps-qt/qml/Main.qml:813
+#: kxbps-qt/qml/Main.qml:816 kxbps-qt/qml/Main.qml:819
+#: kxbps-qt/qml/Main.qml:822
+msgid "Show the %1 list"
+msgstr "Zobrazit seznam %1"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:80
+msgid "Signature uncertain"
+msgstr "Podpis nejistý"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:78
+msgid "Signed"
+msgstr "Podepsáno"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:360
+#: kxbps-qt/qml/views/PackagesView.qml:753
+msgid "Size"
+msgstr "Velikost"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:53
+msgid "South America"
+msgstr "Jižní Amerika"
+
+#: kxbps-qt/qml/views/SettingsView.qml:79
+msgid "Start with the session"
+msgstr "Spouštět se sezením"
+
+#: kxbps-qt/qml/views/HelpView.qml:95
+msgid "Start with the session writes an autostart entry. The other switches and the chosen mirror are saved in the state directory."
+msgstr "Spouštět se sezením zapíše položku automatického spuštění. Ostatní přepínače a zvolené zrcadlo se ukládají do adresáře stavu."
+
+#: kxbps-qt/qml/views/SettingsView.qml:78
+msgid "Startup:"
+msgstr "Spouštění:"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:234
+msgid "State"
+msgstr "Stav"
+
+#: kxbps-qt/qml/views/PackagesView.qml:510
+msgid "Synchronising repository indexes…"
+msgstr "Synchronizace indexů repozitářů…"
+
+#: kxbps-qt/qml/Main.qml:84
+msgid "Synchronising the repository index…"
+msgstr "Synchronizace indexu repozitáře…"
+
+#: kxbps-qt/qml/views/HelpView.qml:86
+msgid "Syncing the repository indexes writes the index files, so it asks for the password as well."
+msgstr "Synchronizace indexů repozitářů zapisuje indexové soubory, takže si také vyžádá heslo."
+
+#: kxbps-qt/qml/Main.qml:898
+msgid "System is up to date"
+msgstr "Systém je aktuální"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:177
+msgid "System upgrade"
+msgstr "Aktualizace systému"
+
+#: kxbps-qt/qml/views/HelpView.qml:50
+msgid "System: the install date and the size, download → on disk."
+msgstr "Systém: datum instalace a velikost, stahování → na disku."
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:266
+msgid "Terminal here"
+msgstr "Terminál zde"
+
+#: kxbps-qt/qml/Main.qml:135
+msgid "That file does not hold exactly one repository."
+msgstr "Tento soubor neobsahuje právě jeden repozitář."
+
+#: kxbps-qt/qml/Main.qml:917 kxbps-qt/qml/components/PlanDialog.qml:242
+msgid "That path is not a package file."
+msgstr "Tato cesta není soubor balíčku."
+
+#: kxbps-qt/qml/components/AboutDialog.qml:231
+msgid "The application framework KXbps is built with."
+msgstr "Aplikační rámec, se kterým je KXbps sestaven."
+
+#: kxbps-qt/qml/views/HelpView.qml:78
+msgid "The button on this page is the real sync: it runs xbps-install -S through polkit, writes the indexes to disk and asks for the password. Every later read then sees the new packages, in this window and in a terminal."
+msgstr "Tlačítko na této stránce je skutečná synchronizace: spustí xbps-install -S přes polkit, zapíše indexy na disk a vyžádá si heslo. Každé další čtení pak vidí nové balíčky, v tomto okně i v terminálu."
+
+#: kxbps-qt/qml/views/HelpView.qml:76
+msgid "The check fetches the repository indexes into memory, so it needs no password and writes nothing. The Available list is refreshed the same way on the same clock, which is how a package added to a repository shows up without a sync."
+msgstr "Kontrola načte indexy repozitářů do paměti, takže nepotřebuje heslo a nic nezapisuje. Seznam Dostupné se obnovuje stejně podle stejných hodin, a tak se balíček přidaný do repozitáře objeví i bez synchronizace."
+
+#: kxbps-qt/qml/views/PackagesView.qml:486
+msgid "The data directory could not be located: neither XDG_DATA_HOME nor HOME is set."
+msgstr "Adresář dat nelze najít: není nastaveno XDG_DATA_HOME ani HOME."
+
+#: kxbps-qt/qml/views/HelpView.qml:43
+msgid "The details pane"
+msgstr "Panel podrobností"
+
+#: kxbps-qt/qml/Main.qml:959
+msgid "The dry run returned nothing that could be applied."
+msgstr "Zkušební běh nevrátil nic, co by šlo použít."
+
+#: kxbps-qt/qml/Main.qml:919 kxbps-qt/qml/components/PlanDialog.qml:244
+msgid "The file name does not look like a package: %1"
+msgstr "Název souboru nevypadá jako balíček: %1"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:386
+msgid "The helper refused the URL."
+msgstr "Pomocný program odmítl adresu URL."
+
+#: kxbps-qt/qml/Main.qml:143
+msgid "The helper refused the mirror URL."
+msgstr "Pomocný program odmítl adresu URL zrcadla."
+
+#: kxbps-qt/qml/Main.qml:131
+msgid "The helper refused the repository URL."
+msgstr "Pomocný program odmítl adresu URL repozitáře."
+
+#: kxbps-qt/qml/views/HistoryView.qml:168
+msgid "The history file could not be read; the list starts empty."
+msgstr "Soubor historie nelze načíst; seznam začíná prázdný."
+
+#: kxbps-qt/qml/views/HelpView.qml:66
+msgid "The log drawer at the bottom of the window shows the raw output of every xbps command. Lines are not translated."
+msgstr "Panel protokolu v dolní části okna ukazuje surový výstup každého příkazu xbps. Řádky se nepřekládají."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:378
+msgid "The main repository cannot be removed"
+msgstr "Hlavní repozitář nelze odebrat"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:381
+msgid "The main repository: change it on the Mirror servers page."
+msgstr "Hlavní repozitář: změňte jej na stránce Zrcadla."
+
+#: kxbps-qt/qml/views/HelpView.qml:108
+msgid "The manual page, man kxbps, covers the command line."
+msgstr "Manuálová stránka man kxbps popisuje příkazovou řádku."
+
+#: kxbps-qt/qml/Main.qml:425
+msgid "The mirror helper at %1 is not executable."
+msgstr "Pomocný program zrcadel v %1 není spustitelný."
+
+#: kxbps-qt/qml/Main.qml:153
+msgid "The mirror helper failed"
+msgstr "Pomocný program zrcadel selhal"
+
+#: kxbps-qt/qml/Main.qml:152
+msgid "The mirror helper failed: %1"
+msgstr "Pomocný program zrcadel selhal: %1"
+
+#: kxbps-qt/qml/Main.qml:147
+msgid "The new repository URL is not in effect: %1"
+msgstr "Nová adresa URL repozitáře neplatí: %1"
+
+#: kxbps-qt/qml/components/PackageFilesDialog.qml:386
+msgid "The package owns no files."
+msgstr "Balíček nevlastní žádné soubory."
+
+#: kxbps-qt/qml/Main.qml:428 kxbps-qt/qml/views/RepositoriesView.qml:182
+msgid "The polkit policy is missing, so the system cannot ask for a password: run packaging/install.sh."
+msgstr "Chybí zásada polkit, takže systém nemůže požádat o heslo: spusťte packaging/install.sh."
+
+#: kxbps-qt/qml/Main.qml:149
+msgid "The previous configuration could not be restored: %1"
+msgstr "Předchozí konfiguraci se nepodařilo obnovit: %1"
+
+#: kxbps-qt/qml/views/HelpView.qml:56
+msgid "The queue and the plan"
+msgstr "Fronta a plán"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:202
+msgid "The queue does not change the system."
+msgstr "Fronta nemění systém."
+
+#: kxbps-qt/qml/views/HelpView.qml:101
+msgid "The queue, the preferences and the chosen mirror are kept in ~/.local/share/kxbps/."
+msgstr "Fronta, předvolby a zvolené zrcadlo se uchovávají v ~/.local/share/kxbps/."
+
+#: kxbps-qt/qml/Main.qml:906
+msgid "The repositories could not be read. The list below is unchanged. Last successful check: %1."
+msgstr "Repozitáře nelze načíst. Seznam níže je nezměněn. Poslední úspěšná kontrola: %1."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:179
+msgid "The repository helper at %1 is not executable."
+msgstr "Pomocný program repozitářů v %1 není spustitelný."
+
+#: kxbps-qt/qml/views/HelpView.qml:52
+msgid "The row of buttons at the bottom queues the package, opens its file list, reinstalls it or holds it."
+msgstr "Řada tlačítek dole zařadí balíček do fronty, otevře jeho seznam souborů, přeinstaluje jej nebo drží."
+
+#: kxbps-qt/qml/views/HelpView.qml:30
+msgid "The sidebar chooses the set the table shows. The search field narrows that set."
+msgstr "Postranní panel volí množinu, kterou tabulka ukazuje. Pole hledání tuto množinu zužuje."
+
+#: kxbps-qt/qml/views/SettingsView.qml:278
+msgid "The switches are saved to the application's state directory and survive a restart."
+msgstr "Přepínače se ukládají do adresáře stavu aplikace a přežijí restart."
+
+#: kxbps-qt/qml/components/AboutDialog.qml:203
+msgid "The system KXbps runs on."
+msgstr "Systém, na kterém KXbps běží."
+
+#: kxbps-qt/qml/components/PlanDialog.qml:206
+msgid "The system is up to date."
+msgstr "Systém je aktuální."
+
+#: kxbps-qt/qml/views/MirrorsView.qml:381
+msgid "The xbps configuration could not be parsed."
+msgstr "Konfiguraci xbps nelze zpracovat."
+
+#: kxbps-qt/qml/views/HelpView.qml:64
+msgid "The xbps log"
+msgstr "Protokol xbps"
+
+#: kxbps-qt/qml/components/MirrorDelegate.qml:106
+msgid "Timed out"
+msgstr "Vypršel čas"
+
+#: kxbps-qt/qml/components/PackageDelegate.qml:71
+msgid "To install"
+msgstr "K instalaci"
+
+#: kxbps-qt/qml/components/PackageDelegate.qml:75
+msgid "To remove"
+msgstr "K odebrání"
+
+#: kxbps-qt/qml/components/PackageDelegate.qml:73
+msgid "To update"
+msgstr "K aktualizaci"
+
+#: kxbps-qt/qml/Main.qml:1055
+msgid "Tools"
+msgstr "Nástroje"
+
+#: kxbps-qt/qml/Main.qml:109
+msgid "Transaction failed"
+msgstr "Transakce selhala"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:187
+msgid "Transaction plan"
+msgstr "Plán transakce"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:711
+msgid "Unhold"
+msgstr "Nedržet"
+
+#: kxbps-qt/qml/components/PackageDelegate.qml:168
+msgid "Unmark %1"
+msgstr "Zrušit označení %1"
+
+#: kxbps-qt/qml/Main.qml:1246 kxbps-qt/qml/Main.qml:1249
+msgid "Unmark all"
+msgstr "Zrušit všechna označení"
+
+#: kxbps-qt/qml/Main.qml:89
+msgid "Unpacking %1…"
+msgstr "Rozbalování %1…"
+
+#: kxbps-qt/qml/Main.qml:90
+msgid "Unpacking packages…"
+msgstr "Rozbalování balíčků…"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:82
+msgid "Unsigned"
+msgstr "Nepodepsáno"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:134
+#: kxbps-qt/qml/components/QueueDelegate.qml:37
+#: kxbps-qt/qml/views/HistoryView.qml:73 kxbps-qt/qml/views/HistoryView.qml:134
+msgid "Update"
+msgstr "Aktualizovat"
+
+#: kxbps-qt/qml/Main.qml:388 kxbps-qt/qml/views/HelpView.qml:72
+msgid "Updates"
+msgstr "Aktualizace"
+
+#: kxbps-qt/qml/components/Notifier.qml:35
+msgid "Updates available"
+msgstr "Dostupné aktualizace"
+
+#: kxbps-qt/qml/Main.qml:776
+msgid "Upgradable"
+msgstr "Aktualizovatelné"
+
+#: kxbps-qt/qml/views/HelpView.qml:34
+msgid "Upgradable: installed packages with a newer version in the repository."
+msgstr "Aktualizovatelné: nainstalované balíčky s novější verzí v repozitáři."
+
+#: kxbps-qt/qml/views/SettingsView.qml:58
+msgid "Use desktop notifications"
+msgstr "Používat oznámení na ploše"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:177
+msgid "Used libraries"
+msgstr "Použité knihovny"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:513
+#: kxbps-qt/qml/components/PlanDialog.qml:350
+msgid "Version"
+msgstr "Verze"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:87
+msgid "Version %1"
+msgstr "Verze %1"
+
+#: kxbps-qt/qml/components/DetailsPane.qml:531
+msgid "Version hold"
+msgstr "Držení verze"
+
+#: kxbps-qt/qml/Main.qml:80
+msgid "Waiting for authentication…"
+msgstr "Čekání na ověření…"
+
+#: kxbps-qt/qml/components/AboutDialog.qml:143
+msgid "Website"
+msgstr "Webová stránka"
+
+#: kxbps-qt/qml/views/HelpView.qml:21
+msgid "What KXbps does"
+msgstr "Co KXbps dělá"
+
+#: kxbps-qt/qml/views/SettingsView.qml:59
+msgid "When off, only the tray icon shows available updates."
+msgstr "Když je vypnuto, dostupné aktualizace ukazuje jen ikona v oznamovací oblasti."
+
+#: kxbps-qt/qml/views/HelpView.qml:77
+msgid "When updates wait, the tray icon shows an arrow and the open window's dock button carries their number."
+msgstr "Když aktualizace čekají, ikona v oznamovací oblasti ukazuje šipku a tlačítko otevřeného okna v doku nese jejich počet."
+
+#: kxbps-qt/qml/views/HelpView.qml:99
+msgid "Where the state lives"
+msgstr "Kde žije stav"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:55 kxbps-qt/qml/views/MirrorsView.qml:71
+msgid "Worldwide"
+msgstr "Celý svět"
+
+#: kxbps-qt/qml/components/LogDrawer.qml:53
+msgid "cancelled"
+msgstr "zrušeno"
+
+#: kxbps-qt/qml/components/LogDrawer.qml:51
+msgid "failed"
+msgstr "selhalo"
+
+#: kxbps-qt/qml/components/LogDrawer.qml:53
+msgid "finished"
+msgstr "dokončeno"
+
+#: kxbps-qt/qml/components/LogDrawer.qml:45
+msgid "idle"
+msgstr "nečinné"
+
+#: kxbps-qt/qml/Main.qml:102
+msgid "pkexec is missing or not executable"
+msgstr "pkexec chybí nebo není spustitelný"
+
+#: kxbps-qt/qml/components/LogDrawer.qml:48
+msgid "running"
+msgstr "běží"
+
+#: kxbps-qt/qml/components/PlanDialog.qml:223
+msgid "xbps does not know %1."
+msgstr "xbps nezná %1."
+
+#: kxbps-qt/qml/Main.qml:105
+msgid "xbps failed"
+msgstr "xbps selhal"
+
+#: kxbps-qt/qml/Main.qml:104
+msgid "xbps failed with exit code %1"
+msgstr "xbps selhal s návratovým kódem %1"
+
+#: kxbps-qt/qml/Main.qml:654
+msgid "xbps packages (*.xbps)"
+msgstr "balíčky xbps (*.xbps)"
+
+#: kxbps-qt/qml/views/MirrorsView.qml:322
+msgid "xbps reads %1"
+msgstr "xbps čte %1"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:112
+msgid "xbps reads it, but no void-repo package installs it."
+msgstr "xbps jej čte, ale žádný balíček void-repo jej neinstaluje."
+
+#: kxbps-qt/qml/views/HelpView.qml:102
+msgid "xbps reads its configuration from /etc/xbps.d."
+msgstr "xbps čte svou konfiguraci z /etc/xbps.d."
