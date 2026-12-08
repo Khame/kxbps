@@ -6,6 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
+
 use crate::types::{PlanAction, PlanItem};
 
 /// Where pkexec lives; polkit matches this exact path from the policy file.
@@ -24,12 +26,21 @@ pub const MIRROR_APPLY_PATH: &str = "/usr/libexec/kxbps-mirror-apply";
 /// The repository helper polkit runs as root.
 pub const REPO_APPLY_PATH: &str = "/usr/libexec/kxbps-repo-apply";
 
+/// Where the transaction helper lives; the `transaction` policy action
+/// annotates this exact path, and it is the one binary that runs as root for a
+/// whole plan.
+pub const TRANSACTION_APPLY_PATH: &str = "/usr/libexec/kxbps-transaction-apply";
+
+/// The polkit action that authorizes one whole transaction plan.
+pub const TRANSACTION_ACTION_ID: &str = "io.github.khame.kxbps.transaction";
+
 /// The helpers a running binary drives: a packaged `/usr/bin/kxbps` runs the
 /// packaged helpers, any other binary the ones built next to it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HelperPaths {
     pub mirror: PathBuf,
     pub repo: PathBuf,
+    pub transaction: PathBuf,
 }
 
 impl HelperPaths {
@@ -38,6 +49,7 @@ impl HelperPaths {
         Self {
             mirror: PathBuf::from(MIRROR_APPLY_PATH),
             repo: PathBuf::from(REPO_APPLY_PATH),
+            transaction: PathBuf::from(TRANSACTION_APPLY_PATH),
         }
     }
 
@@ -47,6 +59,7 @@ impl HelperPaths {
         Self {
             mirror: helper_path(MIRROR_APPLY_PATH, exe),
             repo: helper_path(REPO_APPLY_PATH, exe),
+            transaction: helper_path(TRANSACTION_APPLY_PATH, exe),
         }
     }
 }
@@ -168,6 +181,9 @@ impl Transaction {
 pub enum Privileged {
     /// `pkexec /usr/bin/xbps-install -S -y …`: one transaction tool.
     Package(Transaction),
+    /// One authorization for a whole transaction plan; the helper runs the
+    /// plan's commands as root under this action.
+    Transaction(TransactionPlan),
     /// `pkexec /usr/libexec/kxbps-mirror-apply <base>`: one base URL.
     Mirror(String),
     /// `pkexec /usr/libexec/kxbps-repo-apply <verb> <value>`: one repository
@@ -190,6 +206,11 @@ impl Privileged {
             Self::Package(transaction) => {
                 vec![String::from(PKEXEC), String::from(transaction.program())]
             }
+            Self::Transaction(plan) => vec![
+                String::from(PKEXEC),
+                String::from(TRANSACTION_APPLY_PATH),
+                serde_json::to_string(plan).unwrap_or_default(),
+            ],
             Self::Mirror(base) => vec![
                 String::from(PKEXEC),
                 String::from(MIRROR_APPLY_PATH),
@@ -234,7 +255,8 @@ impl Privileged {
             | Self::Repo { .. }
             | Self::Hold { .. }
             | Self::Sync
-            | Self::CacheClean { .. } => None,
+            | Self::CacheClean { .. }
+            | Self::Transaction(_) => None,
             Self::Mirror(base) => Some(base),
         }
     }
@@ -243,6 +265,7 @@ impl Privileged {
     pub fn action_id(&self) -> &'static str {
         match self {
             Self::Package(transaction) => transaction.action_id(),
+            Self::Transaction(_) => TRANSACTION_ACTION_ID,
             Self::Mirror(_) => MIRROR_ACTION_ID,
             Self::Repo { .. } => REPO_ACTION_ID,
             Self::Hold { .. } => HOLD_ACTION_ID,
@@ -292,6 +315,16 @@ fn install_xbps_argv(pkgvers: &[String], force: bool, repository: Option<&str>) 
     list.push(String::from("-y"));
     list.extend(pkgvers.iter().cloned());
     list
+}
+
+/// The argv of one whole transaction plan: `pkexec /usr/libexec/kxbps-transaction-apply <plan-json>`.
+/// The plan JSON is the plan's commands; the helper runs them as root.
+pub fn transaction_argv(plan: &TransactionPlan) -> Vec<String> {
+    vec![
+        String::from(PKEXEC),
+        String::from(TRANSACTION_APPLY_PATH),
+        plan.plan_json(),
+    ]
 }
 
 /// The argv of the mirror helper: `pkexec /usr/libexec/kxbps-mirror-apply <base>`.
@@ -348,7 +381,7 @@ pub fn cache_clean_argv(deep: bool) -> Vec<String> {
 
 /// The commands a plan runs, installs first then removals; each removal stays out
 /// of `xbps-install`, which would reinstall it as an explicit version.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TransactionPlan {
     pub commands: Vec<Vec<String>>,
 }
@@ -398,6 +431,11 @@ impl TransactionPlan {
     /// The complete argv lists, each with pkexec in front, run in this order.
     pub fn commands(&self) -> Vec<Vec<String>> {
         self.commands.clone()
+    }
+
+    /// The plan as the transaction helper receives it.
+    pub fn plan_json(&self) -> String {
+        serde_json::to_string(self).unwrap_or_else(|_| String::from("{}"))
     }
 }
 
@@ -703,6 +741,36 @@ mod tests {
             "pkexec /usr/bin/xbps-install -S -y vim-9.2.1031_1"
         );
         assert_eq!(TransactionPlan::for_items(&[], false, None), None);
+    }
+
+    #[test]
+    fn the_whole_plan_goes_through_one_helper_argv() {
+        let items = [
+            item("vim", PlanAction::Install, None, Some("9.2.1031_1")),
+            item("tzdata", PlanAction::Remove, Some("2025.1_1"), None),
+        ];
+        let plan = TransactionPlan::for_items(&items, false, None)
+            .expect("a mixed plan has a transaction");
+        assert_eq!(
+            transaction_argv(&plan),
+            vec![
+                String::from("pkexec"),
+                String::from("/usr/libexec/kxbps-transaction-apply"),
+                plan.plan_json(),
+            ]
+        );
+        assert_eq!(
+            Privileged::Transaction(plan.clone()).action_id(),
+            "io.github.khame.kxbps.transaction"
+        );
+        assert_eq!(
+            Privileged::Transaction(plan.clone()).command_line(),
+            format!(
+                "pkexec {} {}",
+                "/usr/libexec/kxbps-transaction-apply",
+                plan.plan_json()
+            )
+        );
     }
 
     #[test]

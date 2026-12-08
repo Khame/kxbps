@@ -17,6 +17,12 @@ path = "src/bin/kxbps-mirror-apply.rs"
 name = "kxbps-repo-apply"
 path = "src/bin/kxbps-repo-apply.rs"
 
+# The privileged helper behind one whole transaction plan; polkit runs it as
+# `/usr/libexec/kxbps-transaction-apply` under one authorization.
+[[bin]]
+name = "kxbps-transaction-apply"
+path = "src/bin/kxbps-transaction-apply.rs"
+
 [features]
 # Test fixtures for kxbps-qt's tests; nothing in the crate needs it.
 test-support = []

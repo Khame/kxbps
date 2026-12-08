@@ -324,7 +324,13 @@ impl JobPayload {
         if let Some(plan) =
             TransactionPlan::for_items(&self.items, self.recursive, self.repository.as_deref())
         {
-            commands.extend(plan.commands());
+            let plan_commands = plan.commands();
+            // One whole plan, one authorization: an install and an orphan
+            // removal go through the helper, so the plan asks once.
+            if plan_commands.len() > 1 {
+                return vec![kxbps_core::transaction::transaction_argv(&plan)];
+            }
+            commands.extend(plan_commands);
             return commands;
         }
         if let Some(hold) = self.hold.as_ref().filter(|hold| !hold.name.is_empty()) {
@@ -1674,19 +1680,24 @@ mod tests {
     }
 
     #[test]
-    fn a_mixed_payload_installs_and_then_removes() {
+    fn a_mixed_plan_runs_one_whole_plan_helper_command() {
         let commands = jobs_commands(vec![
             item("vim", PlanAction::Install, None, Some("9.2.1031_1")),
             item("tzdata", PlanAction::Remove, Some("2025.1_1"), None),
         ]);
-        assert_eq!(commands.len(), 2, "one command per tool: {commands:?}");
-        assert_eq!(commands[0][1], "/usr/bin/xbps-install");
-        assert_eq!(commands[1][1], "/usr/bin/xbps-remove");
-        assert!(
-            !commands[0].iter().any(|arg| arg == "tzdata-2025.1_1"),
-            "the removal never reaches xbps-install: {commands:?}"
+        assert_eq!(
+            commands.len(),
+            1,
+            "one plan, one authorization: {commands:?}"
         );
-        assert!(commands[1].iter().any(|arg| arg == "tzdata-2025.1_1"));
+        assert_eq!(commands[0][1], "/usr/libexec/kxbps-transaction-apply");
+        let plan: TransactionPlan =
+            serde_json::from_str(&commands[0][2]).expect("the plan json decodes");
+        assert_eq!(plan.commands().len(), 2);
+        assert!(
+            !commands[0].iter().any(|arg| arg.contains("sudo")),
+            "escalation is polkit only: {commands:?}"
+        );
     }
 
     #[test]

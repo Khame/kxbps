@@ -139,4 +139,31 @@
       <allow_inactive>no</allow_inactive>
     </defaults>
   </action>
+
+  <!-- One whole transaction plan: the helper runs the plan's commands under
+       this single authorization, so an install and an orphan removal ask once.
+       The action authorizes the helper, not the xbps tools it calls. -->
+  <action id="io.github.khame.kxbps.transaction">
+    <description>Apply a package transaction plan</description>
+    <description xml:lang="de">Ein Paket-Transaktionsplan anwenden</description>
+    <description xml:lang="es">Aplicar un plan de transacción de paquetes</description>
+    <description xml:lang="fr">Appliquer un plan de transaction de paquets</description>
+    <description xml:lang="it">Applica un piano di transazione di pacchetti</description>
+    <description xml:lang="nl">Een pakkettransactieplan toepassen</description>
+    <description xml:lang="pl">Zastosowanie planu transakcji pakietów</description>
+    <description xml:lang="pt_BR">Aplicar um plano de transação de pacotes</description>
+    <message>Authentication is required to apply a package transaction</message>
+    <message xml:lang="de">Legitimierung ist erforderlich, um einen Paket-Transaktionsplan anzuwenden</message>
+    <message xml:lang="es">Se requiere autenticación para aplicar un plan de transacción de paquetes</message>
+    <message xml:lang="fr">Une authentification est requise pour appliquer un plan de transaction de paquets</message>
+    <message xml:lang="it">È richiesto autenticarsi per applicare un piano di transazione di pacchetti</message>
+    <message xml:lang="nl">Authenticatie is vereist om een pakkettransactieplan toe te passen</message>
+    <message xml:lang="pl">Wymagane jest uwierzytelnienie, aby zastosować plan transakcji pakietów</message>
+    <message xml:lang="pt_BR">Autenticação é necessária para aplicar um plano de transação de pacotes</message>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/kxbps-transaction-apply</annotate>
+    <defaults>
+      <allow_active>auth_admin</allow_active>
+      <allow_inactive>no</allow_inactive>
+    </defaults>
+  </action>
 </policyconfig>
