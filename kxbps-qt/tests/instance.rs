@@ -264,6 +264,20 @@ fn a_second_launch_exits_and_asks_the_owner() {
 }
 
 #[test]
+fn the_lock_is_owner_only() {
+    let dir = Isolated::new("lock-mode");
+    let mut owner = spawn(&dir);
+    assert!(wait_ready(&dir, READY), "owner never listened");
+    let mode = fs::metadata(dir.lock())
+        .expect("lock metadata")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(mode, 0o600, "lock is owner-only");
+    assert!(owner.alive(), "the owner exited");
+}
+
+#[test]
 fn a_duplicate_tray_launch_leaves_the_owner_alone() {
     let dir = Isolated::new("tray");
     let mut owner = spawn(&dir);

@@ -68,6 +68,9 @@ KxbpsInstance::Result KxbpsInstance::acquire(QString *error)
         return Failed;
     }
     if (m_lock.tryLock(0)) {
+        QFile::setPermissions(
+            m_lock.fileName(),
+            QFileDevice::ReadOwner | QFileDevice::WriteOwner);
         return Acquired;
     }
     if (m_lock.error() == QLockFile::LockFailedError) {
