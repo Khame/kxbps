@@ -113,6 +113,9 @@ pub struct RepoRow {
     pub main: bool,
     /// Removing it runs the repository helper, which may be missing.
     pub needs_helper: bool,
+    /// Other `/etc/xbps.d` files naming the same URL; empty when this file is
+    /// the only one.
+    pub duplicates: Vec<String>,
     /// Why the row carries no switch; empty when it may.
     pub blocked_key: String,
     /// The arguments of [`Self::blocked_key`], in `%1…` order.
@@ -128,6 +131,7 @@ pub fn repo_rows_from(
     extras: &[RepoExtra],
     current_url: &str,
     listing: &str,
+    files: &[(String, String)],
 ) -> Vec<RepoRow> {
     let mut rows: Vec<RepoRow> = repos
         .iter()
@@ -149,6 +153,7 @@ pub fn repo_rows_from(
                     package: extra.package.clone(),
                     in_use: true,
                     main: false,
+                    duplicates: Vec::new(),
                     needs_helper: !extra.shadow.is_empty(),
                     blocked_key: extra.blocked_key.clone(),
                     blocked_args: extra.blocked_args.clone(),
@@ -167,6 +172,10 @@ pub fn repo_rows_from(
                     package: String::new(),
                     in_use: true,
                     main: !current_url.is_empty() && repo.url == current_url,
+                    duplicates: crate::repo_extras::duplicates_for(&repo.url, files)
+                        .into_iter()
+                        .filter(|name| name != &repo.file)
+                        .collect(),
                     needs_helper: false,
                     blocked_key: String::new(),
                     blocked_args: Vec::new(),
@@ -188,6 +197,7 @@ pub fn repo_rows_from(
                 package: extra.package.clone(),
                 in_use: false,
                 main: false,
+                duplicates: Vec::new(),
                 needs_helper: false,
                 blocked_key: extra.blocked_key.clone(),
                 blocked_args: extra.blocked_args.clone(),
@@ -258,8 +268,14 @@ pub fn system_state(
     let (repos_json, repo_rows_json, repo_count) = match repos_from_listing(listing, files) {
         Ok(repos) => (
             serde_json::to_string(&repos).unwrap_or_else(|_| String::from("[]")),
-            serde_json::to_string(&repo_rows_from(&repos, &extras, &current_url, listing))
-                .unwrap_or_else(|_| String::from("[]")),
+            serde_json::to_string(&repo_rows_from(
+                &repos,
+                &extras,
+                &current_url,
+                listing,
+                files,
+            ))
+            .unwrap_or_else(|_| String::from("[]")),
             repos.len(),
         ),
         Err(error) => {
@@ -697,6 +713,27 @@ mod tests {
         assert_eq!(debug.url, "");
         assert_eq!(debug.package, "void-repo-debug");
         assert_eq!(debug.kind, RepoRowKind::Extra);
+    }
+
+    #[test]
+    fn a_repository_named_by_two_files_says_which_other_one() {
+        let url = "https://khame.github.io/void-packages/";
+        let listing = format!("6 {url} (RSA signed)\n");
+        let files = vec![
+            (
+                String::from("/etc/xbps.d/10-khame.conf"),
+                format!("repository={url}\n"),
+            ),
+            (
+                String::from("/etc/xbps.d/20-kxbps-khame.conf"),
+                format!("repository={url}\n"),
+            ),
+        ];
+        let state = system_state(Ok(parse(MAIN_URL)), &listing, &files);
+        let rows: Vec<RepoRow> = serde_json::from_str(&state.repo_rows_json).expect("json");
+        let row = rows.iter().find(|row| row.url == url).expect("the row");
+        assert_eq!(row.file, "10-khame.conf");
+        assert_eq!(row.duplicates, ["20-kxbps-khame.conf"]);
     }
 
     #[test]

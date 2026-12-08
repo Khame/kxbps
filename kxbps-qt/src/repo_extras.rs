@@ -68,6 +68,22 @@ pub fn signature_of(listing: &str, url: &str) -> &'static str {
     }
 }
 
+/// The `/etc/xbps.d` files that name `url`, by bare name.
+///
+/// Two files with the same `repository=` line are one repository to xbps:
+/// removing one leaves the other, so the page names both instead of pretending
+/// the removal cleaned anything up.
+pub fn duplicates_for(url: &str, files: &[(String, String)]) -> Vec<String> {
+    let needle = format!("repository={url}");
+    files
+        .iter()
+        .filter(|(path, content)| {
+            path.starts_with(CONFIG_DIR) && content.lines().any(|line| line.trim() == needle)
+        })
+        .map(|(path, _)| file_name(path))
+        .collect()
+}
+
 /// Whether `file` is the `.conf` the main repository is read from.
 ///
 /// Never removed from the app: xbps with no main repository installs nothing.
@@ -290,6 +306,34 @@ mod tests {
             "unsigned"
         );
         assert_eq!(signature_of(listing, "https://d.example/current"), "");
+    }
+
+    #[test]
+    fn two_files_naming_one_url_are_a_duplicate() {
+        let url = "https://khame.github.io/void-packages/";
+        let files = vec![
+            (
+                String::from("/etc/xbps.d/10-khame.conf"),
+                format!("repository={url}\n"),
+            ),
+            (
+                String::from("/etc/xbps.d/20-kxbps-khame.conf"),
+                format!("repository={url}\n"),
+            ),
+            (
+                String::from("/usr/share/xbps.d/30-packaged.conf"),
+                format!("repository={url}\n"),
+            ),
+        ];
+        assert_eq!(
+            duplicates_for(url, &files),
+            ["10-khame.conf", "20-kxbps-khame.conf"],
+            "the packaged file is not a duplicate to remove"
+        );
+        assert_eq!(
+            duplicates_for("https://other.example/", &files),
+            Vec::<String>::new()
+        );
     }
 
     #[test]

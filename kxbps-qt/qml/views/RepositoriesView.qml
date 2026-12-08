@@ -39,6 +39,8 @@ Item {
     readonly property bool ready: mirrorBackend !== null && mirrorBackend.repoHelperReady
     // The row whose privileged job is running; its second line says so.
     property string pendingRow: ""
+    // The file the removal dialog is asking about; null when it is closed.
+    property var confirmRow: null
     property string newUrl: ""
 
     onBusyChanged: {
@@ -146,6 +148,14 @@ Item {
             return
         }
         view.jobStarted(job)
+    }
+
+    function askRemove(row) {
+        if (view.mirrorBackend === null || row.kind !== "file" || row.main) {
+            return
+        }
+        view.confirmRow = row
+        removeConfirm.open()
     }
 
     function remove(row) {
@@ -294,6 +304,9 @@ Item {
                 highlighted: false
 
                 Accessible.name: view.title(modelData)
+                Accessible.description: modelData.duplicates.length > 0
+                                        ? i18nd("kxbps", "Also in %1", modelData.duplicates.join(", "))
+                                        : modelData.file
 
                 contentItem: RowLayout {
                     spacing: Kirigami.Units.largeSpacing
@@ -328,6 +341,15 @@ Item {
                         }
                     }
 
+                    // Two files naming one URL: the row says which other file
+                    // keeps the repository alive after this one goes.
+                    QQC2.Label {
+                        visible: modelData.duplicates.length > 0
+                        text: i18nd("kxbps", "Also in %1", modelData.duplicates.join(", "))
+                        font: Kirigami.Theme.smallFont
+                        color: Kirigami.Theme.neutralTextColor
+                    }
+
                     QQC2.Label {
                         visible: modelData.signature.length > 0
                         text: view.signatureText(modelData)
@@ -345,6 +367,9 @@ Item {
                         visible: repoRow.isExtra
                         enabled: view.switchEnabled(modelData)
                         Accessible.name: view.title(modelData)
+                Accessible.description: modelData.duplicates.length > 0
+                                        ? i18nd("kxbps", "Also in %1", modelData.duplicates.join(", "))
+                                        : modelData.file
                         Accessible.checked: modelData.inUse
                         onClicked: {
                             extraSwitch.checked = modelData.inUse
@@ -375,7 +400,7 @@ Item {
                                            : i18nd("kxbps", "Remove the repository %1", modelData.url)
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-                        onClicked: view.remove(modelData)
+                        onClicked: view.askRemove(modelData)
                     }
                 }
             }
@@ -395,6 +420,55 @@ Item {
             font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
             elide: Text.ElideRight
+        }
+    }
+
+    // A removal names the file and the URL before polkit asks for a password:
+    // the file may be one the user wrote by hand.
+    QQC2.Dialog {
+        id: removeConfirm
+        title: i18nd("kxbps", "Remove repository")
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+        onAccepted: {
+            if (view.confirmRow !== null) {
+                view.remove(view.confirmRow)
+            }
+            view.confirmRow = null
+        }
+        onRejected: view.confirmRow = null
+
+        // Three lines, not one paragraph: the file, what happens to the
+        // repository, and the URL on its own so a long one wraps instead of
+        // pushing the dialog apart. A wider column leaves room for languages
+        // longer than Polish.
+        ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
+                wrapMode: Text.WordWrap
+                color: Kirigami.Theme.textColor
+                text: i18nd("kxbps", "Remove this repository?")
+            }
+
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
+                wrapMode: Text.WrapAnywhere
+                font.family: "monospace"
+                color: Kirigami.Theme.textColor
+                text: view.confirmRow === null ? "" : view.confirmRow.url
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Kirigami.Theme.textColor
+                text: view.confirmRow === null
+                      ? ""
+                      : i18nd("kxbps", "File: %1", view.confirmRow.file)
+            }
         }
     }
 }
