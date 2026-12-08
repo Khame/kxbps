@@ -229,6 +229,61 @@ Item {
                 }
             }
 
+            // The keys, in the table's order. A row without a handler is a key
+            // another surface owns; it is listed here all the same.
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Kirigami.Units.gridUnit
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.Separator {
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: Kirigami.Units.gridUnit * 0.75
+                }
+
+                Kirigami.Heading {
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: Kirigami.Units.smallSpacing
+                    level: 2
+                    text: i18nd("kxbps", "Keyboard shortcuts")
+                }
+
+                Repeater {
+                    model: view.shortcutTable
+
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.largeSpacing
+
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: modelData.description
+                            wrapMode: Text.WordWrap
+                        }
+
+                        // The label is Qt's own wording for the sequence, not a
+                        // hand-typed "Ctrl+F": the platform and the layout decide.
+                        QQC2.Label {
+                            id: keyLabel
+                            Layout.alignment: Qt.AlignRight | Qt.AlignTop
+                            text: probe.nativeText
+                            font.family: "monospace"
+                            color: Kirigami.Theme.disabledTextColor
+                        }
+
+                        // Disabled, so it labels the row without taking the key
+                        // from the window.
+                        Shortcut {
+                            id: probe
+                            enabled: false
+                            sequences: [modelData.keys]
+                        }
+                    }
+                }
+            }
+
             // The scroll ends where the content does, so the last line needs
             // air under it: a paragraph flush against the edge reads as cut off.
             Item {

@@ -45,6 +45,10 @@ Kirigami.ApplicationWindow {
     property var job: null
     property bool showJobResult: false
 
+    // A transaction owns the install set, so the keys that change state yield
+    // while it runs; the navigation, search and log keys stay live.
+    readonly property bool jobRunning: job !== null && !job.done
+
     // The one sentence the status strip carries when a transaction never started: the
     // direct queue path dry-runs without a dialog, so a refusal has nowhere else to appear.
     property string stripMessage: ""
@@ -300,7 +304,7 @@ Kirigami.ApplicationWindow {
         const changed = section !== Sections.packages
                         || installedBackend.packages.filter !== token
         section = Sections.packages
-        packagesView.clearSearch()
+        root.clearSearch()
         installedBackend.packages.filter = token
         // One log per page: the entry that takes over starts with an empty one.
         if (changed) {
@@ -309,6 +313,14 @@ Kirigami.ApplicationWindow {
         if (token === "all") {
             packagesView.focusSearch()
         }
+    }
+
+    // The field takes the text over when the user types, which breaks its
+    // binding to the view: a clear from code has to hand the binding back, or
+    // the old text stays on screen while the list is already unfiltered.
+    function clearSearch() {
+        packagesView.clearSearch()
+        toolbarSearch.text = Qt.binding(function() { return packagesView.searchText })
     }
 
     // Minutes since midnight, as the daily schedule reads the clock.
@@ -549,6 +561,28 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // The table's second consumer. `Qt.WindowShortcut` is the default and what
+    // the window needs: a key fires whatever holds the focus, but not while a
+    // dialog is open. A row without `run` documents a key another surface owns
+    // and binds nothing here.
+    Item {
+        Repeater {
+            model: root.shortcutTable
+
+            // The row is an Item because a Repeater only accepts those; the
+            // `Shortcut` inside it takes the window from the parent item.
+            delegate: Item {
+                required property var modelData
+
+                Shortcut {
+                    enabled: modelData.run !== undefined && !(root.jobRunning && modelData.busy === true)
+                    sequences: [modelData.keys]
+                    onActivated: modelData.run()
+                }
+            }
+        }
+    }
+
     Connections {
         target: trayBackend
         function onShowRequested() {
@@ -745,6 +779,69 @@ Kirigami.ApplicationWindow {
         { token: "explicit", label: i18nd("kxbps", "Explicit"), icon: Icons.manual },
         { token: "orphans", label: i18nd("kxbps", "Orphans"), icon: Icons.orphaned },
         { token: "held", label: i18nd("kxbps", "On hold"), icon: Icons.locked }
+    ]
+
+    // Every window shortcut lives here and nowhere else: the Repeater below
+    // turns a row into a `Shortcut`, and the help page renders the same rows, so
+    // the keys and the cheat sheet cannot drift apart. Key labels are never
+    // typed by hand; `StandardKey` and the platform produce them.
+    readonly property var shortcutTable: [
+        { keys: StandardKey.Find,
+          description: i18nd("kxbps", "Focus the package search"),
+          run: function() { root.section = Sections.packages; packagesView.focusSearch() } },
+        { keys: StandardKey.Refresh,
+          busy: true,
+          description: i18nd("kxbps", "Reload the package list"),
+          run: function() { root.refreshAll() } },
+        { keys: "Ctrl+Return",
+          busy: true,
+          description: i18nd("kxbps", "Apply the queue"),
+          run: function() { root.reviewQueue() } },
+        { keys: "Ctrl+L",
+          description: i18nd("kxbps", "Show or hide the xbps log"),
+          run: function() { logDrawer.expanded = !logDrawer.expanded } },
+        { keys: "Ctrl+1",
+          description: i18nd("kxbps", "Show the %1 list", root.filterEntries[0].label),
+          run: function() { root.selectFilter("installed") } },
+        { keys: "Ctrl+2",
+          description: i18nd("kxbps", "Show the %1 list", root.filterEntries[1].label),
+          run: function() { root.selectFilter("updates") } },
+        { keys: "Ctrl+3",
+          description: i18nd("kxbps", "Show the %1 list", root.filterEntries[2].label),
+          run: function() { root.selectFilter("all") } },
+        { keys: "Ctrl+4",
+          description: i18nd("kxbps", "Show the %1 list", root.filterEntries[3].label),
+          run: function() { root.selectFilter("queued") } },
+        { keys: "Ctrl+5",
+          description: i18nd("kxbps", "Show the %1 list", root.filterEntries[4].label),
+          run: function() { root.selectFilter("explicit") } },
+        { keys: "Ctrl+6",
+          description: i18nd("kxbps", "Show the %1 list", root.filterEntries[5].label),
+          run: function() { root.selectFilter("orphans") } },
+        { keys: "Ctrl+7",
+          description: i18nd("kxbps", "Show the %1 list", root.filterEntries[6].label),
+          run: function() { root.selectFilter("held") } },
+        { keys: "Escape",
+          description: i18nd("kxbps", "Clear the search, then the selection"),
+          run: function() {
+              if (packagesView.searchText.length > 0) {
+                  root.clearSearch()
+              } else if (packagesView.selectedName.length > 0) {
+                  packagesView.selectedName = ""
+              }
+          } },
+        { keys: "Delete",
+          description: i18nd("kxbps", "Remove the selected package from the queue") },
+        { keys: StandardKey.Preferences,
+          description: i18nd("kxbps", "Open Settings"),
+          run: function() { root.section = Sections.settings } },
+        { keys: StandardKey.HelpContents,
+          description: i18nd("kxbps", "Open the help page"),
+          run: function() { root.section = Sections.help } },
+        { keys: StandardKey.Quit,
+          busy: true,
+          description: i18nd("kxbps", "Quit KXbps"),
+          run: function() { root.quitting = true; Qt.quit() } }
     ]
 
     // Refreshing xbps: the installed set and the repository list are two different
@@ -1326,7 +1423,9 @@ Kirigami.ApplicationWindow {
                         onJobStarted: (started) => root.startJob(started)
                     }
 
-                    HelpView {}
+                    HelpView {
+                        shortcutTable: root.shortcutTable
+                    }
 
                     HistoryView {
                         installedBackend: installedBackend

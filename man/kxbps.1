@@ -73,6 +73,59 @@ Print the usage text and exit. No display is needed.
 .TP
 .BR \-\-version ", " \-V
 Print the version and exit.
+.SH SHORTCUTS
+.TP
+.B Ctrl+F
+Focus the package search.
+.TP
+.B Ctrl+Return
+Apply the queue.
+.TP
+.B F5
+Reload the package list.
+.TP
+.B Ctrl+L
+Show or hide the
+.BR xbps (1)
+log.
+.TP
+.B Delete
+Remove the selected package from the queue.
+.TP
+.B Escape
+Clear the search, then the selection.
+.TP
+.B Ctrl+1
+Show the installed list.
+.TP
+.B Ctrl+2
+Show the updates list.
+.TP
+.B Ctrl+3
+Show the all packages list.
+.TP
+.B Ctrl+4
+Show the queued list.
+.TP
+.B Ctrl+5
+Show the explicit list.
+.TP
+.B Ctrl+6
+Show the orphans list.
+.TP
+.B Ctrl+7
+Show the held list.
+.TP
+.B Ctrl+Q
+Quit
+.B KXbps .
+
+The
+.B KXbps
+window keeps one shortcut table, and the help page prints it, so the printed
+keys cannot drift from the bound ones. The keys that change state yield while a
+transaction runs; the keys that read or move through the UI stay live. The
+keys a text field edits keep their own behaviour while the field has focus.
 .SH FILES
 .TP
 .I ~/.local/share/kxbps/queue.json

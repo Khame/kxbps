@@ -411,6 +411,20 @@ Item {
 
     // A filter change narrows the installed set, so it drops the repository search; the
     // field has to drop the pattern with it.
+    // Delete takes the selected row out of the queue. The key lives on the list
+    // rather than in the window table, so a text field keeps its own Delete.
+    function removeSelectedFromQueue() {
+        // A transaction rewrites the installed set while a job runs; the queue
+        // must not change underneath it.
+        if (view.job !== null && !view.job.done) {
+            return
+        }
+        if (view.selectedName.length === 0) {
+            return
+        }
+        view.installedBackend.removeQueued(view.selectedName)
+    }
+
     function clearSearch() {
         view.searchText = ""
     }
@@ -771,6 +785,7 @@ Item {
                     currentIndex: -1
                     // Arrow keys move the current row; the selection follows it.
                     onCurrentItemChanged: view.select(currentItem)
+                    Keys.onDeletePressed: view.removeSelectedFromQueue()
                     // A model reset (filter or search change) drops the current row: the
                     // window must not keep acting on a row that is no longer on screen.
                     onCountChanged: {
