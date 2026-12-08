@@ -34,8 +34,7 @@ const MIRROR_FILE: &str = "mirror.json";
 /// The state files this module owns; the installed set comes from xbps instead.
 const STATE_FILES: [&str; 3] = [QUEUE_FILE, PREFS_FILE, MIRROR_FILE];
 
-/// Everything that goes wrong while reading or writing the data directory; a
-/// missing or unparsable file falls back to its default.
+/// Failures of the state files.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     /// Neither `XDG_DATA_HOME` nor `HOME` is set, so there is nowhere to persist
@@ -44,6 +43,13 @@ pub enum StoreError {
     NoDataDir,
     #[error("{path}: {source}")]
     Io {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    /// File exists, cannot be read.
+    #[error("{path}: {source}")]
+    Read {
         path: PathBuf,
         #[source]
         source: std::io::Error,
@@ -63,6 +69,7 @@ impl StoreError {
         match self {
             Self::NoDataDir => "errorStoreNoDataDir",
             Self::Io { .. } => "errorStoreWrite",
+            Self::Read { .. } => "errorStoreFormat",
             Self::Json { .. } => "errorStoreFormat",
         }
     }
@@ -73,6 +80,7 @@ impl StoreError {
         match self {
             Self::NoDataDir => Vec::new(),
             Self::Io { path, source } => vec![path.display().to_string(), source.to_string()],
+            Self::Read { path, source } => vec![path.display().to_string(), source.to_string()],
             Self::Json { path, source } => vec![path.display().to_string(), source.to_string()],
         }
     }
@@ -86,7 +94,7 @@ struct MirrorFile {
 
 /// The persisted slice of the UI state; the installed set is a cache of what
 /// xbps last reported, never a source of truth.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Store {
     pub installed: InstalledMap,
     pub queue: Vec<QueueItem>,
@@ -98,6 +106,10 @@ pub struct Store {
     /// The pending updates xbps reported; memory-only, like `synced_at`.
     updates: Vec<UpdateEntry>,
     dirty: bool,
+    /// First unreadable state file.
+    problem: Option<StoreError>,
+    /// Files not to replace.
+    unpreserved: Vec<(&'static str, String)>,
 }
 
 /// Equality over the persisted concerns only; transient and bookkeeping fields
@@ -170,6 +182,8 @@ impl Store {
             prefs: default_prefs(),
             synced_at: None,
             dirty: false,
+            problem: None,
+            unpreserved: Vec::new(),
         }
     }
 
@@ -187,44 +201,80 @@ impl Store {
         ensure_dir(dir)?;
         let mut store = Store::fresh();
 
-        if let Some(queue) = read_json(&dir.join(QUEUE_FILE)) {
-            store.queue = queue;
+        match read_state(dir, QUEUE_FILE) {
+            Read::Missing => {}
+            Read::Value(queue) => store.queue = queue,
+            Read::Broken {
+                problem,
+                unpreserved,
+            } => store.record(QUEUE_FILE, problem, unpreserved),
         }
-        if let Some(prefs) = read_json(&dir.join(PREFS_FILE)) {
-            store.prefs = prefs;
-            let mut migrated = false;
-            if store.prefs.schema < 2 {
-                // Version 1 kept the desktop switch off; version 2 defaults it on.
-                store.prefs.desktop = true;
-                migrated = true;
-            }
-            if store.prefs.schema < 4 {
-                // Version 4 clears the delivered marker: sets marked without a
-                // popup ever appearing are offered once more.
-                store.prefs.dismissed = String::new();
-                migrated = true;
-            }
-            if store.prefs.schema < 5 {
-                // Version 5 mirrors `notifyOnStart` into `desktop`: while it was
-                // the only switch, an off value also turned the popups off.
-                if !store.prefs.notify_on_start {
-                    store.prefs.desktop = false;
+        match read_state(dir, PREFS_FILE) {
+            Read::Missing => {}
+            Read::Value(prefs) => {
+                store.prefs = prefs;
+                let mut migrated = false;
+                if store.prefs.schema < 2 {
+                    // Version 1 kept the desktop switch off; version 2 defaults it on.
+                    store.prefs.desktop = true;
+                    migrated = true;
                 }
-                migrated = true;
+                if store.prefs.schema < 4 {
+                    // Version 4 clears the delivered marker: sets marked without a
+                    // popup ever appearing are offered once more.
+                    store.prefs.dismissed = String::new();
+                    migrated = true;
+                }
+                if store.prefs.schema < 5 {
+                    // Version 5 mirrors `notifyOnStart` into `desktop`: while it was
+                    // the only switch, an off value also turned the popups off.
+                    if !store.prefs.notify_on_start {
+                        store.prefs.desktop = false;
+                    }
+                    migrated = true;
+                }
+                if migrated {
+                    store.prefs.schema = 5;
+                    write_json(dir, PREFS_FILE, &store.prefs)?;
+                }
             }
-            if migrated {
-                store.prefs.schema = 5;
-                write_json(dir, PREFS_FILE, &store.prefs)?;
-            }
+            Read::Broken {
+                problem,
+                unpreserved,
+            } => store.record(PREFS_FILE, problem, unpreserved),
         }
-        // An empty URL means no mirror saved; written as `filter` to keep the MSRV.
-        let saved_mirror = read_json::<MirrorFile>(&dir.join(MIRROR_FILE)).map(|file| file.url);
-        if let Some(url) = saved_mirror.filter(|url| !url.is_empty()) {
-            store.mirror = url;
+        match read_state(dir, MIRROR_FILE) {
+            Read::Missing => {}
+            Read::Value(MirrorFile { url }) if url.is_empty() => {}
+            Read::Value(MirrorFile { url }) => store.mirror = url,
+            Read::Broken {
+                problem,
+                unpreserved,
+            } => store.record(MIRROR_FILE, problem, unpreserved),
         }
 
         store.dirty = false;
         Ok(store)
+    }
+
+    /// First problem and blocked files.
+    fn record(&mut self, file: &'static str, problem: StoreError, unpreserved: Option<String>) {
+        if self.problem.is_none() {
+            self.problem = Some(problem);
+        }
+        if let Some(reason) = unpreserved {
+            self.unpreserved.push((file, reason));
+        }
+    }
+
+    /// Load problem for the window.
+    pub fn take_problem(&mut self) -> Option<StoreError> {
+        self.problem.take()
+    }
+
+    /// Whether the file is blocked.
+    fn blocked(&self, file: &str) -> bool {
+        self.unpreserved.iter().any(|(name, _)| *name == file)
     }
 
     /// Writes every concern to the XDG data directory.
@@ -234,17 +284,34 @@ impl Store {
 
     /// Writes every concern to `dir`, creating it if needed; each file is
     /// replaced atomically, so a halfway failure leaves no half-written file.
+    /// Unpreserved files are left alone.
     pub fn save_at(&mut self, dir: &Path) -> Result<(), StoreError> {
         ensure_dir(dir)?;
-        write_json(dir, QUEUE_FILE, &self.queue)?;
-        write_json(dir, PREFS_FILE, &self.prefs)?;
-        write_json(
-            dir,
-            MIRROR_FILE,
-            &MirrorFile {
-                url: self.mirror.clone(),
-            },
-        )?;
+        let refusal = self
+            .unpreserved
+            .first()
+            .map(|(file, reason)| StoreError::Io {
+                path: dir.join(file),
+                source: std::io::Error::other(reason.clone()),
+            });
+        if !self.blocked(QUEUE_FILE) {
+            write_json(dir, QUEUE_FILE, &self.queue)?;
+        }
+        if !self.blocked(PREFS_FILE) {
+            write_json(dir, PREFS_FILE, &self.prefs)?;
+        }
+        if !self.blocked(MIRROR_FILE) {
+            write_json(
+                dir,
+                MIRROR_FILE,
+                &MirrorFile {
+                    url: self.mirror.clone(),
+                },
+            )?;
+        }
+        if let Some(error) = refusal {
+            return Err(error);
+        }
         self.dirty = false;
         Ok(())
     }
@@ -568,11 +635,90 @@ pub(crate) fn ensure_dir(dir: &Path) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Reads one JSON file, returning `None` for a missing, unreadable or
-/// unparsable file so the caller keeps its default.
-fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
-    let bytes = fs::read(path).ok()?;
-    serde_json::from_slice(&bytes).ok()
+/// What one state file held.
+enum Read<T> {
+    /// No file; the default applies.
+    Missing,
+    /// The file parsed.
+    Value(T),
+    /// The file was not usable.
+    Broken {
+        /// Problem for the window.
+        problem: StoreError,
+        /// Copy failure reason.
+        unpreserved: Option<String>,
+    },
+}
+
+/// Reads a state file.
+fn read_state<T: DeserializeOwned>(dir: &Path, file: &str) -> Read<T> {
+    let path = dir.join(file);
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => return Read::Missing,
+        Err(source) => {
+            let reason = source.to_string();
+            return Read::Broken {
+                problem: StoreError::Read { path, source },
+                unpreserved: Some(reason),
+            };
+        }
+    };
+    match serde_json::from_slice(&bytes) {
+        Ok(value) => Read::Value(value),
+        Err(source) => Read::Broken {
+            problem: StoreError::Json {
+                path: path.clone(),
+                source,
+            },
+            unpreserved: preserve(dir, file, &bytes).err(),
+        },
+    }
+}
+
+/// Copies bytes aside.
+fn preserve(dir: &Path, file: &str, bytes: &[u8]) -> Result<(), String> {
+    #[cfg(test)]
+    if preserve_fails() {
+        return Err(String::from("injected recovery failure"));
+    }
+    let mut suffix = 0u32;
+    loop {
+        let name = match suffix {
+            0 => format!("{file}.broken"),
+            n => format!("{file}.broken.{n}"),
+        };
+        let path = dir.join(name);
+        let opened = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&path);
+        match opened {
+            Ok(mut handle) => {
+                return match handle.write_all(bytes).and_then(|()| handle.sync_all()) {
+                    Ok(()) => Ok(()),
+                    Err(error) => {
+                        let _ = fs::remove_file(&path);
+                        Err(error.to_string())
+                    }
+                };
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => suffix += 1,
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Forces the copy to fail.
+    static PRESERVE_FAILS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn preserve_fails() -> bool {
+    PRESERVE_FAILS.with(std::cell::Cell::get)
 }
 
 pub(crate) fn write_json<T: Serialize>(
@@ -636,6 +782,22 @@ mod tests {
     /// `EINVAL` as Linux numbers it; the crate has no `libc` dependency.
     const EINVAL: i32 = 22;
 
+    /// Resets the injection on drop.
+    struct PreserveFailure;
+
+    impl PreserveFailure {
+        fn new() -> Self {
+            PRESERVE_FAILS.with(|flag| flag.set(true));
+            Self
+        }
+    }
+
+    impl Drop for PreserveFailure {
+        fn drop(&mut self) {
+            PRESERVE_FAILS.with(|flag| flag.set(false));
+        }
+    }
+
     fn file_names(dir: &Path) -> Vec<String> {
         let mut names: Vec<String> = fs::read_dir(dir)
             .expect("read dir")
@@ -668,12 +830,16 @@ mod tests {
     #[test]
     fn missing_files_yield_the_fresh_state() {
         let dir = TempDir::new("missing");
-        let store = Store::load_at(dir.path()).expect("load");
+        let mut store = Store::load_at(dir.path()).expect("load");
         assert_eq!(store, Store::fresh());
         assert_eq!(store.mirror, DEFAULT_MIRROR);
         assert_eq!(store.prefs, default_prefs());
         assert_eq!(store.synced_at, None);
         assert!(!store.is_dirty());
+        assert!(
+            store.take_problem().is_none(),
+            "a first run is not an error"
+        );
     }
 
     #[test]
@@ -773,6 +939,38 @@ mod tests {
     }
 
     #[test]
+    fn a_malformed_queue_survives_the_next_save() {
+        let dir = TempDir::new("queue-broken");
+        let original = br#"{"items": [ this is not json"#;
+        fs::write(dir.path().join(QUEUE_FILE), original).expect("corrupt queue");
+
+        let mut store = Store::load_at(dir.path()).expect("load");
+        let problem = store.take_problem().expect("the window hears about it");
+        assert_eq!(problem.key(), "errorStoreFormat");
+        assert_eq!(
+            problem.args()[0],
+            dir.path().join(QUEUE_FILE).display().to_string()
+        );
+        assert_eq!(
+            fs::read(dir.path().join("queue.json.broken")).expect("recovery copy"),
+            original,
+            "the original bytes are kept before the file is replaced"
+        );
+
+        store.save_at(dir.path()).expect("save");
+        assert_eq!(
+            fs::read(dir.path().join("queue.json.broken")).expect("recovery copy"),
+            original,
+            "the save does not touch the copy"
+        );
+        assert_eq!(
+            fs::read(dir.path().join(QUEUE_FILE)).expect("queue"),
+            b"[]\n",
+            "the replacement starts empty"
+        );
+    }
+
+    #[test]
     fn corrupt_prefs_falls_back_to_defaults_and_keeps_the_queue() {
         let dir = TempDir::new("corrupt-prefs");
         let queue = vec![QueueItem {
@@ -781,18 +979,131 @@ mod tests {
             source: None,
         }];
         write_json(dir.path(), QUEUE_FILE, &queue).expect("seed queue");
-        fs::write(dir.path().join(PREFS_FILE), br#"{"notifyOnStart": tru"#).expect("corrupt prefs");
+        let original = br#"{"notifyOnStart": tru"#;
+        fs::write(dir.path().join(PREFS_FILE), original).expect("corrupt prefs");
 
         let mut store = Store::load_at(dir.path()).expect("load");
+        let problem = store.take_problem().expect("the window hears about it");
+        assert_eq!(problem.key(), "errorStoreFormat");
         assert_eq!(store.prefs, default_prefs(), "broken prefs fall back");
         assert_eq!(store.queue, queue, "the queue survives");
+        assert_eq!(
+            fs::read(dir.path().join("prefs.json.broken")).expect("recovery copy"),
+            original,
+            "the exact bytes are kept"
+        );
 
-        // Saving the repaired state must not cost the surviving file either.
+        // The copy makes the replacement safe.
         store.save_at(dir.path()).expect("save");
-        assert_eq!(file_names(dir.path()).len(), 3);
+        assert_eq!(file_names(dir.path()).len(), 4);
         let reloaded = Store::load_at(dir.path()).expect("reload");
         assert_eq!(reloaded.queue, queue);
         assert_eq!(reloaded.prefs, default_prefs());
+    }
+
+    #[test]
+    fn a_malformed_mirror_is_copied_aside_and_keeps_the_prefs() {
+        let dir = TempDir::new("corrupt-mirror");
+        let prefs = Prefs {
+            update_check_minutes: 60,
+            ..default_prefs()
+        };
+        write_json(dir.path(), PREFS_FILE, &prefs).expect("seed prefs");
+        let prefs_bytes = fs::read(dir.path().join(PREFS_FILE)).expect("prefs");
+        let original = br#"{"url": "http://exa"#;
+        fs::write(dir.path().join(MIRROR_FILE), original).expect("corrupt mirror");
+
+        let mut store = Store::load_at(dir.path()).expect("load");
+        let problem = store.take_problem().expect("the window hears about it");
+        assert_eq!(problem.key(), "errorStoreFormat");
+        assert_eq!(store.mirror, DEFAULT_MIRROR, "the default mirror applies");
+        assert_eq!(store.prefs.update_check_minutes, 60, "prefs survive");
+        assert_eq!(
+            fs::read(dir.path().join("mirror.json.broken")).expect("recovery copy"),
+            original
+        );
+
+        store.save_at(dir.path()).expect("save");
+        assert_eq!(
+            fs::read(dir.path().join(PREFS_FILE)).expect("prefs"),
+            prefs_bytes,
+            "a valid prefs file is not reset"
+        );
+    }
+
+    #[test]
+    fn an_existing_recovery_copy_is_never_overwritten() {
+        let dir = TempDir::new("recovery-chain");
+        fs::write(dir.path().join("queue.json.broken"), b"earlier copy").expect("earlier");
+        let first = br#"{"items": [ first"#;
+        fs::write(dir.path().join(QUEUE_FILE), first).expect("corrupt queue");
+
+        let _store = Store::load_at(dir.path()).expect("load");
+        assert_eq!(
+            fs::read(dir.path().join("queue.json.broken")).expect("earlier"),
+            b"earlier copy",
+            "the earlier copy stays"
+        );
+        assert_eq!(
+            fs::read(dir.path().join("queue.json.broken.1")).expect("first copy"),
+            first
+        );
+
+        let second = br#"{"items": [ second"#;
+        fs::write(dir.path().join(QUEUE_FILE), second).expect("corrupt again");
+        let _store = Store::load_at(dir.path()).expect("load");
+        assert_eq!(
+            fs::read(dir.path().join("queue.json.broken.1")).expect("first copy"),
+            first,
+            "the first recovery copy stays"
+        );
+        assert_eq!(
+            fs::read(dir.path().join("queue.json.broken.2")).expect("second copy"),
+            second
+        );
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_copied_aside_is_not_replaced() {
+        let _failure = PreserveFailure::new();
+        let dir = TempDir::new("preserve-fails");
+        let original = br#"{"items": [ this is not json"#;
+        fs::write(dir.path().join(QUEUE_FILE), original).expect("corrupt queue");
+
+        let mut store = Store::load_at(dir.path()).expect("load");
+        assert!(store.take_problem().is_some(), "the window hears about it");
+        let error = store.save_at(dir.path()).expect_err("the save is refused");
+        assert!(matches!(error, StoreError::Io { .. }), "got {error:?}");
+        assert_eq!(
+            fs::read(dir.path().join(QUEUE_FILE)).expect("queue"),
+            original,
+            "the file is left as it was"
+        );
+        assert!(!dir.path().join("queue.json.broken").exists());
+        assert!(
+            dir.path().join(PREFS_FILE).exists(),
+            "the other files are still written"
+        );
+    }
+
+    #[test]
+    fn an_unreadable_state_file_is_reported_and_not_replaced() {
+        let dir = TempDir::new("queue-is-dir");
+        fs::create_dir(dir.path().join(QUEUE_FILE)).expect("queue is a directory");
+
+        let mut store = Store::load_at(dir.path()).expect("load");
+        let problem = store.take_problem().expect("the window hears about it");
+        assert_eq!(problem.key(), "errorStoreFormat");
+        assert_eq!(
+            problem.args()[0],
+            dir.path().join(QUEUE_FILE).display().to_string()
+        );
+        let error = store.save_at(dir.path()).expect_err("the save is refused");
+        assert!(matches!(error, StoreError::Io { .. }), "got {error:?}");
+        assert!(
+            dir.path().join(QUEUE_FILE).is_dir(),
+            "the unreadable file is left alone"
+        );
     }
 
     #[test]

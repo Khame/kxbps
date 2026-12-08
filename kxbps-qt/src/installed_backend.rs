@@ -499,10 +499,11 @@ impl cxx_qt::Initialize for qobject::InstalledBackend {
     /// Loads the store, then creates both child models. A load failure is not
     /// fatal: an empty store stays and `error`/`errorArgs` carry the key.
     fn initialize(mut self: Pin<&mut Self>) {
-        let (store, store_error) = match Store::load() {
+        let (mut store, store_error) = match Store::load() {
             Ok(store) => (store, None),
             Err(err) => (Store::fresh(), Some(err)),
         };
+        let store_error = store_error.or_else(|| store.take_problem());
 
         let parent = unsafe {
             QObjectMutPtr::from_raw(
