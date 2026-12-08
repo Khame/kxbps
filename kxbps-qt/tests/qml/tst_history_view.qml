@@ -110,7 +110,8 @@ Item {
             window.list = window.findControl(history,
                 (c) => c.currentIndex !== undefined && c.delegate !== undefined
                        && c.count !== undefined)
-            window.backButton = window.findControl(history, (c) => c.caption === "Back")
+            window.backButton = window.findControl(history,
+                (c) => c.caption === i18nd("kxbps", "Back"))
             verify(window.list !== null)
             verify(window.backButton !== null)
         }
