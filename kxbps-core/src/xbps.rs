@@ -496,8 +496,7 @@ pub fn parse_size_list(input: &str) -> Result<Vec<SizeEntry>, XbpsError> {
     Ok(entries)
 }
 
-/// Reconstructs a byte count from xbps' humanised size (`215KB`, `9.8MB`). Base
-/// 1024 with `B`, `KB` or `MB`, so the result is rounded, never the exact size.
+/// Humanised size to bytes; rounded.
 pub fn parse_human_size(text: &str) -> Option<u64> {
     let text = text.trim();
     let split = text
@@ -518,7 +517,11 @@ pub fn parse_human_size(text: &str) -> Option<u64> {
     if !value.is_finite() || value < 0.0 {
         return None;
     }
-    Some((value * multiplier as f64) as u64)
+    let bytes = value * multiplier as f64;
+    if bytes >= u64::MAX as f64 {
+        return None;
+    }
+    Some(bytes as u64)
 }
 
 fn parse_size(line: usize, text: &str, field: &str) -> Result<u64, XbpsError> {
@@ -1113,6 +1116,13 @@ mod tests {
         assert_eq!(parse_human_size("2MB"), Some(2_097_152));
         assert_eq!(parse_human_size("nonsense"), None);
         assert_eq!(parse_human_size(""), None);
+    }
+
+    #[test]
+    fn a_size_beyond_u64_is_refused() {
+        let absurd = format!("{}GB", "9".repeat(60));
+        assert_eq!(parse_human_size(&absurd), None);
+        assert_eq!(parse_human_size("1GB"), Some(1_073_741_824));
     }
 
     #[test]
