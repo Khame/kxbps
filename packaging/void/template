@@ -1,7 +1,7 @@
 # Template file for 'kxbps'
 pkgname=kxbps
-version=0.13.0
-revision=3
+version=0.14.0
+revision=1
 build_style=cargo
 # Cross builds: the helper writes a qmake6 wrapper whose qtconf points at the
 # target sysroot. cxx-qt-build finds Qt through qmake, and build.rs takes the
@@ -33,6 +33,7 @@ maintainer="Khame <khame.dev@protonmail.com>"
 license="GPL-3.0-or-later"
 homepage="https://kxbps.khame.dev/"
 distfiles="https://github.com/Khame/kxbps/archive/refs/tags/v${version}.tar.gz"
+# The v0.13.0 tag digest until the v0.14.0 tag exists; replace it after tagging.
 checksum=3c237e69f67a8e3c4c054a41c9756578ae4e34da68754cdcbdfe4fcbdadc7b0a
 
 # i686 only: cxx-qt-lib 0.10.0 assumes a QVariant payload of three usize, while
@@ -72,6 +73,7 @@ do_install() {
 	vbin target/${RUST_TARGET}/release/kxbps
 	vinstall target/${RUST_TARGET}/release/kxbps-mirror-apply 755 usr/libexec
 	vinstall target/${RUST_TARGET}/release/kxbps-repo-apply 755 usr/libexec
+	vinstall target/${RUST_TARGET}/release/kxbps-transaction-apply 755 usr/libexec
 
 	vinstall packaging/icons/app/kxbps.svg 644 \
 		usr/share/icons/hicolor/scalable/apps

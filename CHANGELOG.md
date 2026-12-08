@@ -5,7 +5,9 @@ the project uses semantic versioning.
 
 ## [Unreleased]
 
-The next release collects the work on `testing` since 0.13.0.
+## [0.14.0] - 2026-12-06
+
+The release collects the work on `testing` since 0.13.0.
 
 ### Added
 
