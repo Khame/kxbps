@@ -24,6 +24,7 @@ pub mod log_model;
 pub mod mirror_backend;
 pub mod mirror_model;
 pub mod mirror_system;
+pub mod model_roles;
 pub mod network;
 pub mod notification;
 pub mod package_model;

@@ -11,7 +11,7 @@ use std::pin::Pin;
 
 use cxx_qt::CxxQtType;
 use cxx_qt::casting::Upcast;
-use cxx_qt_lib::{QByteArray, QString, QVariant};
+use cxx_qt_lib::{QString, QVariant};
 use kxbps_core::QueueAction;
 use qobject::{QHash_i32_QByteArray, QObjectMutPtr};
 use serde::{Deserialize, Serialize};
@@ -226,10 +226,7 @@ impl qobject::QueueModel {
     }
 
     fn role_names(&self) -> QHash_i32_QByteArray {
-        ROLES
-            .iter()
-            .map(|(id, name)| (*id, QByteArray::from(*name)))
-            .collect()
+        crate::model_roles::role_names(&ROLES)
     }
 
     fn index(
