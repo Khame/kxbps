@@ -130,6 +130,7 @@ fn main() {
     .cpp_file("src/font_shim.cpp")
     // Keeps the desktop style from underlining button mnemonics.
     .cpp_file("src/style_shim.cpp")
+    .cpp_file("src/appearance_shim.cpp")
     .cpp_file("src/model_shim.cpp")
     // The mirror model's factory and its `QNetworkAccessManager` transport,
     // which cxx-qt-lib 0.10 does not bind.

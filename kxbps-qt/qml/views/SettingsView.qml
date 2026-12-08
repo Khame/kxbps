@@ -29,6 +29,25 @@ Item {
         return ""
     }
 
+    function appearanceName(key) {
+        switch (key) {
+        case "light":
+            return i18nd("kxbps", "Light")
+        case "dark":
+            return i18nd("kxbps", "Dark")
+        }
+        return i18nd("kxbps", "System")
+    }
+
+    function appearanceErrorText(key, arg) {
+        switch (key) {
+        case "errorAppearanceSchemeMissing":
+            return i18nd("kxbps", "The %1 color scheme is not installed.",
+                         view.appearanceName(arg))
+        }
+        return ""
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Kirigami.Units.largeSpacing
@@ -36,6 +55,55 @@ Item {
 
         Kirigami.FormLayout {
             Layout.fillWidth: true
+
+            QQC2.ComboBox {
+                id: appearanceCombo
+                Kirigami.FormData.label: i18nd("kxbps", "Appearance:")
+                Accessible.name: i18nd("kxbps", "Appearance")
+                enabled: view.prefsBackend !== null
+                // Accepted keys, in display order.
+                readonly property var keys: ["system", "light", "dark"]
+                // Reasserts index after rebuild.
+                property int modelRevision: 0
+                function entryLabel(index) {
+                    return index >= 0 && index < keys.length
+                           ? view.appearanceName(keys[index]) : ""
+                }
+                model: [entryLabel(0), entryLabel(1), entryLabel(2)]
+                textRole: "modelData"
+                onModelChanged: modelRevision += 1
+                onActivated: (index) => {
+                    if (view.prefsBackend !== null) {
+                        view.prefsBackend.appearance = keys[index]
+                        // A refused write snaps back.
+                        const at = keys.indexOf(view.prefsBackend.appearance)
+                        appearanceCombo.currentIndex = at >= 0 ? at : 0
+                    }
+                }
+                Binding {
+                    target: appearanceCombo
+                    property: "currentIndex"
+                    value: {
+                        appearanceCombo.modelRevision
+                        if (view.prefsBackend === null) {
+                            return -1
+                        }
+                        const at = appearanceCombo.keys.indexOf(view.prefsBackend.appearance)
+                        return at >= 0 ? at : 0
+                    }
+                    restoreMode: Binding.RestoreNone
+                }
+            }
+
+            QQC2.Label {
+                visible: view.prefsBackend !== null
+                         && view.prefsBackend.appearanceErrorKey.length > 0
+                text: view.appearanceErrorText(view.prefsBackend.appearanceErrorKey,
+                                               view.prefsBackend.appearanceErrorArg)
+                color: Kirigami.Theme.negativeTextColor
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
 
             QQC2.Switch {
                 id: notifySwitch

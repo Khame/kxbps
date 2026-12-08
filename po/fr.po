@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kxbps 0.13.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 14:06+0000\n"
+"POT-Creation-Date: 2026-12-05 21:33+0000\n"
 "PO-Revision-Date: 2026-11-22 14:21+0000\n"
 "Last-Translator: KXbps translation contributors <khame.dev@protonmail.com>\n"
 "Language-Team: French\n"
@@ -191,19 +191,18 @@ msgid_plural "%1 minutes ago"
 msgstr[0] "il y a %1 minute"
 msgstr[1] "il y a %1 minutes"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:366
+#: kxbps-qt/qml/views/MirrorsView.qml:350
 msgid "%1 mirror"
 msgid_plural "%1 mirrors"
 msgstr[0] "%1 miroir"
 msgstr[1] "%1 miroirs"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:90
+#: kxbps-qt/qml/components/MirrorDelegate.qml:81
 msgid "%1 ms"
 msgstr "%1 ms"
 
-#. The batch covers the visible rows, so the total is the list's
-#. count, not the snapshot size.
-#: kxbps-qt/qml/views/MirrorsView.qml:363
+#. Batch total covers visible rows.
+#: kxbps-qt/qml/views/MirrorsView.qml:347
 msgid "%1 of %2 mirrors probed"
 msgstr "%1 miroirs testés sur %2"
 
@@ -260,7 +259,7 @@ msgid_plural "%1 queued packages"
 msgstr[0] "%1 paquet en file"
 msgstr[1] "%1 paquets en file"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:442
+#: kxbps-qt/qml/views/RepositoriesView.qml:431
 msgid "%1 repository"
 msgid_plural "%1 repositories"
 msgstr[0] "%1 dépôt"
@@ -294,7 +293,7 @@ msgstr[1] "%1 mises à jour disponibles"
 msgid "%1 → %2"
 msgstr "%1 → %2"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:68
+#: kxbps-qt/qml/components/MirrorDelegate.qml:61
 msgid "%1, %2"
 msgstr "%1, %2"
 
@@ -325,7 +324,7 @@ msgid "A graphical front end for xbps, the Void Linux package manager."
 msgstr ""
 "Une interface graphique pour xbps, le gestionnaire de paquets de Void Linux."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:272
+#: kxbps-qt/qml/views/RepositoriesView.qml:263
 msgid ""
 "A repository added here is written to %1 and read by xbps for every user."
 msgstr ""
@@ -333,7 +332,7 @@ msgstr ""
 "utilisateurs."
 
 #: kxbps-qt/qml/components/AboutDialog.qml:32
-#: kxbps-qt/qml/views/SettingsView.qml:302
+#: kxbps-qt/qml/views/SettingsView.qml:367
 msgid "About KXbps"
 msgstr "À propos de KXbps"
 
@@ -341,11 +340,11 @@ msgstr "À propos de KXbps"
 msgid "Action"
 msgstr "Action"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:249
+#: kxbps-qt/qml/views/RepositoriesView.qml:240
 msgid "Add repository"
 msgstr "Ajouter un dépôt"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:211
+#: kxbps-qt/qml/views/RepositoriesView.qml:204
 msgid ""
 "Adding and removing repository files needs %1, which packaging/install.sh "
 "installs."
@@ -353,7 +352,7 @@ msgstr ""
 "Ajouter et supprimer des fichiers de dépôt nécessite %1, que packaging/"
 "install.sh installe."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:204
+#: kxbps-qt/qml/views/MirrorsView.qml:196
 msgid "Address"
 msgstr "Adresse"
 
@@ -361,9 +360,9 @@ msgstr "Adresse"
 msgid "All files (*)"
 msgstr "Tous les fichiers (*)"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:339
-#: kxbps-qt/qml/views/RepositoriesView.qml:375
-#: kxbps-qt/qml/views/RepositoriesView.qml:394
+#: kxbps-qt/qml/views/RepositoriesView.qml:330
+#: kxbps-qt/qml/views/RepositoriesView.qml:365
+#: kxbps-qt/qml/views/RepositoriesView.qml:384
 msgid "Also in %1"
 msgstr "Aussi dans %1"
 
@@ -371,7 +370,7 @@ msgstr "Aussi dans %1"
 msgid "Also remove unneeded dependencies"
 msgstr "Supprimer aussi les dépendances inutiles"
 
-#: kxbps-qt/qml/views/SettingsView.qml:43
+#: kxbps-qt/qml/views/SettingsView.qml:111
 msgid "Announce available updates on startup"
 msgstr "Annoncer les mises à jour au démarrage"
 
@@ -379,6 +378,14 @@ msgstr "Annoncer les mises à jour au démarrage"
 #: kxbps-qt/qml/components/PlanDialog.qml:550
 msgid "Another transaction is running"
 msgstr "Une autre transaction est en cours"
+
+#: kxbps-qt/qml/views/SettingsView.qml:62
+msgid "Appearance"
+msgstr "Apparence"
+
+#: kxbps-qt/qml/views/SettingsView.qml:61
+msgid "Appearance:"
+msgstr "Apparence :"
 
 #: kxbps-qt/qml/Main.qml:1366 kxbps-qt/qml/components/CacheSection.qml:231
 #: kxbps-qt/qml/components/PlanDialog.qml:593
@@ -413,7 +420,7 @@ msgstr ""
 msgid "Architecture"
 msgstr "Architecture"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:49
+#: kxbps-qt/qml/views/MirrorsView.qml:47
 msgid "Asia"
 msgstr "Asie"
 
@@ -442,7 +449,7 @@ msgstr ""
 "Disponibles : paquets des dépôts, lus à l'ouverture. La saisie les filtre "
 "sur place ; un motif avec une syntaxe regex est envoyé à xbps."
 
-#: kxbps-qt/qml/views/HistoryView.qml:291
+#: kxbps-qt/qml/views/HistoryView.qml:350
 msgid "Back"
 msgstr "Retour"
 
@@ -483,7 +490,7 @@ msgstr "Taille du cache : —"
 #: kxbps-qt/qml/components/CacheSection.qml:226
 #: kxbps-qt/qml/components/PlanDialog.qml:587
 #: kxbps-qt/qml/components/StatusStrip.qml:141
-#: kxbps-qt/qml/views/RepositoriesView.qml:462
+#: kxbps-qt/qml/views/RepositoriesView.qml:450
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -508,7 +515,7 @@ msgstr "Vérifier"
 msgid "Check for updates"
 msgstr "Rechercher des mises à jour"
 
-#: kxbps-qt/qml/views/SettingsView.qml:126
+#: kxbps-qt/qml/views/SettingsView.qml:194
 msgid "Check for updates:"
 msgstr "Rechercher des mises à jour :"
 
@@ -516,7 +523,7 @@ msgstr "Rechercher des mises à jour :"
 msgid "Check the listed mirrors"
 msgstr "Vérifier les miroirs de la liste"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:385
+#: kxbps-qt/qml/views/MirrorsView.qml:368
 msgid "Check the mirror before applying it."
 msgstr "Vérifiez le miroir avant de l'appliquer."
 
@@ -542,11 +549,11 @@ msgstr "Fermer"
 msgid "Close the details"
 msgstr "Fermer les détails"
 
-#: kxbps-qt/qml/views/HistoryView.qml:297
+#: kxbps-qt/qml/views/HistoryView.qml:439
 msgid "Commands"
 msgstr "Commandes"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:114
+#: kxbps-qt/qml/views/RepositoriesView.qml:109
 msgid "Configured by %1, a file no package owns."
 msgstr "Configuré par %1, un fichier qu'aucun paquet ne possède."
 
@@ -601,11 +608,11 @@ msgstr "Impossible de lire le paquet : %1"
 msgid "Could not read the xbps configuration %1: %2"
 msgstr "Impossible de lire la configuration xbps %1 : %2"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:376
+#: kxbps-qt/qml/views/MirrorsView.qml:359
 msgid "Could not read the xbps configuration."
 msgstr "Impossible de lire la configuration xbps."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:375
+#: kxbps-qt/qml/views/MirrorsView.qml:358
 msgid "Could not read the xbps configuration: %1."
 msgstr "Impossible de lire la configuration xbps : %1."
 
@@ -636,7 +643,7 @@ msgstr ""
 "Impossible de mettre à jour l'entrée de démarrage automatique : aucun "
 "répertoire de configuration connu."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:380
+#: kxbps-qt/qml/views/MirrorsView.qml:363
 msgid "Could not write %1."
 msgstr "Impossible d'écrire %1."
 
@@ -648,7 +655,7 @@ msgstr "Impossible d'écrire %1 : %2"
 msgid "Could not write the repository configuration."
 msgstr "Impossible d'écrire la configuration des dépôts."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:381
+#: kxbps-qt/qml/views/MirrorsView.qml:364
 msgid "Could not write the xbps configuration."
 msgstr "Impossible d'écrire la configuration xbps."
 
@@ -656,11 +663,15 @@ msgstr "Impossible d'écrire la configuration xbps."
 msgid "Could not write the xbps configuration: %1"
 msgstr "Impossible d'écrire la configuration xbps : %1"
 
-#: kxbps-qt/qml/views/SettingsView.qml:220
+#: kxbps-qt/qml/views/SettingsView.qml:285
 msgid "Daily check:"
 msgstr "Vérification quotidienne :"
 
-#: kxbps-qt/qml/views/HistoryView.qml:143
+#: kxbps-qt/qml/views/SettingsView.qml:37
+msgid "Dark"
+msgstr "Sombre"
+
+#: kxbps-qt/qml/views/HistoryView.qml:193
 msgid "Date"
 msgstr "Date"
 
@@ -746,7 +757,7 @@ msgstr "Téléchargement de %1…"
 msgid "Downloading packages…"
 msgstr "Téléchargement des paquets…"
 
-#: kxbps-qt/qml/views/HistoryView.qml:177
+#: kxbps-qt/qml/views/HistoryView.qml:227
 msgid "Duration"
 msgstr "Durée"
 
@@ -754,31 +765,31 @@ msgstr "Durée"
 msgid "Estimates may change before the cleanup runs."
 msgstr "Les estimations peuvent changer avant le nettoyage."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:45
+#: kxbps-qt/qml/views/MirrorsView.qml:43
 msgid "Europe"
 msgstr "Europe"
 
-#: kxbps-qt/qml/views/SettingsView.qml:159
+#: kxbps-qt/qml/views/SettingsView.qml:225
 msgid "Every 12 hours"
 msgstr "Toutes les 12 heures"
 
-#: kxbps-qt/qml/views/SettingsView.qml:161
+#: kxbps-qt/qml/views/SettingsView.qml:227
 msgid "Every 24 hours"
 msgstr "Toutes les 24 heures"
 
-#: kxbps-qt/qml/views/SettingsView.qml:155
+#: kxbps-qt/qml/views/SettingsView.qml:221
 msgid "Every 3 hours"
 msgstr "Toutes les 3 heures"
 
-#: kxbps-qt/qml/views/SettingsView.qml:151
+#: kxbps-qt/qml/views/SettingsView.qml:217
 msgid "Every 30 minutes"
 msgstr "Toutes les 30 minutes"
 
-#: kxbps-qt/qml/views/SettingsView.qml:157
+#: kxbps-qt/qml/views/SettingsView.qml:223
 msgid "Every 6 hours"
 msgstr "Toutes les 6 heures"
 
-#: kxbps-qt/qml/views/SettingsView.qml:153
+#: kxbps-qt/qml/views/SettingsView.qml:219
 msgid "Every hour"
 msgstr "Toutes les heures"
 
@@ -786,12 +797,12 @@ msgstr "Toutes les heures"
 msgid "Everything is up to date."
 msgstr "Tout est à jour."
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:110
-#: kxbps-qt/qml/views/HistoryView.qml:50 kxbps-qt/qml/views/MirrorsView.qml:72
+#: kxbps-qt/qml/components/MirrorDelegate.qml:101
+#: kxbps-qt/qml/views/HistoryView.qml:50 kxbps-qt/qml/views/MirrorsView.qml:69
 msgid "Failed"
 msgstr "Échec"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:504
+#: kxbps-qt/qml/views/RepositoriesView.qml:491
 msgid "File: %1"
 msgstr "Fichier : %1"
 
@@ -859,7 +870,7 @@ msgstr "Historique"
 msgid "Hold"
 msgstr "Retenir"
 
-#: kxbps-qt/qml/views/SettingsView.qml:227
+#: kxbps-qt/qml/views/SettingsView.qml:292
 msgid "Hour"
 msgstr "Heure"
 
@@ -885,13 +896,13 @@ msgstr ""
 "Si xbps refuse le plan, la raison apparaît et rien ne s'exécute. La barre "
 "d'état garde le résultat jusqu'à ce que la file change."
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:79
-#: kxbps-qt/qml/components/MirrorDelegate.qml:226
+#: kxbps-qt/qml/components/MirrorDelegate.qml:71
+#: kxbps-qt/qml/components/MirrorDelegate.qml:212
 msgid "In use"
 msgstr "En cours d'utilisation"
 
 #: kxbps-qt/qml/components/PlanDialog.qml:145
-#: kxbps-qt/qml/views/HistoryView.qml:74 kxbps-qt/qml/views/HistoryView.qml:150
+#: kxbps-qt/qml/views/HistoryView.qml:74 kxbps-qt/qml/views/HistoryView.qml:200
 msgid "Install"
 msgstr "Installer"
 
@@ -937,7 +948,7 @@ msgstr ""
 "Installer, supprimer, changer le miroir et ajouter un dépôt demandent une "
 "autorisation via polkit. La demande de mot de passe appartient au système."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:105
+#: kxbps-qt/qml/views/RepositoriesView.qml:101
 msgid "Installing…"
 msgstr "Installation…"
 
@@ -972,7 +983,7 @@ msgstr ""
 "Paramètres : à intervalle fixe, une fois par jour à une heure fixe, ou "
 "seulement à votre demande."
 
-#: kxbps-qt/qml/views/SettingsView.qml:296
+#: kxbps-qt/qml/views/SettingsView.qml:361
 msgid ""
 "KXbps is a native KDE package manager for Void Linux. It reads and changes "
 "the system through xbps."
@@ -992,7 +1003,7 @@ msgstr ""
 msgid "KXbps was updated"
 msgstr "KXbps a été mis à jour"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:117
+#: kxbps-qt/qml/views/RepositoriesView.qml:112
 msgid "Kept configured by %1; remove that file first."
 msgstr "Maintenu par %1 ; supprimez d'abord ce fichier."
 
@@ -1000,11 +1011,11 @@ msgstr "Maintenu par %1 ; supprimez d'abord ce fichier."
 msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:255
+#: kxbps-qt/qml/views/MirrorsView.qml:244
 msgid "Latency, sorted fastest first"
 msgstr "Latence, du plus rapide au plus lent"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:254
+#: kxbps-qt/qml/views/MirrorsView.qml:243
 msgid "Latency, sorted slowest first"
 msgstr "Latence, du plus lent au plus rapide"
 
@@ -1021,6 +1032,10 @@ msgstr "Bibliothèques partagées par les applications KDE."
 msgid "License"
 msgstr "Licence"
 
+#: kxbps-qt/qml/views/SettingsView.qml:35
+msgid "Light"
+msgstr "Clair"
+
 #: kxbps-qt/qml/views/PackagesView.qml:792
 msgid "Loading the package list…"
 msgstr "Chargement de la liste des paquets…"
@@ -1032,7 +1047,7 @@ msgstr "Chargement de la liste des paquets…"
 msgid "Log"
 msgstr "Journal"
 
-#: kxbps-qt/qml/views/SettingsView.qml:108
+#: kxbps-qt/qml/views/SettingsView.qml:176
 msgid "Log:"
 msgstr "Journal:"
 
@@ -1084,7 +1099,7 @@ msgstr "Marqués : paquets dans la file."
 msgid "Measuring the cache…"
 msgstr "Mesure du cache…"
 
-#: kxbps-qt/qml/views/SettingsView.qml:251
+#: kxbps-qt/qml/views/SettingsView.qml:316
 msgid "Minute"
 msgstr "Minute"
 
@@ -1097,8 +1112,12 @@ msgid "Mirror filter"
 msgstr "Filtre de miroirs"
 
 #: kxbps-qt/qml/Main.qml:123
-msgid "Mirror not applied: the index could not be fetched, so the previous configuration was restored: %1"
-msgstr "Miroir non appliqué : l'index n'a pas pu être récupéré, la configuration précédente a donc été restaurée : %1"
+msgid ""
+"Mirror not applied: the index could not be fetched, so the previous "
+"configuration was restored: %1"
+msgstr ""
+"Miroir non appliqué : l'index n'a pas pu être récupéré, la configuration "
+"précédente a donc été restaurée : %1"
 
 #: kxbps-qt/qml/Main.qml:376 kxbps-qt/qml/Main.qml:1177
 msgid "Mirrors"
@@ -1113,7 +1132,7 @@ msgstr "Plus"
 msgid "Needed by: %1"
 msgstr "Requis par : %1"
 
-#: kxbps-qt/qml/views/SettingsView.qml:165
+#: kxbps-qt/qml/views/SettingsView.qml:231
 msgid "Never (check manually)"
 msgstr "Jamais (vérifier manuellement)"
 
@@ -1121,11 +1140,11 @@ msgstr "Jamais (vérifier manuellement)"
 msgid "No dependencies"
 msgstr "Aucune dépendance"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:293
+#: kxbps-qt/qml/views/MirrorsView.qml:281
 msgid "No mirror matches this filter."
 msgstr "Aucun miroir ne correspond à ce filtre."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:292
+#: kxbps-qt/qml/views/MirrorsView.qml:280
 msgid "No mirrors."
 msgstr "Aucun miroir."
 
@@ -1165,7 +1184,7 @@ msgstr "Aucun paquet."
 msgid "No path matches the filter."
 msgstr "Aucun chemin ne correspond au filtre."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:307
+#: kxbps-qt/qml/views/RepositoriesView.qml:298
 msgid "No repository is configured."
 msgstr "Aucun dépôt n'est configuré."
 
@@ -1177,15 +1196,15 @@ msgstr ""
 "Aucun dépôt ne les propose plus ou le fichier du cache est endommagé. "
 "Environ %1 seront libérés."
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:108
+#: kxbps-qt/qml/components/MirrorDelegate.qml:99
 msgid "No response"
 msgstr "Pas de réponse"
 
-#: kxbps-qt/qml/views/HistoryView.qml:201
+#: kxbps-qt/qml/views/HistoryView.qml:252
 msgid "No transactions yet."
 msgstr "Aucune transaction pour le moment."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:47
+#: kxbps-qt/qml/views/MirrorsView.qml:45
 msgid "North America"
 msgstr "Amérique du Nord"
 
@@ -1205,7 +1224,7 @@ msgstr "Non installé : %1"
 msgid "Not on hold"
 msgstr "Non retenu"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:96
+#: kxbps-qt/qml/components/MirrorDelegate.qml:87
 msgid "Not probed"
 msgstr "Non testé"
 
@@ -1221,7 +1240,7 @@ msgstr "Rien n'a encore été exécuté."
 msgid "Nothing marked. Add packages from the list."
 msgstr "Rien de marqué. Ajoutez des paquets depuis la liste."
 
-#: kxbps-qt/qml/views/HistoryView.qml:202
+#: kxbps-qt/qml/views/HistoryView.qml:253
 msgid "Nothing matches."
 msgstr "Aucun résultat."
 
@@ -1245,15 +1264,15 @@ msgstr ""
 "Les notifications sont facultatives. Les Paramètres peuvent les désactiver, "
 "et seule l'icône de la zone de notification rend alors compte."
 
-#: kxbps-qt/qml/views/SettingsView.qml:42
+#: kxbps-qt/qml/views/SettingsView.qml:110
 msgid "Notifications:"
 msgstr "Notifications :"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:100
+#: kxbps-qt/qml/components/MirrorDelegate.qml:91
 msgid "OK"
 msgstr "OK"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:51
+#: kxbps-qt/qml/views/MirrorsView.qml:49
 msgid "Oceania"
 msgstr "Océanie"
 
@@ -1266,11 +1285,11 @@ msgstr "Sur le disque"
 msgid "On hold"
 msgstr "Retenu"
 
-#: kxbps-qt/qml/views/SettingsView.qml:163
+#: kxbps-qt/qml/views/SettingsView.qml:229
 msgid "Once a day"
 msgstr "Une fois par jour"
 
-#: kxbps-qt/qml/views/SettingsView.qml:172
+#: kxbps-qt/qml/views/SettingsView.qml:238
 msgid "Once a day at %1"
 msgstr "Une fois par jour à %1"
 
@@ -1337,7 +1356,7 @@ msgstr ""
 "Paquet : version, état, blocage des mises à jour et le dépôt d'où il vient. "
 "La version se lit installée → disponible."
 
-#: kxbps-qt/qml/Main.qml:406 kxbps-qt/qml/views/HistoryView.qml:317
+#: kxbps-qt/qml/Main.qml:406 kxbps-qt/qml/views/HistoryView.qml:459
 msgid "Packages"
 msgstr "Paquets"
 
@@ -1345,7 +1364,7 @@ msgstr "Paquets"
 msgid "Packages not installed"
 msgstr "Paquets non installés"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:104
+#: kxbps-qt/qml/components/MirrorDelegate.qml:95
 msgid "Plain HTTP is not probed"
 msgstr "Le HTTP simple n'est pas testé"
 
@@ -1353,7 +1372,7 @@ msgstr "Le HTTP simple n'est pas testé"
 msgid "Platform: %1"
 msgstr "Plateforme : %1"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:98
+#: kxbps-qt/qml/components/MirrorDelegate.qml:89
 msgid "Probing"
 msgstr "Test en cours"
 
@@ -1394,7 +1413,7 @@ msgstr "Quitter KXbps"
 msgid "Reading package lists needs no root."
 msgstr "Lire les listes de paquets ne demande pas root."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:299
+#: kxbps-qt/qml/views/RepositoriesView.qml:290
 msgid "Reading repositories…"
 msgstr "Lecture des dépôts…"
 
@@ -1415,7 +1434,7 @@ msgstr "Prêt"
 msgid "Refresh"
 msgstr "Actualiser"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:214
+#: kxbps-qt/qml/views/MirrorsView.qml:206
 msgid "Region"
 msgstr "Région"
 
@@ -1435,7 +1454,7 @@ msgid "Removal"
 msgstr "Suppression"
 
 #: kxbps-qt/qml/components/PlanDialog.qml:147
-#: kxbps-qt/qml/views/HistoryView.qml:76 kxbps-qt/qml/views/HistoryView.qml:164
+#: kxbps-qt/qml/views/HistoryView.qml:76 kxbps-qt/qml/views/HistoryView.qml:214
 msgid "Remove"
 msgstr "Supprimer"
 
@@ -1456,9 +1475,9 @@ msgstr "Retirer %1 de la file"
 msgid "Remove from the queue"
 msgstr "Retirer de la file"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:415
-#: kxbps-qt/qml/views/RepositoriesView.qml:453
-#: kxbps-qt/qml/views/RepositoriesView.qml:467
+#: kxbps-qt/qml/views/RepositoriesView.qml:404
+#: kxbps-qt/qml/views/RepositoriesView.qml:441
+#: kxbps-qt/qml/views/RepositoriesView.qml:455
 msgid "Remove repository"
 msgstr "Supprimer le dépôt"
 
@@ -1496,8 +1515,8 @@ msgstr ""
 "endommagées ? La taille n'a pas pu être mesurée. Les paquets installés "
 "resteront."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:420
-#: kxbps-qt/qml/views/RepositoriesView.qml:423
+#: kxbps-qt/qml/views/RepositoriesView.qml:409
+#: kxbps-qt/qml/views/RepositoriesView.qml:412
 msgid "Remove the repository %1"
 msgstr "Supprimer le dépôt %1"
 
@@ -1505,7 +1524,7 @@ msgstr "Supprimer le dépôt %1"
 msgid "Remove the selected package from the queue"
 msgstr "Retirer le paquet sélectionné de la file"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:488
+#: kxbps-qt/qml/views/RepositoriesView.qml:475
 msgid "Remove this repository?"
 msgstr "Supprimer ce dépôt ?"
 
@@ -1521,7 +1540,7 @@ msgstr "Suppression de %1…"
 msgid "Removing it would leave xbps without a repository."
 msgstr "Le supprimer laisserait xbps sans dépôt."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:104
+#: kxbps-qt/qml/views/RepositoriesView.qml:100
 msgid "Removing…"
 msgstr "Suppression…"
 
@@ -1553,7 +1572,7 @@ msgstr "Requis par"
 msgid "Restart now"
 msgstr "Redémarrer maintenant"
 
-#: kxbps-qt/qml/views/HistoryView.qml:170
+#: kxbps-qt/qml/views/HistoryView.qml:220
 msgid "Result"
 msgstr "Résultat"
 
@@ -1565,7 +1584,7 @@ msgstr "Examiner les paquets qui bloquent la suppression"
 msgid "Running xbps…"
 msgstr "Exécution de xbps…"
 
-#: kxbps-qt/qml/views/HistoryView.qml:126
+#: kxbps-qt/qml/views/HistoryView.qml:175
 msgid "Search packages or commands…"
 msgstr "Rechercher des paquets ou des commandes…"
 
@@ -1582,8 +1601,8 @@ msgstr "Recherche dans les dépôts…"
 msgid "Select a package to see its details."
 msgstr "Sélectionnez un paquet pour voir ses détails."
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:76
-#: kxbps-qt/qml/components/MirrorDelegate.qml:219
+#: kxbps-qt/qml/components/MirrorDelegate.qml:68
+#: kxbps-qt/qml/components/MirrorDelegate.qml:205
 msgid "Selected"
 msgstr "Sélectionné"
 
@@ -1599,7 +1618,7 @@ msgstr ""
 "Sélectionner une ligne ouvre le panneau sous le tableau. Il décrit un paquet "
 "et contient les actions qui demandent une sélection."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:194
+#: kxbps-qt/qml/views/MirrorsView.qml:186
 msgid "Server"
 msgstr "Serveur"
 
@@ -1644,15 +1663,15 @@ msgstr "Afficher la liste %1"
 msgid "Show the log"
 msgstr "Afficher le journal"
 
-#: kxbps-qt/qml/views/SettingsView.qml:109
+#: kxbps-qt/qml/views/SettingsView.qml:177
 msgid "Show timestamps in the log"
 msgstr "Afficher les horodatages dans le journal"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:83
+#: kxbps-qt/qml/views/RepositoriesView.qml:79
 msgid "Signature uncertain"
 msgstr "Signature incertaine"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:81
+#: kxbps-qt/qml/views/RepositoriesView.qml:77
 msgid "Signed"
 msgstr "Signé"
 
@@ -1661,11 +1680,11 @@ msgstr "Signé"
 msgid "Size"
 msgstr "Taille"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:53
+#: kxbps-qt/qml/views/MirrorsView.qml:51
 msgid "South America"
 msgstr "Amérique du Sud"
 
-#: kxbps-qt/qml/views/SettingsView.qml:81
+#: kxbps-qt/qml/views/SettingsView.qml:149
 msgid "Start with the session"
 msgstr "Démarrer avec la session"
 
@@ -1678,11 +1697,11 @@ msgstr ""
 "autres réglages et le miroir choisi sont enregistrés dans le répertoire de "
 "données."
 
-#: kxbps-qt/qml/views/SettingsView.qml:80
+#: kxbps-qt/qml/views/SettingsView.qml:148
 msgid "Startup:"
 msgstr "Démarrage :"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:234
+#: kxbps-qt/qml/views/MirrorsView.qml:225
 msgid "State"
 msgstr "État"
 
@@ -1702,6 +1721,10 @@ msgstr ""
 "La synchronisation des index des dépôts écrit les fichiers d'index : elle "
 "demande donc aussi le mot de passe."
 
+#: kxbps-qt/qml/views/SettingsView.qml:39
+msgid "System"
+msgstr "Système"
+
 #: kxbps-qt/qml/Main.qml:962
 msgid "System is up to date"
 msgstr "Le système est à jour"
@@ -1720,7 +1743,7 @@ msgstr ""
 msgid "Terminal here"
 msgstr "Ouvrir un terminal ici"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:249
+#: kxbps-qt/qml/views/RepositoriesView.qml:240
 msgid "Testing…"
 msgstr "Vérification…"
 
@@ -1731,6 +1754,10 @@ msgstr "Ce fichier ne contient pas exactement un dépôt."
 #: kxbps-qt/qml/Main.qml:981 kxbps-qt/qml/components/PlanDialog.qml:276
 msgid "That path is not a package file."
 msgstr "Ce chemin n'est pas un fichier de paquet."
+
+#: kxbps-qt/qml/views/SettingsView.qml:45
+msgid "The %1 color scheme is not installed."
+msgstr "Le jeu de couleurs %1 n'est pas installé."
 
 #: kxbps-qt/qml/components/AboutDialog.qml:231
 msgid "The application framework KXbps is built with."
@@ -1791,7 +1818,7 @@ msgstr "L'essai à blanc n'a rien renvoyé qui puisse être appliqué."
 msgid "The file name does not look like a package: %1"
 msgstr "Le nom du fichier ne ressemble pas à un paquet : %1"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:383
+#: kxbps-qt/qml/views/MirrorsView.qml:366
 msgid "The helper refused the URL."
 msgstr "Le programme auxiliaire a refusé l'adresse."
 
@@ -1803,7 +1830,7 @@ msgstr "Le programme auxiliaire a refusé l'adresse du miroir."
 msgid "The helper refused the repository URL."
 msgstr "Le programme auxiliaire a refusé l'adresse du dépôt."
 
-#: kxbps-qt/qml/views/HistoryView.qml:191
+#: kxbps-qt/qml/views/HistoryView.qml:242
 msgid "The history file could not be read; the list starts empty."
 msgstr "Le fichier d'historique n'a pas pu être lu ; la liste démarre vide."
 
@@ -1827,11 +1854,11 @@ msgstr ""
 "Le tiroir du journal, en bas de la fenêtre, montre la sortie brute de chaque "
 "commande xbps. Les lignes ne sont pas traduites."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:419
+#: kxbps-qt/qml/views/RepositoriesView.qml:408
 msgid "The main repository cannot be removed"
 msgstr "Le dépôt principal ne peut pas être supprimé"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:422
+#: kxbps-qt/qml/views/RepositoriesView.qml:411
 msgid "The main repository: change it on the Mirror servers page."
 msgstr "Le dépôt principal se change dans la page Miroirs."
 
@@ -1860,7 +1887,7 @@ msgstr "Impossible de lire la liste des paquets. Voir le journal."
 msgid "The package owns no files."
 msgstr "Le paquet ne contient aucun fichier."
 
-#: kxbps-qt/qml/Main.qml:432 kxbps-qt/qml/views/RepositoriesView.qml:217
+#: kxbps-qt/qml/Main.qml:432 kxbps-qt/qml/views/RepositoriesView.qml:210
 msgid ""
 "The polkit policy is missing, so the system cannot ask for a password: run "
 "packaging/install.sh."
@@ -1896,34 +1923,34 @@ msgstr ""
 "Impossible de lire les dépôts. La liste ci-dessous reste inchangée. Dernière "
 "vérification réussie : %1."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:185
+#: kxbps-qt/qml/views/RepositoriesView.qml:179
 msgid "The repository %1 could not be checked."
 msgstr "Le dépôt %1 n'a pas pu être vérifié."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:181
+#: kxbps-qt/qml/views/RepositoriesView.qml:175
 msgid "The repository %1 did not answer in time."
 msgstr "Le dépôt %1 n'a pas répondu à temps."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:177
+#: kxbps-qt/qml/views/RepositoriesView.qml:171
 msgid "The repository %1 did not answer with a repository."
 msgstr "Le dépôt %1 n'a pas répondu par un dépôt."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:175
+#: kxbps-qt/qml/views/RepositoriesView.qml:169
 msgid ""
 "The repository %1 did not answer with a status the package manager accepts."
 msgstr ""
 "Le dépôt %1 n'a pas répondu avec un statut que le gestionnaire de paquets "
 "accepte."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:183
+#: kxbps-qt/qml/views/RepositoriesView.qml:177
 msgid "The repository %1 did not answer."
 msgstr "Le dépôt %1 n'a pas répondu."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:179
+#: kxbps-qt/qml/views/RepositoriesView.qml:173
 msgid "The repository %1 is not served over HTTPS."
 msgstr "Le dépôt %1 n'est pas servi en HTTPS."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:214
+#: kxbps-qt/qml/views/RepositoriesView.qml:207
 msgid "The repository helper at %1 is not executable."
 msgstr "Le programme auxiliaire de dépôt à %1 n'est pas exécutable."
 
@@ -1967,7 +1994,7 @@ msgstr "La transaction a été interrompue par un signal"
 msgid "The update check failed. See the log."
 msgstr "La vérification des mises à jour a échoué. Voir le journal."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:378
+#: kxbps-qt/qml/views/MirrorsView.qml:361
 msgid "The xbps configuration could not be parsed."
 msgstr "La configuration xbps n'a pas pu être analysée."
 
@@ -1983,7 +2010,7 @@ msgstr ""
 "Leur version exacte n'est pas installée ou le fichier du cache est "
 "endommagé. Environ %1 seront libérés."
 
-#: kxbps-qt/qml/views/SettingsView.qml:270
+#: kxbps-qt/qml/views/SettingsView.qml:335
 msgid ""
 "These settings are saved in the application's data directory and survive a "
 "restart."
@@ -1991,7 +2018,7 @@ msgstr ""
 "Ces réglages sont enregistrés dans le répertoire de données de l'application "
 "et survivent à un redémarrage."
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:106
+#: kxbps-qt/qml/components/MirrorDelegate.qml:97
 #: kxbps-qt/qml/views/HistoryView.qml:54
 msgid "Timed out"
 msgstr "Délai dépassé"
@@ -2044,13 +2071,13 @@ msgstr "Décompression de %1…"
 msgid "Unpacking packages…"
 msgstr "Décompression des paquets…"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:85
+#: kxbps-qt/qml/views/RepositoriesView.qml:81
 msgid "Unsigned"
 msgstr "Non signé"
 
 #: kxbps-qt/qml/components/PlanDialog.qml:149
 #: kxbps-qt/qml/components/QueueDelegate.qml:37
-#: kxbps-qt/qml/views/HistoryView.qml:78 kxbps-qt/qml/views/HistoryView.qml:157
+#: kxbps-qt/qml/views/HistoryView.qml:78 kxbps-qt/qml/views/HistoryView.qml:207
 msgid "Update"
 msgstr "Mettre à jour"
 
@@ -2076,7 +2103,7 @@ msgstr ""
 "Actualisables : paquets installés ayant une version plus récente dans le "
 "dépôt."
 
-#: kxbps-qt/qml/views/SettingsView.qml:60
+#: kxbps-qt/qml/views/SettingsView.qml:128
 msgid "Use desktop notifications"
 msgstr "Utiliser les notifications du bureau"
 
@@ -2105,7 +2132,7 @@ msgstr "Site web"
 msgid "What KXbps does"
 msgstr "Ce que fait KXbps"
 
-#: kxbps-qt/qml/views/SettingsView.qml:61
+#: kxbps-qt/qml/views/SettingsView.qml:129
 msgid "When off, only the tray icon shows available updates."
 msgstr ""
 "Désactivé, seule l'icône de la zone de notification indique les mises à jour "
@@ -2124,7 +2151,7 @@ msgstr ""
 msgid "Where KXbps keeps its data"
 msgstr "Où KXbps conserve ses données"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:55 kxbps-qt/qml/views/MirrorsView.qml:71
+#: kxbps-qt/qml/views/MirrorsView.qml:53 kxbps-qt/qml/views/MirrorsView.qml:68
 msgid "Worldwide"
 msgstr "Monde"
 
@@ -2180,61 +2207,14 @@ msgstr "Paquets xbps (*.xbps)"
 msgid "xbps printed an unexpected line: %1"
 msgstr "xbps a affiché une ligne inattendue : %1"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:321
+#: kxbps-qt/qml/views/MirrorsView.qml:309
 msgid "xbps reads %1"
 msgstr "xbps lit %1"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:115
+#: kxbps-qt/qml/views/RepositoriesView.qml:110
 msgid "xbps reads it, but no void-repo package installs it."
 msgstr "xbps le lit, mais aucun paquet void-repo ne l'installe."
 
 #: kxbps-qt/qml/views/HelpView.qml:102
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps lit sa configuration dans /etc/xbps.d."
-
-#~ msgid "Mirror set, but the package index could not be refreshed: %1"
-#~ msgstr ""
-#~ "Miroir défini, mais l'index des paquets n'a pas pu être actualisé : %1"
-
-#~ msgid "No repository offers them any more. About %1 will be freed."
-#~ msgstr "Aucun dépôt ne les propose plus. Environ %1 seront libérés."
-
-#~ msgid ""
-#~ "Remove the archives of packages that are not installed? About %1 will be "
-#~ "freed. Installed packages stay installed."
-#~ msgstr ""
-#~ "Supprimer les archives des paquets qui ne sont pas installés ? Environ %1 "
-#~ "seront libérés. Les paquets installés resteront."
-
-#~ msgid ""
-#~ "Remove the archives of packages that are not installed? The size could "
-#~ "not be measured. Installed packages stay installed."
-#~ msgstr ""
-#~ "Supprimer les archives des paquets qui ne sont pas installés ? La taille "
-#~ "n'a pas pu être mesurée. Les paquets installés resteront."
-
-#~ msgid ""
-#~ "Remove the outdated archives no repository offers any more? About %1 will "
-#~ "be freed. Installed packages stay installed."
-#~ msgstr ""
-#~ "Supprimer les archives obsolètes qu'aucun dépôt ne propose plus ? Environ "
-#~ "%1 seront libérés. Les paquets installés resteront."
-
-#~ msgid ""
-#~ "Remove the outdated archives no repository offers any more? The size "
-#~ "could not be measured. Installed packages stay installed."
-#~ msgstr ""
-#~ "Supprimer les archives obsolètes qu'aucun dépôt ne propose plus ? La "
-#~ "taille n'a pas pu être mesurée. Les paquets installés resteront."
-
-#~ msgid "Their exact version is not installed. About %1 will be freed."
-#~ msgstr "Leur version exacte n'est pas installée. Environ %1 seront libérés."
-
-#~ msgid "Everything"
-#~ msgstr "Tout"
-
-#~ msgid "Remove every cached package, installed or not?"
-#~ msgstr "Supprimer tous les paquets en cache, installés ou non ?"
-
-#~ msgid "Remove the cached packages no repository carries any more?"
-#~ msgstr "Supprimer les paquets en cache qu'aucun dépôt ne propose plus ?"

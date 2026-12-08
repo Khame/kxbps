@@ -7,7 +7,7 @@ use std::pin::Pin;
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QObjectMutPtr, QString};
-use kxbps_core::types::{CheckSchedule, normalize_daily_at};
+use kxbps_core::types::{Appearance, CheckSchedule, normalize_daily_at};
 use kxbps_core::{DEFAULT_UPDATE_CHECK_MINUTES, Prefs, Store};
 
 #[cxx_qt::bridge]
@@ -34,6 +34,14 @@ pub mod qobject {
 
         #[cxx_name = "kxbps_installed_set_pref_int"]
         fn installed_set_pref_int(owner: QObjectMutPtr, key: &QString, value: i32);
+
+        include!("appearance_shim.h");
+
+        #[cxx_name = "kxbps_appearance_available"]
+        fn appearance_available(mode: &QString) -> bool;
+
+        #[cxx_name = "kxbps_apply_appearance"]
+        fn apply_appearance(mode: &QString);
     }
 
     #[auto_cxx_name]
@@ -51,6 +59,17 @@ pub mod qobject {
         )]
         // Whether the log shows timestamps.
         #[qproperty(bool, log_timestamps, READ, WRITE = set_log_timestamps, NOTIFY)]
+        // System, light or dark.
+        #[qproperty(
+            QString,
+            appearance,
+            READ,
+            WRITE = set_appearance,
+            NOTIFY
+        )]
+        // Missing scheme file; empty when applied.
+        #[qproperty(QString, appearance_error_key, READ, NOTIFY)]
+        #[qproperty(QString, appearance_error_arg, READ, NOTIFY)]
         #[qproperty(
             QString,
             dismissed_version,
@@ -99,6 +118,8 @@ pub mod qobject {
 
         fn set_log_timestamps(self: Pin<&mut PrefsBackend>, value: bool);
 
+        fn set_appearance(self: Pin<&mut PrefsBackend>, value: QString);
+
         fn set_dismissed_version(self: Pin<&mut PrefsBackend>, value: QString);
 
         fn set_start_with_session(self: Pin<&mut PrefsBackend>, value: bool);
@@ -131,6 +152,8 @@ pub mod keys {
     pub const DESKTOP: &str = "desktop";
     /// Show log timestamps.
     pub const LOG_TIMESTAMPS: &str = "logTimestamps";
+    /// System, light or dark.
+    pub const APPEARANCE: &str = "appearance";
     /// The update signature the user dismissed.
     pub const DISMISSED: &str = "dismissed";
     /// Start with the session (the autostart entry).
@@ -167,6 +190,7 @@ pub enum Field {
     NotifyOnStart,
     Desktop,
     LogTimestamps,
+    Appearance,
     Dismissed,
     StartWithSession,
     UpdateCheckMinutes,
@@ -181,6 +205,7 @@ impl Field {
             Self::NotifyOnStart => keys::NOTIFY_ON_START,
             Self::Desktop => keys::DESKTOP,
             Self::LogTimestamps => keys::LOG_TIMESTAMPS,
+            Self::Appearance => keys::APPEARANCE,
             Self::Dismissed => keys::DISMISSED,
             Self::StartWithSession => keys::START_WITH_SESSION,
             Self::UpdateCheckMinutes => keys::UPDATE_CHECK_MINUTES,
@@ -195,6 +220,7 @@ impl Field {
             Self::NotifyOnStart => PrefWrite::NotifyOnStart(prefs.notify_on_start),
             Self::Desktop => PrefWrite::Desktop(prefs.desktop),
             Self::LogTimestamps => PrefWrite::LogTimestamps(prefs.log_timestamps),
+            Self::Appearance => PrefWrite::Appearance(prefs.appearance),
             Self::Dismissed => PrefWrite::Dismissed(prefs.dismissed.clone()),
             Self::StartWithSession => PrefWrite::StartWithSession(prefs.start_with_session),
             Self::UpdateCheckMinutes => PrefWrite::UpdateCheckMinutes(prefs.update_check_minutes),
@@ -212,6 +238,8 @@ pub enum PrefWrite {
     NotifyOnStart(bool),
     Desktop(bool),
     LogTimestamps(bool),
+    /// System, light or dark.
+    Appearance(Appearance),
     Dismissed(String),
     StartWithSession(bool),
     /// The update-check interval; already normalized by the store.
@@ -229,6 +257,7 @@ impl PrefWrite {
             Self::NotifyOnStart(_) => Field::NotifyOnStart,
             Self::Desktop(_) => Field::Desktop,
             Self::LogTimestamps(_) => Field::LogTimestamps,
+            Self::Appearance(_) => Field::Appearance,
             Self::Dismissed(_) => Field::Dismissed,
             Self::StartWithSession(_) => Field::StartWithSession,
             Self::UpdateCheckMinutes(_) => Field::UpdateCheckMinutes,
@@ -253,6 +282,7 @@ impl PrefWrite {
             Self::NotifyOnStart(value) => prefs.notify_on_start = *value,
             Self::Desktop(value) => prefs.desktop = *value,
             Self::LogTimestamps(value) => prefs.log_timestamps = *value,
+            Self::Appearance(value) => prefs.appearance = *value,
             Self::Dismissed(value) => prefs.dismissed.clone_from(value),
             Self::StartWithSession(value) => prefs.start_with_session = *value,
             Self::UpdateCheckMinutes(value) => prefs.update_check_minutes = *value,
@@ -267,6 +297,9 @@ impl PrefWrite {
             Self::NotifyOnStart(value) => store.set_pref_notify_on_start(*value),
             Self::Desktop(value) => store.set_pref_desktop_notifications(*value),
             Self::LogTimestamps(value) => store.set_pref_log_timestamps(*value),
+            Self::Appearance(value) => {
+                store.set_pref_appearance(*value);
+            }
             Self::Dismissed(value) => store.set_pref_dismissed_version(value),
             Self::StartWithSession(value) => store.set_pref_start_with_session(*value),
             Self::UpdateCheckMinutes(value) => {
@@ -297,8 +330,10 @@ impl PrefWrite {
             Self::Dismissed(value) => {
                 qobject::installed_set_pref_string(owner, &key, &QString::from(value.as_str()));
             }
-            // The store normalizes; a value it refuses is corrected on the next
-            // adopt rather than guessed at here.
+            Self::Appearance(value) => {
+                qobject::installed_set_pref_string(owner, &key, &QString::from(value.key()));
+            }
+            // Refused values are fixed on adopt.
             Self::UpdateCheckMinutes(value) => {
                 let value = i32::try_from(*value).unwrap_or(i32::MAX);
                 qobject::installed_set_pref_int(owner, &key, value);
@@ -352,6 +387,10 @@ pub fn bool_write(key: &str, value: bool) -> Option<PrefWrite> {
 pub fn string_write(key: &str, value: &str) -> Option<PrefWrite> {
     match key {
         keys::DISMISSED => Some(PrefWrite::Dismissed(value.to_string())),
+        keys::APPEARANCE => match value {
+            "system" | "light" | "dark" => Some(PrefWrite::Appearance(Appearance::of(value))),
+            _ => None,
+        },
         keys::CHECK_SCHEDULE => match value {
             "interval" | "daily" | "manual" => Some(PrefWrite::CheckSchedule(value.to_string())),
             _ => None,
@@ -392,6 +431,7 @@ pub struct PrefsBackendRust {
     notify_on_start: bool,
     desktop_notifications: bool,
     log_timestamps: bool,
+    appearance: QString,
     dismissed_version: QString,
     start_with_session: bool,
     update_check_minutes: i32,
@@ -413,6 +453,10 @@ pub struct PrefsBackendRust {
     autostart_error_key: QString,
     /// Error sentence argument.
     autostart_error_arg: QString,
+    /// Missing scheme key.
+    appearance_error_key: QString,
+    /// Missing scheme argument.
+    appearance_error_arg: QString,
 }
 
 impl Default for PrefsBackendRust {
@@ -424,6 +468,7 @@ impl Default for PrefsBackendRust {
             notify_on_start: true,
             desktop_notifications: true,
             log_timestamps: false,
+            appearance: QString::from("system"),
             dismissed_version: QString::from(""),
             start_with_session: true,
             update_check_minutes: DEFAULT_UPDATE_CHECK_MINUTES as i32,
@@ -435,6 +480,8 @@ impl Default for PrefsBackendRust {
             reminded: QString::from(""),
             autostart_error_key: QString::from(""),
             autostart_error_arg: QString::from(""),
+            appearance_error_key: QString::from(""),
+            appearance_error_arg: QString::from(""),
             offered_restart_version: String::new(),
             schema: 5,
         }
@@ -448,6 +495,7 @@ impl PrefsBackendRust {
             notify_on_start: self.notify_on_start,
             desktop: self.desktop_notifications,
             log_timestamps: self.log_timestamps,
+            appearance: Appearance::of(&self.appearance.to_string()),
             dismissed: self.dismissed_version.to_string(),
             start_with_session: self.start_with_session,
             update_check_minutes: u32::try_from(self.update_check_minutes)
@@ -469,6 +517,7 @@ impl PrefsBackendRust {
             notify_on_start: self.notify_on_start != prefs.notify_on_start,
             desktop: self.desktop_notifications != prefs.desktop,
             log_timestamps: self.log_timestamps != prefs.log_timestamps,
+            appearance: self.appearance.to_string() != prefs.appearance.key(),
             dismissed: self.dismissed_version.to_string() != prefs.dismissed,
             start_with_session: self.start_with_session != prefs.start_with_session,
             update_check_minutes: self.update_check_minutes != prefs.update_check_minutes as i32,
@@ -484,6 +533,7 @@ impl PrefsBackendRust {
         self.notify_on_start = prefs.notify_on_start;
         self.desktop_notifications = prefs.desktop;
         self.log_timestamps = prefs.log_timestamps;
+        self.appearance = QString::from(prefs.appearance.key());
         self.dismissed_version = QString::from(prefs.dismissed.as_str());
         self.start_with_session = prefs.start_with_session;
         self.update_check_minutes = prefs.update_check_minutes as i32;
@@ -505,6 +555,7 @@ pub struct Moved {
     notify_on_start: bool,
     desktop: bool,
     log_timestamps: bool,
+    appearance: bool,
     dismissed: bool,
     start_with_session: bool,
     update_check_minutes: bool,
@@ -530,6 +581,10 @@ impl qobject::PrefsBackend {
         };
         self.as_mut().owner_changed();
         self.as_mut().notify_changed(changed);
+        let mode = self.appearance.to_string();
+        if appearance_ready(self.as_mut(), &mode) {
+            qobject::apply_appearance(&self.appearance);
+        }
     }
 
     /// Whether updates are announced when the window opens.
@@ -545,6 +600,18 @@ impl qobject::PrefsBackend {
     /// Whether the log shows timestamps.
     fn set_log_timestamps(self: Pin<&mut Self>, value: bool) {
         self.write(PrefWrite::LogTimestamps(value));
+    }
+
+    /// System, light or dark.
+    fn set_appearance(mut self: Pin<&mut Self>, value: QString) {
+        let Some(write) = string_write(keys::APPEARANCE, &value.to_string()) else {
+            return;
+        };
+        if !appearance_ready(self.as_mut(), &value.to_string()) {
+            return;
+        }
+        self.as_mut().write(write);
+        qobject::apply_appearance(&self.appearance);
     }
 
     /// The update signature the user dismissed.
@@ -627,6 +694,7 @@ impl qobject::PrefsBackend {
             Field::NotifyOnStart => self.as_mut().notify_on_start_changed(),
             Field::Desktop => self.as_mut().desktop_notifications_changed(),
             Field::LogTimestamps => self.as_mut().log_timestamps_changed(),
+            Field::Appearance => self.as_mut().appearance_changed(),
             Field::Dismissed => self.as_mut().dismissed_version_changed(),
             Field::StartWithSession => self.as_mut().start_with_session_changed(),
             Field::UpdateCheckMinutes => self.as_mut().update_check_minutes_changed(),
@@ -642,6 +710,10 @@ impl qobject::PrefsBackend {
             data.adopt(store)
         };
         self.as_mut().notify_changed(changed);
+        let mode = self.appearance.to_string();
+        if appearance_ready(self.as_mut(), &mode) {
+            qobject::apply_appearance(&self.appearance);
+        }
     }
 
     /// Emits the property signals for the fields that moved.
@@ -654,6 +726,9 @@ impl qobject::PrefsBackend {
         }
         if changed.log_timestamps {
             self.as_mut().log_timestamps_changed();
+        }
+        if changed.appearance {
+            self.as_mut().appearance_changed();
         }
         if changed.dismissed {
             self.as_mut().dismissed_version_changed();
@@ -684,6 +759,41 @@ fn set_autostart_error(mut self_: Pin<&mut qobject::PrefsBackend>, key: &str, ar
     self_.as_mut().autostart_error_arg_changed();
 }
 
+/// Maps an apply result to the error.
+fn appearance_error(available: bool, mode: &str) -> (&'static str, &str) {
+    if available {
+        ("", "")
+    } else {
+        ("errorAppearanceSchemeMissing", mode)
+    }
+}
+
+/// Checks the scheme file.
+fn appearance_ready(mut self_: Pin<&mut qobject::PrefsBackend>, mode: &str) -> bool {
+    let available = qobject::appearance_available(&QString::from(mode));
+    let (key, arg) = appearance_error(available, mode);
+    set_appearance_error(self_.as_mut(), key, arg);
+    available
+}
+
+/// Sets the appearance error.
+fn set_appearance_error(mut self_: Pin<&mut qobject::PrefsBackend>, key: &str, arg: &str) {
+    let (key_changed, arg_changed) = {
+        let data = Pin::get_mut(self_.as_mut().rust_mut());
+        let key_changed = data.appearance_error_key.to_string() != key;
+        let arg_changed = data.appearance_error_arg.to_string() != arg;
+        data.appearance_error_key = QString::from(key);
+        data.appearance_error_arg = QString::from(arg);
+        (key_changed, arg_changed)
+    };
+    if key_changed {
+        self_.as_mut().appearance_error_key_changed();
+    }
+    if arg_changed {
+        self_.as_mut().appearance_error_arg_changed();
+    }
+}
+
 #[cfg(test)]
 mod tests {
 
@@ -705,6 +815,7 @@ mod tests {
         let prefs = Prefs {
             notify_on_start: false,
             desktop: true,
+            appearance: Appearance::System,
             dismissed: "sig-42".to_string(),
             start_with_session: false,
             update_check_minutes: 360,
@@ -745,10 +856,80 @@ mod tests {
     }
 
     #[test]
+    fn appearance_defaults_to_system_and_round_trips() {
+        let backend = PrefsBackendRust::default();
+        assert_eq!(backend.appearance.to_string(), "system");
+        assert_eq!(backend.to_prefs().appearance, Appearance::System);
+
+        let mut prefs = Store::fresh().prefs;
+        prefs.appearance = Appearance::Dark;
+        let mut backend = PrefsBackendRust::default();
+        backend.set_from_prefs(prefs);
+        assert_eq!(backend.appearance.to_string(), "dark");
+        assert_eq!(backend.to_prefs().appearance, Appearance::Dark);
+    }
+
+    #[test]
+    fn an_unknown_stored_appearance_decodes_as_system() {
+        let prefs = decode_prefs(
+            r#"{"notifyOnStart":true,"desktop":true,"appearance":"sepia",
+                "dismissed":"","startWithSession":true}"#,
+        )
+        .expect("decode");
+        assert_eq!(prefs.appearance, Appearance::System);
+        assert!(prefs.notify_on_start);
+    }
+
+    #[test]
+    fn an_appearance_key_accepts_only_the_three_modes() {
+        for (value, expected) in [
+            ("system", Appearance::System),
+            ("light", Appearance::Light),
+            ("dark", Appearance::Dark),
+        ] {
+            let write = string_write(keys::APPEARANCE, value).expect("known key");
+            assert_eq!(write.key(), keys::APPEARANCE);
+            let mut prefs = Store::fresh().prefs;
+            write.apply(&mut prefs);
+            assert_eq!(prefs.appearance, expected);
+        }
+        assert!(string_write(keys::APPEARANCE, "sepia").is_none());
+        assert!(string_write(keys::APPEARANCE, "").is_none());
+    }
+
+    #[test]
+    fn changing_appearance_keeps_unrelated_preferences() {
+        let mut prefs = Store::fresh().prefs;
+        prefs.log_timestamps = true;
+        let mut store = Store::fresh();
+        store.prefs = prefs.clone();
+
+        let write = string_write(keys::APPEARANCE, "light").expect("known key");
+        assert!(apply_to_store_if_changed(&write, &mut store));
+        assert_eq!(store.prefs.appearance, Appearance::Light);
+        assert!(store.prefs.log_timestamps);
+        assert_eq!(store.prefs.update_check_minutes, prefs.update_check_minutes);
+        assert!(
+            !apply_to_store_if_changed(&write, &mut store),
+            "a second write changes nothing"
+        );
+    }
+
+    #[test]
+    fn a_missing_scheme_names_the_mode() {
+        assert_eq!(appearance_error(true, "dark"), ("", ""));
+        assert_eq!(
+            appearance_error(false, "dark"),
+            ("errorAppearanceSchemeMissing", "dark")
+        );
+    }
+
+    #[test]
     fn a_bool_key_dispatches_to_its_own_field() {
         let mut prefs = Prefs {
             notify_on_start: true,
             desktop: false,
+            appearance: Appearance::System,
             dismissed: String::new(),
             start_with_session: true,
             update_check_minutes: 360,
@@ -787,6 +968,7 @@ mod tests {
         let mut prefs = Prefs {
             notify_on_start: true,
             desktop: false,
+            appearance: Appearance::System,
             dismissed: String::new(),
             start_with_session: true,
             update_check_minutes: 360,
@@ -825,6 +1007,7 @@ mod tests {
         let prefs = Prefs {
             notify_on_start: true,
             desktop: false,
+            appearance: Appearance::System,
             dismissed: String::new(),
             start_with_session: true,
             update_check_minutes: 360,
@@ -863,6 +1046,7 @@ mod tests {
         Prefs {
             notify_on_start,
             desktop,
+            appearance: Appearance::System,
             dismissed: dismissed.to_string(),
             start_with_session: true,
             update_check_minutes: 360,
@@ -930,29 +1114,36 @@ mod tests {
             PrefWrite::NotifyOnStart(false),
             PrefWrite::Desktop(true),
             PrefWrite::LogTimestamps(true),
+            PrefWrite::Appearance(Appearance::Dark),
             PrefWrite::Dismissed("sig".to_string()),
             PrefWrite::StartWithSession(false),
         ];
         assert_eq!(writes[0].key(), "notifyOnStart");
         assert_eq!(writes[1].key(), "desktop");
         assert_eq!(writes[2].key(), "logTimestamps");
-        assert_eq!(writes[3].key(), "dismissed");
-        assert_eq!(writes[4].key(), "startWithSession");
+        assert_eq!(writes[3].key(), "appearance");
+        assert_eq!(writes[4].key(), "dismissed");
+        assert_eq!(writes[5].key(), "startWithSession");
 
         assert_eq!(writes[0].field(), Field::NotifyOnStart);
         assert_eq!(writes[1].field(), Field::Desktop);
         assert_eq!(writes[2].field(), Field::LogTimestamps);
-        assert_eq!(writes[3].field(), Field::Dismissed);
-        assert_eq!(writes[4].field(), Field::StartWithSession);
+        assert_eq!(writes[3].field(), Field::Appearance);
+        assert_eq!(writes[4].field(), Field::Dismissed);
+        assert_eq!(writes[5].field(), Field::StartWithSession);
 
         assert_eq!(bool_write(writes[0].key(), false), Some(writes[0].clone()));
         assert_eq!(bool_write(writes[1].key(), true), Some(writes[1].clone()));
         assert_eq!(bool_write(writes[2].key(), true), Some(writes[2].clone()));
         assert_eq!(
-            string_write(writes[3].key(), "sig"),
+            string_write(writes[3].key(), "dark"),
             Some(writes[3].clone())
         );
-        assert_eq!(bool_write(writes[4].key(), false), Some(writes[4].clone()));
+        assert_eq!(
+            string_write(writes[4].key(), "sig"),
+            Some(writes[4].clone())
+        );
+        assert_eq!(bool_write(writes[5].key(), false), Some(writes[5].clone()));
     }
 
     #[test]

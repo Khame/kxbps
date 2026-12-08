@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kxbps 0.13.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 14:06+0000\n"
+"POT-Creation-Date: 2026-12-05 21:33+0000\n"
 "PO-Revision-Date: 2026-11-27 13:20+0000\n"
 "Last-Translator: KXbps translation contributors <khame.dev@protonmail.com>\n"
 "Language-Team: Czech\n"
@@ -193,20 +193,19 @@ msgstr[0] "před %1 minutou"
 msgstr[1] "před %1 minutami"
 msgstr[2] "před %1 minutami"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:366
+#: kxbps-qt/qml/views/MirrorsView.qml:350
 msgid "%1 mirror"
 msgid_plural "%1 mirrors"
 msgstr[0] "%1 zrcadlo"
 msgstr[1] "%1 zrcadla"
 msgstr[2] "%1 zrcadel"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:90
+#: kxbps-qt/qml/components/MirrorDelegate.qml:81
 msgid "%1 ms"
 msgstr "%1 ms"
 
-#. The batch covers the visible rows, so the total is the list's
-#. count, not the snapshot size.
-#: kxbps-qt/qml/views/MirrorsView.qml:363
+#. Batch total covers visible rows.
+#: kxbps-qt/qml/views/MirrorsView.qml:347
 msgid "%1 of %2 mirrors probed"
 msgstr "%1 z %2 zrcadel otestováno"
 
@@ -267,7 +266,7 @@ msgstr[0] "%1 balíček ve frontě"
 msgstr[1] "%1 balíčky ve frontě"
 msgstr[2] "%1 balíčků ve frontě"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:442
+#: kxbps-qt/qml/views/RepositoriesView.qml:431
 msgid "%1 repository"
 msgid_plural "%1 repositories"
 msgstr[0] "%1 repozitář"
@@ -306,7 +305,7 @@ msgstr[2] "k dispozici %1 aktualizací"
 msgid "%1 → %2"
 msgstr "%1 → %2"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:68
+#: kxbps-qt/qml/components/MirrorDelegate.qml:61
 msgid "%1, %2"
 msgstr "%1, %2"
 
@@ -336,14 +335,14 @@ msgstr "Soubor pro %1 už existuje."
 msgid "A graphical front end for xbps, the Void Linux package manager."
 msgstr "Grafické rozhraní pro xbps, správce balíčků Void Linux."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:272
+#: kxbps-qt/qml/views/RepositoriesView.qml:263
 msgid ""
 "A repository added here is written to %1 and read by xbps for every user."
 msgstr ""
 "Repozitář přidaný zde se zapíše do %1 a xbps jej čte pro všechny uživatele."
 
 #: kxbps-qt/qml/components/AboutDialog.qml:32
-#: kxbps-qt/qml/views/SettingsView.qml:302
+#: kxbps-qt/qml/views/SettingsView.qml:367
 msgid "About KXbps"
 msgstr "O aplikaci KXbps"
 
@@ -351,11 +350,11 @@ msgstr "O aplikaci KXbps"
 msgid "Action"
 msgstr "Akce"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:249
+#: kxbps-qt/qml/views/RepositoriesView.qml:240
 msgid "Add repository"
 msgstr "Přidat repozitář"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:211
+#: kxbps-qt/qml/views/RepositoriesView.qml:204
 msgid ""
 "Adding and removing repository files needs %1, which packaging/install.sh "
 "installs."
@@ -363,7 +362,7 @@ msgstr ""
 "Přidávání a odebírání souborů repozitářů vyžaduje %1, který instaluje "
 "packaging/install.sh."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:204
+#: kxbps-qt/qml/views/MirrorsView.qml:196
 msgid "Address"
 msgstr "Adresa"
 
@@ -371,9 +370,9 @@ msgstr "Adresa"
 msgid "All files (*)"
 msgstr "Všechny soubory (*)"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:339
-#: kxbps-qt/qml/views/RepositoriesView.qml:375
-#: kxbps-qt/qml/views/RepositoriesView.qml:394
+#: kxbps-qt/qml/views/RepositoriesView.qml:330
+#: kxbps-qt/qml/views/RepositoriesView.qml:365
+#: kxbps-qt/qml/views/RepositoriesView.qml:384
 msgid "Also in %1"
 msgstr "Také v %1"
 
@@ -381,7 +380,7 @@ msgstr "Také v %1"
 msgid "Also remove unneeded dependencies"
 msgstr "Odebrat i nepotřebné závislosti"
 
-#: kxbps-qt/qml/views/SettingsView.qml:43
+#: kxbps-qt/qml/views/SettingsView.qml:111
 msgid "Announce available updates on startup"
 msgstr "Oznamovat dostupné aktualizace při spuštění"
 
@@ -389,6 +388,14 @@ msgstr "Oznamovat dostupné aktualizace při spuštění"
 #: kxbps-qt/qml/components/PlanDialog.qml:550
 msgid "Another transaction is running"
 msgstr "Běží jiná transakce"
+
+#: kxbps-qt/qml/views/SettingsView.qml:62
+msgid "Appearance"
+msgstr "Vzhled"
+
+#: kxbps-qt/qml/views/SettingsView.qml:61
+msgid "Appearance:"
+msgstr "Vzhled:"
 
 #: kxbps-qt/qml/Main.qml:1366 kxbps-qt/qml/components/CacheSection.qml:231
 #: kxbps-qt/qml/components/PlanDialog.qml:593
@@ -424,7 +431,7 @@ msgstr ""
 msgid "Architecture"
 msgstr "Architektura"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:49
+#: kxbps-qt/qml/views/MirrorsView.qml:47
 msgid "Asia"
 msgstr "Asie"
 
@@ -453,7 +460,7 @@ msgstr ""
 "Dostupné: balíčky z repozitářů, načtené znovu při spuštění okna. Psaní je "
 "filtruje na místě; vzor se syntaxí regulárního výrazu se posílá do xbps."
 
-#: kxbps-qt/qml/views/HistoryView.qml:291
+#: kxbps-qt/qml/views/HistoryView.qml:350
 msgid "Back"
 msgstr "Zpět"
 
@@ -493,7 +500,7 @@ msgstr "Velikost mezipaměti: —"
 #: kxbps-qt/qml/components/CacheSection.qml:226
 #: kxbps-qt/qml/components/PlanDialog.qml:587
 #: kxbps-qt/qml/components/StatusStrip.qml:141
-#: kxbps-qt/qml/views/RepositoriesView.qml:462
+#: kxbps-qt/qml/views/RepositoriesView.qml:450
 msgid "Cancel"
 msgstr "Zrušit"
 
@@ -518,7 +525,7 @@ msgstr "Zkontrolovat"
 msgid "Check for updates"
 msgstr "Zkontrolovat aktualizace"
 
-#: kxbps-qt/qml/views/SettingsView.qml:126
+#: kxbps-qt/qml/views/SettingsView.qml:194
 msgid "Check for updates:"
 msgstr "Zkontrolovat aktualizace:"
 
@@ -526,7 +533,7 @@ msgstr "Zkontrolovat aktualizace:"
 msgid "Check the listed mirrors"
 msgstr "Zkontrolovat uvedená zrcadla"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:385
+#: kxbps-qt/qml/views/MirrorsView.qml:368
 msgid "Check the mirror before applying it."
 msgstr "Zkontrolujte zrcadlo před použitím."
 
@@ -552,11 +559,11 @@ msgstr "Zavřít"
 msgid "Close the details"
 msgstr "Zavřít podrobnosti"
 
-#: kxbps-qt/qml/views/HistoryView.qml:297
+#: kxbps-qt/qml/views/HistoryView.qml:439
 msgid "Commands"
 msgstr "Příkazy"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:114
+#: kxbps-qt/qml/views/RepositoriesView.qml:109
 msgid "Configured by %1, a file no package owns."
 msgstr "Nastaveno souborem %1, který nevlastní žádný balíček."
 
@@ -611,11 +618,11 @@ msgstr "Balíček nelze načíst: %1"
 msgid "Could not read the xbps configuration %1: %2"
 msgstr "Konfiguraci xbps %1 se nepodařilo přečíst: %2"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:376
+#: kxbps-qt/qml/views/MirrorsView.qml:359
 msgid "Could not read the xbps configuration."
 msgstr "Konfiguraci xbps nelze načíst."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:375
+#: kxbps-qt/qml/views/MirrorsView.qml:358
 msgid "Could not read the xbps configuration: %1."
 msgstr "Konfiguraci xbps nelze načíst: %1."
 
@@ -646,7 +653,7 @@ msgstr ""
 "Položku automatického spuštění se nepodařilo aktualizovat: není znám žádný "
 "konfigurační adresář."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:380
+#: kxbps-qt/qml/views/MirrorsView.qml:363
 msgid "Could not write %1."
 msgstr "%1 nelze zapsat."
 
@@ -658,7 +665,7 @@ msgstr "%1 nelze zapsat: %2"
 msgid "Could not write the repository configuration."
 msgstr "Konfiguraci repozitářů nelze zapsat."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:381
+#: kxbps-qt/qml/views/MirrorsView.qml:364
 msgid "Could not write the xbps configuration."
 msgstr "Konfiguraci xbps nelze zapsat."
 
@@ -666,11 +673,15 @@ msgstr "Konfiguraci xbps nelze zapsat."
 msgid "Could not write the xbps configuration: %1"
 msgstr "Konfiguraci xbps nelze zapsat: %1"
 
-#: kxbps-qt/qml/views/SettingsView.qml:220
+#: kxbps-qt/qml/views/SettingsView.qml:285
 msgid "Daily check:"
 msgstr "Denní kontrola:"
 
-#: kxbps-qt/qml/views/HistoryView.qml:143
+#: kxbps-qt/qml/views/SettingsView.qml:37
+msgid "Dark"
+msgstr "Tmavý"
+
+#: kxbps-qt/qml/views/HistoryView.qml:193
 msgid "Date"
 msgstr "Datum"
 
@@ -756,7 +767,7 @@ msgstr "Stahování %1…"
 msgid "Downloading packages…"
 msgstr "Stahování balíčků…"
 
-#: kxbps-qt/qml/views/HistoryView.qml:177
+#: kxbps-qt/qml/views/HistoryView.qml:227
 msgid "Duration"
 msgstr "Trvání"
 
@@ -764,31 +775,31 @@ msgstr "Trvání"
 msgid "Estimates may change before the cleanup runs."
 msgstr "Odhady se mohou před čištěním změnit."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:45
+#: kxbps-qt/qml/views/MirrorsView.qml:43
 msgid "Europe"
 msgstr "Evropa"
 
-#: kxbps-qt/qml/views/SettingsView.qml:159
+#: kxbps-qt/qml/views/SettingsView.qml:225
 msgid "Every 12 hours"
 msgstr "Každých 12 hodin"
 
-#: kxbps-qt/qml/views/SettingsView.qml:161
+#: kxbps-qt/qml/views/SettingsView.qml:227
 msgid "Every 24 hours"
 msgstr "Každých 24 hodin"
 
-#: kxbps-qt/qml/views/SettingsView.qml:155
+#: kxbps-qt/qml/views/SettingsView.qml:221
 msgid "Every 3 hours"
 msgstr "Každé 3 hodiny"
 
-#: kxbps-qt/qml/views/SettingsView.qml:151
+#: kxbps-qt/qml/views/SettingsView.qml:217
 msgid "Every 30 minutes"
 msgstr "Každých 30 minut"
 
-#: kxbps-qt/qml/views/SettingsView.qml:157
+#: kxbps-qt/qml/views/SettingsView.qml:223
 msgid "Every 6 hours"
 msgstr "Každých 6 hodin"
 
-#: kxbps-qt/qml/views/SettingsView.qml:153
+#: kxbps-qt/qml/views/SettingsView.qml:219
 msgid "Every hour"
 msgstr "Každou hodinu"
 
@@ -796,12 +807,12 @@ msgstr "Každou hodinu"
 msgid "Everything is up to date."
 msgstr "Vše je aktuální."
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:110
-#: kxbps-qt/qml/views/HistoryView.qml:50 kxbps-qt/qml/views/MirrorsView.qml:72
+#: kxbps-qt/qml/components/MirrorDelegate.qml:101
+#: kxbps-qt/qml/views/HistoryView.qml:50 kxbps-qt/qml/views/MirrorsView.qml:69
 msgid "Failed"
 msgstr "Selhalo"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:504
+#: kxbps-qt/qml/views/RepositoriesView.qml:491
 msgid "File: %1"
 msgstr "Soubor: %1"
 
@@ -869,7 +880,7 @@ msgstr "Historie"
 msgid "Hold"
 msgstr "Držet"
 
-#: kxbps-qt/qml/views/SettingsView.qml:227
+#: kxbps-qt/qml/views/SettingsView.qml:292
 msgid "Hour"
 msgstr "Hodina"
 
@@ -893,13 +904,13 @@ msgstr ""
 "Pokud xbps plán odmítne, objeví se důvod a nic neběží. Stavový pruh drží "
 "výsledek, dokud se fronta nezmění."
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:79
-#: kxbps-qt/qml/components/MirrorDelegate.qml:226
+#: kxbps-qt/qml/components/MirrorDelegate.qml:71
+#: kxbps-qt/qml/components/MirrorDelegate.qml:212
 msgid "In use"
 msgstr "Používá se"
 
 #: kxbps-qt/qml/components/PlanDialog.qml:145
-#: kxbps-qt/qml/views/HistoryView.qml:74 kxbps-qt/qml/views/HistoryView.qml:150
+#: kxbps-qt/qml/views/HistoryView.qml:74 kxbps-qt/qml/views/HistoryView.qml:200
 msgid "Install"
 msgstr "Nainstalovat"
 
@@ -945,7 +956,7 @@ msgstr ""
 "Instalace, odebírání, změna zrcadla a přidání repozitáře vyžadují oprávnění "
 "přes polkit. Výzva k heslu patří systému."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:105
+#: kxbps-qt/qml/views/RepositoriesView.qml:101
 msgid "Installing…"
 msgstr "Instalace…"
 
@@ -978,7 +989,7 @@ msgstr ""
 "KXbps kontroluje aktualizace podle plánu v Nastavení: v pevném intervalu, "
 "jednou denně v určený čas, nebo jen na vyžádání."
 
-#: kxbps-qt/qml/views/SettingsView.qml:296
+#: kxbps-qt/qml/views/SettingsView.qml:361
 msgid ""
 "KXbps is a native KDE package manager for Void Linux. It reads and changes "
 "the system through xbps."
@@ -998,7 +1009,7 @@ msgstr ""
 msgid "KXbps was updated"
 msgstr "KXbps byl aktualizován"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:117
+#: kxbps-qt/qml/views/RepositoriesView.qml:112
 msgid "Kept configured by %1; remove that file first."
 msgstr "Konfiguraci drží soubor %1; nejprve jej odeberte."
 
@@ -1006,11 +1017,11 @@ msgstr "Konfiguraci drží soubor %1; nejprve jej odeberte."
 msgid "Keyboard shortcuts"
 msgstr "Klávesové zkratky"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:255
+#: kxbps-qt/qml/views/MirrorsView.qml:244
 msgid "Latency, sorted fastest first"
 msgstr "Odezva, nejrychlejší první"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:254
+#: kxbps-qt/qml/views/MirrorsView.qml:243
 msgid "Latency, sorted slowest first"
 msgstr "Odezva, nejpomalejší první"
 
@@ -1027,6 +1038,10 @@ msgstr "Knihovny sdílené aplikacemi KDE."
 msgid "License"
 msgstr "Licence"
 
+#: kxbps-qt/qml/views/SettingsView.qml:35
+msgid "Light"
+msgstr "Světlý"
+
 #: kxbps-qt/qml/views/PackagesView.qml:792
 msgid "Loading the package list…"
 msgstr "Načítání seznamu balíčků…"
@@ -1038,7 +1053,7 @@ msgstr "Načítání seznamu balíčků…"
 msgid "Log"
 msgstr "Protokol"
 
-#: kxbps-qt/qml/views/SettingsView.qml:108
+#: kxbps-qt/qml/views/SettingsView.qml:176
 msgid "Log:"
 msgstr "Protokol:"
 
@@ -1088,7 +1103,7 @@ msgstr "Označené: balíčky ve frontě."
 msgid "Measuring the cache…"
 msgstr "Měření mezipaměti…"
 
-#: kxbps-qt/qml/views/SettingsView.qml:251
+#: kxbps-qt/qml/views/SettingsView.qml:316
 msgid "Minute"
 msgstr "Minuta"
 
@@ -1101,8 +1116,12 @@ msgid "Mirror filter"
 msgstr "Filtr zrcadel"
 
 #: kxbps-qt/qml/Main.qml:123
-msgid "Mirror not applied: the index could not be fetched, so the previous configuration was restored: %1"
-msgstr "Zrcadlo nebylo použito: index se nepodařilo stáhnout, takže byla obnovena předchozí konfigurace: %1"
+msgid ""
+"Mirror not applied: the index could not be fetched, so the previous "
+"configuration was restored: %1"
+msgstr ""
+"Zrcadlo nebylo použito: index se nepodařilo stáhnout, takže byla obnovena "
+"předchozí konfigurace: %1"
 
 #: kxbps-qt/qml/Main.qml:376 kxbps-qt/qml/Main.qml:1177
 msgid "Mirrors"
@@ -1117,7 +1136,7 @@ msgstr "Více"
 msgid "Needed by: %1"
 msgstr "Vyžadují: %1"
 
-#: kxbps-qt/qml/views/SettingsView.qml:165
+#: kxbps-qt/qml/views/SettingsView.qml:231
 msgid "Never (check manually)"
 msgstr "Nikdy (kontrolovat ručně)"
 
@@ -1125,11 +1144,11 @@ msgstr "Nikdy (kontrolovat ručně)"
 msgid "No dependencies"
 msgstr "Bez závislostí"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:293
+#: kxbps-qt/qml/views/MirrorsView.qml:281
 msgid "No mirror matches this filter."
 msgstr "Tomuto filtru neodpovídá žádné zrcadlo."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:292
+#: kxbps-qt/qml/views/MirrorsView.qml:280
 msgid "No mirrors."
 msgstr "Žádná zrcadla."
 
@@ -1169,7 +1188,7 @@ msgstr "Žádné balíčky."
 msgid "No path matches the filter."
 msgstr "Filtru neodpovídá žádná cesta."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:307
+#: kxbps-qt/qml/views/RepositoriesView.qml:298
 msgid "No repository is configured."
 msgstr "Není nastaven žádný repozitář."
 
@@ -1181,15 +1200,15 @@ msgstr ""
 "Žádné úložiště je již nenabízí nebo je soubor v mezipaměti poškozený. Uvolní "
 "se přibližně %1."
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:108
+#: kxbps-qt/qml/components/MirrorDelegate.qml:99
 msgid "No response"
 msgstr "Bez odpovědi"
 
-#: kxbps-qt/qml/views/HistoryView.qml:201
+#: kxbps-qt/qml/views/HistoryView.qml:252
 msgid "No transactions yet."
 msgstr "Zatím žádné transakce."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:47
+#: kxbps-qt/qml/views/MirrorsView.qml:45
 msgid "North America"
 msgstr "Severní Amerika"
 
@@ -1209,7 +1228,7 @@ msgstr "Není nainstalován: %1"
 msgid "Not on hold"
 msgstr "Není držen"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:96
+#: kxbps-qt/qml/components/MirrorDelegate.qml:87
 msgid "Not probed"
 msgstr "Neotestováno"
 
@@ -1225,7 +1244,7 @@ msgstr "Ještě nic neběželo."
 msgid "Nothing marked. Add packages from the list."
 msgstr "Nic není označeno. Přidejte balíčky ze seznamu."
 
-#: kxbps-qt/qml/views/HistoryView.qml:202
+#: kxbps-qt/qml/views/HistoryView.qml:253
 msgid "Nothing matches."
 msgstr "Nic neodpovídá."
 
@@ -1249,15 +1268,15 @@ msgstr ""
 "Oznámení jsou volitelná. Nastavení je mohou vypnout a pak hlásí jen ikona v "
 "systémové liště."
 
-#: kxbps-qt/qml/views/SettingsView.qml:42
+#: kxbps-qt/qml/views/SettingsView.qml:110
 msgid "Notifications:"
 msgstr "Oznámení:"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:100
+#: kxbps-qt/qml/components/MirrorDelegate.qml:91
 msgid "OK"
 msgstr "OK"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:51
+#: kxbps-qt/qml/views/MirrorsView.qml:49
 msgid "Oceania"
 msgstr "Oceánie"
 
@@ -1270,11 +1289,11 @@ msgstr "Na disku"
 msgid "On hold"
 msgstr "Držen"
 
-#: kxbps-qt/qml/views/SettingsView.qml:163
+#: kxbps-qt/qml/views/SettingsView.qml:229
 msgid "Once a day"
 msgstr "Jednou denně"
 
-#: kxbps-qt/qml/views/SettingsView.qml:172
+#: kxbps-qt/qml/views/SettingsView.qml:238
 msgid "Once a day at %1"
 msgstr "Jednou denně v %1"
 
@@ -1341,7 +1360,7 @@ msgstr ""
 "Balíček: verze, stav, blokace aktualizací a repozitář, ze kterého pochází. "
 "Verze se čte nainstalovaná → dostupná."
 
-#: kxbps-qt/qml/Main.qml:406 kxbps-qt/qml/views/HistoryView.qml:317
+#: kxbps-qt/qml/Main.qml:406 kxbps-qt/qml/views/HistoryView.qml:459
 msgid "Packages"
 msgstr "Balíčky"
 
@@ -1349,7 +1368,7 @@ msgstr "Balíčky"
 msgid "Packages not installed"
 msgstr "Nenainstalované balíčky"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:104
+#: kxbps-qt/qml/components/MirrorDelegate.qml:95
 msgid "Plain HTTP is not probed"
 msgstr "Prosté HTTP se neotestovává"
 
@@ -1357,7 +1376,7 @@ msgstr "Prosté HTTP se neotestovává"
 msgid "Platform: %1"
 msgstr "Platforma: %1"
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:98
+#: kxbps-qt/qml/components/MirrorDelegate.qml:89
 msgid "Probing"
 msgstr "Testování"
 
@@ -1398,7 +1417,7 @@ msgstr "Ukončit KXbps"
 msgid "Reading package lists needs no root."
 msgstr "Čtení seznamů balíčků nevyžaduje root."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:299
+#: kxbps-qt/qml/views/RepositoriesView.qml:290
 msgid "Reading repositories…"
 msgstr "Načítání repozitářů…"
 
@@ -1419,7 +1438,7 @@ msgstr "Připraveno"
 msgid "Refresh"
 msgstr "Obnovit"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:214
+#: kxbps-qt/qml/views/MirrorsView.qml:206
 msgid "Region"
 msgstr "Oblast"
 
@@ -1439,7 +1458,7 @@ msgid "Removal"
 msgstr "Odebrání"
 
 #: kxbps-qt/qml/components/PlanDialog.qml:147
-#: kxbps-qt/qml/views/HistoryView.qml:76 kxbps-qt/qml/views/HistoryView.qml:164
+#: kxbps-qt/qml/views/HistoryView.qml:76 kxbps-qt/qml/views/HistoryView.qml:214
 msgid "Remove"
 msgstr "Odebrat"
 
@@ -1460,9 +1479,9 @@ msgstr "Odebrat %1 z fronty"
 msgid "Remove from the queue"
 msgstr "Odebrat z fronty"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:415
-#: kxbps-qt/qml/views/RepositoriesView.qml:453
-#: kxbps-qt/qml/views/RepositoriesView.qml:467
+#: kxbps-qt/qml/views/RepositoriesView.qml:404
+#: kxbps-qt/qml/views/RepositoriesView.qml:441
+#: kxbps-qt/qml/views/RepositoriesView.qml:455
 msgid "Remove repository"
 msgstr "Odebrat repozitář"
 
@@ -1498,8 +1517,8 @@ msgstr ""
 "Odstranit zastaralé archivy, které již žádné úložiště nenabízí, a poškozené? "
 "Velikost se nepodařilo změřit. Nainstalované balíčky zůstanou."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:420
-#: kxbps-qt/qml/views/RepositoriesView.qml:423
+#: kxbps-qt/qml/views/RepositoriesView.qml:409
+#: kxbps-qt/qml/views/RepositoriesView.qml:412
 msgid "Remove the repository %1"
 msgstr "Odebrat repozitář %1"
 
@@ -1507,7 +1526,7 @@ msgstr "Odebrat repozitář %1"
 msgid "Remove the selected package from the queue"
 msgstr "Odebrat vybraný balíček z fronty"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:488
+#: kxbps-qt/qml/views/RepositoriesView.qml:475
 msgid "Remove this repository?"
 msgstr "Odebrat tento repozitář?"
 
@@ -1523,7 +1542,7 @@ msgstr "Odebírání %1…"
 msgid "Removing it would leave xbps without a repository."
 msgstr "Odebráním by xbps zůstal bez repozitáře."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:104
+#: kxbps-qt/qml/views/RepositoriesView.qml:100
 msgid "Removing…"
 msgstr "Odebírání…"
 
@@ -1555,7 +1574,7 @@ msgstr "Vyžadováno"
 msgid "Restart now"
 msgstr "Restartovat nyní"
 
-#: kxbps-qt/qml/views/HistoryView.qml:170
+#: kxbps-qt/qml/views/HistoryView.qml:220
 msgid "Result"
 msgstr "Výsledek"
 
@@ -1567,7 +1586,7 @@ msgstr "Zkontrolovat balíčky blokující odebrání"
 msgid "Running xbps…"
 msgstr "Spouštění xbps…"
 
-#: kxbps-qt/qml/views/HistoryView.qml:126
+#: kxbps-qt/qml/views/HistoryView.qml:175
 msgid "Search packages or commands…"
 msgstr "Hledat balíčky nebo příkazy…"
 
@@ -1584,8 +1603,8 @@ msgstr "Prohledávání repozitářů…"
 msgid "Select a package to see its details."
 msgstr "Vyberte balíček pro zobrazení podrobností."
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:76
-#: kxbps-qt/qml/components/MirrorDelegate.qml:219
+#: kxbps-qt/qml/components/MirrorDelegate.qml:68
+#: kxbps-qt/qml/components/MirrorDelegate.qml:205
 msgid "Selected"
 msgstr "Vybráno"
 
@@ -1601,7 +1620,7 @@ msgstr ""
 "Výběrem řádku se otevře panel pod tabulkou. Popisuje jeden balíček a drží "
 "akce, které výběr vyžadují."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:194
+#: kxbps-qt/qml/views/MirrorsView.qml:186
 msgid "Server"
 msgstr "Server"
 
@@ -1646,15 +1665,15 @@ msgstr "Zobrazit seznam %1"
 msgid "Show the log"
 msgstr "Zobrazit protokol"
 
-#: kxbps-qt/qml/views/SettingsView.qml:109
+#: kxbps-qt/qml/views/SettingsView.qml:177
 msgid "Show timestamps in the log"
 msgstr "Zobrazit časová razítka v protokolu"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:83
+#: kxbps-qt/qml/views/RepositoriesView.qml:79
 msgid "Signature uncertain"
 msgstr "Nejistý podpis"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:81
+#: kxbps-qt/qml/views/RepositoriesView.qml:77
 msgid "Signed"
 msgstr "Podepsáno"
 
@@ -1663,11 +1682,11 @@ msgstr "Podepsáno"
 msgid "Size"
 msgstr "Velikost"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:53
+#: kxbps-qt/qml/views/MirrorsView.qml:51
 msgid "South America"
 msgstr "Jižní Amerika"
 
-#: kxbps-qt/qml/views/SettingsView.qml:81
+#: kxbps-qt/qml/views/SettingsView.qml:149
 msgid "Start with the session"
 msgstr "Spouštět se sezením"
 
@@ -1679,11 +1698,11 @@ msgstr ""
 "Spouštět se sezením zapíše položku automatického spuštění. Ostatní nastavení "
 "a zvolené zrcadlo se ukládají do adresáře dat."
 
-#: kxbps-qt/qml/views/SettingsView.qml:80
+#: kxbps-qt/qml/views/SettingsView.qml:148
 msgid "Startup:"
 msgstr "Spouštění:"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:234
+#: kxbps-qt/qml/views/MirrorsView.qml:225
 msgid "State"
 msgstr "Stav"
 
@@ -1703,6 +1722,10 @@ msgstr ""
 "Synchronizace indexů repozitářů zapisuje indexové soubory, takže si také "
 "vyžádá heslo."
 
+#: kxbps-qt/qml/views/SettingsView.qml:39
+msgid "System"
+msgstr "Systémový"
+
 #: kxbps-qt/qml/Main.qml:962
 msgid "System is up to date"
 msgstr "Systém je aktuální"
@@ -1719,7 +1742,7 @@ msgstr "Systém: datum instalace a velikost, stažení → na disku."
 msgid "Terminal here"
 msgstr "Otevřít terminál zde"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:249
+#: kxbps-qt/qml/views/RepositoriesView.qml:240
 msgid "Testing…"
 msgstr "Ověřování…"
 
@@ -1730,6 +1753,10 @@ msgstr "Tento soubor neobsahuje právě jeden repozitář."
 #: kxbps-qt/qml/Main.qml:981 kxbps-qt/qml/components/PlanDialog.qml:276
 msgid "That path is not a package file."
 msgstr "Tato cesta není soubor balíčku."
+
+#: kxbps-qt/qml/views/SettingsView.qml:45
+msgid "The %1 color scheme is not installed."
+msgstr "Barevné schéma %1 není nainstalováno."
 
 #: kxbps-qt/qml/components/AboutDialog.qml:231
 msgid "The application framework KXbps is built with."
@@ -1786,7 +1813,7 @@ msgstr "Zkušební běh nevrátil nic, co by šlo použít."
 msgid "The file name does not look like a package: %1"
 msgstr "Název souboru nevypadá jako balíček: %1"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:383
+#: kxbps-qt/qml/views/MirrorsView.qml:366
 msgid "The helper refused the URL."
 msgstr "Pomocný program odmítl adresu URL."
 
@@ -1798,7 +1825,7 @@ msgstr "Pomocný program odmítl adresu URL zrcadla."
 msgid "The helper refused the repository URL."
 msgstr "Pomocný program odmítl adresu URL repozitáře."
 
-#: kxbps-qt/qml/views/HistoryView.qml:191
+#: kxbps-qt/qml/views/HistoryView.qml:242
 msgid "The history file could not be read; the list starts empty."
 msgstr "Soubor historie nelze načíst; seznam začíná prázdný."
 
@@ -1822,11 +1849,11 @@ msgstr ""
 "Panel protokolu v dolní části okna ukazuje surový výstup každého příkazu "
 "xbps. Řádky se nepřekládají."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:419
+#: kxbps-qt/qml/views/RepositoriesView.qml:408
 msgid "The main repository cannot be removed"
 msgstr "Hlavní repozitář nelze odebrat"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:422
+#: kxbps-qt/qml/views/RepositoriesView.qml:411
 msgid "The main repository: change it on the Mirror servers page."
 msgstr "Hlavní repozitář: změňte jej na stránce Zrcadla."
 
@@ -1855,7 +1882,7 @@ msgstr "Seznam balíčků se nepodařilo načíst. Viz protokol."
 msgid "The package owns no files."
 msgstr "Balíček nevlastní žádné soubory."
 
-#: kxbps-qt/qml/Main.qml:432 kxbps-qt/qml/views/RepositoriesView.qml:217
+#: kxbps-qt/qml/Main.qml:432 kxbps-qt/qml/views/RepositoriesView.qml:210
 msgid ""
 "The polkit policy is missing, so the system cannot ask for a password: run "
 "packaging/install.sh."
@@ -1890,32 +1917,32 @@ msgstr ""
 "Repozitáře nelze načíst. Seznam níže je nezměněn. Poslední úspěšná kontrola: "
 "%1."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:185
+#: kxbps-qt/qml/views/RepositoriesView.qml:179
 msgid "The repository %1 could not be checked."
 msgstr "Úložiště %1 se nepodařilo ověřit."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:181
+#: kxbps-qt/qml/views/RepositoriesView.qml:175
 msgid "The repository %1 did not answer in time."
 msgstr "Úložiště %1 neodpovědělo včas."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:177
+#: kxbps-qt/qml/views/RepositoriesView.qml:171
 msgid "The repository %1 did not answer with a repository."
 msgstr "Úložiště %1 neodpovědělo úložištěm."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:175
+#: kxbps-qt/qml/views/RepositoriesView.qml:169
 msgid ""
 "The repository %1 did not answer with a status the package manager accepts."
 msgstr "Úložiště %1 neodpovědělo stavem, který správce balíčků přijímá."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:183
+#: kxbps-qt/qml/views/RepositoriesView.qml:177
 msgid "The repository %1 did not answer."
 msgstr "Úložiště %1 neodpovědělo."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:179
+#: kxbps-qt/qml/views/RepositoriesView.qml:173
 msgid "The repository %1 is not served over HTTPS."
 msgstr "Úložiště %1 není poskytováno přes HTTPS."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:214
+#: kxbps-qt/qml/views/RepositoriesView.qml:207
 msgid "The repository helper at %1 is not executable."
 msgstr "Pomocný program repozitářů v %1 není spustitelný."
 
@@ -1959,7 +1986,7 @@ msgstr "Transakce byla ukončena signálem"
 msgid "The update check failed. See the log."
 msgstr "Kontrola aktualizací selhala. Viz protokol."
 
-#: kxbps-qt/qml/views/MirrorsView.qml:378
+#: kxbps-qt/qml/views/MirrorsView.qml:361
 msgid "The xbps configuration could not be parsed."
 msgstr "Konfiguraci xbps nelze zpracovat."
 
@@ -1975,13 +2002,13 @@ msgstr ""
 "Jejich přesná verze není nainstalována nebo je soubor v mezipaměti "
 "poškozený. Uvolní se přibližně %1."
 
-#: kxbps-qt/qml/views/SettingsView.qml:270
+#: kxbps-qt/qml/views/SettingsView.qml:335
 msgid ""
 "These settings are saved in the application's data directory and survive a "
 "restart."
 msgstr "Tato nastavení se ukládají do adresáře dat aplikace a přežijí restart."
 
-#: kxbps-qt/qml/components/MirrorDelegate.qml:106
+#: kxbps-qt/qml/components/MirrorDelegate.qml:97
 #: kxbps-qt/qml/views/HistoryView.qml:54
 msgid "Timed out"
 msgstr "Vypršel čas"
@@ -2034,13 +2061,13 @@ msgstr "Rozbalování %1…"
 msgid "Unpacking packages…"
 msgstr "Rozbalování balíčků…"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:85
+#: kxbps-qt/qml/views/RepositoriesView.qml:81
 msgid "Unsigned"
 msgstr "Nepodepsáno"
 
 #: kxbps-qt/qml/components/PlanDialog.qml:149
 #: kxbps-qt/qml/components/QueueDelegate.qml:37
-#: kxbps-qt/qml/views/HistoryView.qml:78 kxbps-qt/qml/views/HistoryView.qml:157
+#: kxbps-qt/qml/views/HistoryView.qml:78 kxbps-qt/qml/views/HistoryView.qml:207
 msgid "Update"
 msgstr "Aktualizovat"
 
@@ -2064,7 +2091,7 @@ msgstr "Aktualizovatelné"
 msgid "Upgradable: installed packages with a newer version in the repository."
 msgstr "Aktualizovatelné: nainstalované balíčky s novější verzí v repozitáři."
 
-#: kxbps-qt/qml/views/SettingsView.qml:60
+#: kxbps-qt/qml/views/SettingsView.qml:128
 msgid "Use desktop notifications"
 msgstr "Používat oznámení na ploše"
 
@@ -2093,7 +2120,7 @@ msgstr "Webová stránka"
 msgid "What KXbps does"
 msgstr "Co KXbps dělá"
 
-#: kxbps-qt/qml/views/SettingsView.qml:61
+#: kxbps-qt/qml/views/SettingsView.qml:129
 msgid "When off, only the tray icon shows available updates."
 msgstr ""
 "Když je vypnuto, dostupné aktualizace ukazuje jen ikona v systémové liště."
@@ -2110,7 +2137,7 @@ msgstr ""
 msgid "Where KXbps keeps its data"
 msgstr "Kde KXbps uchovává data"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:55 kxbps-qt/qml/views/MirrorsView.qml:71
+#: kxbps-qt/qml/views/MirrorsView.qml:53 kxbps-qt/qml/views/MirrorsView.qml:68
 msgid "Worldwide"
 msgstr "Celý svět"
 
@@ -2166,60 +2193,14 @@ msgstr "balíčky xbps (*.xbps)"
 msgid "xbps printed an unexpected line: %1"
 msgstr "xbps vypsal neočekávaný řádek: %1"
 
-#: kxbps-qt/qml/views/MirrorsView.qml:321
+#: kxbps-qt/qml/views/MirrorsView.qml:309
 msgid "xbps reads %1"
 msgstr "xbps čte %1"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:115
+#: kxbps-qt/qml/views/RepositoriesView.qml:110
 msgid "xbps reads it, but no void-repo package installs it."
 msgstr "xbps jej čte, ale žádný balíček void-repo jej neinstaluje."
 
 #: kxbps-qt/qml/views/HelpView.qml:102
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps čte svou konfiguraci z /etc/xbps.d."
-
-#~ msgid "Mirror set, but the package index could not be refreshed: %1"
-#~ msgstr "Zrcadlo nastaveno, ale index balíčků se nepodařilo obnovit: %1"
-
-#~ msgid "No repository offers them any more. About %1 will be freed."
-#~ msgstr "Žádné úložiště je již nenabízí. Uvolní se přibližně %1."
-
-#~ msgid ""
-#~ "Remove the archives of packages that are not installed? About %1 will be "
-#~ "freed. Installed packages stay installed."
-#~ msgstr ""
-#~ "Odstranit archivy balíčků, které nejsou nainstalované? Uvolní se "
-#~ "přibližně %1. Nainstalované balíčky zůstanou."
-
-#~ msgid ""
-#~ "Remove the archives of packages that are not installed? The size could "
-#~ "not be measured. Installed packages stay installed."
-#~ msgstr ""
-#~ "Odstranit archivy balíčků, které nejsou nainstalované? Velikost se "
-#~ "nepodařilo změřit. Nainstalované balíčky zůstanou."
-
-#~ msgid ""
-#~ "Remove the outdated archives no repository offers any more? About %1 will "
-#~ "be freed. Installed packages stay installed."
-#~ msgstr ""
-#~ "Odstranit zastaralé archivy, které již žádné úložiště nenabízí? Uvolní se "
-#~ "přibližně %1. Nainstalované balíčky zůstanou."
-
-#~ msgid ""
-#~ "Remove the outdated archives no repository offers any more? The size "
-#~ "could not be measured. Installed packages stay installed."
-#~ msgstr ""
-#~ "Odstranit zastaralé archivy, které již žádné úložiště nenabízí? Velikost "
-#~ "se nepodařilo změřit. Nainstalované balíčky zůstanou."
-
-#~ msgid "Their exact version is not installed. About %1 will be freed."
-#~ msgstr "Jejich přesná verze není nainstalována. Uvolní se přibližně %1."
-
-#~ msgid "Everything"
-#~ msgstr "Vše"
-
-#~ msgid "Remove every cached package, installed or not?"
-#~ msgstr "Odebrat všechny balíčky z mezipaměti, nainstalované i ne?"
-
-#~ msgid "Remove the cached packages no repository carries any more?"
-#~ msgstr "Odebrat balíčky z mezipaměti, které už žádný repozitář neobsahuje?"

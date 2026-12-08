@@ -16,6 +16,8 @@ Item {
         property bool logTimestamps: false
         property string autostartErrorKey: ""
         property string autostartErrorArg: ""
+        property string appearanceErrorKey: ""
+        property string appearanceErrorArg: ""
         property string checkSchedule: "interval"
         property int updateCheckMinutes: 360
         property int dailyAt: 480

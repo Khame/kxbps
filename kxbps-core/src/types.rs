@@ -3,7 +3,7 @@
 
 //! Domain types shared by every KXbps layer.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::HashMap;
 
 use crate::xbps::InstallState;
@@ -157,6 +157,49 @@ pub enum CheckSchedule {
     Manual,
 }
 
+/// How the application picks its colour scheme.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Appearance {
+    /// Follow the desktop and its changes.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl Appearance {
+    /// The key `prefs.json` stores.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
+    /// Reads a key; unknown means System.
+    pub fn of(value: &str) -> Self {
+        match value {
+            "light" => Self::Light,
+            "dark" => Self::Dark,
+            _ => Self::System,
+        }
+    }
+}
+
+impl Serialize for Appearance {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.key())
+    }
+}
+
+impl<'de> Deserialize<'de> for Appearance {
+    /// Unknown values mean System.
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::of(&String::deserialize(deserializer)?))
+    }
+}
+
 /// User preferences persisted across sessions.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -164,6 +207,9 @@ pub struct Prefs {
     /// Applies to the start-up check only; in-session checks announce anyway.
     pub notify_on_start: bool,
     pub desktop: bool,
+    /// System, Light or Dark.
+    #[serde(default)]
+    pub appearance: Appearance,
     /// Show log timestamps.
     #[serde(default)]
     pub log_timestamps: bool,
@@ -342,6 +388,7 @@ mod tests {
         let prefs = Prefs {
             notify_on_start: true,
             desktop: false,
+            appearance: Appearance::System,
             dismissed: String::new(),
             start_with_session: false,
             update_check_minutes: 180,
@@ -384,10 +431,45 @@ mod tests {
     }
 
     #[test]
+    fn appearance_defaults_to_system_for_older_files() {
+        let prefs: Prefs = serde_json::from_str(
+            r#"{"notifyOnStart":true,"desktop":true,"dismissed":"","startWithSession":true}"#,
+        )
+        .expect("decode an older file");
+        assert_eq!(prefs.appearance, Appearance::System);
+    }
+
+    #[test]
+    fn an_unknown_appearance_falls_back_to_system_and_keeps_the_rest() {
+        let prefs: Prefs = serde_json::from_str(
+            r#"{"notifyOnStart":false,"desktop":true,"appearance":"sepia",
+                "startWithSession":false,"updateCheckMinutes":180}"#,
+        )
+        .expect("decode a file with an unknown value");
+        assert_eq!(prefs.appearance, Appearance::System);
+        assert!(!prefs.notify_on_start);
+        assert_eq!(prefs.update_check_minutes, 180);
+    }
+
+    #[test]
+    fn appearance_keys_round_trip() {
+        for (appearance, key) in [
+            (Appearance::System, "system"),
+            (Appearance::Light, "light"),
+            (Appearance::Dark, "dark"),
+        ] {
+            let json = serde_json::to_string(&appearance).expect("serialise");
+            assert_eq!(json, format!("\"{key}\""));
+            assert_eq!(Appearance::of(key), appearance);
+        }
+    }
+
+    #[test]
     fn an_autostart_turned_off_survives_the_round_trip() {
         let prefs = Prefs {
             notify_on_start: true,
             desktop: false,
+            appearance: Appearance::System,
             dismissed: String::new(),
             start_with_session: false,
             update_check_minutes: 360,

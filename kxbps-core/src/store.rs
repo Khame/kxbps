@@ -130,6 +130,7 @@ fn default_prefs() -> Prefs {
     Prefs {
         notify_on_start: true,
         desktop: true,
+        appearance: crate::types::Appearance::System,
         dismissed: String::new(),
         start_with_session: true,
         update_check_minutes: DEFAULT_UPDATE_CHECK_MINUTES,
@@ -398,7 +399,17 @@ impl Store {
         self.dirty = true;
     }
 
-    /// The update signature the user dismissed, so it is not announced twice.
+    /// Stores the scheme; true when changed.
+    pub fn set_pref_appearance(&mut self, appearance: crate::types::Appearance) -> bool {
+        if self.prefs.appearance == appearance {
+            return false;
+        }
+        self.prefs.appearance = appearance;
+        self.dirty = true;
+        true
+    }
+
+    /// The dismissed update signature.
     pub fn set_pref_dismissed_version(&mut self, signature: &str) {
         self.prefs.dismissed = signature.to_string();
         self.dirty = true;
@@ -535,6 +546,7 @@ impl Store {
         // Built from `default_prefs`; the desktop switch survives a reset.
         self.prefs = Prefs {
             desktop: self.prefs.desktop,
+            appearance: self.prefs.appearance,
             ..default_prefs()
         };
         self.synced_at = None;
@@ -1198,6 +1210,7 @@ mod tests {
         let prefs = Prefs {
             notify_on_start: false,
             desktop: true,
+            appearance: crate::types::Appearance::System,
             dismissed: "7".to_string(),
             start_with_session: false,
             update_check_minutes: 60,
@@ -1910,6 +1923,37 @@ mod tests {
     }
 
     #[test]
+    fn appearance_survives_a_save_and_an_unrelated_change() {
+        let dir = TempDir::new("appearance-roundtrip");
+        let mut store = Store::fresh();
+        assert_eq!(store.prefs.appearance, crate::types::Appearance::System);
+        assert!(store.set_pref_appearance(crate::types::Appearance::Dark));
+        assert!(!store.set_pref_appearance(crate::types::Appearance::Dark));
+        store.set_pref_log_timestamps(true);
+
+        store.save_at(dir.path()).expect("save");
+        let loaded = Store::load_at(dir.path()).expect("load");
+        assert_eq!(loaded.prefs.appearance, crate::types::Appearance::Dark);
+        assert!(loaded.prefs.log_timestamps);
+    }
+
+    #[test]
+    fn an_unknown_appearance_loads_as_system_and_keeps_the_rest() {
+        let dir = TempDir::new("appearance-unknown");
+        fs::write(
+            dir.path().join(PREFS_FILE),
+            br#"{"notifyOnStart":false,"desktop":true,"appearance":"sepia",
+                 "dismissed":"","startWithSession":false}"#,
+        )
+        .expect("seed prefs");
+
+        let mut store = Store::load_at(dir.path()).expect("load");
+        assert_eq!(store.prefs.appearance, crate::types::Appearance::System);
+        assert!(!store.prefs.notify_on_start);
+        assert!(store.take_problem().is_none(), "the file is not broken");
+    }
+
+    #[test]
     fn reset_restores_the_interval_defaults() {
         let mut store = Store::fresh();
         store.set_pref_desktop_notifications(true);
@@ -1920,14 +1964,11 @@ mod tests {
 
         assert_eq!(store.prefs.update_check_minutes, 360);
         assert_eq!(store.prefs.last_check_at, 0);
-        assert!(
-            store.prefs.desktop,
-            "the desktop switch is still the one value a reset keeps"
-        );
+        assert!(store.prefs.desktop, "the desktop switch survives a reset");
     }
 
     #[test]
-    fn reset_clears_the_users_choices_and_keeps_the_desktop_preference() {
+    fn reset_clears_the_users_choices_and_keeps_the_window_preferences() {
         let mut store = Store::fresh();
         put(&mut store, "vim", "9.1.1700_1", true, 7);
         store.toggle_queue("vim", QueueAction::Install);
@@ -1936,6 +1977,7 @@ mod tests {
         store.set_pref_desktop_notifications(true);
         store.set_pref_dismissed_version("42");
         store.set_pref_start_with_session(false);
+        store.set_pref_appearance(crate::types::Appearance::Dark);
         store.synced_at = Some(9);
 
         store.reset();
@@ -1951,6 +1993,7 @@ mod tests {
             Prefs {
                 notify_on_start: true,
                 desktop: true,
+                appearance: crate::types::Appearance::Dark,
                 dismissed: String::new(),
                 start_with_session: true,
                 update_check_minutes: 360,
