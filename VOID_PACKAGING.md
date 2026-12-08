@@ -127,11 +127,13 @@ cd void-packages
 
 `xlint` is not in the tree either: `sudo xbps-install xtools` provides it.
 
-The package directory is a copy, not a link:
+The package directory is a copy, not a link. In the commands below,
+`<kxbps-checkout>` is this repository and `<void-packages>` is your
+void-packages checkout:
 
 ```sh
 mkdir -p srcpkgs/kxbps
-cp ~/workspace/projects/software/khaxbps/packaging/void/template srcpkgs/kxbps/
+cp <kxbps-checkout>/packaging/void/template srcpkgs/kxbps/
 ```
 
 The build downloads the tag archive, so a pushed tag is all it needs. When the
@@ -141,13 +143,13 @@ names a cached distfile after the basename of its URL, so the file has to be
 unused and the build goes to the network instead:
 
 ```sh
-cd ~/workspace/projects/software/khaxbps
+cd <kxbps-checkout>
 ./packaging/void/prepare-local.py
-mkdir -p ~/workspace/projects/software/void/void-packages/hostdir/sources/kxbps-<version>
+mkdir -p <void-packages>/hostdir/sources/kxbps-<version>
 cp kxbps-<version>.tar.gz \
-    ~/workspace/projects/software/void/void-packages/hostdir/sources/kxbps-<version>/v<version>.tar.gz
+    <void-packages>/hostdir/sources/kxbps-<version>/v<version>.tar.gz
 
-cd ~/workspace/projects/software/void/void-packages
+cd <void-packages>
 ./xbps-src pkg kxbps
 xlint srcpkgs/kxbps/template
 ```
@@ -244,7 +246,7 @@ sudo xbps-install -R /tmp/kxbps-local-repo \
 so a rebuild needs `revision` bumped. `-f` forces it and leaves the installed
 metadata stale in every place you would check later.
 
-## Things that bit me
+## Pitfalls
 
 - `xbps-rindex -S` does not replace an existing `.sig2`. It exits 0 without a
   word and leaves the old signature, which then fails to verify. Remove the file
@@ -290,10 +292,10 @@ The version has to agree in five places at the same time:
 | `CHANGELOG.md` | by hand |
 | `packaging/void/template` (`version`, `checksum`) | by hand, against the tag archive |
 
-`python3 packaging/void/verify-release.py --tarball v<version>.tar.gz
---void-packages <path>` checks all of them and exits nonzero on the first
-mismatch; the tarball is the fetched tag archive, not the local build. Run it
-before tagging and again after the checksum update.
+`./packaging/void/verify-release.py --tarball v<version>.tar.gz
+--void-packages <void-packages>` checks all of them and exits nonzero on the
+first mismatch; the tarball is the fetched tag archive, not the local build.
+Run it before tagging and again after the checksum update.
 
 ## Publishing
 
@@ -309,6 +311,9 @@ xbps reads `<repository>/<arch>-repodata`, so the two indexes never mix and a
 musl host cannot be offered a glibc package. Each directory carries its own
 packages, its own `.sig2` files and its own index.
 
+`<Khame/void-packages>` below is your clone of that fork; `<void-packages>` is
+the checkout the packages were built in.
+
 To publish a new revision:
 
 1. For a new version, set it in `Cargo.toml`, `man/kxbps.1`, the metainfo and
@@ -318,7 +323,8 @@ To publish a new revision:
 2. Commit, tag `v<version>`, and push the tag. The template downloads the tag
    archive, so a tree that is only local cannot be built by anyone else.
 3. Take the checksum from that archive, put it in `packaging/void/template`, run
-   `verify-release.py --void-packages <path>` and commit the result:
+   `./packaging/void/verify-release.py --void-packages <void-packages>` and
+   commit the result:
 
    ```sh
    curl -fsSL https://github.com/Khame/kxbps/archive/refs/tags/v<version>.tar.gz |
