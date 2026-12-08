@@ -159,9 +159,13 @@ pub mod qobject {
         /// `xbps-query -L` plus the `.conf` files, as a JSON array of
         /// `{url, count, signed, file}`.
         #[qproperty(QString, system_repos, READ, NOTIFY)]
-        /// The four official repositories as JSON, each with `inUse` and the
-        /// `/etc` file that shadows it.
-        #[qproperty(QString, repo_extras, READ, NOTIFY)]
+        /// The repositories page as JSON: one row per repository, the four
+        /// official extras first, each with its switch state or the reason it
+        /// has none.
+        #[qproperty(QString, repo_rows, READ, NOTIFY)]
+        /// How many repositories xbps reads, so the footer and the
+        /// last-repository guard count the same thing.
+        #[qproperty(i32, repo_count, READ, NOTIFY)]
         /// The selected mirror is not the system one.
         #[qproperty(bool, pending, READ, NOTIFY)]
         /// A system read is in flight.
@@ -180,6 +184,10 @@ pub mod qobject {
         /// The repository helper and its policy are both installed. The two
         /// helpers ship together, but the check names the one the page runs.
         #[qproperty(bool, repo_helper_ready, READ, CONSTANT)]
+        /// The mirror helper this binary drives; the message names this file.
+        #[qproperty(QString, helper_path, READ, CONSTANT)]
+        /// The repository helper this binary drives.
+        #[qproperty(QString, repo_helper_path, READ, CONSTANT)]
         #[qproperty(QString, repo_helper_error_key, READ, CONSTANT)]
         type MirrorBackend = super::MirrorBackendRust;
 
@@ -378,7 +386,8 @@ pub struct MirrorBackendRust {
     system_mirror_error: QString,
     system_mirror_error_args: QStringList,
     system_repos: QString,
-    repo_extras: QString,
+    repo_rows: QString,
+    repo_count: i32,
     /// The same extras as values, for the invokable that starts a job.
     extras: Vec<crate::repo_extras::RepoExtra>,
     /// The saved selection is not what xbps uses; see [`SystemState::pending`].
@@ -399,6 +408,11 @@ pub struct MirrorBackendRust {
     repo_helper_ready: bool,
     /// The key for the reason `repo_helper_ready` is false.
     repo_helper_error_key: QString,
+    /// The helper paths this binary drives, for the messages.
+    helper_path: QString,
+    repo_helper_path: QString,
+    /// The same paths as values, for the command the drawer shows.
+    helpers: kxbps_core::transaction::HelperPaths,
     /// How many system reads were started; only the newest may write.
     system_generation: Arc<AtomicU64>,
     /// The transport the system read uses; tests install a fake.
@@ -410,8 +424,11 @@ pub struct MirrorBackendRust {
 impl Default for MirrorBackendRust {
     /// Only used before `initialize` runs; the model stays null until then.
     fn default() -> Self {
-        let helper = helper_state(Path::new(HELPER_PATH), Path::new(POLICY_PATH));
-        let repo_helper = helper_state(Path::new(REPO_HELPER_PATH), Path::new(POLICY_PATH));
+        let helpers = kxbps_core::transaction::HelperPaths::resolve(
+            &std::env::current_exe().unwrap_or_default(),
+        );
+        let helper = helper_state(&helpers.mirror, Path::new(POLICY_PATH));
+        let repo_helper = helper_state(&helpers.repo, Path::new(POLICY_PATH));
         Self {
             model: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
             owner: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
@@ -427,7 +444,8 @@ impl Default for MirrorBackendRust {
             system_mirror_error: QString::from(""),
             system_mirror_error_args: QStringList::default(),
             system_repos: QString::from("[]"),
-            repo_extras: QString::from("[]"),
+            repo_rows: QString::from("[]"),
+            repo_count: 0,
             extras: Vec::new(),
             pending: false,
             current_mirror_error: QString::from(""),
@@ -438,6 +456,9 @@ impl Default for MirrorBackendRust {
             helper_error_key: QString::from(helper.key()),
             repo_helper_ready: repo_helper.ready(),
             repo_helper_error_key: QString::from(repo_helper.key()),
+            helper_path: QString::from(helpers.mirror.display().to_string()),
+            repo_helper_path: QString::from(helpers.repo.display().to_string()),
+            helpers,
             system_generation: Arc::new(AtomicU64::new(0)),
             invoke: production_invoke(),
             config_path: std::path::PathBuf::from(SYSTEM_CONFIG),
@@ -463,11 +484,8 @@ fn adopt_system(data: &mut MirrorBackendRust) {
         .collect::<QStringList>();
     data.system_repos = QString::from(data.system.repos_json.as_str());
     data.extras = data.system.extras.clone();
-    data.repo_extras = QString::from(
-        serde_json::to_string(&data.extras)
-            .unwrap_or_else(|_| String::from("[]"))
-            .as_str(),
-    );
+    data.repo_rows = QString::from(data.system.repo_rows_json.as_str());
+    data.repo_count = i32::try_from(data.system.repo_count).unwrap_or(i32::MAX);
     data.pending = data.system.pending(&data.current_mirror.to_string());
 }
 
@@ -749,7 +767,8 @@ impl qobject::MirrorBackend {
         self.as_mut().system_mirror_error_changed();
         self.as_mut().system_mirror_error_args_changed();
         self.as_mut().system_repos_changed();
-        self.as_mut().repo_extras_changed();
+        self.as_mut().repo_rows_changed();
+        self.as_mut().repo_count_changed();
         self.as_mut().system_loading_changed();
         self.as_mut().pending_changed();
     }
@@ -816,6 +835,11 @@ impl qobject::MirrorBackend {
 
     fn remove_repository(mut self: Pin<&mut Self>, file: &cxx_qt_lib::QString) -> QObjectMutPtr {
         let value = file.to_string();
+        // The main repository is not removable here: xbps with none installs
+        // nothing, and the mirror page is where it changes.
+        if crate::repo_extras::is_main_repository(&self.config_path, &value) {
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        }
         self.as_mut().start_repo_job("remove", &value)
     }
 
@@ -833,6 +857,15 @@ impl qobject::MirrorBackend {
         let Some(extra) = self.extras.iter().find(|extra| extra.id == wanted).cloned() else {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         };
+        // The switch is offered only where the page can keep its promise: a
+        // repository kept alive by a file the package does not own, or read
+        // without the package installed, comes back as no job at all.
+        let Some(wanted_on) = crate::repo_extras::action(&extra) else {
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        };
+        if wanted_on != on {
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        }
         let owner = self.owner;
         if owner.as_ptr().is_null() {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
@@ -869,6 +902,12 @@ impl qobject::MirrorBackend {
         if value.is_empty() || owner.as_ptr().is_null() {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
+        // The argv in the drawer before it runs: a build shows its own helper.
+        let logged = {
+            let argv = kxbps_core::transaction::repo_argv_with(&self.helpers.repo, verb, value);
+            kxbps_core::format::logged_command(&argv)
+        };
+        self.as_mut().log_line(&logged);
         let payload = crate::job_backend::repo_payload_json(verb, value);
         let job = qobject::start_mirror_job(owner, &QString::from(payload.as_str()));
         let moved = {

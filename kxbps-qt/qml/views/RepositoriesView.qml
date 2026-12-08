@@ -1,12 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The repositories xbps reads, and the two edits this tool owns.
+// The repositories xbps reads: one row each, in xbps's own order, then the
+// official extras that are not installed.
 //
-// The list is the system's: `/etc/xbps.d` plus `xbps-query -L`, read through the
-// mirror backend. Any `.conf` under `/etc/xbps.d` with one `repository=` line
-// can be removed, whoever wrote it; a file under `/usr/share/xbps.d` belongs to
-// a package and shows no button, and the last repository left is refused.
+// The trailing control says where the row comes from. A repository a
+// `void-repo-*` package installs carries a switch, because turning it off means
+// removing that package. A `.conf` file under `/etc/xbps.d` carries the remove
+// button. The main repository carries neither: xbps without it installs
+// nothing, and the mirror page is where it changes.
+//
+// The switch never moves on its own click. `checked` is the backend's value and
+// `checkable` is off, so the knob moves when the re-read that follows the job
+// says the package is in; a cancelled password prompt therefore leaves the page
+// telling the truth. `pendingRow` names the row whose job runs, because a
+// switch that waits for root needs to say it is waiting.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -25,30 +33,132 @@ Item {
     // releases the previous one when it hands over the next.
     signal jobStarted(var startedJob)
 
-    readonly property var repos: Wire.array(mirrorBackend ? mirrorBackend.systemRepos : "[]")
+    readonly property var rows: Wire.array(mirrorBackend ? mirrorBackend.repoRows : "[]")
+    readonly property int repoCount: mirrorBackend !== null ? mirrorBackend.repoCount : 0
     readonly property bool busy: mirrorBackend !== null && mirrorBackend.applyBusy
     readonly property bool ready: mirrorBackend !== null && mirrorBackend.repoHelperReady
+    // The row whose privileged job is running; its second line says so.
+    property string pendingRow: ""
     property string newUrl: ""
 
-    // A file under /etc/xbps.d: the helper may remove it. A file from
-    // /usr/share/xbps.d belongs to a package and is read-only here.
-    function removable(repo) {
-        return typeof repo.file === "string" && repo.file.length > 0 && repo.system !== true
+    onBusyChanged: {
+        if (!view.busy) {
+            view.pendingRow = ""
+        }
     }
 
-    // The last repository is refused: xbps with none is a broken system.
-    readonly property bool lastRepository: view.repos.length <= 1
+    // A repository is one row: an extra is named by its id, a file by its URL.
+    function rowKey(row) {
+        return row.extraId.length > 0 ? row.extraId : row.url
+    }
 
-    // One official extra: on installs its package, off removes the package and
-    // the /etc file that would otherwise keep the repository alive.
-    function toggleExtra(extra) {
+    // The official repositories keep the names Void gives them. A repository
+    // name is a name, like a package name: it stays untranslated, and
+    // capitalising it is what a list of names does.
+    function extraName(id) {
+        switch (id) {
+        case "debug":
+            return "Debug"
+        case "multilib":
+            return "Multilib"
+        case "multilib-nonfree":
+            return "Multilib nonfree"
+        case "nonfree":
+            return "Nonfree"
+        }
+        return id
+    }
+
+    // An official repository is named; every other row is a URL and nothing
+    // else, so the name is what the eye lands on and the URL follows under it.
+    function title(row) {
+        return row.kind === "extra" ? view.extraName(row.extraId) : row.url
+    }
+
+    // The URL xbps reads, the file that defines it, or the package that would
+    // install it — whichever this row actually has.
+    function subtitle(row) {
+        if (row.kind === "extra") {
+            return row.url.length > 0 ? row.url : row.package
+        }
+        return row.file.length > 0 ? row.file : row.package
+    }
+
+    function signatureText(row) {
+        switch (row.signature) {
+        case "signed":
+            return i18nd("kxbps", "Signed")
+        case "maybe":
+            return i18nd("kxbps", "Signature uncertain")
+        case "unsigned":
+            return i18nd("kxbps", "Unsigned")
+        }
+        return ""
+    }
+
+    function signatureColor(row) {
+        switch (row.signature) {
+        case "signed":
+            return Kirigami.Theme.positiveTextColor
+        case "maybe":
+            return Kirigami.Theme.neutralTextColor
+        case "unsigned":
+            return Kirigami.Theme.negativeTextColor
+        }
+        return Kirigami.Theme.disabledTextColor
+    }
+
+    function pendingText(row) {
+        return row.inUse
+               ? i18nd("kxbps", "Removing…")
+               : i18nd("kxbps", "Installing…")
+    }
+
+    // Why this row has no switch. A blocked row is not a broken row: it is a
+    // repository some other file keeps alive, and the sentence names that file.
+    function blockedText(row) {
+        switch (row.blockedKey) {
+        case "extraBlockedUnpackaged":
+            return row.blockedArgs.length > 0 && row.blockedArgs[0].length > 0
+                   ? i18nd("kxbps", "Configured by %1, a file no package owns.", row.blockedArgs[0])
+                   : i18nd("kxbps", "xbps reads it, but no void-repo package installs it.")
+        case "extraBlockedShadow":
+            return i18nd("kxbps", "Kept configured by %1; remove that file first.", row.blockedArgs[0])
+        }
+        return ""
+    }
+
+    // Installing needs no helper; removing runs it only when a file has to go
+    // with the package, which the backend reports as `needsHelper`.
+    function switchEnabled(row) {
+        return !view.busy && row.blockedKey.length === 0
+               && (view.ready || !row.inUse || !row.needsHelper)
+    }
+
+    function toggle(row) {
         if (view.mirrorBackend === null) {
             return
         }
-        const job = view.mirrorBackend.toggleRepoExtra(extra.id, !extra.inUse)
-        if (job !== null) {
-            view.jobStarted(job)
+        view.pendingRow = view.rowKey(row)
+        const job = view.mirrorBackend.toggleRepoExtra(row.extraId, !row.inUse)
+        if (job === null) {
+            view.pendingRow = ""
+            return
         }
+        view.jobStarted(job)
+    }
+
+    function remove(row) {
+        if (view.mirrorBackend === null || row.kind !== "file" || row.main) {
+            return
+        }
+        view.pendingRow = view.rowKey(row)
+        const job = view.mirrorBackend.removeRepository(row.file)
+        if (job === null) {
+            view.pendingRow = ""
+            return
+        }
+        view.jobStarted(job)
     }
 
     function add() {
@@ -62,25 +172,16 @@ Item {
         }
     }
 
-    function remove(repo) {
-        if (view.mirrorBackend === null || !view.removable(repo)) {
-            return
-        }
-        const job = view.mirrorBackend.removeRepository(repo.file)
-        if (job !== null) {
-            view.jobStarted(job)
-        }
-    }
-
     // The one sentence for a missing privileged half, chosen by the key the
     // backend sent. A disabled button with no reason is the bug this names.
     function helperText(key) {
         switch (key) {
         case "errorMirrorHelperMissing":
-            return i18nd("kxbps", "Adding and removing repositories needs %1, which packaging/install.sh installs.",
-                         "/usr/libexec/kxbps-repo-apply")
+            return i18nd("kxbps", "Adding and removing repository files needs %1, which packaging/install.sh installs.",
+                         view.mirrorBackend ? view.mirrorBackend.repoHelperPath : "")
         case "errorMirrorHelperNotExecutable":
-            return i18nd("kxbps", "The repository helper at %1 is not executable.", "/usr/libexec/kxbps-repo-apply")
+            return i18nd("kxbps", "The repository helper at %1 is not executable.",
+                         view.mirrorBackend ? view.mirrorBackend.repoHelperPath : "")
         case "errorMirrorPolicyMissing":
             return i18nd("kxbps", "The polkit policy is missing, so the system cannot ask for a password: run packaging/install.sh.")
         }
@@ -152,29 +253,6 @@ Item {
 
         QQC2.Label {
             Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.largeSpacing
-            Layout.rightMargin: Kirigami.Units.largeSpacing
-            text: i18nd("kxbps", "Void repositories")
-            font.bold: true
-        }
-
-        Repeater {
-            model: Wire.array(view.mirrorBackend ? view.mirrorBackend.repoExtras : "[]")
-            delegate: QQC2.CheckBox {
-                id: extraSwitch
-                required property var modelData
-                Layout.fillWidth: true
-                Layout.leftMargin: Kirigami.Units.largeSpacing
-                Layout.rightMargin: Kirigami.Units.largeSpacing
-                text: modelData.id
-                checked: modelData.inUse
-                enabled: view.ready && !view.busy
-                onClicked: view.toggleExtra(modelData)
-            }
-        }
-
-        QQC2.Label {
-            Layout.fillWidth: true
             Layout.margins: Kirigami.Units.largeSpacing
             visible: mirrorBackend !== null && mirrorBackend.systemLoading
             text: i18nd("kxbps", "Reading repositories…")
@@ -184,7 +262,7 @@ Item {
         QQC2.Label {
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.largeSpacing
-            visible: !(mirrorBackend !== null && mirrorBackend.systemLoading) && view.repos.length === 0
+            visible: !(mirrorBackend !== null && mirrorBackend.systemLoading) && view.rows.length === 0
             text: i18nd("kxbps", "No repository is configured.")
             color: Kirigami.Theme.disabledTextColor
         }
@@ -194,7 +272,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: view.repos
+            model: view.rows
 
             QQC2.ScrollBar.vertical: QQC2.ScrollBar {
                 id: repoBar
@@ -202,13 +280,20 @@ Item {
             }
 
             delegate: QQC2.ItemDelegate {
+                id: repoRow
+
                 required property var modelData
+
+                readonly property bool isExtra: modelData.kind === "extra"
+                readonly property bool isFile: modelData.kind === "file"
+                readonly property bool isPending: view.pendingRow === view.rowKey(modelData)
+                readonly property bool blocked: modelData.blockedKey.length > 0
 
                 width: repoList.width - (repoBar.visible ? repoBar.width : 0)
                 height: Kirigami.Units.gridUnit * 2.6
+                highlighted: false
 
-                Accessible.name: modelData.url
-                Accessible.description: modelData.file
+                Accessible.name: view.title(modelData)
 
                 contentItem: RowLayout {
                     spacing: Kirigami.Units.largeSpacing
@@ -220,34 +305,76 @@ Item {
 
                         QQC2.Label {
                             Layout.fillWidth: true
-                            text: modelData.url
-                            font.family: "monospace"
+                            text: view.title(modelData)
+                            // A URL reads in monospace, a repository name does not.
+                            font.family: repoRow.isExtra || modelData.url.length === 0
+                                         ? Kirigami.Theme.defaultFont.family
+                                         : "monospace"
                             elide: Text.ElideMiddle
                         }
 
                         QQC2.Label {
                             Layout.fillWidth: true
-                            text: modelData.file
+                            text: repoRow.blocked
+                                  ? view.blockedText(modelData)
+                                  : (repoRow.isPending
+                                     ? view.pendingText(modelData)
+                                     : view.subtitle(modelData))
                             font: Kirigami.Theme.smallFont
-                            color: Kirigami.Theme.disabledTextColor
-                            elide: Text.ElideMiddle
+                            color: repoRow.blocked || repoRow.isPending
+                                   ? Kirigami.Theme.neutralTextColor
+                                   : Kirigami.Theme.disabledTextColor
+                            elide: Text.ElideRight
                         }
                     }
 
                     QQC2.Label {
-                        visible: modelData.signed === true
-                        text: i18nd("kxbps", "Signed")
+                        visible: modelData.signature.length > 0
+                        text: view.signatureText(modelData)
                         font: Kirigami.Theme.smallFont
-                        color: Kirigami.Theme.positiveTextColor
+                        color: view.signatureColor(modelData)
                     }
 
+                    // The package is the switch. `checked` is bound through a
+                    // `Binding` element, because a click assigns `checked`
+                    // itself and would kill a plain expression; the click puts
+                    // the knob back where the system says it is, and the
+                    // re-read after the job moves it.
+                    QQC2.Switch {
+                        id: extraSwitch
+                        visible: repoRow.isExtra
+                        enabled: view.switchEnabled(modelData)
+                        Accessible.name: view.title(modelData)
+                        Accessible.checked: modelData.inUse
+                        onClicked: {
+                            extraSwitch.checked = modelData.inUse
+                            view.toggle(modelData)
+                        }
+                        Binding {
+                            target: extraSwitch
+                            property: "checked"
+                            value: modelData.inUse
+                            restoreMode: Binding.RestoreNone
+                        }
+                    }
+
+                    // A file under /etc/xbps.d can be removed; the main
+                    // repository cannot, and says why.
                     QQC2.ToolButton {
-                        visible: view.removable(modelData)
-                        icon.name: "edit-delete"
+                        visible: repoRow.isFile
+                        icon.name: modelData.main ? "object-locked" : "edit-delete"
                         text: i18nd("kxbps", "Remove repository")
                         display: QQC2.AbstractButton.IconOnly
-                        enabled: view.ready && !view.busy && !view.lastRepository
-                        Accessible.name: i18nd("kxbps", "Remove the repository %1", modelData.url)
+                        enabled: view.ready && !view.busy && !modelData.main
+                                 && view.repoCount > 1
+                        Accessible.name: modelData.main
+                                        ? i18nd("kxbps", "The main repository cannot be removed")
+                                        : i18nd("kxbps", "Remove the repository %1", modelData.url)
+                        QQC2.ToolTip.text: modelData.main
+                                           ? i18nd("kxbps", "The main repository: change it on the Mirror servers page.")
+                                           : i18nd("kxbps", "Remove the repository %1", modelData.url)
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                         onClicked: view.remove(modelData)
                     }
                 }
@@ -264,7 +391,7 @@ Item {
             Layout.rightMargin: Kirigami.Units.largeSpacing
             Layout.topMargin: Kirigami.Units.smallSpacing
             Layout.bottomMargin: Kirigami.Units.smallSpacing
-            text: i18ndp("kxbps", "%1 repository", "%1 repositories", view.repos.length)
+            text: i18ndp("kxbps", "%1 repository", "%1 repositories", view.repoCount)
             font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
             elide: Text.ElideRight

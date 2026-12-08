@@ -17,6 +17,7 @@ use kxbps_core::repository_edit::SYSTEM_CONFIG_DIR;
 use kxbps_core::xbps::{XbpsError, parse_repos};
 use serde::{Deserialize, Serialize};
 
+use crate::repo_extras::RepoExtra;
 use crate::xbps_runner::{READ_TIMEOUT_MS, run};
 use crate::xbps_snapshot::{Invoke, SharedInvoke};
 
@@ -82,6 +83,131 @@ pub fn repos_from_listing(
         .collect())
 }
 
+/// Which control a row of the repositories page carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RepoRowKind {
+    /// An official repository, toggled by installing or removing its package.
+    Extra,
+    /// A file under `/etc/xbps.d`, removable through the helper.
+    File,
+    /// A file under `/usr/share/xbps.d`, owned by a package and read-only here.
+    System,
+}
+
+/// One row of the repositories page.
+///
+/// The page shows one row per repository: an official extra stands for the row
+/// its package writes, so the same URL never appears twice.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoRow {
+    pub kind: RepoRowKind,
+    /// The URL xbps resolved; empty for an extra that is not in use.
+    pub url: String,
+    /// The bare `.conf` file name; empty for an extra that is not in use.
+    pub file: String,
+    pub signed: bool,
+    /// `signed`, `maybe`, `unsigned` or empty when xbps does not list it.
+    pub signature: String,
+    /// The extra's id; empty for a file row.
+    pub extra_id: String,
+    /// The package that installs the extra; empty for a file row.
+    pub package: String,
+    /// The extra is installed and xbps reads it.
+    pub in_use: bool,
+    /// The repository `00-repository-main.conf` names. It is never removed
+    /// here: xbps without it installs nothing, and the mirror page changes it.
+    pub main: bool,
+    /// Removing it runs the repository helper, which may be missing.
+    pub needs_helper: bool,
+    /// Why the row carries no switch; empty when it may.
+    pub blocked_key: String,
+    /// The arguments of [`Self::blocked_key`], in `%1…` order.
+    pub blocked_args: Vec<String>,
+}
+
+/// The rows of the repositories page: one per repository xbps reads, in its
+/// own order, then the official extras that are not installed.
+///
+/// A package-owned repository keeps its row and carries the switch that stands
+/// for its package, so the same URL never appears twice. A row whose URL is
+/// [`SystemState::current_url`] is the main repository: it has no control at
+/// all, because removing it leaves xbps with nothing to install from.
+pub fn repo_rows_from(
+    repos: &[SystemRepo],
+    extras: &[RepoExtra],
+    current_url: &str,
+    listing: &str,
+) -> Vec<RepoRow> {
+    let mut rows: Vec<RepoRow> = repos
+        .iter()
+        .map(|repo| {
+            // The switch belongs to the row even when xbps resolved it from
+            // the /etc copy of the package's own file: that copy is what the
+            // switch removes along with the package.
+            let extra = extras.iter().find(|extra| {
+                crate::repo_extras::tail_of(&repo.url) == Some(extra.tail.as_str())
+                    && (repo.system || extra.shadow_is_packaged)
+            });
+            match extra {
+                Some(extra) => RepoRow {
+                    kind: RepoRowKind::Extra,
+                    url: repo.url.clone(),
+                    file: repo.file.clone(),
+                    signed: repo.signed,
+                    signature: String::from(crate::repo_extras::signature_of(listing, &repo.url)),
+                    extra_id: extra.id.clone(),
+                    package: extra.package.clone(),
+                    in_use: true,
+                    main: false,
+                    needs_helper: !extra.shadow.is_empty(),
+                    blocked_key: extra.blocked_key.clone(),
+                    blocked_args: extra.blocked_args.clone(),
+                },
+                None => RepoRow {
+                    kind: if repo.system {
+                        RepoRowKind::System
+                    } else {
+                        RepoRowKind::File
+                    },
+                    url: repo.url.clone(),
+                    file: repo.file.clone(),
+                    signed: repo.signed,
+                    signature: String::from(crate::repo_extras::signature_of(listing, &repo.url)),
+                    extra_id: String::new(),
+                    package: String::new(),
+                    in_use: true,
+                    main: !current_url.is_empty() && repo.url == current_url,
+                    needs_helper: false,
+                    blocked_key: String::new(),
+                    blocked_args: Vec::new(),
+                },
+            }
+        })
+        .collect();
+    rows.extend(
+        extras
+            .iter()
+            .filter(|extra| !extra.in_use)
+            .map(|extra| RepoRow {
+                kind: RepoRowKind::Extra,
+                url: String::new(),
+                file: String::new(),
+                signed: false,
+                signature: String::new(),
+                extra_id: extra.id.clone(),
+                package: extra.package.clone(),
+                in_use: false,
+                main: false,
+                needs_helper: false,
+                blocked_key: extra.blocked_key.clone(),
+                blocked_args: extra.blocked_args.clone(),
+            }),
+    );
+    rows
+}
+
 /// The whole system half of the backend: what xbps uses and what defines it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SystemState {
@@ -95,6 +221,10 @@ pub struct SystemState {
     pub repos_json: String,
     /// The four official extras, with the state each is in.
     pub extras: Vec<crate::repo_extras::RepoExtra>,
+    /// `repoRows` as JSON: the repositories page, one row per repository.
+    pub repo_rows_json: String,
+    /// How many repositories xbps reads: the `-L` entries, extras included.
+    pub repo_count: usize,
     /// The full URL of the mirror xbps resolves, `<base>current`.
     pub current_url: String,
 }
@@ -140,11 +270,19 @@ pub fn system_state(
             (String::new(), key, args, String::new())
         }
     };
-    let repos_json = match repos_from_listing(listing, files) {
-        Ok(repos) => serde_json::to_string(&repos).unwrap_or_else(|_| String::from("[]")),
+    let extras = crate::repo_extras::extras_from(listing, files);
+    // The rows and the count come from one read: the count is what xbps lists,
+    // before a switch takes a row over, so it never disagrees with the page.
+    let (repos_json, repo_rows_json, repo_count) = match repos_from_listing(listing, files) {
+        Ok(repos) => (
+            serde_json::to_string(&repos).unwrap_or_else(|_| String::from("[]")),
+            serde_json::to_string(&repo_rows_from(&repos, &extras, &current_url, listing))
+                .unwrap_or_else(|_| String::from("[]")),
+            repos.len(),
+        ),
         Err(error) => {
             eprintln!("kxbps: xbps-query -L was not understood: {error}");
-            String::from("[]")
+            (String::from("[]"), String::from("[]"), 0)
         }
     };
     SystemState {
@@ -152,7 +290,9 @@ pub fn system_state(
         error_key,
         error_args,
         repos_json,
-        extras: crate::repo_extras::extras_from(listing, files),
+        extras,
+        repo_rows_json,
+        repo_count,
         current_url,
     }
 }
@@ -397,6 +537,8 @@ mod tests {
             error_args: vec![String::from("/etc/xbps.d/00-repository-main.conf")],
             repos_json: String::from("[]"),
             extras: Vec::new(),
+            repo_rows_json: String::from("[]"),
+            repo_count: 0,
             current_url: String::from("https://a.example/current"),
         };
         assert!(
@@ -489,5 +631,120 @@ mod tests {
     fn parse(url: &str) -> SystemConfig {
         let text = format!("repository={url}\n");
         kxbps_core::mirror_config::parse_repository_conf(&text).expect("valid configuration")
+    }
+
+    #[test]
+    fn a_package_owned_repository_is_one_row_not_two() {
+        let listing = "14836 https://repo-de.voidlinux.org/current (RSA signed)\n\
+                       5734 https://repo-de.voidlinux.org/current/multilib (RSA signed)\n";
+        let files = vec![(
+            String::from("/usr/share/xbps.d/10-repository-multilib.conf"),
+            String::from("repository=https://repo-de.voidlinux.org/current/multilib\n"),
+        )];
+        let state = system_state(Ok(parse(MAIN_URL)), listing, &files);
+        let rows: Vec<RepoRow> = serde_json::from_str(&state.repo_rows_json).expect("json");
+        let multilib: Vec<&RepoRow> = rows
+            .iter()
+            .filter(|row| row.url.ends_with("/multilib"))
+            .collect();
+        assert_eq!(multilib.len(), 1, "the switch stands for the row");
+        assert_eq!(multilib[0].kind, RepoRowKind::Extra);
+        assert!(multilib[0].in_use);
+        assert_eq!(state.repo_count, 2, "xbps still reads two repositories");
+    }
+
+    #[test]
+    fn a_user_file_for_an_official_repository_keeps_its_row_and_no_switch() {
+        let listing = "5734 https://void.sakamoto.pl/current/multilib (RSA signed)\n";
+        let files = vec![(
+            String::from("/etc/xbps.d/20-mine.conf"),
+            String::from("repository=https://void.sakamoto.pl/current/multilib\n"),
+        )];
+        let state = system_state(Ok(parse(MAIN_URL)), listing, &files);
+        let rows: Vec<RepoRow> = serde_json::from_str(&state.repo_rows_json).expect("json");
+        assert!(
+            rows.iter()
+                .any(|row| row.kind == RepoRowKind::File && row.file == "20-mine.conf"),
+            "the file that configures it stays on the page"
+        );
+        assert!(
+            !rows.iter().any(|row| row.extra_id == "multilib"),
+            "a switch next to a file it does not own would lie"
+        );
+        assert_eq!(state.repo_count, 1);
+    }
+
+    #[test]
+    fn a_packaged_extra_kept_alive_by_a_foreign_file_has_a_blocked_switch() {
+        let listing = "5734 https://repo-de.voidlinux.org/current/multilib (RSA signed)\n";
+        let files = vec![
+            (
+                String::from("/usr/share/xbps.d/10-repository-multilib.conf"),
+                String::from("repository=https://repo-de.voidlinux.org/current/multilib\n"),
+            ),
+            (
+                String::from("/etc/xbps.d/20-mine.conf"),
+                String::from("repository=https://void.sakamoto.pl/current/multilib\n"),
+            ),
+        ];
+        let state = system_state(Ok(parse(MAIN_URL)), listing, &files);
+        let rows: Vec<RepoRow> = serde_json::from_str(&state.repo_rows_json).expect("json");
+        let row = rows
+            .iter()
+            .find(|row| row.extra_id == "multilib")
+            .expect("the package-owned row");
+        assert_eq!(row.kind, RepoRowKind::Extra);
+        assert_eq!(row.blocked_key, "extraBlockedShadow");
+        assert_eq!(row.blocked_args, ["20-mine.conf"]);
+        assert!(row.needs_helper, "removal would run the repository helper");
+        assert_eq!(state.repo_count, 1, "one repository, one row");
+    }
+
+    #[test]
+    fn a_repository_xbps_calls_maybe_signed_says_so() {
+        let state = system_state(Ok(parse(MAIN_URL)), LISTING, &files());
+        let rows: Vec<RepoRow> = serde_json::from_str(&state.repo_rows_json).expect("json");
+        let row = rows
+            .iter()
+            .find(|row| row.url.contains("repo-fi"))
+            .expect("the maybe-signed row");
+        assert_eq!(row.signature, "maybe");
+        assert!(!row.signed, "the badge and the flag do not disagree");
+    }
+
+    #[test]
+    fn an_extra_that_is_not_installed_is_a_row_of_its_own() {
+        let state = system_state(Ok(parse(MAIN_URL)), LISTING, &files());
+        let rows: Vec<RepoRow> = serde_json::from_str(&state.repo_rows_json).expect("json");
+        let debug = rows
+            .iter()
+            .find(|row| row.extra_id == "debug")
+            .expect("the absent extra keeps a row");
+        assert!(!debug.in_use);
+        assert_eq!(debug.url, "");
+        assert_eq!(debug.package, "void-repo-debug");
+        assert_eq!(debug.kind, RepoRowKind::Extra);
+    }
+
+    #[test]
+    fn the_main_repository_is_flagged() {
+        let state = system_state(Ok(parse(MAIN_URL)), LISTING, &files());
+        let rows: Vec<RepoRow> = serde_json::from_str(&state.repo_rows_json).expect("json");
+        let main = rows.iter().find(|row| row.main).expect("the main row");
+        assert_eq!(main.url, MAIN_URL);
+        assert_eq!(main.kind, RepoRowKind::File);
+        assert_eq!(main.signature, "signed");
+        assert_eq!(
+            rows.iter().filter(|row| row.main).count(),
+            1,
+            "one repository is the main one"
+        );
+    }
+
+    #[test]
+    fn a_failed_listing_leaves_no_rows() {
+        let state = system_state(Ok(parse(MAIN_URL)), "not a listing", &[]);
+        assert_eq!(state.repo_rows_json, "[]");
+        assert_eq!(state.repo_count, 0);
     }
 }

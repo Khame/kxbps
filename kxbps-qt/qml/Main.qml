@@ -420,7 +420,8 @@ Kirigami.ApplicationWindow {
         case "errorMirrorHelperMissing":
             return i18nd("kxbps", "Apply to system needs the installed helper: run packaging/install.sh.")
         case "errorMirrorHelperNotExecutable":
-            return i18nd("kxbps", "The mirror helper at %1 is not executable.", "/usr/libexec/kxbps-mirror-apply")
+            return i18nd("kxbps", "The mirror helper at %1 is not executable.",
+                         mirrorBackend ? mirrorBackend.helperPath : "")
         case "errorMirrorPolicyMissing":
             return i18nd("kxbps", "The polkit policy is missing, so the system cannot ask for a password: run packaging/install.sh.")
         }
