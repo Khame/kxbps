@@ -21,6 +21,7 @@ pub enum Error {
     InvalidJson(String),
     EmptyPlan,
     EmptyCommand,
+    EmbeddedNul,
     MissingPkexec,
     MissingProgram,
     ForeignProgram(String),
@@ -51,6 +52,7 @@ impl fmt::Display for Error {
             Self::InvalidJson(reason) => write!(f, "invalid plan JSON: {reason}"),
             Self::EmptyPlan => f.write_str("empty plan"),
             Self::EmptyCommand => f.write_str("empty command"),
+            Self::EmbeddedNul => f.write_str("argument contains NUL"),
             Self::MissingPkexec => f.write_str("command must start with pkexec"),
             Self::MissingProgram => f.write_str("missing xbps program"),
             Self::ForeignProgram(program) => write!(f, "program not allowed: {program}"),
@@ -90,6 +92,9 @@ pub fn validate(plan: &TransactionPlan) -> Result<Vec<Command>, Error> {
 fn validate_command(argv: &[String]) -> Result<Command, Error> {
     if argv.is_empty() {
         return Err(Error::EmptyCommand);
+    }
+    if argv.iter().any(|argument| argument.contains('\0')) {
+        return Err(Error::EmbeddedNul);
     }
     if argv.first().map(String::as_str) != Some(PKEXEC) {
         return Err(Error::MissingPkexec);
@@ -244,6 +249,79 @@ mod tests {
     #[test]
     fn an_empty_command_is_rejected() {
         assert_eq!(validate(&plan(&[&[]])), Err(Error::EmptyCommand));
+    }
+
+    #[test]
+    fn json_nul_in_package_operand_is_rejected() {
+        let plan =
+            parse(r#"{"commands":[["pkexec","/usr/bin/xbps-install","-S","-y","vim\u0000evil"]]}"#)
+                .expect("valid JSON");
+        assert_eq!(validate(&plan), Err(Error::EmbeddedNul));
+    }
+
+    #[test]
+    fn json_nul_in_repository_path_is_rejected() {
+        let plan = parse(
+            r#"{"commands":[["pkexec","/usr/bin/xbps-install","--repository","/tmp/repo\u0000evil","-y","vim"]]}"#,
+        )
+        .expect("valid JSON");
+        assert_eq!(validate(&plan), Err(Error::EmbeddedNul));
+    }
+
+    #[test]
+    fn a_nul_anywhere_is_rejected() {
+        for command in [
+            v(&["pkexec", XPBS_INSTALL_PATH, "-S", "-y", "vim\0evil"]),
+            v(&[
+                "pkexec",
+                XPBS_INSTALL_PATH,
+                "--repository",
+                "/tmp/repo\0evil",
+                "-y",
+                "vim",
+            ]),
+            v(&["pkexec", XPBS_INSTALL_PATH, "-S\0", "-y", "vim"]),
+            v(&["pkexec\0", XPBS_INSTALL_PATH, "-S", "-y", "vim"]),
+        ] {
+            assert_eq!(validate(&plan_of(vec![command])), Err(Error::EmbeddedNul));
+        }
+    }
+
+    #[test]
+    fn a_valid_first_and_nul_later_package_runs_nothing() {
+        let plan = plan_of(vec![
+            install(),
+            v(&["pkexec", XPBS_INSTALL_PATH, "-S", "-y", "vim\0evil"]),
+        ]);
+        let mut calls = 0;
+        let result = run(&plan, |_, _| {
+            calls += 1;
+            Ok(0)
+        });
+        assert_eq!(result, Err(Error::EmbeddedNul));
+        assert_eq!(calls, 0);
+    }
+
+    #[test]
+    fn a_valid_first_and_nul_later_repository_runs_nothing() {
+        let plan = plan_of(vec![
+            install(),
+            v(&[
+                "pkexec",
+                XPBS_INSTALL_PATH,
+                "--repository",
+                "/tmp/repo\0evil",
+                "-y",
+                "vim",
+            ]),
+        ]);
+        let mut calls = 0;
+        let result = run(&plan, |_, _| {
+            calls += 1;
+            Ok(0)
+        });
+        assert_eq!(result, Err(Error::EmbeddedNul));
+        assert_eq!(calls, 0);
     }
 
     #[test]

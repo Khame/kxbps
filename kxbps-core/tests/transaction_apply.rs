@@ -59,3 +59,28 @@ fn a_foreign_executable_is_rejected_before_it_runs() {
         String::from_utf8_lossy(&output.stdout)
     );
 }
+
+#[test]
+fn a_json_nul_package_operand_is_rejected() {
+    let output =
+        helper(r#"{"commands":[["pkexec","/usr/bin/xbps-install","-S","-y","vim\u0000evil"]]}"#);
+    assert_rejected(&output);
+    assert!(
+        stderr(&output).contains("NUL"),
+        "stderr: {}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn a_json_nul_repository_path_is_rejected() {
+    let output = helper(
+        r#"{"commands":[["pkexec","/usr/bin/xbps-install","--repository","/tmp/repo\u0000evil","-y","vim"]]}"#,
+    );
+    assert_rejected(&output);
+    assert!(
+        stderr(&output).contains("NUL"),
+        "stderr: {}",
+        stderr(&output)
+    );
+}
