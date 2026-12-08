@@ -12,6 +12,7 @@ use std::time::Duration;
 use cxx_qt::casting::Upcast;
 use cxx_qt::{CxxQtType, QObject, Threading};
 use cxx_qt_lib::{QList, QObjectMutPtr, QString};
+use kxbps_core::history::HistoryEntry;
 use kxbps_core::transaction::Outcome;
 use kxbps_core::types::{PlanAction, PlanReason};
 use kxbps_core::{Exit, PlanItem, TransactionPlan};
@@ -957,6 +958,45 @@ impl Job {
     }
 }
 
+/// What a settled job leaves in `history.json`.
+pub fn history_entry(
+    started_at: i64,
+    ended_at: i64,
+    commands: &[Vec<String>],
+    items_json: &str,
+    verdict: &Verdict,
+) -> HistoryEntry {
+    HistoryEntry {
+        started_at,
+        duration_ms: ended_at.saturating_sub(started_at),
+        commands: commands.to_vec(),
+        items: serde_json::from_str(items_json).unwrap_or_default(),
+        exit_code: verdict.exit_code,
+        failed: verdict.failed,
+        cancelled: verdict.cancelled,
+    }
+}
+
+/// Writes the settled job to the history file; a state directory that cannot be
+/// written is not worth failing a finished transaction over.
+fn record_history(job: &JobBackendRust, verdict: &Verdict) {
+    if job.started_at == 0 {
+        // Nothing ran, so there is nothing to remember.
+        return;
+    }
+    let Ok(dir) = kxbps_core::store::data_dir() else {
+        return;
+    };
+    let entry = history_entry(
+        job.started_at,
+        crate::installed_backend::now_ms(),
+        &job.commands,
+        &job.items_json,
+        verdict,
+    );
+    let _ = kxbps_core::history::record_at(&dir, entry);
+}
+
 /// The worker thread: runs the plan's commands in order, then ends the job.
 pub fn pump<F>(job: Arc<Job>, commands: &[Vec<String>], mut run: F)
 where
@@ -1043,6 +1083,8 @@ pub struct JobBackendRust {
     repo: Option<RepoRequest>,
     /// Whether the job finished: `cancel`, `pump` and `finish` are no-ops then.
     done: bool,
+    /// Epoch milliseconds when the worker was handed the commands; `0` until then.
+    started_at: i64,
     /// This job's claim on the single-transaction slot; shared with the worker.
     slot: Arc<JobSlotState>,
     progress: i32,
@@ -1096,6 +1138,7 @@ impl JobBackendRust {
             mirror,
             repo: payload.repo.clone(),
             done: false,
+            started_at: 0,
             slot: Arc::new(JobSlotState::default()),
             progress: 0,
             label_key: QString::from(""),
@@ -1289,6 +1332,7 @@ impl qobject::JobBackend {
             }
             other => Verdict::of(other),
         };
+        record_history(self.as_ref().rust(), &verdict);
         let progress = if verdict.applied() {
             100
         } else {
@@ -1355,6 +1399,10 @@ impl qobject::JobBackend {
             return;
         }
         let commands = self.commands().to_vec();
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.started_at = crate::installed_backend::now_ms();
+        }
         let items_json =
             serde_json::to_string(&payload.items).unwrap_or_else(|_| String::from("[]"));
 
@@ -2246,6 +2294,47 @@ mod tests {
             "repository 20-x.conf removed."
         );
         assert_eq!(success_line(JobKind::Plan, "", 3), "3 packages processed.");
+    }
+    #[test]
+    fn a_finished_job_leaves_an_entry_with_its_commands_and_items() {
+        let verdict = Verdict::of(End::Exit { code: 0 });
+        let items =
+            serde_json::to_string(&vec![item("vim", PlanAction::Install, None, Some("9.1_1"))])
+                .expect("items");
+        let commands = vec![vec!["xbps-install".to_owned(), "-S".to_owned()]];
+
+        let entry = history_entry(1_000, 5_500, &commands, &items, &verdict);
+
+        assert_eq!(entry.started_at, 1_000);
+        assert_eq!(entry.duration_ms, 4_500);
+        assert_eq!(entry.commands, commands);
+        assert_eq!(entry.items.len(), 1);
+        assert_eq!(entry.items[0].name, "vim");
+        assert_eq!(entry.exit_code, 0);
+        assert!(!entry.failed);
+        assert!(!entry.cancelled);
+    }
+
+    #[test]
+    fn a_cancelled_job_is_recorded_as_cancelled_and_not_as_a_failure() {
+        let verdict = Verdict::of(End::Cancelled);
+
+        let entry = history_entry(10, 20, &[], "[]", &verdict);
+
+        assert!(entry.cancelled);
+        assert!(!entry.failed);
+        assert_eq!(entry.exit_code, 0, "nothing ran, so there is no code");
+    }
+
+    #[test]
+    fn a_failed_job_keeps_its_exit_code() {
+        let verdict = Verdict::of(End::Exit { code: 4 });
+
+        let entry = history_entry(10, 20, &[], "[]", &verdict);
+
+        assert!(entry.failed);
+        assert!(!entry.cancelled);
+        assert_eq!(entry.exit_code, 4);
     }
 }
 
