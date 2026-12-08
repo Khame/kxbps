@@ -4,9 +4,9 @@
 // The repositories xbps reads, and the two edits this tool owns.
 //
 // The list is the system's: `/etc/xbps.d` plus `xbps-query -L`, read through the
-// mirror backend. Only a file this tool wrote (`20-kxbps-*.conf`) can be removed
-// here — the helper refuses anything else and the button is hidden for the
-// others, so a repository written by hand cannot be deleted by a stray click.
+// mirror backend. Any `.conf` under `/etc/xbps.d` with one `repository=` line
+// can be removed, whoever wrote it; a file under `/usr/share/xbps.d` belongs to
+// a package and shows no button, and the last repository left is refused.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -30,10 +30,14 @@ Item {
     readonly property bool ready: mirrorBackend !== null && mirrorBackend.repoHelperReady
     property string newUrl: ""
 
-    // A file this tool wrote, named by the helper's own prefix.
-    function isManaged(repo) {
-        return typeof repo.file === "string" && repo.file.indexOf("20-kxbps-") === 0
+    // A file under /etc/xbps.d: the helper may remove it. A file from
+    // /usr/share/xbps.d belongs to a package and is read-only here.
+    function removable(repo) {
+        return typeof repo.file === "string" && repo.file.length > 0 && repo.system !== true
     }
+
+    // The last repository is refused: xbps with none is a broken system.
+    readonly property bool lastRepository: view.repos.length <= 1
 
     function add() {
         if (view.mirrorBackend === null || view.newUrl.trim().length === 0) {
@@ -47,7 +51,7 @@ Item {
     }
 
     function remove(repo) {
-        if (view.mirrorBackend === null || !view.isManaged(repo)) {
+        if (view.mirrorBackend === null || !view.removable(repo)) {
             return
         }
         const job = view.mirrorBackend.removeRepository(repo.file)
@@ -203,11 +207,11 @@ Item {
                     }
 
                     QQC2.ToolButton {
-                        visible: view.isManaged(modelData)
+                        visible: view.removable(modelData)
                         icon.name: "edit-delete"
                         text: i18nd("kxbps", "Remove repository")
                         display: QQC2.AbstractButton.IconOnly
-                        enabled: view.ready && !view.busy
+                        enabled: view.ready && !view.busy && !view.lastRepository
                         Accessible.name: i18nd("kxbps", "Remove the repository %1", modelData.url)
                         onClicked: view.remove(modelData)
                     }

@@ -8,7 +8,8 @@
 //!
 //! - `add <https://…>` writes `20-kxbps-<slug>.conf` with one `repository=`
 //!   line;
-//! - `remove <file.conf>` deletes a file this helper wrote.
+//! - `remove <file.conf>` deletes one `.conf` with a single `repository=`
+//!   line, whoever wrote it, unless it is the last repository left.
 //!
 //! After a successful `add` it also runs `xbps-install -S`, because a
 //! repository without an index is skipped by `xbps-query` and would not appear
@@ -20,7 +21,7 @@
 //! any file is touched.
 
 use kxbps_core::mirror_apply::sync_indexes;
-use kxbps_core::repository_edit::{self, CONFIG_DIR, RepoError, SYNC_FAILED};
+use kxbps_core::repository_edit::{self, CONFIG_DIR, RepoError, SYNC_FAILED, SYSTEM_CONFIG_DIR};
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -33,7 +34,9 @@ fn main() {
     let dir = std::path::Path::new(CONFIG_DIR);
     let result = match verb.as_str() {
         "add" => repository_edit::add(dir, &value).map(|_| ()),
-        "remove" => repository_edit::remove(dir, &value),
+        "remove" => {
+            repository_edit::remove_keeping(dir, &[std::path::Path::new(SYSTEM_CONFIG_DIR)], &value)
+        }
         _ => {
             eprintln!("usage: kxbps-repo-apply add <https://…> | remove <file.conf>");
             std::process::exit(RepoError::UrlRefused.code());

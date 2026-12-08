@@ -13,6 +13,7 @@ use std::path::Path;
 use kxbps_core::mirror_config::{
     ConfigError, SYSTEM_DEFAULT_PATH, SystemConfig, read_config_with_default,
 };
+use kxbps_core::repository_edit::SYSTEM_CONFIG_DIR;
 use kxbps_core::xbps::{XbpsError, parse_repos};
 use serde::{Deserialize, Serialize};
 
@@ -26,11 +27,13 @@ pub const CONFIG_DIRS: &[&str] = &[
     kxbps_core::repository_edit::SYSTEM_CONFIG_DIR,
 ];
 
-/// The `systemRepos` wire value: a JSON array of `{url, count, signed, file}`.
+/// The `systemRepos` wire value: a JSON array of
+/// `{url, count, signed, file, system}`.
 ///
-/// `file` is the `.conf` file that defines the repository; empty when no file
-/// names the URL. The array is camelCase, like every other snapshot that
-/// crosses a shim.
+/// `file` is the bare name of the `.conf` file that defines the repository,
+/// empty when no file names the URL; `system` says the file lives in
+/// `/usr/share/xbps.d` and belongs to a package. The array is camelCase, like
+/// every other snapshot that crosses a shim.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemRepo {
@@ -38,6 +41,7 @@ pub struct SystemRepo {
     pub count: i64,
     pub signed: bool,
     pub file: String,
+    pub system: bool,
 }
 
 /// Builds `systemRepos` from `xbps-query -L` and the config files.
@@ -56,16 +60,23 @@ pub fn repos_from_listing(
         .into_iter()
         .map(|entry| {
             let needle = format!("repository={}", entry.url);
-            let file = files
+            let (file, system) = files
                 .iter()
                 .find(|(_, content)| content.lines().any(|line| line.trim() == needle))
-                .map(|(path, _)| path.clone())
+                .map(|(path, _)| {
+                    let name = std::path::Path::new(path)
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    (name, path.starts_with(SYSTEM_CONFIG_DIR))
+                })
                 .unwrap_or_default();
             SystemRepo {
                 url: entry.url,
                 count: entry.count,
                 signed: entry.signed,
                 file,
+                system,
             }
         })
         .collect())
@@ -397,18 +408,32 @@ mod tests {
         assert!(state.pending("https://a.example"));
     }
 
+    /// The name is bare, because the helper takes a file name and not a path,
+    /// and `system` says whether the file belongs to a package.
     #[test]
     fn the_repositories_carry_the_file_that_defines_them() {
         let repos = repos_from_listing(LISTING, &files()).expect("the 0.60.7 listing parses");
         assert_eq!(repos.len(), 3);
         assert_eq!(repos[1].url, "https://khame.github.io/void-packages/");
-        assert_eq!(repos[1].file, "/etc/xbps.d/10-khame.conf");
+        assert_eq!(repos[1].file, "10-khame.conf");
+        assert!(!repos[1].system);
         assert_eq!(
             repos[0].file, "",
             "nothing defines repo-de in the config dir"
         );
         assert_eq!(repos[2].count, -1, "-1 is no index, not success");
         assert!(!repos[2].signed, "maybe-signed is not verified locally");
+
+        let packaged = vec![(
+            String::from("/usr/share/xbps.d/00-repository-main.conf"),
+            String::from("repository=https://repo-de.voidlinux.org/current\n"),
+        )];
+        let repos = repos_from_listing(LISTING, &packaged).expect("parses");
+        assert_eq!(repos[0].file, "00-repository-main.conf");
+        assert!(
+            repos[0].system,
+            "a file under /usr/share belongs to a package"
+        );
     }
 
     #[test]

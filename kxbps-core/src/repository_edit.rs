@@ -9,8 +9,8 @@
 //! - only `https://` URLs are accepted, with no whitespace, query or fragment;
 //! - a file it writes is named `20-kxbps-<slug>.conf` and holds one
 //!   `repository=` line;
-//! - a removal only deletes a file with that prefix, so a repository the user
-//!   wrote by hand is never touched;
+//! - a removal takes any `.conf` with one `repository=` line, whoever wrote
+//!   it, but never the last repository left;
 //! - a file that already exists with other content is left alone and reported.
 //!
 //! The directory is injected, so the tests drive the whole thing in a temporary
@@ -44,9 +44,11 @@ pub enum RepoError {
     UrlRefused,
     /// A file for this URL already exists with different content.
     AlreadyPresent,
-    /// The file is not one this helper owns, or it holds more than the one
-    /// `repository=` line.
+    /// The file holds no `repository=` line, is a symlink, or is not a
+    /// regular file.
     NotManaged,
+    /// Removing it would leave xbps with no repository at all.
+    LastRepository,
     /// The write or the removal failed.
     Io,
 }
@@ -59,6 +61,7 @@ impl RepoError {
             Self::AlreadyPresent => 3,
             Self::NotManaged => 4,
             Self::Io => 5,
+            Self::LastRepository => 7,
         }
     }
 
@@ -69,6 +72,7 @@ impl RepoError {
             3 => Some(Self::AlreadyPresent),
             4 => Some(Self::NotManaged),
             5 => Some(Self::Io),
+            7 => Some(Self::LastRepository),
             _ => None,
         }
     }
@@ -79,6 +83,7 @@ impl RepoError {
             Self::UrlRefused => "errorRepoUrl",
             Self::AlreadyPresent => "errorRepoPresent",
             Self::NotManaged => "errorRepoNotManaged",
+            Self::LastRepository => "errorRepoLast",
             Self::Io => "errorRepoIo",
         }
     }
@@ -186,26 +191,80 @@ pub fn add(dir: &Path, url: &str) -> Result<PathBuf, RepoError> {
     Ok(path)
 }
 
-/// Removes one file this helper owns, named by its bare file name.
+/// Removes one `.conf` file under `dir`, named by its bare file name.
 ///
-/// A path with a directory component, a name without the prefix, or a file with
-/// anything besides one `repository=` line is refused: the helper must not
-/// become a way to delete arbitrary files as root.
+/// Any file that holds a `repository=` line can go, not only one this tool
+/// wrote: a repository added by hand, by a distribution script or by the
+/// project's own install page is still a repository the user must be able to
+/// remove. A path with a directory component, a symlink, a non-regular file, a
+/// name that is not `.conf`, and a file with no `repository=` line are refused,
+/// so the helper never becomes a way to delete arbitrary files as root.
 pub fn remove(dir: &Path, file: &str) -> Result<(), RepoError> {
+    remove_keeping(dir, &[], file)
+}
+
+/// [`remove`], counting the repositories that stay in `others` too.
+///
+/// The last repository is refused: xbps with nothing to read is a broken
+/// system, not a cleanup. `/usr/share/xbps.d` counts, because a repository the
+/// distribution ships still serves after the local file is gone.
+pub fn remove_keeping(dir: &Path, others: &[&Path], file: &str) -> Result<(), RepoError> {
     if file.is_empty()
+        || file == "."
+        || file == ".."
         || file.contains('/')
         || file.contains('\\')
-        || !file.starts_with(FILE_PREFIX)
         || !file.ends_with(".conf")
     {
         return Err(RepoError::NotManaged);
     }
     let path = dir.join(file);
+    let metadata = fs::symlink_metadata(&path).map_err(|_| RepoError::Io)?;
+    if !metadata.file_type().is_file() {
+        return Err(RepoError::NotManaged);
+    }
     let bytes = fs::read(&path).map_err(|_| RepoError::Io)?;
     if !is_one_repository(&bytes) {
         return Err(RepoError::NotManaged);
     }
+    if repositories_left(dir, others, file) == 0 {
+        return Err(RepoError::LastRepository);
+    }
     fs::remove_file(&path).map_err(|_| RepoError::Io)
+}
+
+/// How many `repository=` lines the directories hold once `file` is gone.
+fn repositories_left(dir: &Path, others: &[&Path], file: &str) -> usize {
+    let mut count = 0;
+    for current in std::iter::once(dir).chain(others.iter().copied()) {
+        let Ok(entries) = fs::read_dir(current) else {
+            continue;
+        };
+        for entry in entries.filter_map(Result::ok) {
+            let path = entry.path();
+            if path.extension().is_none_or(|ext| ext != "conf") {
+                continue;
+            }
+            if current == dir && path.file_name().is_some_and(|name| name == file) {
+                continue;
+            }
+            if let Ok(bytes) = fs::read(&path) {
+                count += repository_lines(&bytes);
+            }
+        }
+    }
+    count
+}
+
+/// The `repository=` lines in a file, ignoring comments and blank lines.
+fn repository_lines(bytes: &[u8]) -> usize {
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return 0;
+    };
+    text.lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with("repository="))
+        .count()
 }
 
 /// Whether the file holds exactly one `repository=` line and nothing else but
@@ -323,11 +382,14 @@ mod tests {
         assert!(path.exists());
     }
 
+    /// The prefix is not a permission: a file written by hand, by a
+    /// distribution script or by the install page is removable too.
     #[test]
-    fn removing_only_touches_this_helpers_files() {
+    fn removing_takes_any_single_repository_file() {
         let dir = temp_dir("remove");
-        let url = "https://repo.example.org/current";
-        let path = add(&dir, url).expect("written");
+        fs::write(dir.join("99-stays.conf"), "repository=https://stays/\n").expect("write");
+
+        let path = add(&dir, "https://repo.example.org/current").expect("written");
         let name = path
             .file_name()
             .expect("name")
@@ -341,11 +403,36 @@ mod tests {
             "repository=https://x/\n",
         )
         .expect("write");
-        assert_eq!(
-            remove(&dir, "00-repository-main.conf"),
-            Err(RepoError::NotManaged)
-        );
+        remove(&dir, "00-repository-main.conf").expect("removed");
+        assert!(!dir.join("00-repository-main.conf").exists());
+
         assert_eq!(remove(&dir, "../etc/passwd"), Err(RepoError::NotManaged));
+        assert_eq!(remove(&dir, "notes.txt"), Err(RepoError::NotManaged));
+        assert_eq!(
+            remove(&dir, "99-stays.conf"),
+            Err(RepoError::LastRepository)
+        );
+        assert!(dir.join("99-stays.conf").exists());
+    }
+
+    #[test]
+    fn a_repository_in_the_system_directory_counts_as_left() {
+        let dir = temp_dir("last-system");
+        let system = temp_dir("last-system-usr");
+        fs::write(dir.join("10-mine.conf"), "repository=https://mine/\n").expect("write");
+        fs::write(system.join("00-main.conf"), "repository=https://main/\n").expect("write");
+        remove_keeping(&dir, &[&system], "10-mine.conf").expect("removed");
+        assert!(!dir.join("10-mine.conf").exists());
+    }
+
+    #[test]
+    fn a_symlink_is_not_removed() {
+        let dir = temp_dir("symlink");
+        fs::write(dir.join("99-stays.conf"), "repository=https://stays/\n").expect("write");
+        fs::write(dir.join("real.conf"), "repository=https://a/\n").expect("write");
+        std::os::unix::fs::symlink(dir.join("real.conf"), dir.join("link.conf")).expect("link");
+        assert_eq!(remove(&dir, "link.conf"), Err(RepoError::NotManaged));
+        assert!(dir.join("real.conf").exists());
     }
 
     #[test]

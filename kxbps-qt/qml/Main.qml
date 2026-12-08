@@ -133,7 +133,9 @@ Kirigami.ApplicationWindow {
         case "errorRepoPresent":
             return i18nd("kxbps", "A file for %1 already exists.", job.labelArg)
         case "errorRepoNotManaged":
-            return i18nd("kxbps", "That file was not written by KXbps.")
+            return i18nd("kxbps", "That file does not hold exactly one repository.")
+        case "errorRepoLast":
+            return i18nd("kxbps", "Removing it would leave xbps without a repository.")
         case "errorRepoIo":
             return i18nd("kxbps", "Could not write the repository configuration.")
         // The helper's failures. `labelArg` carries only the first verdict
