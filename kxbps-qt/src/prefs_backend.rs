@@ -991,6 +991,31 @@ mod tests {
     }
 
     #[test]
+    fn a_time_write_leaves_the_schedule_and_an_interval_keeps_the_time() {
+        let dir = TempDir::new("schedule-daily");
+        let mut store = Store::fresh();
+        PrefWrite::CheckSchedule("daily".to_string()).apply_to_store(&mut store);
+        PrefWrite::DailyAt(195).apply_to_store(&mut store);
+        store.save_at(dir.path()).expect("save");
+
+        let mut loaded = Store::load_at(dir.path()).expect("load");
+        assert_eq!(loaded.prefs.schedule, CheckSchedule::Daily);
+        assert_eq!(loaded.prefs.daily_at, 195);
+
+        PrefWrite::DailyAt(255).apply_to_store(&mut loaded);
+        assert_eq!(loaded.prefs.schedule, CheckSchedule::Daily);
+        assert_eq!(loaded.prefs.daily_at, 255);
+
+        PrefWrite::CheckSchedule("interval".to_string()).apply_to_store(&mut loaded);
+        assert_eq!(loaded.prefs.schedule, CheckSchedule::Interval);
+        assert_eq!(loaded.prefs.daily_at, 255);
+
+        PrefWrite::CheckSchedule("daily".to_string()).apply_to_store(&mut loaded);
+        assert_eq!(loaded.prefs.schedule, CheckSchedule::Daily);
+        assert_eq!(loaded.prefs.daily_at, 255);
+    }
+
+    #[test]
     fn a_broken_payload_is_not_a_preference_block() {
         assert_eq!(decode_prefs("not json"), None);
         assert_eq!(decode_prefs("{}"), None, "the stored fields are required");

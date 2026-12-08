@@ -1203,6 +1203,10 @@ msgstr "Na disku"
 msgid "On hold"
 msgstr "Držen"
 
+#: kxbps-qt/qml/views/SettingsView.qml:154
+msgid "Once a day"
+msgstr "Jednou denně"
+
 #: kxbps-qt/qml/views/SettingsView.qml:130
 msgid "Once a day at %1"
 msgstr "Jednou denně v %1"

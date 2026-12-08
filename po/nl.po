@@ -1194,6 +1194,10 @@ msgstr "Op schijf"
 msgid "On hold"
 msgstr "Vastgehouden"
 
+#: kxbps-qt/qml/views/SettingsView.qml:154
+msgid "Once a day"
+msgstr "Eén keer per dag"
+
 #: kxbps-qt/qml/views/SettingsView.qml:130
 msgid "Once a day at %1"
 msgstr "Eén keer per dag om %1"

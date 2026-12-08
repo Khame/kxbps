@@ -1196,6 +1196,10 @@ msgstr "No disco"
 msgid "On hold"
 msgstr "Retido"
 
+#: kxbps-qt/qml/views/SettingsView.qml:154
+msgid "Once a day"
+msgstr "Uma vez por dia"
+
 #: kxbps-qt/qml/views/SettingsView.qml:130
 msgid "Once a day at %1"
 msgstr "Uma vez por dia às %1"

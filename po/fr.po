@@ -1199,6 +1199,10 @@ msgstr "Sur le disque"
 msgid "On hold"
 msgstr "Retenu"
 
+#: kxbps-qt/qml/views/SettingsView.qml:154
+msgid "Once a day"
+msgstr "Une fois par jour"
+
 #: kxbps-qt/qml/views/SettingsView.qml:130
 msgid "Once a day at %1"
 msgstr "Une fois par jour à %1"

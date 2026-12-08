@@ -1127,6 +1127,10 @@ msgstr "Na dysku"
 msgid "On hold"
 msgstr "Zablokowany"
 
+#: kxbps-qt/qml/views/SettingsView.qml:154
+msgid "Once a day"
+msgstr "Raz dziennie"
+
 #: kxbps-qt/qml/views/SettingsView.qml:130
 msgid "Once a day at %1"
 msgstr "Raz dziennie o %1"

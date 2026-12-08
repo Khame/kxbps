@@ -122,6 +122,8 @@ Item {
                 // The two schedules that are not an interval.
                 readonly property int dailyIndex: 6
                 readonly property int manualIndex: 7
+                // Reasserts index after rebuild.
+                property int modelRevision: 0
                 // A sentence per entry, each its own `i18nd` call: gettext cannot follow a
                 // string built from a fragment, and the plural forms differ per language.
                 function clockText() {
@@ -133,7 +135,8 @@ Item {
                     return (hour < 10 ? "0" : "") + hour + ":"
                            + (minute < 10 ? "0" : "") + minute
                 }
-                function labelText(index) {
+                // Entries ignore the clock.
+                function entryLabel(index) {
                     switch (index) {
                     case 0:
                         return i18nd("kxbps", "Every 30 minutes")
@@ -148,35 +151,44 @@ Item {
                     case 5:
                         return i18nd("kxbps", "Every 24 hours")
                     case 6:
-                        return i18nd("kxbps", "Once a day at %1", clockText())
+                        return i18nd("kxbps", "Once a day")
                     case 7:
                         return i18nd("kxbps", "Never (check manually)")
                     default:
                         return ""
                     }
                 }
-                model: [labelText(0), labelText(1), labelText(2), labelText(3),
-                        labelText(4), labelText(5), labelText(6), labelText(7)]
+                function displayLabel(index) {
+                    if (index === dailyIndex) {
+                        return i18nd("kxbps", "Once a day at %1", clockText())
+                    }
+                    return entryLabel(index)
+                }
+                model: [entryLabel(0), entryLabel(1), entryLabel(2), entryLabel(3),
+                        entryLabel(4), entryLabel(5), entryLabel(6), entryLabel(7)]
                 textRole: "modelData"
+                displayText: displayLabel(currentIndex)
+                onModelChanged: modelRevision += 1
                 // Written on `activated` only: a binding that wrote back would save on
                 // every keyboard step through the list.
-                onActivated: {
+                onActivated: (index) => {
                     if (view.prefsBackend === null) {
                         return
                     }
-                    if (currentIndex === dailyIndex) {
+                    if (index === dailyIndex) {
                         view.prefsBackend.checkSchedule = "daily"
-                    } else if (currentIndex === manualIndex) {
+                    } else if (index === manualIndex) {
                         view.prefsBackend.checkSchedule = "manual"
                     } else {
                         view.prefsBackend.checkSchedule = "interval"
-                        view.prefsBackend.updateCheckMinutes = minutes[currentIndex]
+                        view.prefsBackend.updateCheckMinutes = minutes[index]
                     }
                 }
                 Binding {
                     target: intervalCombo
                     property: "currentIndex"
                     value: {
+                        intervalCombo.modelRevision
                         if (view.prefsBackend === null) {
                             return -1
                         }
