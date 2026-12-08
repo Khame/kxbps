@@ -65,6 +65,20 @@ fn release_slot() {
     RUNNING.store(false, Ordering::SeqCst);
 }
 
+/// Serialises slot-touching tests.
+#[cfg(test)]
+static SLOT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Locks and clears the slot.
+#[cfg(test)]
+fn slot_test_guard() -> std::sync::MutexGuard<'static, ()> {
+    let guard = SLOT_LOCK
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    release_slot();
+    guard
+}
+
 /// Gate the repository write.
 pub fn start_repository_write(
     approval: &mut kxbps_core::RepoApproval,
@@ -2136,37 +2150,38 @@ mod tests {
     fn an_unanswered_begin_leaves_the_slot_free_after_its_rollback() {
         // The GUI's `begin` runs after the worker stopped waiting; the rollback that
         // follows it must give the process-wide slot back.
+        let _guard = slot_test_guard();
+        assert!(claim_slot(), "the queued begin takes the slot");
         let slot = JobSlotState::default();
-        let running = AtomicBool::new(false);
-        assert!(
-            running
-                .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-                .is_ok(),
-            "the queued begin takes the slot"
-        );
         slot.claim();
         assert!(slot.release(), "the rollback releases what begin took");
         assert!(!slot.claimed());
-        let _ = running;
+        assert!(slot_free(), "the rollback gives the slot back");
     }
 
     #[test]
     fn a_rollback_that_never_claimed_anything_leaves_the_new_owners_slot_alone() {
         // This job's `begin` may have run after a newer transaction already took
         // the slot. Releasing an unclaimed job would clear that newcomer's flag.
+        let _guard = slot_test_guard();
+        assert!(claim_slot(), "a newer transaction owns the slot");
         let slot = JobSlotState::default();
         assert!(!slot.release(), "nothing to release");
         assert!(!slot.claimed());
+        assert!(!slot_free(), "the newcomer keeps the slot");
+        release_slot();
     }
 
     #[test]
     fn the_slot_is_claimed_once_and_released_once() {
+        let _guard = slot_test_guard();
         let slot = JobSlotState::default();
         assert!(!slot.claimed());
         slot.claim();
         assert!(slot.claimed());
         assert!(slot.release());
         assert!(!slot.claimed());
+        assert!(slot_free(), "release frees the slot");
         assert!(!slot.release(), "a second close finds nothing to release");
     }
 
@@ -2454,17 +2469,9 @@ mod landing_tests {
 mod slot_tests {
     use super::*;
 
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-    fn fresh() -> std::sync::MutexGuard<'static, ()> {
-        let guard = LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
-        release_slot();
-        guard
-    }
-
     #[test]
     fn a_starting_job_owns_the_slot() {
-        let _guard = fresh();
+        let _guard = slot_test_guard();
         let first = JobSlotState::default();
         assert!(claim_for_job(&first));
         assert!(first.claimed());
@@ -2477,7 +2484,7 @@ mod slot_tests {
 
     #[test]
     fn a_repository_write_waits_for_another_job() {
-        let _guard = fresh();
+        let _guard = slot_test_guard();
         assert!(claim_slot());
         let mut approval = kxbps_core::RepoApproval::default();
         approval.grant("https://repo.example/current");
@@ -2497,7 +2504,7 @@ mod slot_tests {
 
     #[test]
     fn a_repository_write_starts_once_the_slot_is_free() {
-        let _guard = fresh();
+        let _guard = slot_test_guard();
         let mut approval = kxbps_core::RepoApproval::default();
         approval.grant("https://repo.example/current");
         let mut starts = 0;
@@ -2520,5 +2527,35 @@ mod slot_tests {
             }
         ));
         assert_eq!(starts, 1);
+    }
+
+    #[test]
+    fn the_guard_is_exclusive() {
+        let guard = slot_test_guard();
+        assert!(
+            SLOT_LOCK.try_lock().is_err(),
+            "a second test cannot take the lock"
+        );
+        drop(guard);
+        assert!(SLOT_LOCK.try_lock().is_ok(), "the lock is free again");
+    }
+
+    #[test]
+    fn another_test_cannot_clear_a_held_slot() {
+        let guard = slot_test_guard();
+        assert!(claim_slot());
+        let (started, ready) = std::sync::mpsc::channel();
+        let other = std::thread::spawn(move || {
+            started.send(()).ok();
+            let _guard = slot_test_guard();
+            let slot = JobSlotState::default();
+            slot.claim();
+            assert!(slot.release(), "the old test releases what it claimed");
+        });
+        ready.recv().expect("the other test starts");
+        assert!(!slot_free(), "a waiting test cannot clear the slot");
+        drop(guard);
+        other.join().expect("the other test finishes");
+        assert!(slot_free(), "the released slot is free");
     }
 }
