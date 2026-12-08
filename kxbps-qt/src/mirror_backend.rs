@@ -1095,12 +1095,7 @@ pub fn helper_state(helper: &Path, policy: &Path) -> HelperState {
 mod tests {
     use super::*;
 
-    fn temp_dir(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("kxbps-helper-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("temp dir");
-        dir
-    }
+    use kxbps_core::test_support::temp_dir;
 
     fn write(path: &Path, executable: bool) {
         std::fs::write(path, b"#!/bin/sh\nexit 0\n").expect("write");

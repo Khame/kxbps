@@ -1815,14 +1815,7 @@ mod tests {
         }
     }
 
-    fn inst(version: &str, explicit: bool, held: bool) -> Inst {
-        Inst {
-            version: version.to_owned(),
-            explicit,
-            held,
-            at: 0,
-        }
-    }
+    use kxbps_core::test_support::inst_held as inst;
 
     /// A small installed set: vim explicit, bash and linux dependencies, curl
     /// explicit.

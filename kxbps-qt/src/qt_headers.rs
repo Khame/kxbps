@@ -22,29 +22,9 @@ pub fn include_root(qt_headers: &std::path::Path) -> std::path::PathBuf {
 mod tests {
     use super::include_root;
     use std::fs;
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
 
-    struct TempDir(PathBuf);
-
-    impl TempDir {
-        fn new(name: &str) -> Self {
-            let dir = std::env::temp_dir()
-                .join(format!("kxbps-qt-headers-{name}-{}", std::process::id()));
-            let _ = fs::remove_dir_all(&dir);
-            fs::create_dir_all(&dir).expect("temp dir");
-            Self(dir)
-        }
-
-        fn path(&self) -> &Path {
-            &self.0
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
+    use kxbps_core::test_support::TempDir;
 
     #[test]
     fn the_parent_of_the_qt_headers_holds_kf6() {

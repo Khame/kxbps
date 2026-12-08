@@ -230,7 +230,6 @@ pub fn production_invoke() -> SharedInvoke {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     const MAIN: &str = "repository=https://repo-de.voidlinux.org/current\n";
     /// The same repository as a test asks for it: the bare URL [`parse`] wraps.
@@ -252,13 +251,7 @@ mod tests {
         ]
     }
 
-    fn tempdir(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("kxbps-mirror-system-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("temp dir");
-        dir
-    }
+    use kxbps_core::test_support::temp_dir as tempdir;
 
     #[test]
     fn system_mirror_is_read_from_the_config_file() {

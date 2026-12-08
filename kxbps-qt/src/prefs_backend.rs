@@ -597,43 +597,10 @@ impl qobject::PrefsBackend {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
 
-    static SEQ: AtomicUsize = AtomicUsize::new(0);
-
-    /// A private directory under the system temp dir, removed on drop.
-    ///
-    /// The crate has no `tempfile` dependency and must not gain one, so the
-    /// name carries the process id plus a per-process counter.
-    struct TempDir(PathBuf);
-
-    impl TempDir {
-        fn new(tag: &str) -> Self {
-            let mut path = std::env::temp_dir();
-            path.push(format!(
-                "kxbps-prefs-{tag}-{}-{}",
-                std::process::id(),
-                SEQ.fetch_add(1, Ordering::Relaxed)
-            ));
-            let _ = fs::remove_dir_all(&path);
-            fs::create_dir_all(&path).expect("temp dir");
-            TempDir(path)
-        }
-
-        fn path(&self) -> &Path {
-            &self.0
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
+    use kxbps_core::test_support::TempDir;
 
     #[test]
     fn the_default_block_matches_the_store() {

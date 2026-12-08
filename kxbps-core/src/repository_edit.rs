@@ -233,12 +233,7 @@ fn is_one_repository(bytes: &[u8]) -> bool {
 mod tests {
     use super::*;
 
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("kxbps-repo-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).expect("temp dir");
-        dir
-    }
+    use crate::test_support::temp_dir;
 
     #[test]
     fn only_absolute_https_urls_are_accepted() {

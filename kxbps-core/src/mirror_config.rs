@@ -623,13 +623,7 @@ mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
 
-    fn tempdir(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("kxbps-mirror-config-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).expect("temp dir");
-        dir
-    }
+    use crate::test_support::temp_dir as tempdir;
 
     fn parse(text: &str) -> SystemConfig {
         parse_repository_conf(text).expect("valid configuration")

@@ -17,6 +17,10 @@ path = "src/bin/kxbps-mirror-apply.rs"
 name = "kxbps-repo-apply"
 path = "src/bin/kxbps-repo-apply.rs"
 
+[features]
+# Test fixtures for kxbps-qt's tests; nothing in the crate needs it.
+test-support = []
+
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }

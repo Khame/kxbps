@@ -1549,19 +1549,8 @@ fn settle(mut job: Pin<&mut qobject::JobBackend>, verdict: &Verdict) {
 mod tests {
     use super::*;
     use kxbps_core::PlanAction;
-    use kxbps_core::types::PlanReason;
 
-    fn item(name: &str, action: PlanAction, from: Option<&str>, to: Option<&str>) -> PlanItem {
-        PlanItem {
-            name: name.into(),
-            action,
-            from: from.map(str::to_string),
-            to: to.map(str::to_string),
-            reason: PlanReason::Requested,
-            download: 0,
-            size: 0,
-        }
-    }
+    use kxbps_core::test_support::item;
 
     fn jobs_commands(items: Vec<PlanItem>) -> Vec<Vec<String>> {
         JobBackendRust::new(&JobPayload {

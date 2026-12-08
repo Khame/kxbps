@@ -467,13 +467,7 @@ mod tests {
     const MAIN: &str = "repository=https://repo-de.voidlinux.org/current\n";
     const GOOD: &str = "https://repo-default.voidlinux.org/";
 
-    fn tempdir(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("kxbps-mirror-apply-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).expect("temp dir");
-        dir
-    }
+    use crate::test_support::temp_dir as tempdir;
 
     fn listing(url: &str, count: i64) -> String {
         format!("{count} {url} (RSA signed)\n")

@@ -716,42 +716,11 @@ mod tests {
     use super::*;
     use crate::types::{PlanAction, PlanItem, PlanReason};
     use std::os::unix::fs::PermissionsExt;
-    use std::sync::atomic::{AtomicU32, Ordering};
 
-    static SEQ: AtomicU32 = AtomicU32::new(0);
+    use crate::test_support::TempDir;
 
     /// `EINVAL` as Linux numbers it; the crate has no `libc` dependency.
     const EINVAL: i32 = 22;
-
-    /// A private directory under the system temp dir, removed on drop.
-    ///
-    /// The crate has no `tempfile` dependency and must not gain one, so the
-    /// name carries the process id plus a per-process counter.
-    struct TempDir(PathBuf);
-
-    impl TempDir {
-        fn new(tag: &str) -> Self {
-            let mut path = std::env::temp_dir();
-            path.push(format!(
-                "kxbps-store-{tag}-{}-{}",
-                std::process::id(),
-                SEQ.fetch_add(1, Ordering::Relaxed)
-            ));
-            let _ = fs::remove_dir_all(&path);
-            fs::create_dir_all(&path).expect("temp dir");
-            TempDir(path)
-        }
-
-        fn path(&self) -> &Path {
-            &self.0
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
 
     fn file_names(dir: &Path) -> Vec<String> {
         let mut names: Vec<String> = fs::read_dir(dir)

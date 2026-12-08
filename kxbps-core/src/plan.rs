@@ -361,16 +361,8 @@ pub fn missing_package(stderr: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::Inst;
 
-    fn inst(version: &str, explicit: bool) -> Inst {
-        Inst {
-            version: version.to_owned(),
-            explicit,
-            held: false,
-            at: 0,
-        }
-    }
+    use crate::test_support::inst;
 
     fn installed(entries: &[(&str, &str, bool)]) -> crate::types::InstalledMap {
         entries

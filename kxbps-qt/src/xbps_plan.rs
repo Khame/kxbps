@@ -438,17 +438,10 @@ fn precheck(request: &PlanRequest) -> PlanRequest {
 mod tests {
     use super::*;
     use crate::xbps_snapshot::SharedInvoke;
-    use kxbps_core::{Inst, PlanAction, PlanReason, QueueAction};
+    use kxbps_core::{PlanAction, PlanReason, QueueAction};
     use std::sync::{Arc, Mutex};
 
-    fn inst(version: &str, explicit: bool) -> Inst {
-        Inst {
-            version: version.to_owned(),
-            explicit,
-            held: false,
-            at: 0,
-        }
-    }
+    use kxbps_core::test_support::inst;
 
     fn installed(entries: &[(&str, &str)]) -> InstalledMap {
         entries

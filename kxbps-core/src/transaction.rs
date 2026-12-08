@@ -388,19 +388,8 @@ impl Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::PlanReason;
 
-    fn item(name: &str, action: PlanAction, from: Option<&str>, to: Option<&str>) -> PlanItem {
-        PlanItem {
-            name: name.into(),
-            action,
-            from: from.map(str::to_string),
-            to: to.map(str::to_string),
-            reason: PlanReason::Requested,
-            download: 0,
-            size: 0,
-        }
-    }
+    use crate::test_support::item;
 
     fn v(values: &[&str]) -> Vec<String> {
         values.iter().map(|value| (*value).to_owned()).collect()

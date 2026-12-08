@@ -17,6 +17,9 @@ pub mod repository_edit;
 pub mod request;
 pub mod search;
 pub mod store;
+#[cfg(any(test, feature = "test-support"))]
+#[doc(hidden)]
+pub mod test_support;
 pub mod transaction;
 pub mod types;
 pub mod update_check;

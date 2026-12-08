@@ -347,12 +347,7 @@ mod tests {
         value.value::<QMap<QMapPair_QString_QVariant>>().unwrap()
     }
 
-    fn text_of(map: &QMap<QMapPair_QString_QVariant>, key: &str) -> String {
-        map.get(&QString::from(key))
-            .and_then(|value| value.value::<QString>())
-            .map(|value| value.to_string())
-            .unwrap_or_default()
-    }
+    use crate::test_support::text_of;
 
     #[test]
     fn payload_totals_and_texts_describe_the_plan() {

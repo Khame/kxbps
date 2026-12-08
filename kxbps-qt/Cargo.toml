@@ -19,5 +19,9 @@ kxbps-core = { path = "../kxbps-core" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
+[dev-dependencies]
+# The test fixtures the crate shares with its own tests.
+kxbps-core = { path = "../kxbps-core", features = ["test-support"] }
+
 [build-dependencies]
 cxx-qt-build = "0.10"
