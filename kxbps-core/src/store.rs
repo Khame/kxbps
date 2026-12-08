@@ -554,7 +554,7 @@ fn migrate_legacy_at(new_dir: &Path, old_dir: &Path) {
 
 /// Creates `dir` if it does not exist yet and keeps it private (0700); the mode
 /// is enforced on every load and save, not only when created.
-fn ensure_dir(dir: &Path) -> Result<(), StoreError> {
+pub(crate) fn ensure_dir(dir: &Path) -> Result<(), StoreError> {
     if !dir.is_dir() {
         fs::create_dir_all(dir).map_err(|source| StoreError::Io {
             path: dir.to_path_buf(),
@@ -574,7 +574,11 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_slice(&bytes).ok()
 }
 
-fn write_json<T: Serialize>(dir: &Path, file: &str, value: &T) -> Result<(), StoreError> {
+pub(crate) fn write_json<T: Serialize>(
+    dir: &Path,
+    file: &str,
+    value: &T,
+) -> Result<(), StoreError> {
     let path = dir.join(file);
     let mut bytes = serde_json::to_vec_pretty(value).map_err(|source| StoreError::Json {
         path: path.clone(),

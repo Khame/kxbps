@@ -6,6 +6,7 @@
 pub mod engine;
 pub mod file_actions;
 pub mod format;
+pub mod history;
 pub mod local;
 pub mod mirror_apply;
 pub mod mirror_config;
