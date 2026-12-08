@@ -2089,3 +2089,7 @@ msgstr "Die Cache-Karte misst die heruntergeladenen Paketarchive in /var/cache/x
 #: kxbps-qt/qml/views/HelpView.qml:121
 msgid "The history is kept in the same directory as history.json."
 msgstr "Die Historie liegt im selben Verzeichnis wie history.json."
+
+#: kxbps-qt/qml/Main.qml:112
+msgid "The repository indexes could not be fetched"
+msgstr "Die Repository-Indizes konnten nicht geladen werden"

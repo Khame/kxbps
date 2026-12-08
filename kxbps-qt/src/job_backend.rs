@@ -301,6 +301,9 @@ pub mod keys {
     pub const PKEXEC_MISSING: &str = "jobPkexecMissing";
     /// xbps failed (`%1` = its exit code).
     pub const XPBS_FAILED: &str = "jobXbpsFailed";
+
+    /// Index sync failed before any package.
+    pub const SYNC_FAILED: &str = "syncFailed";
     /// Another transaction is running.
     pub const BUSY: &str = "jobBusy";
     /// Mirror applied (`%1` = the URL).
@@ -750,7 +753,7 @@ impl JobKind {
             Self::RepoApply { remove } => repo_verdict(code, url, remove),
             Self::RepoDisableExtra => repo_disable_verdict(code, url),
             Self::HoldApply { held } => hold_verdict(code, url, held),
-            Self::Sync => Verdict::of(End::of(code)),
+            Self::Sync => sync_verdict(code),
             Self::CacheClean { .. } if code == 0 => Verdict {
                 done: true,
                 failed: false,
@@ -910,6 +913,21 @@ fn hold_verdict(code: i32, name: &str, held: bool) -> Verdict {
         };
     }
     Verdict::of(End::of(code))
+}
+
+/// Failed sync names no exit code.
+fn sync_verdict(code: i32) -> Verdict {
+    match Outcome::from_exit_code(code) {
+        Outcome::XbpsFailed(_) => Verdict {
+            done: true,
+            failed: true,
+            cancelled: false,
+            exit_code: code,
+            key: keys::SYNC_FAILED,
+            args: Vec::new(),
+        },
+        _ => Verdict::of(End::of(code)),
+    }
 }
 
 /// Mirror verdict; `0` means it applied.
@@ -2438,6 +2456,22 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_sync_names_the_fetch_not_the_code() {
+        let failed = JobKind::Sync.verdict(1, "", "");
+        assert!(failed.done && failed.failed && !failed.cancelled);
+        assert_eq!(failed.key, keys::SYNC_FAILED);
+        assert_eq!(failed.exit_code, 1);
+        assert!(failed.args.is_empty(), "no exit code in the sentence");
+
+        let dismissed = JobKind::Sync.verdict(126, "", "");
+        assert_eq!(dismissed.key, keys::AUTH_DISMISSED);
+
+        let ok = JobKind::Sync.verdict(0, "", "");
+        assert!(!ok.failed);
+        assert_eq!(ok.key, keys::DONE);
+    }
+
+    #[test]
     fn a_timeout_has_its_own_failed_verdict() {
         let timeout = Verdict::of(End::TimedOut { code: 0 });
         assert!(timeout.done && timeout.failed && !timeout.cancelled);
@@ -2456,6 +2490,7 @@ mod tests {
             keys::TIMED_OUT,
             keys::SIGNALLED,
             keys::START_FAILED,
+            keys::SYNC_FAILED,
         ] {
             assert!(
                 MAIN.contains(&format!("case \"{key}\":")),

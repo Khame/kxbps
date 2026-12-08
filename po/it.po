@@ -2089,3 +2089,7 @@ msgstr "La scheda della cache misura gli archivi dei pacchetti scaricati in /var
 #: kxbps-qt/qml/views/HelpView.qml:121
 msgid "The history is kept in the same directory as history.json."
 msgstr "La cronologia è conservata nella stessa directory di history.json."
+
+#: kxbps-qt/qml/Main.qml:112
+msgid "The repository indexes could not be fetched"
+msgstr "Non è stato possibile scaricare gli indici dei repository"

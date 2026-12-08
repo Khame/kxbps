@@ -108,6 +108,8 @@ Kirigami.ApplicationWindow {
             return i18nd("kxbps", "The transaction was terminated by a signal")
         case "jobStartFailed":
             return i18nd("kxbps", "The transaction could not start")
+        case "syncFailed":
+            return i18nd("kxbps", "The repository indexes could not be fetched")
         case "jobXbpsFailed":
             return job.labelArg.length > 0 ? i18nd("kxbps", "xbps failed with exit code %1", job.labelArg)
                                            : i18nd("kxbps", "xbps failed")

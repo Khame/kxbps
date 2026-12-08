@@ -2089,3 +2089,7 @@ msgstr "O cartão de cache mede os arquivos de pacotes baixados em /var/cache/xb
 #: kxbps-qt/qml/views/HelpView.qml:121
 msgid "The history is kept in the same directory as history.json."
 msgstr "O histórico fica no mesmo diretório que history.json."
+
+#: kxbps-qt/qml/Main.qml:112
+msgid "The repository indexes could not be fetched"
+msgstr "Não foi possível baixar os índices dos repositórios"
