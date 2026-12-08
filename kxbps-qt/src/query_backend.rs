@@ -1087,6 +1087,7 @@ mod tests {
             "zramen".to_owned(),
             Inst {
                 version: "1.0.1_1".to_owned(),
+                state: kxbps_core::InstallState::Installed,
                 explicit: true,
                 held: false,
                 at: 0,
@@ -1112,6 +1113,7 @@ mod tests {
             name.to_owned(),
             Inst {
                 version: version.to_owned(),
+                state: kxbps_core::InstallState::Installed,
                 explicit,
                 held,
                 at: 0,
@@ -1284,6 +1286,7 @@ mod tests {
             "vim".to_owned(),
             Inst {
                 version: "9.2.1031_1".to_owned(),
+                state: kxbps_core::InstallState::Installed,
                 explicit: true,
                 held: true,
                 at: 7,

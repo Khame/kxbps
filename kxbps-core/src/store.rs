@@ -515,6 +515,7 @@ pub fn installed_map(
                 package.name.clone(),
                 Inst {
                     version: package.version.clone(),
+                    state: package.state,
                     explicit: explicit.contains(package.name.as_str()),
                     held: held.contains(package.name.as_str()),
                     at: at(&package.name),
@@ -656,6 +657,7 @@ mod tests {
             name.to_string(),
             Inst {
                 version: version.to_string(),
+                state: crate::xbps::InstallState::Installed,
                 explicit,
                 held: false,
                 at,
@@ -1644,6 +1646,30 @@ mod tests {
         assert!(!inst.held, "`-H` did not list it");
         assert_eq!(inst.at, 0, "xbps gives no install date in bulk");
         assert!(store.is_dirty(), "the new set has to be saved");
+    }
+
+    #[test]
+    fn apply_snapshot_keeps_the_recorded_state() {
+        let mut store = Store::fresh();
+        let mut half = record("half-2.0_1");
+        half.state = crate::xbps::InstallState::HalfRemoved;
+        let mut odd = record("odd-3.0_1");
+        odd.state = crate::xbps::InstallState::Unknown;
+        store.apply_snapshot(&[record("vim-9.2.1031_1"), half, odd], &[], &[], Vec::new());
+        assert_eq!(
+            store.installed["vim"].state,
+            crate::xbps::InstallState::Installed
+        );
+        assert_eq!(
+            store.installed["half"].state,
+            crate::xbps::InstallState::HalfRemoved,
+            "the map keeps an incomplete record"
+        );
+        assert_eq!(
+            store.installed["odd"].state,
+            crate::xbps::InstallState::Unknown
+        );
+        assert_eq!(store.installed.len(), 3, "no record is dropped");
     }
 
     #[test]

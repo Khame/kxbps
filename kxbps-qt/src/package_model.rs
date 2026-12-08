@@ -458,6 +458,7 @@ impl SearchRow {
             description: hit.description.clone(),
             tagged: hit.installed.then(|| Inst {
                 version: hit.version.clone(),
+                state: kxbps_core::InstallState::Installed,
                 explicit: false,
                 held: false,
                 at: 0,

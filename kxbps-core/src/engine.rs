@@ -117,6 +117,7 @@ pub fn apply_installed(installed: &InstalledMap, plan: &[PlanItem], now: i64) ->
             item.name.clone(),
             Inst {
                 version,
+                state: crate::xbps::InstallState::Installed,
                 explicit,
                 held,
                 at,
@@ -167,6 +168,7 @@ mod tests {
     fn inst(version: &str, explicit: bool, held: bool) -> Inst {
         Inst {
             version: version.to_string(),
+            state: crate::xbps::InstallState::Installed,
             explicit,
             held,
             at: 1_790_000_000_000,
@@ -246,6 +248,25 @@ mod tests {
         assert!(after["fresh"].explicit, "a requested install is explicit");
         assert_eq!(after["fresh"].at, 42, "a fresh install is stamped now");
         assert!(after["keep"].held, "a hold survives a plan that skips it");
+    }
+
+    #[test]
+    fn a_finished_plan_marks_the_package_installed() {
+        let mut half = inst("1.0_1", false, false);
+        half.state = crate::xbps::InstallState::HalfRemoved;
+        let before = installed(&[("half", half)]);
+        let items = vec![PlanItem {
+            name: "half".into(),
+            action: PlanAction::Install,
+            from: None,
+            to: Some("2.0_1".into()),
+            reason: PlanReason::Requested,
+            download: 0,
+            size: 0,
+        }];
+        let after = apply_installed(&before, &items, 42);
+        assert_eq!(after["half"].state, crate::xbps::InstallState::Installed);
+        assert_eq!(after["half"].version, "2.0_1");
     }
 
     #[test]

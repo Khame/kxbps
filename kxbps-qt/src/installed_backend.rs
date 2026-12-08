@@ -2484,6 +2484,7 @@ mod tests {
                 name.to_owned(),
                 Inst {
                     version: version.to_owned(),
+                    state: kxbps_core::InstallState::Installed,
                     explicit: true,
                     held: false,
                     at: 7,

@@ -6,10 +6,14 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+use crate::xbps::InstallState;
+
 /// One entry of the installed-package database (`xbps-query -l`).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Inst {
     pub version: String,
+    /// The state xbps printed.
+    pub state: InstallState,
     /// Installed on purpose rather than pulled in as a dependency.
     pub explicit: bool,
     /// Pinned by the user, so updates must not touch it.

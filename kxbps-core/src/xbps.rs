@@ -33,6 +33,12 @@ pub enum InstallState {
     /// `uu`: unpacked but not configured.
     #[serde(rename = "uu")]
     Unpacked,
+    /// `hr`: half-removed.
+    #[serde(rename = "hr")]
+    HalfRemoved,
+    /// `??`: state unknown.
+    #[serde(rename = "??")]
+    Unknown,
 }
 
 impl InstallState {
@@ -41,7 +47,14 @@ impl InstallState {
         match self {
             Self::Installed => "ii",
             Self::Unpacked => "uu",
+            Self::HalfRemoved => "hr",
+            Self::Unknown => "??",
         }
+    }
+
+    /// Counts ii and uu only.
+    pub const fn is_installed(self) -> bool {
+        matches!(self, Self::Installed | Self::Unpacked)
     }
 
     /// Parses the state column; `None` for anything xbps did not document.
@@ -49,6 +62,8 @@ impl InstallState {
         match value {
             "ii" => Some(Self::Installed),
             "uu" => Some(Self::Unpacked),
+            "hr" => Some(Self::HalfRemoved),
+            "??" => Some(Self::Unknown),
             _ => None,
         }
     }
@@ -574,6 +589,58 @@ mod tests {
     }
 
     #[test]
+    fn installed_keeps_a_half_removed_package_among_installed_ones() {
+        let packages = parse_installed(
+            "ii good-1.0_1 Fine\n\
+             hr half-2.0_1 Half removed\n\
+             ?? odd-3.0_1 Unknown\n",
+        )
+        .expect("a half-removed or unknown row does not fail the list");
+        let names: Vec<&str> = packages.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["good", "half", "odd"]);
+    }
+
+    #[test]
+    fn installed_reports_each_documented_state() {
+        let packages = parse_installed(
+            "ii good-1.0_1 Fine\n\
+             uu unpacked-1.0_1 Needs configure\n\
+             hr half-2.0_1 Half removed\n\
+             ?? odd-3.0_1 Unknown\n",
+        )
+        .expect("the documented states parse");
+        let states: Vec<InstallState> = packages.iter().map(|p| p.state).collect();
+        assert_eq!(
+            states,
+            [
+                InstallState::Installed,
+                InstallState::Unpacked,
+                InstallState::HalfRemoved,
+                InstallState::Unknown,
+            ]
+        );
+        let printed: Vec<&str> = states.iter().map(|state| state.as_str()).collect();
+        assert_eq!(printed, ["ii", "uu", "hr", "??"]);
+    }
+
+    #[test]
+    fn only_ii_and_uu_count_as_installed() {
+        assert!(InstallState::Installed.is_installed());
+        assert!(InstallState::Unpacked.is_installed());
+        assert!(!InstallState::HalfRemoved.is_installed());
+        assert!(!InstallState::Unknown.is_installed());
+    }
+
+    #[test]
+    fn a_documented_state_survives_a_json_round_trip() {
+        let packages = parse_installed("hr half-2.0_1 Half removed\n").expect("hr parses");
+        let json = serde_json::to_string(&packages).expect("serialises");
+        assert!(json.contains(r#""state":"hr""#), "{json}");
+        let back: Vec<InstalledPackage> = serde_json::from_str(&json).expect("deserialises");
+        assert_eq!(back, packages);
+    }
+
+    #[test]
     fn installed_rejects_a_malformed_line() {
         let (line, text) = line_error(parse_installed(
             "ii good-1.0_1 Fine\n\
@@ -587,6 +654,8 @@ mod tests {
     fn installed_rejects_an_unknown_state() {
         let (line, _) = line_error(parse_installed("ii good-1.0_1 Fine\nxx bad-1.0_1 Odd\n"));
         assert_eq!(line, 2);
+        let (line, _) = line_error(parse_installed("ii good-1.0_1 Fine\n??? bad-1.0_1 Odd\n"));
+        assert_eq!(line, 2, "a token longer than two characters is not a state");
     }
 
     #[test]

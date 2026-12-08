@@ -158,7 +158,10 @@ pub fn installs_as_updates(queue: &[QueueItem], installed: &InstalledMap) -> Vec
     queue
         .iter()
         .map(|item| {
-            if item.action == QueueAction::Install && installed.contains_key(&item.name) {
+            let already_installed = installed
+                .get(&item.name)
+                .is_some_and(|inst| inst.state.is_installed());
+            if item.action == QueueAction::Install && already_installed {
                 QueueItem {
                     name: item.name.clone(),
                     action: QueueAction::Update,
@@ -238,6 +241,7 @@ mod tests {
             "vim".to_owned(),
             Inst {
                 version: "9.2_1".into(),
+                state: crate::xbps::InstallState::Installed,
                 explicit: true,
                 held: false,
                 at: 0,
@@ -258,6 +262,7 @@ mod tests {
             "vim".to_owned(),
             Inst {
                 version: "9.2_1".into(),
+                state: crate::xbps::InstallState::Installed,
                 explicit: true,
                 held: false,
                 at: 0,
@@ -278,6 +283,70 @@ mod tests {
                 queue("vim", QueueAction::Update)
             ],
             "the installed install is relabelled, the absent one is not"
+        );
+    }
+
+    #[test]
+    fn an_incomplete_record_is_not_promoted_to_an_update() {
+        use crate::test_support::inst_state;
+        use crate::xbps::InstallState;
+
+        let installed: InstalledMap = [
+            (
+                "full".to_owned(),
+                inst_state("1.0_1", InstallState::Installed),
+            ),
+            (
+                "half".to_owned(),
+                inst_state("1.0_1", InstallState::HalfRemoved),
+            ),
+            ("odd".to_owned(), inst_state("1.0_1", InstallState::Unknown)),
+        ]
+        .into_iter()
+        .collect();
+        let items = vec![
+            queue("full", QueueAction::Install),
+            queue("half", QueueAction::Install),
+            queue("odd", QueueAction::Install),
+        ];
+        let actions: Vec<QueueAction> = installs_as_updates(&items, &installed)
+            .iter()
+            .map(|item| item.action)
+            .collect();
+        assert_eq!(
+            actions,
+            [
+                QueueAction::Update,
+                QueueAction::Install,
+                QueueAction::Install
+            ],
+            "only a usable install is claimed as an update"
+        );
+    }
+
+    #[test]
+    fn an_update_of_an_incomplete_record_is_not_missing() {
+        use crate::test_support::inst_state;
+        use crate::xbps::InstallState;
+
+        let installed: InstalledMap = [
+            (
+                "half".to_owned(),
+                inst_state("1.0_1", InstallState::HalfRemoved),
+            ),
+            ("odd".to_owned(), inst_state("1.0_1", InstallState::Unknown)),
+        ]
+        .into_iter()
+        .collect();
+        let queue = vec![
+            queue("half", QueueAction::Update),
+            queue("odd", QueueAction::Update),
+            queue("ghost", QueueAction::Update),
+        ];
+        assert_eq!(
+            not_installed(&queue, &installed),
+            ["ghost"],
+            "a registered record keeps its update target; the dry run decides"
         );
     }
 }

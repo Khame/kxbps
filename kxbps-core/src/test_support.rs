@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::types::{Inst, PlanAction, PlanItem, PlanReason};
+use crate::xbps::InstallState;
 
 static SEQ: AtomicU32 = AtomicU32::new(0);
 
@@ -55,8 +56,20 @@ pub fn inst(version: &str, explicit: bool) -> Inst {
 pub fn inst_held(version: &str, explicit: bool, held: bool) -> Inst {
     Inst {
         version: version.to_owned(),
+        state: InstallState::Installed,
         explicit,
         held,
+        at: 0,
+    }
+}
+
+/// The same, with the state the caller names.
+pub fn inst_state(version: &str, state: InstallState) -> Inst {
+    Inst {
+        version: version.to_owned(),
+        state,
+        explicit: false,
+        held: false,
         at: 0,
     }
 }
