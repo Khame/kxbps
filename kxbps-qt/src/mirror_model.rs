@@ -838,7 +838,11 @@ mod tests {
     #[test]
     fn rows_follow_the_core_mirror_list() {
         let model = MirrorModelRust::new();
-        assert_eq!(model.count, 34, "every core mirror is a row");
+        assert_eq!(
+            model.count,
+            i32::try_from(MIRRORS.len()).unwrap(),
+            "every core mirror is a row"
+        );
         for (row, mirror) in MIRRORS.iter().enumerate() {
             let entry = model.row_at(i32::try_from(row).unwrap()).unwrap();
             assert_eq!(entry.info, *mirror, "row {row} is MIRRORS[{row}]");

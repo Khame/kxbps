@@ -135,27 +135,6 @@ pub const MIRRORS: &[MirrorInfo] = &[
         tier: 2,
     },
     MirrorInfo {
-        name: "Tehran",
-        url: "https://mirror.mmdbalkhi.ir/void/",
-        region: Region::As,
-        country: "Iran",
-        tier: 2,
-    },
-    MirrorInfo {
-        name: "Tehran",
-        url: "https://mirrors.kubarcloud.net/voidlinux/",
-        region: Region::As,
-        country: "Iran",
-        tier: 2,
-    },
-    MirrorInfo {
-        name: "Tokyo",
-        url: "https://repo.jing.rocks/voidlinux/",
-        region: Region::As,
-        country: "Japan",
-        tier: 2,
-    },
-    MirrorInfo {
         name: "Singapore",
         url: "https://mirror.freedif.org/voidlinux/",
         region: Region::As,
@@ -170,20 +149,6 @@ pub const MIRRORS: &[MirrorInfo] = &[
         tier: 2,
     },
     MirrorInfo {
-        name: "Hanoi",
-        url: "https://mirror.meowsmp.net/voidlinux/",
-        region: Region::As,
-        country: "Vietnam",
-        tier: 2,
-    },
-    MirrorInfo {
-        name: "Belgium",
-        url: "https://voidlinux.mirror-services.net/voidlinux/",
-        region: Region::Eu,
-        country: "Belgium",
-        tier: 2,
-    },
-    MirrorInfo {
         name: "Denmark",
         url: "http://ftp.dk.xemacs.org/voidlinux/",
         region: Region::Eu,
@@ -195,13 +160,6 @@ pub const MIRRORS: &[MirrorInfo] = &[
         url: "https://mirrors.dotsrc.org/voidlinux/",
         region: Region::Eu,
         country: "Denmark",
-        tier: 2,
-    },
-    MirrorInfo {
-        name: "Nuremberg",
-        url: "https://void.mirror.lynnfra.net/",
-        region: Region::Eu,
-        country: "Germany",
         tier: 2,
     },
     MirrorInfo {
@@ -330,16 +288,10 @@ Cloudflare Global CDN|https://mirrors.cicku.me/voidlinux/|World||2
 China|https://mirror.nju.edu.cn/voidlinux/|AS|China|2
 Beijing|https://mirrors.bfsu.edu.cn/voidlinux/|AS|China|2
 Beijing|https://mirrors.tuna.tsinghua.edu.cn/voidlinux/|AS|China|2
-Tehran|https://mirror.mmdbalkhi.ir/void/|AS|Iran|2
-Tehran|https://mirrors.kubarcloud.net/voidlinux/|AS|Iran|2
-Tokyo|https://repo.jing.rocks/voidlinux/|AS|Japan|2
 Singapore|https://mirror.freedif.org/voidlinux/|AS|Singapore|2
 South Korea|https://mirror.heigou.pe.kr/voidlinux/|AS|South Korea|2
-Hanoi|https://mirror.meowsmp.net/voidlinux/|AS|Vietnam|2
-Belgium|https://voidlinux.mirror-services.net/voidlinux/|EU|Belgium|2
 Denmark|http://ftp.dk.xemacs.org/voidlinux/|EU|Denmark|2
 Denmark|https://mirrors.dotsrc.org/voidlinux/|EU|Denmark|2
-Nuremberg|https://void.mirror.lynnfra.net/|EU|Germany|2
 Greece|https://ftp.cc.uoc.gr/mirrors/linux/voidlinux/|EU|Greece|2
 Italy|https://voidlinux.mirror.garr.it/|EU|Italy|2
 Warsaw|https://void.sakamoto.pl/|EU|Poland|2
@@ -382,7 +334,7 @@ Quito|https://mirror.linux.ec/voidlinux/|SA|Ecuador|2";
     #[test]
     fn list_is_not_empty() {
         assert!(!MIRRORS.is_empty());
-        assert_eq!(MIRRORS.len(), 34);
+        assert_eq!(MIRRORS.len(), 28);
         assert_eq!(MIRRORS.len(), web_list().len());
     }
 
@@ -414,7 +366,7 @@ Quito|https://mirror.linux.ec/voidlinux/|SA|Ecuador|2";
             ]
         );
         assert!(MIRRORS.iter().all(|m| m.tier == 1 || m.tier == 2));
-        assert_eq!(MIRRORS.iter().filter(|m| m.tier == 2).count(), 29);
+        assert_eq!(MIRRORS.iter().filter(|m| m.tier == 2).count(), 23);
     }
 
     #[test]

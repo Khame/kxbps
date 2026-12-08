@@ -384,6 +384,8 @@ Item {
                                      : i18nd("kxbps", "Could not write the xbps configuration.")
         case "errorMirrorUrlRefused":
             return i18nd("kxbps", "The helper refused the URL.")
+        case "errorMirrorNotProbed":
+            return i18nd("kxbps", "Check the mirror before applying it.")
         }
         return key
     }

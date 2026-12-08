@@ -11,6 +11,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
 use cxx_qt::casting::Upcast;
+use std::collections::HashSet;
+
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QObjectMutPtr, QString, QStringList};
 use kxbps_core::mirror_config::{SYSTEM_CONFIG_PATH, check_base_url};
@@ -323,6 +325,8 @@ pub struct MirrorBackendRust {
     /// The installed backend, i.e. the owner of the store.
     owner: QObjectMutPtr,
     current_mirror: QString,
+    /// The last probe verdict per URL; only an answered mirror may be applied.
+    verdicts: ProbeVerdicts,
     probing: bool,
     finished_count: i32,
     /// How many results the running batch expects: the visible rows, not the
@@ -389,6 +393,7 @@ impl Default for MirrorBackendRust {
             model: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
             owner: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
             current_mirror: QString::from(""),
+            verdicts: ProbeVerdicts::default(),
             probing: false,
             finished_count: 0,
             batch_total: 0,
@@ -705,6 +710,17 @@ impl qobject::MirrorBackend {
         {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
+        if !self.verdicts.allows(&selected) {
+            // Only a probe says whether the mirror answers. Without one the
+            // helper would write a repository nobody has read, and the sync
+            // would be the first thing to find out.
+            {
+                let data = Pin::get_mut(self.as_mut().rust_mut());
+                data.current_mirror_error = QString::from("errorMirrorNotProbed");
+            }
+            self.as_mut().current_mirror_error_changed();
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        }
         let owner = self.owner;
         if owner.as_ptr().is_null() {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
@@ -875,6 +891,7 @@ impl qobject::MirrorBackend {
             return;
         }
         self.write_row(row, state_key, latency_ms, error_key);
+        self.as_mut().record_probe_verdict(row, state_key);
         self.log_probe_result(
             row,
             &state_key.to_string(),
@@ -886,7 +903,7 @@ impl qobject::MirrorBackend {
             let data = Pin::get_mut(self.as_mut().rust_mut());
             data.finished_count = data.finished_count.saturating_add(1);
             // The batch's own size, not the list's: a filtered sweep would never
-            // reach 34 answers and would leave `probing` set.
+            // reach every answer and would leave `probing` set.
             let done = batch_complete(data.finished_count, data.batch_total);
             if done {
                 data.probing = false;
@@ -902,13 +919,26 @@ impl qobject::MirrorBackend {
 
     /// Applies the result of a single-mirror probe; counters are untouched.
     fn apply_single_result(
-        self: Pin<&mut Self>,
+        mut self: Pin<&mut Self>,
         row: i32,
         state_key: &cxx_qt_lib::QString,
         latency_ms: u32,
         error_key: &cxx_qt_lib::QString,
     ) {
         self.write_row(row, state_key, latency_ms, error_key);
+        self.as_mut().record_probe_verdict(row, state_key);
+    }
+
+    /// Remembers whether the last probe of `row` answered, so an unreachable
+    /// mirror is never handed to the helper.
+    fn record_probe_verdict(mut self: Pin<&mut Self>, row: i32, state_key: &cxx_qt_lib::QString) {
+        let Some(mirror) = usize::try_from(row).ok().and_then(|row| MIRRORS.get(row)) else {
+            return;
+        };
+        let answered = state_key.to_string() == STATE_OK;
+        Pin::get_mut(self.as_mut().rust_mut())
+            .verdicts
+            .record(mirror.url, answered);
     }
 
     /// Ends a batch that stopped before its last row (shutdown, teardown, or a newer
@@ -973,6 +1003,27 @@ impl qobject::MirrorBackend {
     }
 }
 
+/// The last probe verdict per URL: only a mirror that answered may be applied,
+/// so the helper is never asked to write a repository nobody can read.
+#[derive(Default)]
+pub struct ProbeVerdicts {
+    answered: HashSet<String>,
+}
+
+impl ProbeVerdicts {
+    fn record(&mut self, url: &str, answered: bool) {
+        if answered {
+            self.answered.insert(url.to_owned());
+        } else {
+            self.answered.remove(url);
+        }
+    }
+
+    fn allows(&self, url: &str) -> bool {
+        self.answered.contains(url)
+    }
+}
+
 /// Row index of a mirror URL, `None` when the URL is not in the list.
 fn row_of(url: &str) -> Option<i32> {
     MIRRORS
@@ -983,7 +1034,10 @@ fn row_of(url: &str) -> Option<i32> {
 
 /// Whether `url` may be selected, and later applied, as the system mirror.
 pub fn is_selectable_mirror(url: &str) -> bool {
-    MIRRORS.iter().any(|mirror| mirror.url == url) || check_base_url(url).is_ok()
+    // The helper refuses plain HTTP before writing, so the picker must not
+    // remember such a choice either.
+    check_probe_url(url).is_ok()
+        && (MIRRORS.iter().any(|mirror| mirror.url == url) || check_base_url(url).is_ok())
 }
 
 /// How many results a batch over `targets` expects.
@@ -1187,10 +1241,42 @@ mod tests {
     }
 
     #[test]
+    fn a_plain_http_mirror_cannot_be_selected() {
+        assert!(
+            !is_selectable_mirror("http://ftp.dk.xemacs.org/voidlinux/"),
+            "the picker must not offer a URL the helper answers with code 2"
+        );
+        assert!(!is_selectable_mirror(
+            "http://ftp.debian.ru/mirrors/voidlinux/"
+        ));
+        assert!(is_selectable_mirror("https://repo-default.voidlinux.org/"));
+        assert!(
+            is_selectable_mirror("https://mirror.example.org/voidlinux/"),
+            "a well-formed HTTPS base outside the list stays selectable"
+        );
+    }
+
+    #[test]
+    fn only_a_mirror_that_answered_may_be_applied() {
+        let mut verdicts = ProbeVerdicts::default();
+        assert!(
+            !verdicts.allows("https://repo-default.voidlinux.org/"),
+            "an unprobed mirror must not reach the helper"
+        );
+        verdicts.record("https://repo-default.voidlinux.org/", true);
+        assert!(verdicts.allows("https://repo-default.voidlinux.org/"));
+        verdicts.record("https://repo-default.voidlinux.org/", false);
+        assert!(
+            !verdicts.allows("https://repo-default.voidlinux.org/"),
+            "a failed probe takes the permission back"
+        );
+    }
+
+    #[test]
     fn the_batch_covers_every_visible_row() {
         let all: Vec<usize> = (0..MIRRORS.len()).collect();
         let targets = row_targets(&all);
-        assert_eq!(targets.len(), 34);
+        assert_eq!(targets.len(), 28);
         for (row, url) in &targets {
             assert_eq!(MIRRORS[usize::try_from(*row).unwrap()].url, *url);
         }
@@ -1212,7 +1298,7 @@ mod tests {
     #[test]
     fn a_filtered_batch_finishes_after_its_own_rows() {
         let all: Vec<usize> = (0..MIRRORS.len()).collect();
-        assert_eq!(batch_total(&row_targets(&all)), 34);
+        assert_eq!(batch_total(&row_targets(&all)), 28);
 
         let europe = row_targets(&[2, 5, 7]);
         let total = batch_total(&europe);
@@ -1223,7 +1309,7 @@ mod tests {
         );
         assert!(
             batch_complete(3, total),
-            "the batch ends on its own count, not on the list's 34 rows"
+            "the batch ends on its own count, not on the list's rows"
         );
     }
 
@@ -1249,7 +1335,12 @@ mod tests {
     #[test]
     fn a_url_maps_back_to_its_row() {
         assert_eq!(row_of(DEFAULT_MIRROR), Some(0));
-        assert_eq!(row_of("http://ftp.debian.ru/mirrors/voidlinux/"), Some(22));
+        let row = row_of("http://ftp.debian.ru/mirrors/voidlinux/")
+            .expect("the URL is still in the list");
+        assert_eq!(
+            MIRRORS[usize::try_from(row).unwrap()].url,
+            "http://ftp.debian.ru/mirrors/voidlinux/"
+        );
         assert_eq!(row_of("https://not-a-mirror.example/"), None);
     }
 

@@ -39,8 +39,9 @@ pub enum Exit {
     VerifyFailed = 4,
     /// The verification failed and the revert failed too.
     VerifyAndRevertFailed = 5,
-    /// The configuration is written and verified, but `xbps-install -S` failed.
-    /// The file is kept: a mirror merely unreachable for a minute is not wrong.
+    /// The configuration is written and verified, but `xbps-install -S` failed:
+    /// the previous file is restored, because a mirror that cannot deliver an
+    /// index is not a working repository.
     SyncFailed = 6,
 }
 
@@ -185,11 +186,12 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
     }
 
     if let Err(detail) = (request.verify)(&current) {
-        return finish(previous, current, base, backup, detail);
+        return revert_after(Exit::VerifyFailed, previous, current, base, backup, detail);
     }
 
-    // The file is correct, so a failed sync keeps it and only reports the
-    // missing index.
+    // The file is correct, so a failed sync is the last step: the mirror
+    // answered `xbps-query -L` but could not deliver an index, and the previous
+    // configuration goes back so xbps keeps a repository it can read.
     match (request.sync)() {
         Ok(()) => ApplyResult {
             exit: Exit::Ok,
@@ -198,18 +200,14 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
             backup,
             detail: String::new(),
         },
-        Err(detail) => ApplyResult {
-            exit: Exit::SyncFailed,
-            url: current,
-            base,
-            backup,
-            detail,
-        },
+        Err(detail) => revert_after(Exit::SyncFailed, previous, current, base, backup, detail),
     }
 }
 
-/// The failure path after the write: revert, then report 4 or 5.
-fn finish(
+/// The failure path after the write: revert, then report `exit`, or 5 when the
+/// revert failed too.
+fn revert_after(
+    exit: Exit,
     previous: Previous,
     url: String,
     base: String,
@@ -217,7 +215,7 @@ fn finish(
     detail: String,
 ) -> ApplyResult {
     let (exit, detail) = match revert(&previous) {
-        Ok(()) => (Exit::VerifyFailed, detail),
+        Ok(()) => (exit, detail),
         Err(error) => (
             Exit::VerifyAndRevertFailed,
             format!("{detail}; revert failed: {}", describe(&error)),
@@ -471,20 +469,20 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_sync_keeps_the_file_and_reports_six() {
+    fn a_failed_sync_restores_the_previous_file_and_reports_six() {
         let dir = tempdir("sync-fails");
         let path = dir.join("00-repository-main.conf");
+        fs::write(&path, MAIN).expect("the previous configuration");
         let mut request = request(&path);
         request.sync = Box::new(|| Err(String::from("network is down")));
 
         let result = apply(request, GOOD);
         assert_eq!(result.exit, Exit::SyncFailed);
         assert_eq!(result.detail, "network is down");
-        assert!(
-            fs::read_to_string(&path)
-                .expect("the written file stays")
-                .contains("repository=https://repo-default.voidlinux.org/current"),
-            "a failed sync must not undo a correct configuration"
+        assert_eq!(
+            fs::read_to_string(&path).expect("the previous file is back"),
+            MAIN,
+            "a failed sync must leave a mirror xbps can still read"
         );
         let _ = fs::remove_dir_all(&dir);
     }
@@ -901,9 +899,10 @@ mod tests {
     }
 
     #[test]
-    fn a_failing_sync_through_the_cli_ends_on_six_and_keeps_the_config() {
+    fn a_failing_sync_through_the_cli_ends_on_six_and_restores_the_config() {
         let dir = tempdir("cli-sync");
         let path = dir.join("00-repository-main.conf");
+        fs::write(&path, MAIN).expect("the previous configuration");
         let listing = format!("7 {GOOD}current (RSA signed)");
         let script = format!(
             "#!/bin/sh\ncase \"$1\" in\n  -L) echo '{listing}' ;;\n  -S) echo 'index fetch failed' >&2; exit 1 ;;\n  *) exit 9 ;;\nesac\n"
@@ -917,7 +916,11 @@ mod tests {
             "{}",
             result.detail
         );
-        assert!(path.exists(), "the mirror file stays written");
+        assert_eq!(
+            fs::read_to_string(&path).expect("the previous file is back"),
+            MAIN,
+            "a failed sync leaves the mirror that was there before"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
