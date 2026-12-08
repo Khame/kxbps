@@ -256,9 +256,24 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // Whether closing the window hands it to the tray: the C++ side checks for a
-    // status notifier host, which decides whether hiding could strand the process.
-    readonly property bool trayAvailable: appBackend.trayAvailable
+    // Whether the tray icon is registered right now: hiding the window without a
+    // registered icon would leave the process unreachable.
+    readonly property bool trayRegistered: trayBackend !== null && trayBackend.registered
+
+    // A window that is hidden while the icon is not registered cannot be reached:
+    // the same wait covers a start in the tray and a close the tray intercepted.
+    // Once the window is back it stays back; nothing hides it but the user.
+    Timer {
+        id: trayFallback
+        interval: 15000
+        repeat: false
+        running: !root.visible && !root.trayRegistered && !root.quitting
+        onTriggered: {
+            if (!root.trayRegistered) {
+                root.visible = true
+            }
+        }
+    }
 
     // `visible` must describe the real state, or a close the tray intercepted still
     // counts as a close. `quitting` tells the closing handler which came from Quit.
@@ -289,10 +304,19 @@ Kirigami.ApplicationWindow {
     // announcement. The hook stays because two callers pass through it.
 
     onClosing: function(close) {
-        if (!root.quitting && root.trayAvailable) {
+        if (root.quitting) {
+            return
+        }
+        if (root.trayRegistered) {
             close.accepted = false
             root.visible = false
+            return
         }
+        // Without an icon the window is the only way back, so closing is quitting:
+        // the same path the tray Quit action takes.
+        close.accepted = false
+        root.quitting = true
+        Qt.quit()
     }
 
     // The close path is the only way the window leaves the screen, so the
