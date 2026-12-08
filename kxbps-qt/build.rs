@@ -152,6 +152,8 @@ fn main() {
     let builder = unsafe {
         builder.cc_builder(move |cc| {
             cc.include(kf6_root.join("KF6/KI18n"));
+            // KF6 6.32 moved `KLocalizedQmlContext` to the KI18nQml module.
+            cc.include(kf6_root.join("KF6/KI18nQml"));
             cc.include(kf6_root.join("KF6/KStatusNotifierItem"));
             // `qqmlintegration.h` lives in Qt's integration module; the include
             // list CXX-Qt assembles does not carry it.
