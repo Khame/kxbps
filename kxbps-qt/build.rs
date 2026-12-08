@@ -34,6 +34,9 @@ const QML_FILES: &[&str] = &[
     // `Main.qml` loads it through a `Loader` so a missing module costs the
     // feature, not the window.
     "qml/components/Notifier.qml",
+    // The shared sentence for a failed xbps read, rendered by the table, the
+    // details pane and the files dialog.
+    "qml/components/XbpsErrors.qml",
 ];
 
 /// Qt's header directory as this build sees it: `/usr/include/qt6` natively,

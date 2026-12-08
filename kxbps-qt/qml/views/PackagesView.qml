@@ -503,30 +503,19 @@ Item {
         return i18nd("kxbps", "No packages.")
     }
 
-    // The one sentence for a failed read, chosen by the key the backend sent.
-    // The arguments are already ordered for the sentence's `%1…%3`.
+    XbpsErrors { id: xbpsErrors }
+
     function readErrorText(key, args) {
-        const a = args.length > 0 ? args[0] : ""
-        const b = args.length > 1 ? args[1] : ""
-        const c = args.length > 2 ? args[2] : ""
-        switch (key) {
-        case "errorXbpsStart":
-            return i18nd("kxbps", "Could not run %1: %2", a, b)
-        case "errorXbpsTimeout":
-            return i18nd("kxbps", "%1 did not answer within %2 seconds.", a, b)
-        case "errorXbpsExit":
-            // xbps exits non-zero with an empty stderr when it has nothing to
-            // say — a package the index does not know, for one — and a sentence
-            // ending in a dangling colon would read as a missing detail.
-            return c.length > 0
-                   ? i18nd("kxbps", "%1 failed with exit code %2: %3", a, b, c)
-                   : i18nd("kxbps", "%1 failed with exit code %2.", a, b)
-        case "errorXbpsOutput":
-            return i18nd("kxbps", "%1 printed a line this version does not understand (line %2): %3", a, b, c)
-        case "errorXbpsEmpty":
-            return i18nd("kxbps", "%1 printed no packages.", a)
+        if (key === "errorXbpsEmpty") {
+            return i18nd("kxbps", "%1 printed no packages.",
+                         args.length > 0 ? args[0] : "")
         }
-        return i18nd("kxbps", "Could not read the installed packages: %1", a)
+        const shared = xbpsErrors.text(key, args)
+        if (shared.length > 0) {
+            return shared
+        }
+        return i18nd("kxbps", "Could not read the installed packages: %1",
+                     args.length > 0 ? args[0] : "")
     }
 
     // The one sentence for a failed save, chosen by the key the backend sent.

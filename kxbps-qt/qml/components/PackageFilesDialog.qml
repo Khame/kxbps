@@ -49,29 +49,17 @@ QQC2.Dialog {
                      parent ? parent.height * 0.85 : Kirigami.Units.gridUnit * 48)
     padding: Kirigami.Units.largeSpacing
 
-    // The one sentence for a failed read, chosen by the key the backend sent.
+    // The key names the failure; the sentence for the read itself is the one
+    // only this window can write.
+    XbpsErrors { id: xbpsErrors }
+
     function errorText(key, args) {
-        const a = args.length > 0 ? args[0] : ""
-        const b = args.length > 1 ? args[1] : ""
-        const c = args.length > 2 ? args[2] : ""
-        switch (key) {
-        case "errorXbpsStart":
-            return i18nd("kxbps", "Could not run %1: %2", a, b)
-        case "errorXbpsTimeout":
-            return i18nd("kxbps", "%1 did not answer within %2 seconds.", a, b)
-        case "errorXbpsExit":
-            // xbps exits non-zero with an empty stderr when it has nothing to
-            // say — a package the index does not know, for one — and a sentence
-            // ending in a dangling colon would read as a missing detail.
-            return c.length > 0
-                   ? i18nd("kxbps", "%1 failed with exit code %2: %3", a, b, c)
-                   : i18nd("kxbps", "%1 failed with exit code %2.", a, b)
-        case "errorXbpsOutput":
-            return i18nd("kxbps", "%1 printed a line this version does not understand (line %2): %3", a, b, c)
-        case "errorXbpsEmpty":
-            return i18nd("kxbps", "%1 printed nothing.", a)
+        const shared = xbpsErrors.text(key, args)
+        if (shared.length > 0) {
+            return shared
         }
-        return i18nd("kxbps", "Could not run the query: %1", a)
+        return i18nd("kxbps", "Could not run the query: %1",
+                     args.length > 0 ? args[0] : "")
     }
 
     function refilter() {
