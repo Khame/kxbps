@@ -16,7 +16,7 @@ Kirigami.Dialog {
     property var installedBackend
     property var plan: null
 
-    signal cascadeRequested(var cascadePlan)
+    signal cascadeRequested(var names, bool recursive)
 
     title: i18nd("kxbps", "Cannot remove")
     preferredWidth: Kirigami.Units.gridUnit * 40
@@ -49,13 +49,11 @@ Kirigami.Dialog {
         if (plan === null) {
             return
         }
-        const names = plan.names
-        const next = installedBackend.openRemoveNames(names, true, plan.recursive)
+        const names = Array.from(plan.names)
+        const recursive = plan.recursive
         dialog.releasePlan()
         close()
-        if (next !== null) {
-            cascadeRequested(next)
-        }
+        cascadeRequested(names, recursive)
     }
 
     ColumnLayout {

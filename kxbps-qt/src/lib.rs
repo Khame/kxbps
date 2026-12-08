@@ -734,6 +734,30 @@ mod packaging_guard {
     }
 }
 
+/// Cascade removal wiring.
+#[cfg(test)]
+mod qml_cascade_guard {
+    const BLOCKED: &str = include_str!("../qml/components/BlockedDialog.qml");
+    const MAIN: &str = include_str!("../qml/Main.qml");
+
+    #[test]
+    fn the_dialog_emits_the_remove_inputs() {
+        assert!(BLOCKED.contains("signal cascadeRequested(var names, bool recursive)"));
+        assert!(!BLOCKED.contains("openRemoveNames"));
+    }
+
+    #[test]
+    fn the_window_keeps_the_cascade_request_pending() {
+        let handler = MAIN
+            .split("onCascadeRequested:")
+            .nth(1)
+            .and_then(|rest| rest.split('}').next())
+            .expect("Main.qml has no cascade handler");
+        assert!(handler.contains("root.planPending = installedBackend.openRemoveNames"));
+        assert!(!handler.contains("planDialog.showPlan"));
+    }
+}
+
 #[cfg(test)]
 mod about_tests {
     use super::about::{libraries_text, platform_label};

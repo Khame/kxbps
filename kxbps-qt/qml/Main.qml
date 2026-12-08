@@ -761,7 +761,9 @@ Kirigami.ApplicationWindow {
     BlockedDialog {
         id: blockedDialog
         installedBackend: installedBackend
-        onCascadeRequested: (cascadePlan) => planDialog.showPlan(cascadePlan)
+        onCascadeRequested: (names, recursive) => {
+            root.planPending = installedBackend.openRemoveNames(names, true, recursive)
+        }
     }
 
     AboutDialog {
