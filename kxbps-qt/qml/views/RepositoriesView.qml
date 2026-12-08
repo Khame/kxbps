@@ -24,6 +24,9 @@ Item {
     readonly property var rows: Wire.array(mirrorBackend ? mirrorBackend.repoRows : "[]")
     readonly property int repoCount: mirrorBackend !== null ? mirrorBackend.repoCount : 0
     readonly property bool busy: mirrorBackend !== null && mirrorBackend.applyBusy
+    readonly property bool repoProbeBusy: mirrorBackend !== null && mirrorBackend.repoProbeBusy
+    readonly property string repoProbeKey: mirrorBackend !== null ? mirrorBackend.repoProbeKey : ""
+    readonly property string repoProbeUrl: mirrorBackend !== null ? mirrorBackend.repoProbeUrl : ""
     readonly property bool ready: mirrorBackend !== null && mirrorBackend.repoHelperReady
     // The row whose privileged job is running; its second line says so.
     property string pendingRow: ""
@@ -158,13 +161,46 @@ Item {
     }
 
     function add() {
-        if (view.mirrorBackend === null || view.newUrl.trim().length === 0) {
+        if (view.mirrorBackend === null || view.repoProbeBusy || view.busy
+                || view.newUrl.trim().length === 0) {
             return
         }
-        const job = view.mirrorBackend.addRepository(view.newUrl.trim())
-        if (job !== null) {
-            view.newUrl = ""
-            view.jobStarted(job)
+        view.mirrorBackend.probeRepository(view.newUrl.trim())
+    }
+
+    // The one sentence for a repository the probe refused; the URL names what
+    // was not written.
+    function probeText(key, url) {
+        switch (key) {
+        case "errorRepoProbeStatus":
+            return i18nd("kxbps", "The repository %1 did not answer with a status the package manager accepts.", url)
+        case "errorRepoProbeNotRepo":
+            return i18nd("kxbps", "The repository %1 did not answer with a repository.", url)
+        case "plainHttp":
+            return i18nd("kxbps", "The repository %1 is not served over HTTPS.", url)
+        case "timeout":
+            return i18nd("kxbps", "The repository %1 did not answer in time.", url)
+        case "noResponse":
+            return i18nd("kxbps", "The repository %1 did not answer.", url)
+        case "errorRepoProbeInternal":
+            return i18nd("kxbps", "The repository %1 could not be checked.", url)
+        }
+        return ""
+    }
+
+    // The probe runs before the privileged write; only an approved probe lets
+    // the backend start it, and the backend spends the approval on that URL.
+    Connections {
+        target: mirrorBackend
+        function onRepoProbeBusyChanged() {
+            if (view.mirrorBackend.repoProbeBusy || !view.mirrorBackend.repoProbeOk) {
+                return
+            }
+            const job = view.mirrorBackend.addRepository(view.mirrorBackend.repoProbeUrl)
+            if (job !== null) {
+                view.newUrl = ""
+                view.jobStarted(job)
+            }
         }
     }
 
@@ -205,17 +241,29 @@ Item {
                 // user at a repository that does not exist.
                 placeholderText: "https://repo.example.org/current"
                 text: view.newUrl
-                enabled: view.ready && !view.busy
+                enabled: view.ready && !view.busy && !view.repoProbeBusy
                 onTextChanged: view.newUrl = text
                 onAccepted: view.add()
             }
 
             ActionButton {
-                caption: i18nd("kxbps", "Add repository")
+                caption: view.repoProbeBusy ? i18nd("kxbps", "Testing…") : i18nd("kxbps", "Add repository")
                 icon.name: "list-add"
-                enabled: view.ready && !view.busy && view.newUrl.trim().length > 0
+                enabled: view.ready && !view.busy && !view.repoProbeBusy && view.newUrl.trim().length > 0
                 onClicked: view.add()
             }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.largeSpacing
+            Layout.rightMargin: Kirigami.Units.largeSpacing
+            Layout.bottomMargin: Kirigami.Units.smallSpacing
+            visible: view.mirrorBackend !== null && !view.repoProbeBusy && view.repoProbeKey.length > 0
+            text: view.probeText(view.repoProbeKey, view.repoProbeUrl)
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.negativeTextColor
+            wrapMode: Text.WordWrap
         }
 
         QQC2.Label {

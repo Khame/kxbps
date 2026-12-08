@@ -18,9 +18,13 @@ pub const SYSTEM_CONFIG_DIR: &str = "/usr/share/xbps.d";
 /// Prefix of every file this helper owns. Removal refuses anything else.
 pub const FILE_PREFIX: &str = "20-kxbps-";
 
-/// The exit code of "the file is written, but the index could not be fetched":
-/// the edit succeeded, so the caller shows a warning rather than a failure.
+/// The exit code of "the index could not be fetched and the previous state is
+/// back": nothing changed, so the caller shows a warning rather than a failure.
 pub const SYNC_FAILED: i32 = 6;
+
+/// The exit code of "the index could not be fetched and the new file could not
+/// be removed": the configuration stays behind, and the caller says so.
+pub const ROLLBACK_FAILED: i32 = 8;
 
 /// Why an edit was refused. Each variant is one exit code and one i18n key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,12 +144,40 @@ pub fn content(url: &str) -> String {
     format!("# Written by kxbps.\nrepository={url}\n")
 }
 
+/// What [`add_tracked`] found: a file it wrote, or one that was already there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AddOutcome {
+    /// The file did not exist and was written.
+    Created,
+    /// The same file was already there; the call changed nothing.
+    AlreadyThere,
+}
+
+/// Why a write followed by an index sync failed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AddSyncError {
+    /// The edit was refused before any write.
+    Refused(RepoError),
+    /// The index could not be fetched; the previous state is back. The string
+    /// is the sync's own reason, for the log.
+    SyncFailed(String),
+    /// The index could not be fetched and the new file could not be removed.
+    RollbackFailed(String),
+}
+
 /// Writes the file for `url`, or reports why it did not.
 pub fn add(dir: &Path, url: &str) -> Result<PathBuf, RepoError> {
+    add_tracked(dir, url).map(|(path, _)| path)
+}
+
+/// [`add`], also reporting whether this call created the file.
+pub fn add_tracked(dir: &Path, url: &str) -> Result<(PathBuf, AddOutcome), RepoError> {
     let url = check_url(url)?;
     let path = dir.join(file_name(url));
     match fs::read(&path) {
-        Ok(existing) if existing == content(url).as_bytes() => return Ok(path),
+        Ok(existing) if existing == content(url).as_bytes() => {
+            return Ok((path, AddOutcome::AlreadyThere));
+        }
         Ok(_) => return Err(RepoError::AlreadyPresent),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(_) => return Err(RepoError::Io),
@@ -158,7 +190,47 @@ pub fn add(dir: &Path, url: &str) -> Result<PathBuf, RepoError> {
         let _ = fs::remove_file(&temporary);
         RepoError::Io
     })?;
-    Ok(path)
+    Ok((path, AddOutcome::Created))
+}
+
+/// Writes the file and syncs the index; a failed sync restores the state the
+/// call found, so a repository xbps cannot read is never left configured.
+pub fn add_with_sync(
+    dir: &Path,
+    url: &str,
+    sync: &dyn Fn() -> Result<(), String>,
+) -> Result<AddOutcome, AddSyncError> {
+    add_with_sync_using(dir, url, sync, &|path| fs::remove_file(path))
+}
+
+/// [`add_with_sync`] with the remover injected, so a failed rollback is tested
+/// without a read-only directory.
+pub fn add_with_sync_using(
+    dir: &Path,
+    url: &str,
+    sync: &dyn Fn() -> Result<(), String>,
+    remove: &dyn Fn(&Path) -> io::Result<()>,
+) -> Result<AddOutcome, AddSyncError> {
+    let (path, outcome) = add_tracked(dir, url).map_err(AddSyncError::Refused)?;
+    let Err(detail) = sync() else {
+        return Ok(outcome);
+    };
+    if outcome == AddOutcome::AlreadyThere {
+        // The file was there before this call, so the failed sync changed
+        // nothing and there is nothing to undo.
+        return Err(AddSyncError::SyncFailed(detail));
+    }
+    match remove(&path) {
+        Ok(()) => Err(AddSyncError::SyncFailed(detail)),
+        // The file is already gone: the state the caller wanted is back.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            Err(AddSyncError::SyncFailed(detail))
+        }
+        Err(error) => Err(AddSyncError::RollbackFailed(format!(
+            "{detail}; removing {} failed: {error}",
+            path.display()
+        ))),
+    }
 }
 
 /// Removes one `.conf` file under `dir`, named by its bare file name.
@@ -328,6 +400,78 @@ mod tests {
         let url = "https://repo.example.org/current";
         add(&dir, url).expect("first");
         add(&dir, url).expect("second");
+    }
+
+    #[test]
+    fn a_failed_sync_removes_the_new_file() {
+        let dir = temp_dir("sync-new");
+        let url = "https://repo.example.org/current";
+        let result = add_with_sync(&dir, url, &|| Err(String::from("network is down")));
+        assert_eq!(
+            result,
+            Err(AddSyncError::SyncFailed(String::from("network is down")))
+        );
+        assert_eq!(
+            fs::read_dir(&dir).expect("list").count(),
+            0,
+            "a repository xbps cannot read must not stay configured"
+        );
+    }
+
+    #[test]
+    fn a_failed_sync_keeps_a_file_that_was_already_there() {
+        let dir = temp_dir("sync-existing");
+        let url = "https://repo.example.org/current";
+        let path = add(&dir, url).expect("written");
+        let result = add_with_sync(&dir, url, &|| Err(String::from("network is down")));
+        assert!(matches!(result, Err(AddSyncError::SyncFailed(_))));
+        assert!(path.exists(), "the earlier configuration must stay");
+    }
+
+    #[test]
+    fn a_failed_rollback_is_reported() {
+        let dir = temp_dir("sync-rollback");
+        let url = "https://repo.example.org/current";
+        let result =
+            add_with_sync_using(&dir, url, &|| Err(String::from("network is down")), &|_| {
+                Err(io::Error::other("read-only"))
+            });
+        match result {
+            Err(AddSyncError::RollbackFailed(detail)) => {
+                assert!(detail.contains("network is down"), "{detail}");
+                assert!(detail.contains("read-only"), "{detail}");
+            }
+            other => panic!("expected a rollback failure, got {other:?}"),
+        }
+        assert_eq!(
+            fs::read_dir(&dir).expect("list").count(),
+            1,
+            "the file the rollback could not remove stays"
+        );
+    }
+
+    #[test]
+    fn a_successful_sync_keeps_the_file_and_reports_the_outcome() {
+        let dir = temp_dir("sync-ok");
+        let url = "https://repo.example.org/current";
+        assert_eq!(
+            add_with_sync(&dir, url, &|| Ok(())),
+            Ok(AddOutcome::Created)
+        );
+        assert_eq!(
+            add_with_sync(&dir, url, &|| Ok(())),
+            Ok(AddOutcome::AlreadyThere)
+        );
+    }
+
+    #[test]
+    fn a_refused_edit_never_syncs() {
+        let dir = temp_dir("sync-refused");
+        let result = add_with_sync(&dir, "http://plain.example/", &|| {
+            panic!("a refused URL must not reach the sync")
+        });
+        assert_eq!(result, Err(AddSyncError::Refused(RepoError::UrlRefused)));
+        assert_eq!(fs::read_dir(&dir).expect("list").count(), 0);
     }
 
     #[test]

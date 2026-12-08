@@ -16,7 +16,11 @@ use std::collections::HashSet;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QObjectMutPtr, QString, QStringList};
 use kxbps_core::mirror_config::{SYSTEM_CONFIG_PATH, check_base_url};
-use kxbps_core::{DEFAULT_MIRROR, MIRRORS, PROBE_TIMEOUT_MS, ProbeError, check_probe_url, measure};
+use kxbps_core::{
+    DEFAULT_MIRROR, FetchOutcome, FetchSignals, MIRRORS, PROBE_TIMEOUT_MS, ProbeError,
+    REPO_MAX_BYTES, REPO_PROBE_TIMEOUT_MS, RepoApproval, RepoProbe, check_probe_url, measure,
+    probe_dir, probe_target, validate_repodata, verdict,
+};
 
 use crate::mirror_model::{STATE_FAIL, STATE_OK, STATE_RUNNING};
 use crate::mirror_system::{SystemState, production_invoke, read_system_state};
@@ -73,6 +77,17 @@ pub mod qobject {
 
         #[cxx_name = "kxbps_probe_head"]
         fn probe_head(handle: usize, url: &QString, timeout_ms: u32) -> i32;
+
+        #[cxx_name = "kxbps_probe_repodata"]
+        fn probe_repodata(
+            handle: usize,
+            url: &QString,
+            timeout_ms: u32,
+            sink: &QString,
+            max_bytes: u64,
+            status: &mut i32,
+            flags: &mut i32,
+        ) -> i32;
 
         // True once the application is shutting down; the batch polls it between
         // mirrors and inside a request.
@@ -169,6 +184,13 @@ pub mod qobject {
         /// The repository helper this binary drives.
         #[qproperty(QString, repo_helper_path, READ, CONSTANT)]
         #[qproperty(QString, repo_helper_error_key, READ, CONSTANT)]
+        #[qproperty(bool, repo_probe_busy, READ, NOTIFY)]
+        /// Translation key of the last verdict; empty when the repository may be written.
+        #[qproperty(QString, repo_probe_key, READ, NOTIFY)]
+        /// The URL that verdict belongs to, so a refusal names what was not written.
+        #[qproperty(QString, repo_probe_url, READ, NOTIFY)]
+        /// A probe approved exactly `repoProbeUrl`; the write spends it once.
+        #[qproperty(bool, repo_probe_ok, READ, NOTIFY)]
         type MirrorBackend = super::MirrorBackendRust;
 
         #[qinvokable]
@@ -190,6 +212,11 @@ pub mod qobject {
         /// job, or null when the value is empty or another privileged job runs.
         #[qinvokable]
         fn add_repository(self: Pin<&mut MirrorBackend>, url: &QString) -> QObjectMutPtr;
+
+        /// Probes one manually added repository before the privileged write; the
+        /// verdict lands in `repoProbeKey` and only an `Ok` sets `repoProbeOk`.
+        #[qinvokable]
+        fn probe_repository(self: Pin<&mut MirrorBackend>, url: &QString);
 
         /// Removes one repository file through the privileged helper.
         #[qinvokable]
@@ -359,6 +386,13 @@ pub struct MirrorBackendRust {
     apply_state: ApplyState,
     /// `apply_state.is_busy()`, because a `#[qproperty]` reads a plain field.
     apply_busy: bool,
+    repo_probe_busy: bool,
+    repo_probe_key: QString,
+    repo_probe_url: QString,
+    /// `repo_approval.granted()`, because a `#[qproperty]` reads a plain field.
+    repo_probe_ok: bool,
+    /// The one-use approval a successful probe grants the privileged write.
+    repo_approval: RepoApproval,
     /// The helper and its polkit action are both on disk; see [`helper_state`].
     /// Read once, because the answer cannot change without a reinstall.
     helper_ready: bool,
@@ -413,6 +447,11 @@ impl Default for MirrorBackendRust {
             system_loading: false,
             apply_state: ApplyState::default(),
             apply_busy: false,
+            repo_probe_busy: false,
+            repo_probe_key: QString::from(""),
+            repo_probe_url: QString::from(""),
+            repo_probe_ok: false,
+            repo_approval: RepoApproval::default(),
             helper_ready: helper.ready(),
             helper_error_key: QString::from(helper.key()),
             repo_helper_ready: repo_helper.ready(),
@@ -761,7 +800,87 @@ impl qobject::MirrorBackend {
 
     fn add_repository(mut self: Pin<&mut Self>, url: &cxx_qt_lib::QString) -> QObjectMutPtr {
         let value = url.to_string();
+        // The privileged write runs only for the URL a probe approved, and only
+        // once: a caller that skipped the probe gets no job at all.
+        let approved = {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            let approved = data.repo_approval.take(&value);
+            data.repo_probe_ok = false;
+            approved
+        };
+        self.as_mut().repo_probe_ok_changed();
+        if !approved {
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        }
         self.as_mut().start_repo_job("add", &value)
+    }
+
+    /// Probes one manually added repository before the privileged write. The
+    /// verdict and the URL it belongs to land together, so a refusal names the
+    /// address the user typed.
+    fn probe_repository(mut self: Pin<&mut Self>, url: &cxx_qt_lib::QString) {
+        let url = url.to_string();
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            if data.repo_probe_busy || data.apply_busy {
+                return;
+            }
+            data.repo_probe_busy = true;
+            data.repo_probe_key = QString::from("");
+            data.repo_probe_url = QString::from(url.as_str());
+            data.repo_approval.revoke();
+            data.repo_probe_ok = false;
+        }
+        self.as_mut().repo_probe_busy_changed();
+        self.as_mut().repo_probe_key_changed();
+        self.as_mut().repo_probe_url_changed();
+        self.as_mut().repo_probe_ok_changed();
+
+        if let Err(error) = check_probe_url(&url) {
+            self.as_mut()
+                .apply_repo_probe_result(error.key(), &url, false);
+            return;
+        }
+        if !url.starts_with("https://") {
+            self.as_mut()
+                .apply_repo_probe_result("plainHttp", &url, false);
+            return;
+        }
+
+        let thread = self.qt_thread();
+        std::thread::spawn(move || {
+            let handle = qobject::probe_batch_begin();
+            let verdict = repo_probe(&url, handle);
+            qobject::probe_batch_end(handle);
+            if let Some(verdict) = verdict {
+                thread
+                    .queue(move |backend| {
+                        backend.apply_repo_probe_result(
+                            verdict.key(),
+                            &url,
+                            verdict == RepoProbe::Ok,
+                        )
+                    })
+                    .ok();
+            }
+        });
+    }
+
+    fn apply_repo_probe_result(mut self: Pin<&mut Self>, error_key: &str, url: &str, ok: bool) {
+        let data = Pin::get_mut(self.as_mut().rust_mut());
+        data.repo_probe_busy = false;
+        data.repo_probe_key = QString::from(error_key);
+        data.repo_probe_url = QString::from(url);
+        if ok {
+            data.repo_approval.grant(url);
+        } else {
+            data.repo_approval.revoke();
+        }
+        data.repo_probe_ok = data.repo_approval.granted();
+        self.as_mut().repo_probe_busy_changed();
+        self.as_mut().repo_probe_key_changed();
+        self.as_mut().repo_probe_url_changed();
+        self.as_mut().repo_probe_ok_changed();
     }
 
     fn remove_repository(mut self: Pin<&mut Self>, file: &cxx_qt_lib::QString) -> QObjectMutPtr {
@@ -1072,6 +1191,53 @@ fn probe_url(handle: usize, url: &str) -> Option<ProbeOutcome> {
         u32::try_from(PROBE_TIMEOUT_MS).unwrap_or(u32::MAX),
     );
     ProbeOutcome::classify(code, measure(start))
+}
+
+/// The architecture the native repository index is named for, from the system
+/// helper: `xbps-uhelper arch` prints the configured XBPS architecture.
+fn repo_arch() -> String {
+    let arch = std::process::Command::new("xbps-uhelper")
+        .arg("arch")
+        .output()
+        .ok()
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+        .filter(|arch| !arch.is_empty());
+    arch.unwrap_or_else(|| std::env::consts::ARCH.to_owned())
+}
+
+/// One repository probe: download `<arch>-repodata`, then let the same parser
+/// xbps will use decide whether it is a repository. The caller has already run
+/// the core plain-HTTP rule.
+fn repo_probe(url: &str, handle: usize) -> Option<RepoProbe> {
+    let arch = repo_arch();
+    let dir = match probe_dir() {
+        Ok(dir) => dir,
+        Err(_) => return Some(RepoProbe::Internal),
+    };
+    let sink = dir.join(format!("{arch}-repodata"));
+    let mut status = 0;
+    let mut flags = 0;
+    let code = qobject::probe_repodata(
+        handle,
+        &QString::from(probe_target(url, &arch)),
+        u32::try_from(REPO_PROBE_TIMEOUT_MS).unwrap_or(u32::MAX),
+        &QString::from(sink.to_string_lossy().as_ref()),
+        REPO_MAX_BYTES,
+        &mut status,
+        &mut flags,
+    );
+    let outcome = match code {
+        0 => FetchSignals::from_flags(status, flags).outcome(),
+        1 => FetchOutcome::NoResponse,
+        _ => FetchOutcome::Io,
+    };
+    let result = if outcome == FetchOutcome::Downloaded {
+        verdict(outcome, validate_repodata(&dir, &arch))
+    } else {
+        verdict(outcome, false)
+    };
+    let _ = std::fs::remove_dir_all(&dir);
+    (result != RepoProbe::Shutdown).then_some(result)
 }
 
 /// The installed helper and the polkit action that authorizes it.

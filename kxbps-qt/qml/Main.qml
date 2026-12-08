@@ -133,7 +133,9 @@ Kirigami.ApplicationWindow {
         case "cacheCleanDone":
             return i18nd("kxbps", "Cache cleaned.")
         case "repoSyncFailed":
-            return i18nd("kxbps", "Repository %1 added, but the package index could not be refreshed", job.labelArg)
+            return i18nd("kxbps", "The index for repository %1 could not be fetched; nothing was changed.", job.labelArg)
+        case "repoRollbackFailed":
+            return i18nd("kxbps", "The index for repository %1 could not be fetched, and the new configuration could not be removed.", job.labelArg)
         case "errorRepoUrl":
             return i18nd("kxbps", "The helper refused the repository URL.")
         case "errorRepoPresent":

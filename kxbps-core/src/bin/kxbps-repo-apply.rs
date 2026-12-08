@@ -3,8 +3,12 @@
 
 //! Helper behind the Repositories page, run as root by polkit.
 
+use std::path::Path;
+
 use kxbps_core::mirror_apply::sync_indexes;
-use kxbps_core::repository_edit::{self, CONFIG_DIR, RepoError, SYNC_FAILED, SYSTEM_CONFIG_DIR};
+use kxbps_core::repository_edit::{
+    self, AddSyncError, CONFIG_DIR, ROLLBACK_FAILED, RepoError, SYNC_FAILED, SYSTEM_CONFIG_DIR,
+};
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -14,31 +18,35 @@ fn main() {
         eprintln!("kxbps-repo-apply: expected one verb and one value");
         std::process::exit(RepoError::UrlRefused.code());
     }
-    let dir = std::path::Path::new(CONFIG_DIR);
-    let result = match verb.as_str() {
-        "add" => repository_edit::add(dir, &value).map(|_| ()),
+    let dir = Path::new(CONFIG_DIR);
+    match verb.as_str() {
+        "add" => match repository_edit::add_with_sync(dir, &value, &sync_indexes) {
+            Ok(_) => {}
+            Err(AddSyncError::Refused(error)) => refuse(error),
+            Err(AddSyncError::SyncFailed(detail)) => {
+                eprintln!("kxbps-repo-apply: index sync failed: {detail}");
+                std::process::exit(SYNC_FAILED);
+            }
+            Err(AddSyncError::RollbackFailed(detail)) => {
+                eprintln!("kxbps-repo-apply: {detail}");
+                std::process::exit(ROLLBACK_FAILED);
+            }
+        },
         "remove" => {
-            repository_edit::remove_keeping(dir, &[std::path::Path::new(SYSTEM_CONFIG_DIR)], &value)
+            if let Err(error) =
+                repository_edit::remove_keeping(dir, &[Path::new(SYSTEM_CONFIG_DIR)], &value)
+            {
+                refuse(error);
+            }
         }
         _ => {
             eprintln!("usage: kxbps-repo-apply add <https://…> | remove <file.conf>");
             std::process::exit(RepoError::UrlRefused.code());
         }
-    };
-    match result {
-        Ok(()) => {
-            // Without an index `xbps-query` silently skips the new repository.
-            // Same polkit authorization, so one password does both.
-            if verb == "add"
-                && let Err(detail) = sync_indexes()
-            {
-                eprintln!("kxbps-repo-apply: index sync failed: {detail}");
-                std::process::exit(SYNC_FAILED);
-            }
-        }
-        Err(error) => {
-            eprintln!("kxbps-repo-apply: {}", error.key());
-            std::process::exit(error.code());
-        }
     }
+}
+
+fn refuse(error: RepoError) -> ! {
+    eprintln!("kxbps-repo-apply: {}", error.key());
+    std::process::exit(error.code())
 }

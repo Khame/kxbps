@@ -50,7 +50,11 @@ pub use plan::{
     is_already_installed, is_not_installed, is_only_already_installed, items_from, lock_waited_on,
     missing_package, parse_breakers, read_dry_run,
 };
-pub use probe::{PROBE_TIMEOUT, PROBE_TIMEOUT_MS, ProbeError, check_probe_url, measure};
+pub use probe::{
+    FetchOutcome, FetchSignals, PROBE_TIMEOUT, PROBE_TIMEOUT_MS, ProbeError, REPO_MAX_BYTES,
+    REPO_PROBE_TIMEOUT_MS, RepoApproval, RepoProbe, check_probe_url, measure, probe_dir,
+    probe_target, validate_repodata, verdict,
+};
 pub use request::{
     DryRun, PlanRequest, install_names, installs_as_updates, not_installed, reinstall_names,
     remove_names,

@@ -242,9 +242,12 @@ pub mod keys {
     pub const REPO_ADD_DONE: &str = "repoAddDone";
     /// The repository helper removed one file (`%1` = the file name).
     pub const REPO_REMOVE_DONE: &str = "repoRemoveDone";
-    /// The repository file was written, but `xbps-install -S` failed
+    /// `xbps-install -S` failed and the previous configuration is back
     /// (`%1` = the URL).
     pub const REPO_SYNC_FAILED: &str = "repoSyncFailed";
+    /// `xbps-install -S` failed and the new file could not be removed
+    /// (`%1` = the URL).
+    pub const REPO_ROLLBACK_FAILED: &str = "repoRollbackFailed";
     /// `xbps-pkgdb` pinned the package (`%1` = its name).
     pub const HOLD_DONE: &str = "holdDone";
     /// `xbps-pkgdb` released the package again (`%1` = its name).
@@ -632,8 +635,8 @@ impl JobKind {
 
 /// The repository helper's verdict; `0` is success, its refusals map to keys.
 fn repo_verdict(code: i32, value: &str, remove: bool) -> Verdict {
-    // The file is written; only the index fetch failed. Not a failed edit: the
-    // sentence says the repository is there and what to retry.
+    // The index could not be fetched and the previous state is back: nothing
+    // changed, so this is a warning rather than a failed edit.
     if code == kxbps_core::repository_edit::SYNC_FAILED {
         return Verdict {
             done: true,
@@ -641,6 +644,18 @@ fn repo_verdict(code: i32, value: &str, remove: bool) -> Verdict {
             cancelled: false,
             exit_code: code,
             key: keys::REPO_SYNC_FAILED,
+            args: vec![value.to_owned()],
+        };
+    }
+    // The index failed and the new file is still there: the edit did not
+    // complete, and the configuration is not what the user asked for.
+    if code == kxbps_core::repository_edit::ROLLBACK_FAILED {
+        return Verdict {
+            done: true,
+            failed: true,
+            cancelled: false,
+            exit_code: code,
+            key: keys::REPO_ROLLBACK_FAILED,
             args: vec![value.to_owned()],
         };
     }

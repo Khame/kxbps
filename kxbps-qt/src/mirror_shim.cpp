@@ -7,6 +7,7 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QEventLoop>
+#include <QtCore/QFile>
 #include <QtCore/QTimer>
 #include <QtCore/QUrl>
 #include <QtCore/QVariant>
@@ -171,4 +172,118 @@ int kxbps_probe_head(std::size_t handle, const QString &url, std::uint32_t timeo
     reply->abort();
     reply->deleteLater();
     return result;
+}
+
+int kxbps_probe_repodata(std::size_t handle, const QString &url, std::uint32_t timeoutMs,
+                         const QString &sink, std::uint64_t maxBytes,
+                         std::int32_t &status, std::int32_t &flags)
+{
+    // The bits the Rust side reads; keep them in step with
+    // `kxbps-core/src/probe.rs`.
+    constexpr std::int32_t kFinished = 1;
+    constexpr std::int32_t kTimeout = 2;
+    constexpr std::int32_t kTooLarge = 4;
+    constexpr std::int32_t kWriteFailed = 8;
+    constexpr std::int32_t kShutdown = 16;
+
+    status = 0;
+    flags = 0;
+    auto *prober = reinterpret_cast<Prober *>(handle);
+    if (!prober) {
+        return 1;
+    }
+    if (g_quitRequested.load()) {
+        // Shutting down: do not open a socket at all.
+        flags = kShutdown;
+        return 0;
+    }
+
+    QFile file(sink);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        return 2;
+    }
+
+    QNetworkRequest request{QUrl(url)};
+    // A mirror that redirects to another HTTPS host is fine; one that would
+    // downgrade to plain HTTP is refused by Qt, like a browser.
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("kxbps/0.1"));
+    const int timeout = static_cast<int>(qMin<std::uint32_t>(timeoutMs, 120000));
+    // Total budget is the timer below; this only stops a socket that stalls
+    // without ever finishing.
+    request.setTransferTimeout(timeout);
+
+    QNetworkReply *reply = prober->manager.get(request);
+    if (!reply) {
+        return 1;
+    }
+
+    std::int32_t bits = 0;
+    std::uint64_t written = 0;
+    // The body is written as it arrives: the whole index never sits in memory.
+    auto writeChunk = [&](const QByteArray &chunk) {
+        if (bits & (kTooLarge | kWriteFailed)) {
+            return;
+        }
+        if (written + static_cast<std::uint64_t>(chunk.size()) > maxBytes) {
+            bits |= kTooLarge;
+            reply->abort();
+            return;
+        }
+        if (file.write(chunk) != chunk.size()) {
+            bits |= kWriteFailed;
+            reply->abort();
+            return;
+        }
+        written += static_cast<std::uint64_t>(chunk.size());
+    };
+
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    QObject::connect(reply, &QNetworkReply::readyRead, &loop, [&]() {
+        writeChunk(reply->readAll());
+        if (bits & (kTooLarge | kWriteFailed)) {
+            loop.quit();
+        }
+    });
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    // Shutdown must not wait for the slowest repository.
+    QTimer poll;
+    poll.setInterval(POLL_INTERVAL_MS);
+    QObject::connect(&poll, &QTimer::timeout, &loop, [&loop]() {
+        if (g_quitRequested.load()) {
+            loop.quit();
+        }
+    });
+    timer.start(timeout);
+    poll.start();
+    if (!reply->isFinished()) {
+        loop.exec();
+    }
+
+    if (g_quitRequested.load()) {
+        bits |= kShutdown;
+    }
+    if (reply->isFinished()) {
+        // Whatever arrived between the last `readyRead` and the end.
+        writeChunk(reply->readAll());
+        bits |= kFinished;
+    }
+    if (reply->error() == QNetworkReply::TimeoutError
+        || reply->error() == QNetworkReply::OperationCanceledError) {
+        bits |= kTimeout;
+    }
+    const QVariant httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
+    if (httpStatus.isValid()) {
+        status = httpStatus.toInt();
+    }
+    flags = bits;
+
+    file.close();
+    reply->abort();
+    reply->deleteLater();
+    return 0;
 }
