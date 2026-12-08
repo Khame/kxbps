@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// One log body: the text, its selection and its scroll.
+// One body for both panels.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -19,8 +19,10 @@ Flickable {
     flickableDirection: Flickable.VerticalFlick
     boundsBehavior: Flickable.StopAtBounds
 
-    // Invalidates a queued scroll.
+    // Cancels any queued scroll.
     property int followToken: 0
+    // Pending scroll waits for layout.
+    property bool followOnShow: false
 
     function copyText() {
         return view.lines === null || view.lines === undefined
@@ -29,23 +31,58 @@ Flickable {
 
     function scrollToEnd() {
         contentY = Math.max(0, contentHeight - height)
+        if (logArea.selectedText.length === 0) {
+            logArea.cursorPosition = logArea.length
+        }
     }
 
-    // Puts the newest line in view, unless a selection is held.
-    function showLatest() {
-        if (logArea.selectedText.length > 0) {
-            return
-        }
+    // Drops pending automatic scroll.
+    function cancelFollow() {
+        followOnShow = false
         followToken += 1
-        const token = followToken
+    }
+
+    // Angle or pixel wheel step.
+    function wheelStep(angleDelta, pixelDelta) {
+        return angleDelta !== 0 ? angleDelta / 2 : pixelDelta
+    }
+
+    // Scrolls once layout is usable.
+    function followWhenReady(token) {
         Qt.callLater(function() {
-            if (token === view.followToken && logArea.selectedText.length === 0) {
+            if (token !== view.followToken || !view.followOnShow) {
+                return
+            }
+            if (view.height <= 0 || view.contentHeight <= 0) {
+                return
+            }
+            view.followOnShow = false
+            if (view.textArea.selectedText.length > 0) {
+                return
+            }
+            if (view.contentHeight > view.height) {
                 view.scrollToEnd()
             }
         })
     }
 
-    // New lines keep the selection and the position.
+    // Newest line, unless selected.
+    function showLatest() {
+        if (logArea.selectedText.length > 0) {
+            return
+        }
+        followOnShow = true
+        followToken += 1
+        followWhenReady(followToken)
+    }
+
+    onHeightChanged: if (followOnShow) followWhenReady(followToken)
+
+    onContentHeightChanged: if (followOnShow) followWhenReady(followToken)
+
+    onMovementStarted: cancelFollow()
+
+    // Keeps selection and position.
     function syncText() {
         const all = view.copyText()
         if (all === logArea.text) {
@@ -87,6 +124,20 @@ Flickable {
         color: Kirigami.Theme.textColor
         selectionColor: Kirigami.Theme.highlightColor
         selectedTextColor: Kirigami.Theme.highlightedTextColor
+
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: (event) => {
+                view.cancelFollow()
+                const step = view.wheelStep(event.angleDelta.y, event.pixelDelta.y)
+                if (step === 0) {
+                    return
+                }
+                view.contentY = Math.max(0, Math.min(view.contentHeight - view.height,
+                                                     view.contentY - step))
+                event.accepted = true
+            }
+        }
 
         Component.onCompleted: view.syncText()
 

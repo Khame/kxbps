@@ -21,7 +21,7 @@ Kirigami.Dialog {
     property bool busy: false
     // Why Apply did not start.
     property string refusalText: ""
-    // Verdict inside the dialog, plan kept.
+    // Verdict stays with the plan.
     property bool logOpen: false
     // Timestamps follow the Settings switch.
     property bool timestamps: false
@@ -53,7 +53,7 @@ Kirigami.Dialog {
 
     title: dialog.loading ? dialog.loadingText : dialog.titleText()
     preferredWidth: Kirigami.Units.gridUnit * 46
-    // Only the list scrolls; 70% cap.
+    // Only the list scrolls.
     maximumHeight: (parent ? parent.height : Kirigami.Units.gridUnit * 36) * 0.7
     padding: Kirigami.Units.largeSpacing
 
@@ -128,7 +128,7 @@ Kirigami.Dialog {
         jobStarted(started)
     }
 
-    // BlockedDialog owns it from now on.
+    // BlockedDialog owns it now.
     function requestBlocked() {
         if (plan === null || !plan.isBlocked) {
             return
@@ -150,7 +150,7 @@ Kirigami.Dialog {
         case "reinstall":
             return i18nd("kxbps", "Reinstall")
         }
-        // An unknown key still names it.
+        // Unknown keys keep their name.
         return key
     }
 
@@ -197,12 +197,12 @@ Kirigami.Dialog {
         case "planCascade":
             return i18nd("kxbps", "Remove %1 and the packages that depend on it", plan.titleArgs[0] || "")
         }
-        // Notices and errors have no title.
+        // Notices and errors: no title.
         return plan.titleKey.length > 0 ? plan.titleKey
                                         : i18nd("kxbps", "Transaction plan")
     }
 
-    // Built from a passed plan, reusable.
+    // Built from a plan.
     function noticeText() {
         return dialog.noticeTextFor(dialog.plan)
     }
@@ -291,7 +291,7 @@ Kirigami.Dialog {
         return plan.noteKey
     }
 
-    // One sentence per sign, never glued.
+    // One sentence per sign.
     function diskText() {
         if (plan === null) {
             return ""
@@ -374,7 +374,7 @@ Kirigami.Dialog {
             }
         }
 
-        // The choice sits above its list.
+        // Choice above its list.
         QQC2.CheckBox {
             id: recursiveBox
             visible: dialog.isRemoval

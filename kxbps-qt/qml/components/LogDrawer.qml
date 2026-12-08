@@ -67,7 +67,7 @@ Item {
         }
     }
 
-    // A failure opens on its line.
+    // Opens on the failure line.
     function expandToLatest() {
         if (expanded) {
             return

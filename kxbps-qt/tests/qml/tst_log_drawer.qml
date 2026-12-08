@@ -26,7 +26,7 @@ Item {
             count += 1
         }
 
-        // One failure, as the model records.
+        // One failure as recorded.
         function fail(stamp, summary) {
             add(stamp, "kxbps: " + summary)
             failureRevision += 1
@@ -46,6 +46,27 @@ Item {
         lines: logSource
         expanded: true
         expandedHeight: 320
+    }
+
+    QtObject {
+        id: wheelSource
+        property int count: 0
+        property var rows: []
+        function joinedText(timestamps) {
+            return rows.join("\n")
+        }
+        function add(line) {
+            rows.push(line)
+            count += 1
+        }
+    }
+
+    LogView {
+        id: wheelView
+        y: 340
+        width: 400
+        height: 150
+        lines: wheelSource
     }
 
     TextEdit {
@@ -116,6 +137,19 @@ Item {
             mousePress(window.logArea, start.x + 1, start.y + start.height / 2)
             mouseMove(window.logArea, end.x, end.y + end.height / 2)
             mouseRelease(window.logArea, end.x, end.y + end.height / 2)
+            wait(10)
+        }
+
+        function resetWheel(count) {
+            wheelView.cancelFollow()
+            wheelSource.rows = []
+            wheelSource.count = 0
+            for (let i = 0; i < count; i++) {
+                wheelSource.add("line " + i)
+            }
+            wheelView.height = 150
+            wheelView.contentY = 0
+            wheelView.textArea.deselect()
             wait(10)
         }
 
@@ -292,6 +326,62 @@ Item {
             logSource.fail("13:50:00", "xbps failed with exit code 2")
             wait(10)
             verify(drawer.expanded)
+        }
+
+        function test_the_wheel_scrolls_the_body() {
+            resetWheel(40)
+            verify(wheelView.contentHeight > wheelView.height, "the body must overflow")
+            mouseWheel(wheelView, wheelView.width / 2, wheelView.height / 2, 0, -120)
+            wait(20)
+            verify(wheelView.contentY > 0, "the wheel must scroll the body")
+        }
+
+        function test_wheel_step_reads_angle_then_pixels() {
+            compare(wheelView.wheelStep(-120, 0), -60)
+            compare(wheelView.wheelStep(0, 12), 12)
+            compare(wheelView.wheelStep(0, 0), 0)
+        }
+
+        function test_opening_a_long_log_waits_for_layout() {
+            resetWheel(40)
+            wheelView.height = 0
+            wheelView.contentY = 0
+            wait(10)
+            wheelView.showLatest()
+            verify(wheelView.followOnShow, "the request waits for layout")
+            wheelView.height = 150
+            wait(30)
+            verify(wheelView.contentY + wheelView.height
+                   >= wheelView.contentHeight - Kirigami.Units.smallSpacing,
+                   "the newest line must be in view after layout")
+        }
+
+        function test_pending_show_yields_to_selection() {
+            resetWheel(40)
+            wheelView.height = 0
+            wheelView.contentY = 0
+            wait(10)
+            wheelView.showLatest()
+            verify(wheelView.followOnShow)
+            wheelView.textArea.select(0, 4)
+            const y = wheelView.contentY
+            wheelView.height = 150
+            wait(30)
+            compare(wheelView.textArea.selectedText, "line")
+            compare(wheelView.contentY, y, "pending show must respect selection")
+        }
+
+        function test_pending_show_yields_to_manual_scroll() {
+            resetWheel(40)
+            wheelView.height = 0
+            wheelView.contentY = 0
+            wait(10)
+            wheelView.showLatest()
+            verify(wheelView.followOnShow)
+            wheelView.height = 150
+            mouseWheel(wheelView, wheelView.width / 2, wheelView.height / 2, 0, 120)
+            wait(30)
+            compare(wheelView.contentY, 0, "manual scroll wins over pending show")
         }
 
         function test_a_failure_opens_on_its_own_line() {
