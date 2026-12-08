@@ -424,6 +424,27 @@ mod uri_guard {
     }
 }
 
+/// A finished job changes the installed set, and the update list is built from it:
+/// without a read after the job the page keeps showing what was just applied.
+#[cfg(test)]
+mod settled_job_guard {
+    #[test]
+    fn a_settled_job_reloads_the_installed_set() {
+        let main_qml = include_str!("../qml/Main.qml");
+        let marker = "function onDoneChanged()";
+        let start = main_qml
+            .find(marker)
+            .unwrap_or_else(|| panic!("Main.qml has no `{marker}`"))
+            + marker.len();
+        let body = &main_qml[start..];
+        let end = body.find("\n    }").expect("the handler never closes");
+        assert!(
+            body[..end].contains("installedBackend.reload()"),
+            "a finished job leaves the update list stale: reload the installed set"
+        );
+    }
+}
+
 /// The dock badge shows the update count, and zero means "no badge".
 #[cfg(test)]
 mod badge_value_tests {

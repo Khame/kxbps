@@ -589,6 +589,10 @@ Kirigami.ApplicationWindow {
                 // A transaction can move the index; the next Available visit reads
                 // it instead of the cached listing.
                 catalogBackend.invalidateListSearch()
+                // It also moved the installed set, and a failed exit code does not
+                // mean nothing happened: without this read the update list keeps
+                // showing what was just applied.
+                installedBackend.reload()
             }
         }
     }
