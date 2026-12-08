@@ -4,6 +4,7 @@
 // One prompt per installed version.
 
 import QtQuick
+import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 
@@ -35,17 +36,19 @@ Kirigami.Dialog {
         restartRequested()
     }
 
-    Kirigami.Action {
-        id: laterAction
-        text: i18nd("kxbps", "Later")
-        onTriggered: dialog.reject()
-    }
+    footer: DialogFooter {
+        Item {
+            Layout.fillWidth: true
+        }
 
-    Kirigami.Action {
-        id: restartAction
-        text: i18nd("kxbps", "Restart now")
-        onTriggered: dialog.restart()
-    }
+        ActionButton {
+            caption: i18nd("kxbps", "Later")
+            onClicked: dialog.reject()
+        }
 
-    customFooterActions: [laterAction, restartAction]
+        ActionButton {
+            caption: i18nd("kxbps", "Restart now")
+            onClicked: dialog.restart()
+        }
+    }
 }

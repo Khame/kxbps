@@ -281,27 +281,6 @@ Kirigami.Dialog {
         Keys.onReturnPressed: if (dialog.canApply) dialog.apply()
         Keys.onEnterPressed: if (dialog.canApply) dialog.apply()
 
-        // The footer actions are referenced here so they exist before the
-        // conditional list below is evaluated.
-        Kirigami.Action {
-            id: cancelAction
-            text: i18nd("kxbps", "Cancel")
-            onTriggered: dialog.reject()
-        }
-
-        Kirigami.Action {
-            id: applyAction
-            text: i18nd("kxbps", "Apply")
-            enabled: dialog.canApply
-            onTriggered: dialog.apply()
-        }
-
-        Kirigami.Action {
-            id: closeAction
-            text: i18nd("kxbps", "Close")
-            onTriggered: dialog.close()
-        }
-
         // One dry run answers in a moment; a block of text is enough, and the
         // Close action stays available if xbps is slow.
         QQC2.BusyIndicator {
@@ -472,8 +451,10 @@ Kirigami.Dialog {
                 }
             }
 
-            DenseButton {
-                text: i18nd("kxbps", "Review packages blocking removal")
+            ActionButton {
+                caption: i18nd("kxbps", "Review packages blocking removal")
+                visible: dialog.plan !== null && dialog.plan.isBlocked
+                enabled: dialog.plan !== null && dialog.plan.isBlocked
                 onClicked: dialog.requestBlocked()
             }
         }
@@ -505,7 +486,7 @@ Kirigami.Dialog {
         }
     }
 
-    footerLeadingComponent: Component {
+    footer: DialogFooter {
         ColumnLayout {
             visible: dialog.hasRows
             spacing: 0
@@ -529,10 +510,30 @@ Kirigami.Dialog {
                 color: Kirigami.Theme.disabledTextColor
             }
         }
-    }
 
-    customFooterActions: dialog.showApplyFooter ? [cancelAction, applyAction]
-                                                : [closeAction]
+        Item {
+            Layout.fillWidth: true
+        }
+
+        ActionButton {
+            caption: i18nd("kxbps", "Cancel")
+            visible: dialog.showApplyFooter
+            onClicked: dialog.reject()
+        }
+
+        ActionButton {
+            caption: i18nd("kxbps", "Apply")
+            visible: dialog.showApplyFooter
+            enabled: dialog.canApply
+            onClicked: dialog.apply()
+        }
+
+        ActionButton {
+            caption: i18nd("kxbps", "Close")
+            visible: !dialog.showApplyFooter
+            onClicked: dialog.close()
+        }
+    }
 
     onOpened: content.forceActiveFocus()
 }

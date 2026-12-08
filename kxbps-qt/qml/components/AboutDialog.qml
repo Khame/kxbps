@@ -177,8 +177,8 @@ Kirigami.Dialog {
                                 text: i18nd("kxbps", "Used libraries")
                             }
 
-                            DenseButton {
-                                text: i18nd("kxbps", "Copy to clipboard")
+                            ActionButton {
+                                caption: i18nd("kxbps", "Copy to clipboard")
                                 icon.name: "edit-copy-symbolic"
                                 // Keep the initial focus off the button; Tab
                                 // still reaches it when wanted.
@@ -245,17 +245,15 @@ Kirigami.Dialog {
         }
     }
 
-    // The dialog's footer would use a style button, taller and framed
-    // differently from every control; this keeps the close action a DenseButton.
-    footer: QQC2.Control {
-        padding: Kirigami.Units.largeSpacing
+    // The shared footer keeps the close action an ActionButton like every dialog.
+    footer: DialogFooter {
+        Item {
+            Layout.fillWidth: true
+        }
 
-        contentItem: RowLayout {
-            DenseButton {
-                text: i18nd("kxbps", "Close")
-                Layout.alignment: Qt.AlignRight
-                onClicked: dialog.close()
-            }
+        ActionButton {
+            caption: i18nd("kxbps", "Close")
+            onClicked: dialog.close()
         }
     }
 }

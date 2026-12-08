@@ -1214,9 +1214,9 @@ Kirigami.ApplicationWindow {
 
                         // No menu button: navigation is the sidebar and every page action
                         // sits on this toolbar.
-                        DenseButton {
+                        ActionButton {
                             icon.name: Icons.refresh
-                            text: i18nd("kxbps", "Refresh")
+                            caption: i18nd("kxbps", "Refresh")
                             Accessible.name: i18nd("kxbps", "Refresh")
                             enabled: !installedBackend.loading
                             // The updates page has its own sync button, which asks for
@@ -1248,11 +1248,11 @@ Kirigami.ApplicationWindow {
 
                             // The two bulk gestures: below 60 gu they keep their icons
                             // and drop the words, so the row stays one line.
-                            DenseButton {
+                            ActionButton {
                                 // Marking orphans queues a removal, not an update.
                                 visible: installedBackend.packages !== null
                                          && installedBackend.packages.filter === "orphans"
-                                text: i18nd("kxbps", "Mark all for removal")
+                                caption: i18nd("kxbps", "Mark all for removal")
                                 display: root.narrow ? QQC2.AbstractButton.IconOnly
                                                      : QQC2.AbstractButton.TextBesideIcon
                                 Accessible.name: i18nd("kxbps", "Mark all for removal")
@@ -1261,12 +1261,12 @@ Kirigami.ApplicationWindow {
                                 onClicked: installedBackend.queueAllOrphans()
                             }
 
-                            DenseButton {
+                            ActionButton {
                                 // This gesture belongs to Updates; other filters have
                                 // their own.
                                 visible: installedBackend.packages !== null
                                          && installedBackend.packages.filter === "updates"
-                                text: i18nd("kxbps", "Mark all upgrades")
+                                caption: i18nd("kxbps", "Mark all upgrades")
                                 display: root.narrow ? QQC2.AbstractButton.IconOnly
                                                      : QQC2.AbstractButton.TextBesideIcon
                                 Accessible.name: i18nd("kxbps", "Mark all upgrades")
@@ -1277,10 +1277,13 @@ Kirigami.ApplicationWindow {
 
                             // The queue page owns the gesture: a file lands in the
                             // queue, so the picker lives where the row appears.
-                            DenseButton {
+                            ActionButton {
                                 visible: installedBackend.packages !== null
                                          && installedBackend.packages.filter === "queued"
-                                text: i18nd("kxbps", "Install from file…")
+                                enabled: installedBackend.packages !== null
+                                         && !installedBackend.loading
+                                         && !root.jobRunning
+                                caption: i18nd("kxbps", "Install from file…")
                                 display: root.narrow ? QQC2.AbstractButton.IconOnly
                                                      : QQC2.AbstractButton.TextBesideIcon
                                 Accessible.name: i18nd("kxbps", "Install a package from a file")
@@ -1288,8 +1291,8 @@ Kirigami.ApplicationWindow {
                                 onClicked: packageFileDialog.open()
                             }
 
-                            DenseButton {
-                                text: i18nd("kxbps", "Unmark all")
+                            ActionButton {
+                                caption: i18nd("kxbps", "Unmark all")
                                 display: root.narrow ? QQC2.AbstractButton.IconOnly
                                                      : QQC2.AbstractButton.TextBesideIcon
                                 Accessible.name: i18nd("kxbps", "Unmark all")
@@ -1300,10 +1303,10 @@ Kirigami.ApplicationWindow {
 
                             // The one accent action: it opens the dry run, the only step
                             // that can change the system.
-                            DenseButton {
-                                text: installedBackend.queueCount > 0
-                                      ? i18ndp("kxbps", "Apply (%1)", "Apply (%1)", installedBackend.queueCount)
-                                      : i18nd("kxbps", "Apply")
+                            ActionButton {
+                                caption: installedBackend.queueCount > 0
+                                         ? i18ndp("kxbps", "Apply (%1)", "Apply (%1)", installedBackend.queueCount)
+                                         : i18nd("kxbps", "Apply")
                                 icon.name: Icons.apply
                                 // The frame separates the accent action from the flat
                                 // controls around it.
@@ -1328,9 +1331,9 @@ Kirigami.ApplicationWindow {
 
                             // A menu button, not a combo box: the native combo paints
                             // its value on the border, where no QML padding moves it.
-                            DenseButton {
+                            ActionButton {
                                 id: regionFilter
-                                text: {
+                                caption: {
                                     const entries = mirrorsView.filterEntries()
                                     const index = mirrorsView.filterIndex
                                     return index >= 0 && index < entries.length
@@ -1369,8 +1372,8 @@ Kirigami.ApplicationWindow {
 
                             // "Check", not "Check all": the batch covers the rows the
                             // filter leaves visible.
-                            DenseButton {
-                                text: i18nd("kxbps", "Check")
+                            ActionButton {
+                                caption: i18nd("kxbps", "Check")
                                 Layout.alignment: Qt.AlignBaseline
                                 Accessible.name: i18nd("kxbps", "Check the listed mirrors")
                                 icon.name: "network-connect"
@@ -1381,8 +1384,8 @@ Kirigami.ApplicationWindow {
 
                             // Writing `/etc/xbps.d` needs root, so the button only
                             // opens a confirmation; the job dialog carries progress.
-                            DenseButton {
-                                text: i18nd("kxbps", "Apply to system")
+                            ActionButton {
+                                caption: i18nd("kxbps", "Apply to system")
                                 Layout.alignment: Qt.AlignBaseline
                                 icon.name: Icons.apply
                                 // The other accent action: it writes /etc/xbps.d.
@@ -1480,7 +1483,6 @@ Kirigami.ApplicationWindow {
 
                 StatusStrip {
                     Layout.fillWidth: true
-                    implicitHeight: Kirigami.Units.gridUnit * 2
                     job: root.job
                     jobLabel: root.jobLabel
                     showResult: root.showJobResult

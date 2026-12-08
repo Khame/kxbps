@@ -62,19 +62,6 @@ Kirigami.Dialog {
         implicitWidth: Kirigami.Units.gridUnit * 38
         spacing: Kirigami.Units.smallSpacing
 
-        // Referenced by the footer list below.
-        Kirigami.Action {
-            id: cancelAction
-            text: i18nd("kxbps", "Cancel")
-            onTriggered: dialog.reject()
-        }
-
-        Kirigami.Action {
-            id: cascadeAction
-            text: i18nd("kxbps", "Remove together with them")
-            onTriggered: dialog.cascade()
-        }
-
         Repeater {
             model: dialog.plan !== null ? dialog.plan.blocked : []
 
@@ -101,5 +88,20 @@ Kirigami.Dialog {
         }
     }
 
-    customFooterActions: [cancelAction, cascadeAction]
+    footer: DialogFooter {
+        Item {
+            Layout.fillWidth: true
+        }
+
+        ActionButton {
+            caption: i18nd("kxbps", "Cancel")
+            onClicked: dialog.reject()
+        }
+
+        ActionButton {
+            caption: i18nd("kxbps", "Remove together with them")
+            enabled: dialog.plan !== null && dialog.plan.blocked.length > 0
+            onClicked: dialog.cascade()
+        }
+    }
 }

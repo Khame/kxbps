@@ -210,8 +210,8 @@ Item {
                 onAccepted: view.add()
             }
 
-            DenseButton {
-                text: i18nd("kxbps", "Add repository")
+            ActionButton {
+                caption: i18nd("kxbps", "Add repository")
                 icon.name: "list-add"
                 enabled: view.ready && !view.busy && view.newUrl.trim().length > 0
                 onClicked: view.add()
@@ -367,11 +367,11 @@ Item {
 
                     // A file under /etc/xbps.d can be removed; the main
                     // repository cannot, and says why.
-                    QQC2.ToolButton {
+                    ActionButton {
+                        iconOnly: true
                         visible: repoRow.isFile
                         icon.name: modelData.main ? "object-locked" : "edit-delete"
-                        text: i18nd("kxbps", "Remove repository")
-                        display: QQC2.AbstractButton.IconOnly
+                        caption: i18nd("kxbps", "Remove repository")
                         enabled: view.ready && !view.busy && !modelData.main
                                  && view.repoCount > 1
                         Accessible.name: modelData.main
@@ -412,7 +412,21 @@ Item {
         title: i18nd("kxbps", "Remove repository")
         modal: true
         anchors.centerIn: parent
-        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+        footer: DialogFooter {
+            Item {
+                Layout.fillWidth: true
+            }
+
+            ActionButton {
+                caption: i18nd("kxbps", "Cancel")
+                onClicked: removeConfirm.reject()
+            }
+
+            ActionButton {
+                caption: i18nd("kxbps", "Remove repository")
+                onClicked: removeConfirm.accept()
+            }
+        }
         onAccepted: {
             if (view.confirmRow !== null) {
                 view.remove(view.confirmRow)

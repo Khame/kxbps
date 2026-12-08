@@ -108,10 +108,10 @@ QQC2.ItemDelegate {
             elide: Text.ElideLeft
         }
 
-        QQC2.ToolButton {
+        ActionButton {
+            iconOnly: true
+            caption: i18nd("kxbps", "Remove from the queue")
             icon.name: Icons.clear
-            text: i18nd("kxbps", "Remove from the queue")
-            display: QQC2.AbstractButton.IconOnly
             Accessible.name: i18nd("kxbps", "Remove %1 from the queue", row.packageName)
             onClicked: {
                 if (row.installedBackend !== null && row.installedBackend !== undefined) {

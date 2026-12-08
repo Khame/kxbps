@@ -236,14 +236,14 @@ Item {
             Layout.fillWidth: true
             spacing: Kirigami.Units.largeSpacing
 
-            DenseButton {
-                text: i18nd("kxbps", "Outdated packages")
+            ActionButton {
+                caption: i18nd("kxbps", "Outdated packages")
                 enabled: view.installedBackend !== null
                 onClicked: view.cleanCache(false)
             }
 
-            DenseButton {
-                text: i18nd("kxbps", "Everything")
+            ActionButton {
+                caption: i18nd("kxbps", "Everything")
                 enabled: view.installedBackend !== null
                 onClicked: view.cleanCache(true)
             }
@@ -256,7 +256,21 @@ Item {
             title: i18nd("kxbps", "Clean the cache")
             modal: true
             anchors.centerIn: parent
-            standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+            footer: DialogFooter {
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                ActionButton {
+                    caption: i18nd("kxbps", "Cancel")
+                    onClicked: cacheConfirm.reject()
+                }
+
+                ActionButton {
+                    caption: i18nd("kxbps", "Apply")
+                    onClicked: cacheConfirm.accept()
+                }
+            }
             onAccepted: {
                 const job = view.installedBackend.cleanCache(view.deepClean)
                 if (job !== null) {
@@ -296,8 +310,8 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            DenseButton {
-                text: i18nd("kxbps", "About KXbps")
+            ActionButton {
+                caption: i18nd("kxbps", "About KXbps")
                 icon.name: "help-about"
                 onClicked: view.aboutRequested()
             }

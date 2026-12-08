@@ -27,9 +27,9 @@ Item {
     readonly property bool hasJob: job !== null
     readonly property bool hasLines: lines !== null && lines !== undefined
                                      && lines.count > 0
-    // The bar's height is the button plus one padding step above and below; a
-    // round grid unit left it clipped.
-    readonly property real headerHeight: Kirigami.Units.gridUnit * 1.6
+    // The bar is the action button plus one padding step above and below; the
+    // button is the same height as every other action, so the bar follows it.
+    readonly property real headerHeight: Kirigami.Units.gridUnit * 2.2
                                           + Kirigami.Units.smallSpacing * 2
     // Collapsed, the drawer takes no room; the window's app bar carries the
     // toggle.
@@ -136,8 +136,8 @@ Item {
                 color: Kirigami.Theme.disabledTextColor
             }
 
-            DenseButton {
-                text: i18nd("kxbps", "Copy to clipboard")
+            ActionButton {
+                caption: i18nd("kxbps", "Copy to clipboard")
                 icon.name: "edit-copy-symbolic"
                 visible: drawer.hasLines
                 // The drawer opens with no transaction behind it; the button

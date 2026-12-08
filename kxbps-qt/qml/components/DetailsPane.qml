@@ -315,70 +315,6 @@ Rectangle {
         color: Kirigami.Theme.textColor
     }
 
-    // A native action: the style draws the fill and the border from the Button
-    // palette, so the panel looks like every other KDE button and follows the
-    // scheme without a colour of ours.
-    component PaneButton: QQC2.Button {
-        id: paneButton
-
-        // A glyph from the KXbps set. A `QQuickIcon` from a file keeps the
-        // SVG's `currentColor`, so that button draws its own row; `caption` is
-        // then the only label, because the style would paint a second one
-        // under `text`.
-        property string symbolName: ""
-        property string caption: ""
-
-        Kirigami.Theme.colorSet: Kirigami.Theme.Button
-        Kirigami.Theme.inherit: false
-
-        Layout.fillWidth: true
-        implicitHeight: Kirigami.Units.gridUnit * 2.2
-        padding: Kirigami.Units.smallSpacing
-        flat: false
-
-        text: symbolName.length > 0 ? "" : caption
-        Accessible.name: caption
-        icon.width: Kirigami.Units.iconSizes.small
-        icon.height: Kirigami.Units.iconSizes.small
-
-        contentItem: Loader {
-            active: paneButton.symbolName.length > 0
-            sourceComponent: symbolRow
-        }
-
-        Component {
-            id: symbolRow
-
-            RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                // The style centres the icon and the caption as one pair; two
-                // spacers do the same here, so the glyph stays next to the word
-                // instead of drifting to the edge.
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                KxbpsIcon {
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                    symbolicName: paneButton.symbolName
-                }
-
-                QQC2.Label {
-                    text: paneButton.caption
-                    font: Kirigami.Theme.defaultFont
-                    color: Kirigami.Theme.textColor
-                    elide: Text.ElideRight
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-            }
-        }
-    }
-
     // The header: what the package is, at a glance.
     RowLayout {
         id: header
@@ -460,15 +396,12 @@ Rectangle {
             }
         }
 
-        QQC2.ToolButton {
+        ActionButton {
             id: closeButton
 
-            implicitWidth: Kirigami.Units.iconSizes.small * 2
-            implicitHeight: implicitWidth
+            iconOnly: true
+            caption: i18nd("kxbps", "Close the details")
             icon.name: "window-close"
-            icon.width: Kirigami.Units.iconSizes.small
-            icon.height: Kirigami.Units.iconSizes.small
-            Accessible.name: i18nd("kxbps", "Close the details")
             onClicked: pane.closeRequested()
         }
     }
@@ -729,7 +662,8 @@ Rectangle {
             columnSpacing: Kirigami.Units.smallSpacing
             rowSpacing: Kirigami.Units.smallSpacing
 
-            PaneButton {
+            ActionButton {
+                Layout.fillWidth: true
                 caption: i18nd("kxbps", "Files")
                 icon.name: "document-open"
                 enabled: pane.packageName.length > 0
@@ -737,7 +671,8 @@ Rectangle {
                 onClicked: filesDialog.open()
             }
 
-            PaneButton {
+            ActionButton {
+                Layout.fillWidth: true
                 caption: i18nd("kxbps", "Project page")
                 symbolName: Icons.website
                 visible: pane.factsReady
@@ -745,7 +680,8 @@ Rectangle {
                 onClicked: Qt.openUrlExternally(pane.info.homepage)
             }
 
-            PaneButton {
+            ActionButton {
+                Layout.fillWidth: true
                 visible: pane.installed
                 caption: pane.info.held ? i18nd("kxbps", "Unhold") : i18nd("kxbps", "Hold")
                 icon.name: pane.info.held ? "object-unlocked" : "object-locked"
@@ -761,7 +697,8 @@ Rectangle {
             columnSpacing: Kirigami.Units.smallSpacing
             rowSpacing: Kirigami.Units.smallSpacing
 
-            PaneButton {
+            ActionButton {
+                Layout.fillWidth: true
                 visible: pane.installed && !pane.info.isUpdate
                 caption: i18nd("kxbps", "Reinstall")
                 icon.name: "view-refresh"
@@ -769,7 +706,8 @@ Rectangle {
                 onClicked: pane.installedBackend.toggleQueue(pane.name, "reinstall")
             }
 
-            PaneButton {
+            ActionButton {
+                Layout.fillWidth: true
                 caption: pane.actionLabel
                 icon.name: pane.actionIcon
                 symbolName: pane.actionSymbol

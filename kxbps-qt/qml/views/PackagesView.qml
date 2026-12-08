@@ -942,13 +942,12 @@ Item {
                 implicitHeight: Kirigami.Units.gridUnit * 1.5
             }
 
-            DenseButton {
+            ActionButton {
                 enabled: !view.installedBackend.checking
                 icon.name: Icons.refresh
-                text: view.installedBackend.checking
-                      ? i18nd("kxbps", "Checking for updates…")
-                      : i18nd("kxbps", "Check for updates")
-                font: Kirigami.Theme.smallFont
+                caption: view.installedBackend.checking
+                         ? i18nd("kxbps", "Checking for updates…")
+                         : i18nd("kxbps", "Check for updates")
                 Accessible.name: i18nd("kxbps", "Check for updates")
                 onClicked: {
                     // The real sync: `xbps-install -S` under polkit writes the index to

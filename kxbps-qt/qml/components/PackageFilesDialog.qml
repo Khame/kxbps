@@ -250,26 +250,26 @@ QQC2.Dialog {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
-            DenseButton {
-                text: i18nd("kxbps", "Open")
+            ActionButton {
+                caption: i18nd("kxbps", "Open")
                 enabled: dialog.currentExists
                 onClicked: dialog.openCurrent()
             }
 
-            DenseButton {
-                text: i18nd("kxbps", "Show in folder")
+            ActionButton {
+                caption: i18nd("kxbps", "Show in folder")
                 enabled: dialog.currentExists
                 onClicked: dialog.showInFolder()
             }
 
-            DenseButton {
-                text: i18nd("kxbps", "Terminal here")
+            ActionButton {
+                caption: i18nd("kxbps", "Terminal here")
                 enabled: dialog.currentExists
                 onClicked: dialog.terminalHere()
             }
 
-            DenseButton {
-                text: i18nd("kxbps", "Copy path")
+            ActionButton {
+                caption: i18nd("kxbps", "Copy path")
                 enabled: dialog.selected.length > 0
                 onClicked: dialog.copySelected()
             }
@@ -410,15 +410,13 @@ QQC2.Dialog {
         }
     }
 
-    footer: RowLayout {
-        spacing: Kirigami.Units.smallSpacing
-
+    footer: DialogFooter {
         Item {
             Layout.fillWidth: true
         }
 
-        DenseButton {
-            text: i18nd("kxbps", "Close")
+        ActionButton {
+            caption: i18nd("kxbps", "Close")
             onClicked: dialog.close()
         }
     }

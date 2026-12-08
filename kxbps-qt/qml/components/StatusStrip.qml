@@ -66,6 +66,10 @@ Rectangle {
     Kirigami.Theme.inherit: false
     color: Kirigami.Theme.backgroundColor
 
+    // The buttons are the same height as every other action; the strip grows
+    // with them instead of clipping their bottom border.
+    implicitHeight: row.implicitHeight + Kirigami.Units.smallSpacing * 2
+
     Kirigami.Separator {
         anchors.left: parent.left
         anchors.right: parent.right
@@ -73,9 +77,12 @@ Rectangle {
     }
 
     RowLayout {
+        id: row
         anchors.fill: parent
         anchors.leftMargin: Kirigami.Units.largeSpacing
         anchors.rightMargin: Kirigami.Units.smallSpacing
+        anchors.topMargin: Kirigami.Units.smallSpacing
+        anchors.bottomMargin: Kirigami.Units.smallSpacing
         spacing: Kirigami.Units.largeSpacing
 
         QQC2.ProgressBar {
@@ -96,43 +103,22 @@ Rectangle {
             elide: Text.ElideRight
         }
 
-        DenseButton {
+        ActionButton {
             // A cancel is only possible before xbps exists; hide it once it
             // runs.
             visible: bar.running && (bar.job === null || bar.job.cancellable)
-            text: i18nd("kxbps", "Cancel")
+            caption: i18nd("kxbps", "Cancel")
             icon.name: "dialog-cancel"
-            font: Kirigami.Theme.smallFont
             onClicked: bar.cancelRequested()
         }
 
-        DenseButton {
-            // The button draws its own row; a `QQuickIcon` from a file keeps
-            // the SVG's `currentColor`, so glyph and label are painted here.
-            text: ""
-            font: Kirigami.Theme.smallFont
+        ActionButton {
+            symbolName: Icons.log
+            caption: i18nd("kxbps", "Log")
             Accessible.name: i18nd("kxbps", "Log")
             checkable: true
             checked: bar.logOpen
             onClicked: bar.logToggleRequested()
-
-            contentItem: RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                KxbpsIcon {
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                    symbolicName: Icons.log
-                }
-
-                QQC2.Label {
-                    text: i18nd("kxbps", "Log")
-                    font: Kirigami.Theme.smallFont
-                    // The checked state only tints the background, so the text keeps the
-                    // strip's colour.
-                    color: Kirigami.Theme.textColor
-                }
-            }
         }
     }
 }
