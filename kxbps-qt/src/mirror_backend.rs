@@ -19,7 +19,7 @@ use kxbps_core::mirror_config::{SYSTEM_CONFIG_PATH, check_base_url};
 use kxbps_core::{
     DEFAULT_MIRROR, FetchOutcome, FetchSignals, MIRRORS, PROBE_TIMEOUT_MS, ProbeError,
     REPO_MAX_BYTES, REPO_PROBE_TIMEOUT_MS, RepoApproval, RepoProbe, check_probe_url, measure,
-    probe_dir, probe_target, start_approved_write, validate_repodata, verdict,
+    probe_dir, probe_target, validate_repodata, verdict,
 };
 
 use crate::mirror_model::{STATE_FAIL, STATE_OK, STATE_RUNNING};
@@ -760,7 +760,7 @@ impl qobject::MirrorBackend {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         let owner = self.owner;
-        if owner.as_ptr().is_null() {
+        if owner.as_ptr().is_null() || !crate::job_backend::slot_free() {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         let payload = crate::job_backend::mirror_payload_json(&selected);
@@ -799,14 +799,13 @@ impl qobject::MirrorBackend {
 
     fn add_repository(mut self: Pin<&mut Self>, url: &cxx_qt_lib::QString) -> QObjectMutPtr {
         let value = url.to_string();
-        let busy = self.apply_busy;
         let mut approval = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
             std::mem::take(&mut data.repo_approval)
         };
         let mut job = unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
-        // Approved URL, free slot.
-        let started = start_approved_write(&mut approval, busy, &value, |url| {
+        // Approved URL, shared slot.
+        let started = crate::job_backend::start_repository_write(&mut approval, &value, |url| {
             job = self.as_mut().start_repo_job("add", url);
             !job.as_ptr().is_null()
         });
@@ -953,7 +952,11 @@ impl qobject::MirrorBackend {
     /// the helper writes `/etc/xbps.d`, so two must not run at once.
     fn start_repo_job(mut self: Pin<&mut Self>, verb: &str, value: &str) -> QObjectMutPtr {
         let owner = self.owner;
-        if value.is_empty() || owner.as_ptr().is_null() || self.apply_busy {
+        if value.is_empty()
+            || owner.as_ptr().is_null()
+            || self.apply_busy
+            || !crate::job_backend::slot_free()
+        {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         // The argv in the drawer before it runs: a build shows its own helper.

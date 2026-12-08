@@ -504,8 +504,8 @@ mod repo_probe_guard {
             .expect("`add_repository` never closes");
         let function = &body[..end];
         assert!(
-            function.contains("start_approved_write(&mut approval, busy, &value"),
-            "`add_repository` must delegate the decision to `start_approved_write`"
+            function.contains("start_repository_write(&mut approval, &value"),
+            "`add_repository` must delegate the decision to `start_repository_write`"
         );
         assert!(
             function.contains("if started {"),

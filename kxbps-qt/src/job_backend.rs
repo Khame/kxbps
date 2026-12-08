@@ -38,6 +38,42 @@ const END_SLICE: Duration = Duration::from_millis(200);
 /// The single privileged transaction the program may run, cleared when its job ends.
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
+/// Claim the shared slot.
+fn claim_slot() -> bool {
+    RUNNING
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_ok()
+}
+
+/// Is the slot free?
+pub fn slot_free() -> bool {
+    !RUNNING.load(Ordering::SeqCst)
+}
+
+/// Claim for one job.
+fn claim_for_job(slot: &JobSlotState) -> bool {
+    if !claim_slot() {
+        return false;
+    }
+    slot.claim();
+    true
+}
+
+/// Release for tests.
+#[cfg(test)]
+fn release_slot() {
+    RUNNING.store(false, Ordering::SeqCst);
+}
+
+/// Gate the repository write.
+pub fn start_repository_write(
+    approval: &mut kxbps_core::RepoApproval,
+    url: &str,
+    start: impl FnOnce(&str) -> bool,
+) -> bool {
+    kxbps_core::start_approved_write(approval, !slot_free(), url, start)
+}
+
 /// How a [`JobSlotState`] got answered, or that it was never answered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SlotAsk {
@@ -174,15 +210,15 @@ pub mod qobject {
         #[qinvokable]
         fn cancel(self: Pin<&mut JobBackend>);
 
-        /// Called by `kxbps_start_job`; not invokable, so QML cannot restart a running job.
+        /// Claim and start.
         fn start(
             self: Pin<&mut JobBackend>,
             payload_json: &QString,
             owner: QObjectMutPtr,
             log_model: QObjectMutPtr,
-        );
+        ) -> bool;
 
-        /// Takes the single-transaction slot; `false` means another job owns it.
+        /// Claim if needed.
         fn begin_transaction(self: Pin<&mut JobBackend>) -> bool;
 
         /// The process exists: a cancel from here on is ignored.
@@ -1221,18 +1257,14 @@ impl qobject::JobBackend {
         self.cancel.store(true, Ordering::SeqCst);
     }
 
-    /// Takes the single-transaction slot for this job.
+    /// Claim if needed.
     fn begin_transaction(mut self: Pin<&mut Self>) -> bool {
-        if RUNNING
-            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-            .is_err()
-        {
+        if !self.slot.claimed() && !claim_for_job(&self.slot) {
             settle(self.as_mut(), &busy_verdict());
             return false;
         }
         {
             let data = Pin::get_mut(self.as_mut().rust_mut());
-            data.slot.claim();
             data.cancellable = true;
         }
         self.as_mut().cancellable_changed();
@@ -1408,18 +1440,22 @@ impl qobject::JobBackend {
         }
     }
 
-    /// Starts the privileged transaction on a worker thread.
+    /// Claim and start.
     fn start(
         mut self: Pin<&mut Self>,
         payload_json: &cxx_qt_lib::QString,
         owner: QObjectMutPtr,
         log_model: QObjectMutPtr,
-    ) {
+    ) -> bool {
         let payload: JobPayload =
             serde_json::from_str(&payload_json.to_string()).unwrap_or_default();
         if self.commands().is_empty() {
             settle(self.as_mut(), &Verdict::of(End::Cancelled));
-            return;
+            return true;
+        }
+        // Claim before the worker exists.
+        if !claim_for_job(&self.slot) {
+            return false;
         }
         let commands = self.commands().to_vec();
         {
@@ -1478,6 +1514,7 @@ impl qobject::JobBackend {
             }
             pump(job, &commands, crate::xbps_bridge::run_streaming);
         });
+        true
     }
 }
 
@@ -2410,5 +2447,78 @@ mod landing_tests {
         assert!(!tells_the_page(JobKind::HoldApply { held: true }));
         assert!(!tells_the_page(JobKind::Sync));
         assert!(!tells_the_page(JobKind::CacheClean { deep: false }));
+    }
+}
+
+#[cfg(test)]
+mod slot_tests {
+    use super::*;
+
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn fresh() -> std::sync::MutexGuard<'static, ()> {
+        let guard = LOCK.lock().unwrap_or_else(|poison| poison.into_inner());
+        release_slot();
+        guard
+    }
+
+    #[test]
+    fn a_starting_job_owns_the_slot() {
+        let _guard = fresh();
+        let first = JobSlotState::default();
+        assert!(claim_for_job(&first));
+        assert!(first.claimed());
+        let second = JobSlotState::default();
+        assert!(!claim_for_job(&second));
+        assert!(!second.claimed());
+        release_slot();
+        assert!(slot_free());
+    }
+
+    #[test]
+    fn a_repository_write_waits_for_another_job() {
+        let _guard = fresh();
+        assert!(claim_slot());
+        let mut approval = kxbps_core::RepoApproval::default();
+        approval.grant("https://repo.example/current");
+        let mut starts = 0;
+        assert!(!start_repository_write(
+            &mut approval,
+            "https://repo.example/current",
+            |_| {
+                starts += 1;
+                true
+            }
+        ));
+        assert_eq!(starts, 0);
+        assert!(approval.granted());
+        release_slot();
+    }
+
+    #[test]
+    fn a_repository_write_starts_once_the_slot_is_free() {
+        let _guard = fresh();
+        let mut approval = kxbps_core::RepoApproval::default();
+        approval.grant("https://repo.example/current");
+        let mut starts = 0;
+        assert!(start_repository_write(
+            &mut approval,
+            "https://repo.example/current",
+            |_| {
+                starts += 1;
+                true
+            }
+        ));
+        assert_eq!(starts, 1);
+        assert!(!approval.granted());
+        assert!(!start_repository_write(
+            &mut approval,
+            "https://repo.example/current",
+            |_| {
+                starts += 1;
+                true
+            }
+        ));
+        assert_eq!(starts, 1);
     }
 }

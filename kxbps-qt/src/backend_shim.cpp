@@ -105,11 +105,12 @@ QObject *kxbps_create_plan_backend(QObject *parent, const QString &payloadJson)
 
 QObject *kxbps_start_job(QObject *owner, const QString &payloadJson, QObject *logModel)
 {
-    // The job parses the payload itself; the parent keeps Qt ownership if QML
-    // never releases it.
     auto *job = new JobBackend(payloadJson, owner);
-    // The constructor only builds the command list; without this nothing runs.
-    job->start(payloadJson, owner, logModel);
+    // Refused slot: no job.
+    if (!job->start(payloadJson, owner, logModel)) {
+        delete job;
+        return nullptr;
+    }
     return job;
 }
 
