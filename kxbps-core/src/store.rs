@@ -235,7 +235,9 @@ impl Store {
                 }
                 if migrated {
                     store.prefs.schema = 5;
-                    write_json(dir, PREFS_FILE, &store.prefs)?;
+                    if let Err(error) = write_json(dir, PREFS_FILE, &store.prefs) {
+                        store.record(PREFS_FILE, error, None);
+                    }
                 }
             }
             Read::Broken {
@@ -1104,6 +1106,83 @@ mod tests {
             dir.path().join(QUEUE_FILE).is_dir(),
             "the unreadable file is left alone"
         );
+    }
+
+    #[test]
+    fn a_failed_prefs_migration_keeps_the_loaded_store() {
+        let _failure = PreserveFailure::new();
+        let dir = TempDir::new("migration-blocked");
+        let original = br#"{"items": [ this is not json"#;
+        fs::write(dir.path().join(QUEUE_FILE), original).expect("corrupt queue");
+        write_json(
+            dir.path(),
+            PREFS_FILE,
+            &Prefs {
+                schema: 1,
+                ..default_prefs()
+            },
+        )
+        .expect("old prefs");
+        let mirror = MirrorFile {
+            url: String::from("https://mirror.example/void/"),
+        };
+        write_json(dir.path(), MIRROR_FILE, &mirror).expect("mirror");
+        let mirror_bytes = fs::read(dir.path().join(MIRROR_FILE)).expect("mirror");
+        fs::create_dir(dir.path().join("prefs.json.tmp")).expect("tmp is a directory");
+
+        let mut store = Store::load_at(dir.path()).expect("load keeps the store");
+        assert!(store.take_problem().is_some(), "the window hears about it");
+        assert_eq!(store.prefs.schema, 5, "the migration is kept in memory");
+
+        fs::remove_dir(dir.path().join("prefs.json.tmp")).expect("clear the fault");
+        let error = store
+            .save_at(dir.path())
+            .expect_err("the queue stays blocked");
+        assert!(matches!(error, StoreError::Io { .. }), "got {error:?}");
+        assert_eq!(
+            fs::read(dir.path().join(QUEUE_FILE)).expect("queue"),
+            original,
+            "the blocked original is unchanged"
+        );
+        assert_eq!(
+            fs::read(dir.path().join(MIRROR_FILE)).expect("mirror"),
+            mirror_bytes,
+            "the valid mirror survives"
+        );
+        let saved: Prefs =
+            serde_json::from_slice(&fs::read(dir.path().join(PREFS_FILE)).expect("prefs"))
+                .expect("prefs parses");
+        assert_eq!(saved.schema, 5, "the migration lands on the next save");
+    }
+
+    #[test]
+    fn a_failed_prefs_migration_is_reported_and_keeps_the_queue() {
+        let dir = TempDir::new("migration-report");
+        let queue = vec![QueueItem {
+            name: "vim".to_string(),
+            action: QueueAction::Install,
+            source: None,
+        }];
+        write_json(dir.path(), QUEUE_FILE, &queue).expect("queue");
+        write_json(
+            dir.path(),
+            PREFS_FILE,
+            &Prefs {
+                schema: 1,
+                ..default_prefs()
+            },
+        )
+        .expect("old prefs");
+        fs::create_dir(dir.path().join("prefs.json.tmp")).expect("tmp is a directory");
+
+        let mut store = Store::load_at(dir.path()).expect("load keeps the store");
+        let problem = store.take_problem().expect("the window hears about it");
+        assert_eq!(problem.key(), "errorStoreWrite");
+        assert_eq!(
+            problem.args()[0],
+            dir.path().join(PREFS_FILE).display().to_string()
+        );
+        assert_eq!(store.queue, queue, "the queue survives");
     }
 
     #[test]
