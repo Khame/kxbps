@@ -242,6 +242,18 @@ Kirigami.Dialog {
         }
     }
 
+    // A finished check shows the end.
+    Connections {
+        target: dialog.installedBackend
+        ignoreUnknownSignals: true
+        function onCheckingChanged() {
+            if (dialog.installedBackend && !dialog.installedBackend.checking
+                    && dialog.logOpen && logView) {
+                logView.finish()
+            }
+        }
+    }
+
     // Repeat-only verdict logged; actionable stays.
     function diagnosticError(value) {
         return value !== null && value.errorKey.length > 0

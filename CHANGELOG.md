@@ -21,6 +21,7 @@ The release collects the work on `testing` since 0.13.0.
 - Adding a repository tests the URL first; a failed sync removes the file again.
 - Cache card: measures `/var/cache/xbps`, cleans outdated archives or those of
   packages that are not installed.
+- A scrollbar in the log drawer and in the plan dialog's log.
 - Appearance: System, Light or Dark, applied without a restart.
 - Help: a cheat sheet for every shortcut; the man page and `--help` list the
   History page.
@@ -53,6 +54,8 @@ The release collects the work on `testing` since 0.13.0.
 - Only one writable instance runs; a second launch forwards navigation to it.
 - A failed autostart write is reported.
 - The log drawer keeps the user's scroll position and selection.
+- The log stopped following new lines while a job ran; it follows until you
+  scroll and shows the end when the job finishes, even with a selection.
 - An unsigned local repository no longer breaks the repository list.
 - A dead mirror is not written to `/etc/xbps.d`.
 - "Restart now" closed the window and started nothing: the new process now

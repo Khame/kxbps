@@ -125,6 +125,7 @@ Item {
             window.seed()
             drawer.timestamps = true
             window.logArea.deselect()
+            window.logScroll.following = true
             window.logScroll.contentY = 0
             wait(0)
         }
@@ -261,8 +262,11 @@ Item {
                 logSource.add("13:46:" + ("0" + i).slice(-2), "filler line")
             }
             wait(10)
-            window.logScroll.contentY = 0
-            wait(10)
+            mouseWheel(window.logScroll, window.logScroll.width / 2,
+                       window.logScroll.height / 2, 0, 120)
+            wait(20)
+            verify(!window.logScroll.following, "a wheel stops following")
+            verify(window.logScroll.contentY > 0, "the wheel moved up")
             const y = window.logScroll.contentY
             logSource.add("13:47:00", "another line")
             wait(10)
@@ -282,41 +286,41 @@ Item {
             compare(window.logArea.selectedText, selected)
         }
 
-        function test_selected_bottom_does_not_follow() {
+        function test_a_selection_does_not_stop_following() {
             for (let i = 0; i < 30; i++) {
                 logSource.add("13:46:" + ("0" + i).slice(-2), "filler line")
             }
-            wait(10)
-            window.logScroll.contentY = window.logScroll.contentHeight - window.logScroll.height
             wait(10)
             const start = window.logArea.text.indexOf("13:46:28")
             const end = window.logArea.text.indexOf("13:46:29") + "13:46:29".length
             window.logArea.select(start, end)
             wait(10)
-            const y = window.logScroll.contentY
             const selected = window.logArea.selectedText
             for (let i = 0; i < 10; i++) {
                 logSource.add("13:48:" + ("0" + i).slice(-2), "incoming line")
             }
             wait(20)
-            compare(window.logScroll.contentY, y)
             compare(window.logArea.selectedText, selected)
+            verify(window.logScroll.contentY + window.logScroll.height
+                   >= window.logScroll.contentHeight - Kirigami.Units.gridUnit,
+                   "the newest line stays in view")
         }
 
-        function test_queued_follow_yields_to_selection() {
+        function test_queued_follow_keeps_the_selection() {
             for (let i = 0; i < 30; i++) {
                 logSource.add("13:46:" + ("0" + i).slice(-2), "filler line")
             }
             wait(10)
-            window.logScroll.contentY = window.logScroll.contentHeight - window.logScroll.height
-            wait(10)
             logSource.add("13:49:00", "queued line")
             const start = window.logArea.text.indexOf("13:46:20")
             window.logArea.select(start, start + 8)
-            const y = window.logScroll.contentY
+            const selected = window.logArea.selectedText
             wait(20)
-            compare(window.logScroll.contentY, y)
-            verify(window.logArea.selectedText.length > 0)
+            verify(selected.length > 0)
+            compare(window.logArea.selectedText, selected)
+            verify(window.logScroll.contentY + window.logScroll.height
+                   >= window.logScroll.contentHeight - Kirigami.Units.gridUnit,
+                   "the queued follow still lands")
         }
 
         function test_a_failure_opens_the_drawer_once() {
@@ -348,27 +352,27 @@ Item {
             wheelView.contentY = 0
             wait(10)
             wheelView.showLatest()
-            verify(wheelView.followOnShow, "the request waits for layout")
+            wait(10)
             wheelView.height = 150
             wait(30)
             verify(wheelView.contentY + wheelView.height
-                   >= wheelView.contentHeight - Kirigami.Units.smallSpacing,
+                   >= wheelView.contentHeight - Kirigami.Units.gridUnit,
                    "the newest line must be in view after layout")
         }
 
-        function test_pending_show_yields_to_selection() {
+        function test_opening_keeps_the_selection_and_shows_the_end() {
             resetWheel(40)
             wheelView.height = 0
             wheelView.contentY = 0
             wait(10)
             wheelView.showLatest()
-            verify(wheelView.followOnShow)
             wheelView.textArea.select(0, 4)
-            const y = wheelView.contentY
             wheelView.height = 150
             wait(30)
             compare(wheelView.textArea.selectedText, "line")
-            compare(wheelView.contentY, y, "pending show must respect selection")
+            verify(wheelView.contentY + wheelView.height
+                   >= wheelView.contentHeight - Kirigami.Units.gridUnit,
+                   "opening shows the end and keeps the selection")
         }
 
         function test_pending_show_yields_to_manual_scroll() {
@@ -377,11 +381,41 @@ Item {
             wheelView.contentY = 0
             wait(10)
             wheelView.showLatest()
-            verify(wheelView.followOnShow)
+            verify(wheelView.following)
             wheelView.height = 150
             mouseWheel(wheelView, wheelView.width / 2, wheelView.height / 2, 0, 120)
             wait(30)
-            compare(wheelView.contentY, 0, "manual scroll wins over pending show")
+            verify(!wheelView.following, "manual scroll wins over pending show")
+            compare(wheelView.contentY, 0)
+        }
+
+        function test_a_finished_job_shows_the_end_despite_selection() {
+            for (let i = 0; i < 40; i++) {
+                logSource.add("13:46:00", "filler line " + i)
+            }
+            wait(10)
+            const start = window.logArea.text.indexOf("filler line 10")
+            window.logArea.select(start, start + 5)
+            const selected = window.logArea.selectedText
+            mouseWheel(window.logScroll, window.logScroll.width / 2,
+                       window.logScroll.height / 2, 0, 120)
+            wait(20)
+            verify(!window.logScroll.following)
+            window.logScroll.finish()
+            wait(20)
+            compare(window.logArea.selectedText, selected)
+            verify(window.logScroll.contentY + window.logScroll.height
+                   >= window.logScroll.contentHeight - Kirigami.Units.gridUnit,
+                   "the end is shown after the job ends")
+        }
+
+        function test_the_scrollbar_shows_when_the_body_overflows() {
+            resetWheel(40)
+            wait(10)
+            verify(wheelView.scrollBar.size < 1, "a long log overflows")
+            resetWheel(2)
+            wait(10)
+            verify(wheelView.scrollBar.size >= 1, "a short log fits")
         }
 
         function test_a_failure_opens_on_its_own_line() {

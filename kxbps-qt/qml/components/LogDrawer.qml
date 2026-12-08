@@ -87,6 +87,18 @@ Item {
         }
     }
 
+    // A finished job shows the end.
+    Connections {
+        target: drawer.job
+        ignoreUnknownSignals: true
+        function onDoneChanged() {
+            if (drawer.job !== null && drawer.job !== undefined
+                    && drawer.job.done && logView) {
+                logView.finish()
+            }
+        }
+    }
+
     // Copy all text.
     function copyText() {
         return logView ? logView.copyText() : ""

@@ -13,16 +13,23 @@ Flickable {
     property var lines
     property bool timestamps: false
 
+    // Follows new lines until scrolled.
+    property bool following: true
+    // One queued end scroll per batch.
+    property bool scrollQueued: false
+
     readonly property alias textArea: logArea
+    readonly property alias scrollBar: scrollBar
 
     clip: true
     flickableDirection: Flickable.VerticalFlick
     boundsBehavior: Flickable.StopAtBounds
 
-    // Cancels any queued scroll.
-    property int followToken: 0
-    // Pending scroll waits for layout.
-    property bool followOnShow: false
+    QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+        id: scrollBar
+        policy: QQC2.ScrollBar.AsNeeded
+        onPressedChanged: if (pressed) view.cancelFollow()
+    }
 
     function copyText() {
         return view.lines === null || view.lines === undefined
@@ -36,10 +43,9 @@ Flickable {
         }
     }
 
-    // Drops pending automatic scroll.
+    // Stops following on a user scroll.
     function cancelFollow() {
-        followOnShow = false
-        followToken += 1
+        following = false
     }
 
     // Angle or pixel wheel step.
@@ -47,40 +53,41 @@ Flickable {
         return angleDelta !== 0 ? angleDelta / 2 : pixelDelta
     }
 
-    // Scrolls once layout is usable.
-    function followWhenReady(token) {
+    // One queued end scroll per batch.
+    function followLater() {
+        if (scrollQueued) {
+            return
+        }
+        scrollQueued = true
         Qt.callLater(function() {
-            if (token !== view.followToken || !view.followOnShow) {
-                return
-            }
-            if (view.height <= 0 || view.contentHeight <= 0) {
-                return
-            }
-            view.followOnShow = false
-            if (view.textArea.selectedText.length > 0) {
-                return
-            }
-            if (view.contentHeight > view.height) {
+            view.scrollQueued = false
+            if (view.following && view.height > 0
+                    && view.contentHeight > view.height) {
                 view.scrollToEnd()
             }
         })
     }
 
-    // Newest line, unless selected.
+    // Newest line; a selection survives.
     function showLatest() {
-        if (logArea.selectedText.length > 0) {
-            return
-        }
-        followOnShow = true
-        followToken += 1
-        followWhenReady(followToken)
+        following = true
+        followLater()
     }
 
-    onHeightChanged: if (followOnShow) followWhenReady(followToken)
+    // End of a job shows the end.
+    function finish() {
+        following = true
+        followLater()
+        scrollToEnd()
+    }
 
-    onContentHeightChanged: if (followOnShow) followWhenReady(followToken)
+    onHeightChanged: if (following) followLater()
 
-    onMovementStarted: cancelFollow()
+    onContentHeightChanged: if (following) followLater()
+
+    onDraggingChanged: if (dragging) cancelFollow()
+
+    onFlickingChanged: if (flicking) cancelFollow()
 
     // Keeps selection and position.
     function syncText() {
@@ -88,7 +95,6 @@ Flickable {
         if (all === logArea.text) {
             return
         }
-        const atBottom = contentY + height >= contentHeight - Kirigami.Units.smallSpacing
         const y = contentY
         const start = logArea.selectionStart
         const end = logArea.selectionEnd
@@ -97,14 +103,8 @@ Flickable {
         if (hasSelection) {
             logArea.select(Math.min(start, all.length), Math.min(end, all.length))
         }
-        followToken += 1
-        if (atBottom && !hasSelection) {
-            const token = followToken
-            Qt.callLater(function() {
-                if (token === view.followToken && logArea.selectedText.length === 0) {
-                    view.scrollToEnd()
-                }
-            })
+        if (following) {
+            followLater()
         } else {
             contentY = y
         }

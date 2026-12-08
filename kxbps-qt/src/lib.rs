@@ -1621,7 +1621,7 @@ mod log_drawer_guard {
         assert!(VIEW.contains("selectionStart"));
         assert!(VIEW.contains("selectionEnd"));
         assert!(VIEW.contains("logArea.select(Math.min(start, all.length)"));
-        assert!(VIEW.contains("const atBottom"));
+        assert!(VIEW.contains("if (following)"));
         assert!(VIEW.contains("contentY = y"));
         assert!(VIEW.contains("Qt.callLater(function()"));
         assert!(VIEW.contains("joinedText(view.timestamps)"));
@@ -1689,12 +1689,14 @@ mod log_drawer_guard {
     }
 
     #[test]
-    fn selection_blocks_queued_follow() {
-        assert!(VIEW.contains("property int followToken"));
+    fn a_selection_keeps_following() {
+        assert!(VIEW.contains("property bool following: true"));
+        assert!(VIEW.contains("property bool scrollQueued: false"));
+        assert!(VIEW.contains("function followLater()"));
         assert!(VIEW.contains("const hasSelection = end > start"));
-        assert!(VIEW.contains("atBottom && !hasSelection"));
-        assert!(VIEW.contains("logArea.selectedText.length === 0"));
-        assert!(VIEW.contains("token === view.followToken"));
+        assert!(!VIEW.contains("atBottom && !hasSelection"));
+        assert!(VIEW.contains("onDraggingChanged: if (dragging) cancelFollow()"));
+        assert!(VIEW.contains("onPressedChanged: if (pressed) view.cancelFollow()"));
     }
 }
 
