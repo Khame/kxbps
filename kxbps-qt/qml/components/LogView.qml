@@ -99,9 +99,14 @@ Flickable {
         const start = logArea.selectionStart
         const end = logArea.selectionEnd
         const hasSelection = end > start
-        logArea.text = all
-        if (hasSelection) {
-            logArea.select(Math.min(start, all.length), Math.min(end, all.length))
+        // Appends only the new tail.
+        if (all.startsWith(logArea.text)) {
+            logArea.insert(logArea.length, all.substring(logArea.text.length))
+        } else {
+            logArea.text = all
+            if (hasSelection) {
+                logArea.select(Math.min(start, all.length), Math.min(end, all.length))
+            }
         }
         if (following) {
             followLater()

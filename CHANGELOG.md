@@ -56,6 +56,9 @@ The release collects the work on `testing` since 0.13.0.
 - The log drawer keeps the user's scroll position and selection.
 - The log stopped following new lines while a job ran; it follows until you
   scroll and shows the end when the job finishes, even with a selection.
+- A job could stay "running" forever when the window took longer than 200 ms to
+  draw a long log. The log now appends new lines instead of rewriting the whole
+  text, and the job always settles.
 - An unsigned local repository no longer breaks the repository list.
 - A dead mirror is not written to `/etc/xbps.d`.
 - "Restart now" closed the window and started nothing: the new process now

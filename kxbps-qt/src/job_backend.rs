@@ -1223,16 +1223,14 @@ impl Job {
         rx.recv_timeout(END_SLICE).ok()
     }
 
-    /// Shows remaining lines, `false` if gone.
-    pub fn show_remaining(&self) -> bool {
-        self.show(Box::new(|_| {})).is_some()
-    }
-
     /// Ends the job with its outcome.
     pub fn finish(&self, end: End) {
         let json =
             serde_json::to_string(&end).unwrap_or_else(|_| String::from(r#"{"kind":"cancelled"}"#));
-        self.show(Box::new(move |job| {
+        let lines = Arc::clone(&self.lines);
+        self.show(Box::new(move |mut job| {
+            // The last lines land before the end.
+            job.as_mut().publish_lines(&lines);
             job.finish(&QString::from(json.as_str()));
         }));
     }
@@ -1345,10 +1343,7 @@ where
     } else {
         end
     };
-    if !job.show_remaining() {
-        // Job gone; nothing left to apply.
-        return;
-    }
+    // A slow GUI must not drop the finish.
     job.finish(end);
 }
 
