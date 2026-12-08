@@ -202,10 +202,11 @@ pub fn dry_run(
             })
         }
         kxbps_core::EXIT_NOT_INSTALLED => {
-            if let Some(name) = missing_package(&output.stderr) {
+            let text = output.text();
+            if let Some(name) = missing_package(&text) {
                 return Err(PlanError::UnknownPackage(name));
             }
-            if is_not_installed(&output.stderr) {
+            if is_not_installed(&text) {
                 return Ok(DryOutcome {
                     empty: true,
                     ..DryOutcome::default()
@@ -694,6 +695,68 @@ mod tests {
         )
         .expect("a notice, not a failure");
         assert!(outcome.empty);
+    }
+
+    /// Notice on stdout, exit 2.
+    #[test]
+    fn a_removal_notice_on_stdout_is_an_empty_plan() {
+        let (invoke, _) = one_answer(&reply(
+            2,
+            "Package `zramen' is not currently installed.\n",
+            "",
+        ));
+        let outcome = dry_run(
+            &PlanRequest::remove(vec!["zramen".to_owned()]),
+            &installed(&[]),
+            &*invoke,
+        )
+        .expect("a notice, not a failure");
+        assert!(outcome.empty);
+        assert!(outcome.items.is_empty());
+    }
+
+    #[test]
+    fn a_mixed_removal_keeps_the_installed_row() {
+        let (invoke, _) = one_answer(&reply(
+            0,
+            "Package `zramen' is not currently installed.\n\
+             htop-3.5.3_1 remove x86_64 https://r/current 436410 182296\n",
+            "",
+        ));
+        let outcome = dry_run(
+            &PlanRequest::remove(vec!["htop".to_owned(), "zramen".to_owned()]),
+            &installed(&[("htop", "3.5.3_1")]),
+            &*invoke,
+        )
+        .expect("the row is still a plan");
+        assert!(!outcome.empty);
+        assert_eq!(outcome.items.len(), 1);
+        assert_eq!(outcome.items[0].name, "htop");
+    }
+
+    #[test]
+    fn a_near_match_is_not_a_notice() {
+        let (invoke, _) = one_answer(&reply(2, "", "The package is not currently installed."));
+        let error = dry_run(
+            &PlanRequest::remove(vec!["zramen".to_owned()]),
+            &installed(&[]),
+            &*invoke,
+        )
+        .expect_err("not the xbps notice");
+        assert_eq!(error.key(), "errorXbpsExit");
+    }
+
+    #[test]
+    fn an_unrelated_exit_two_is_a_failure() {
+        let (invoke, _) = one_answer(&reply(2, "", "ERROR: cannot open the package database."));
+        let error = dry_run(
+            &PlanRequest::remove(vec!["zramen".to_owned()]),
+            &installed(&[]),
+            &*invoke,
+        )
+        .expect_err("an unrelated failure");
+        assert_eq!(error.key(), "errorXbpsExit");
+        assert_eq!(error.args()[1], "2");
     }
 
     #[test]

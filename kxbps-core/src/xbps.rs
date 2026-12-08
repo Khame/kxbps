@@ -247,6 +247,10 @@ pub fn parse_installed(input: &str) -> Result<Vec<InstalledPackage>, XbpsError> 
 pub fn parse_updates(input: &str) -> Result<Vec<UpdateEntry>, XbpsError> {
     let mut entries = Vec::new();
     for (line_no, line) in body_lines(input) {
+        // xbps-remove prints notices here too.
+        if crate::plan::not_installed_name(line).is_some() {
+            continue;
+        }
         let fields: Vec<&str> = line.split_whitespace().collect();
         if fields.len() != 6 {
             return Err(malformed(
@@ -733,6 +737,17 @@ mod tests {
     #[test]
     fn updates_accept_empty_output() {
         assert_eq!(parse_updates(""), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn updates_skip_a_removal_notice() {
+        let entries = parse_updates(
+            "Package `zramen' is not currently installed.\n\
+             htop-3.5.3_1 remove x86_64 https://r/current 1 2\n",
+        )
+        .expect("the notice is not a table line");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].name, "htop");
     }
 
     #[test]

@@ -3289,6 +3289,25 @@ mod tests {
     }
 
     #[test]
+    fn removing_an_uninstalled_package_hears_stdout() {
+        let installed = installed_set();
+        let (invoke, _) = one_answer(&exit_reply(
+            2,
+            "Package `nonexistent' is not currently installed.\n",
+            "",
+        ));
+        let payload = crate::xbps_plan::remove_payload(
+            &installed,
+            &["nonexistent".to_string()],
+            false,
+            true,
+            &*invoke,
+        );
+        assert_eq!(payload.notice_key, "emptyRemove");
+        assert!(payload.items.is_empty());
+    }
+
+    #[test]
     fn named_plan_keeps_the_callers_title_key() {
         let installed = installed_set();
         let (invoke, _) = one_answer(&ok_reply(

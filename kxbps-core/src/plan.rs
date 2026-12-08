@@ -204,12 +204,19 @@ pub fn lock_waited_on(stderr: &str) -> bool {
     })
 }
 
-/// Whether stderr is xbps saying the package is not installed at all: a notice
-/// about an empty removal, not a failure.
-pub fn is_not_installed(stderr: &str) -> bool {
-    stderr
-        .lines()
-        .any(|line| line.contains("is not currently installed"))
+/// Exact notice and package name.
+pub(crate) fn not_installed_name(line: &str) -> Option<&str> {
+    let rest = line.trim().strip_prefix("Package `")?;
+    let (name, tail) = rest.split_once("' is not currently installed.")?;
+    if name.is_empty() || !tail.is_empty() {
+        return None;
+    }
+    Some(name)
+}
+
+/// Whether text carries the notice.
+pub fn is_not_installed(text: &str) -> bool {
+    text.lines().any(|line| not_installed_name(line).is_some())
 }
 
 /// Whether stderr is xbps saying the package is already installed.
@@ -446,6 +453,38 @@ ERROR: Transaction aborted due to unresolved dependencies.
 
     #[test]
     fn a_not_installed_removal_is_a_notice_not_an_error() {
+        assert_eq!(
+            not_installed_name("Package `zramen' is not currently installed."),
+            Some("zramen")
+        );
+        assert_eq!(
+            not_installed_name("Package `foo-1.0_1' is not currently installed."),
+            Some("foo-1.0_1")
+        );
+        assert_eq!(
+            not_installed_name("Package `' is not currently installed."),
+            None
+        );
+        assert_eq!(
+            not_installed_name("Package `zramen' is not currently installed"),
+            None
+        );
+        assert_eq!(
+            not_installed_name("warning: Package `zramen' is not currently installed."),
+            None
+        );
+        assert_eq!(
+            not_installed_name("Package `zramen' is not currently installed. Extra"),
+            None
+        );
+        assert_eq!(
+            not_installed_name("The package is not currently installed."),
+            None
+        );
+        assert_eq!(
+            not_installed_name("htop-3.5.3_1 remove x86_64 https://r/current 1 2"),
+            None
+        );
         assert!(is_not_installed(
             "Package `zramen' is not currently installed."
         ));

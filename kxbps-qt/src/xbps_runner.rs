@@ -43,6 +43,11 @@ fn default_started() -> bool {
 }
 
 impl XbpsOutput {
+    /// Both channels, stdout first.
+    pub fn text(&self) -> String {
+        format!("{}\n{}", self.stdout, self.stderr)
+    }
+
     /// Exit 0 before the deadline.
     pub fn success(&self) -> bool {
         self.started && !self.signalled && !self.timed_out && self.exit_code == 0
@@ -261,6 +266,22 @@ mod tests {
         assert_eq!(
             search_argv("vim plugin"),
             ["xbps-query", "-Rs", "vim plugin"]
+        );
+    }
+
+    #[test]
+    fn both_channels_read_as_one_text() {
+        let output = XbpsOutput {
+            exit_code: 2,
+            stdout: "Package `zramen' is not currently installed.".to_owned(),
+            stderr: "ERROR: warning".to_owned(),
+            timed_out: false,
+            started: true,
+            signalled: false,
+        };
+        assert_eq!(
+            output.text(),
+            "Package `zramen' is not currently installed.\nERROR: warning"
         );
     }
 
