@@ -239,7 +239,7 @@ Kirigami.ApplicationWindow {
         const sectionAt = Qt.application.arguments.indexOf("--section")
         if (sectionAt >= 0 && sectionAt + 1 < Qt.application.arguments.length) {
             const name = Qt.application.arguments[sectionAt + 1]
-            if ([Sections.packages, Sections.mirrors, Sections.settings, Sections.repositories, Sections.help].indexOf(name) >= 0) {
+            if ([Sections.packages, Sections.mirrors, Sections.settings, Sections.repositories, Sections.help, Sections.history].indexOf(name) >= 0) {
                 root.section = name
             }
         }
@@ -365,6 +365,9 @@ Kirigami.ApplicationWindow {
         }
         if (section === Sections.help) {
             return i18nd("kxbps", "Help")
+        }
+        if (section === Sections.history) {
+            return i18nd("kxbps", "History")
         }
         switch (installedBackend.packages.filter) {
         case "installed":
@@ -974,6 +977,14 @@ Kirigami.ApplicationWindow {
 
                     NavItem {
                         Layout.fillWidth: true
+                        label: i18nd("kxbps", "History")
+                        iconName: Icons.history
+                        highlighted: root.section === Sections.history
+                        onClicked: root.section = Sections.history
+                    }
+
+                    NavItem {
+                        Layout.fillWidth: true
                         label: i18nd("kxbps", "Help")
                         iconName: Icons.help
                         highlighted: root.section === Sections.help
@@ -1277,6 +1288,8 @@ Kirigami.ApplicationWindow {
                             return 3
                         case Sections.help:
                             return 4
+                        case Sections.history:
+                            return 5
                         }
                         return 0
                     }
@@ -1310,6 +1323,10 @@ Kirigami.ApplicationWindow {
                     }
 
                     HelpView {}
+
+                    HistoryView {
+                        installedBackend: installedBackend
+                    }
                 }
 
                 StatusStrip {

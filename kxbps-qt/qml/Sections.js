@@ -9,5 +9,6 @@
 var packages = "packages"
 var mirrors = "mirrors"
 var repositories = "repositories"
+var history = "history"
 var help = "help"
 var settings = "settings"

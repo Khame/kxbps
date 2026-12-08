@@ -23,6 +23,7 @@ var coffee = "coffee"
 // Theme glyphs, set through `icon.name`; they live here so a toolbar and a row
 // cannot spell the same glyph differently.
 var refresh = "view-refresh"
+var history = "document-open-recent"
 var apply = "dialog-ok-apply"
 var clear = "edit-clear"
 var file = "document-open"

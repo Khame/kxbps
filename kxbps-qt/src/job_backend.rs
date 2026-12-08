@@ -144,6 +144,9 @@ pub mod qobject {
         /// Tells the store owner a sync ended, so the update list is recomputed.
         #[cxx_name = "kxbps_installed_sync_landed"]
         fn installed_sync_landed(owner: QObjectMutPtr);
+
+        #[cxx_name = "kxbps_installed_history_landed"]
+        fn installed_history_landed(owner: QObjectMutPtr);
     }
 
     #[auto_cxx_name]
@@ -1333,6 +1336,9 @@ impl qobject::JobBackend {
             other => Verdict::of(other),
         };
         record_history(self.as_ref().rust(), &verdict);
+        if !owner.as_ptr().is_null() {
+            qobject::installed_history_landed(owner);
+        }
         let progress = if verdict.applied() {
             100
         } else {

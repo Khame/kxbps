@@ -16,6 +16,7 @@ const QML_FILES: &[&str] = &[
     "qml/views/SettingsView.qml",
     "qml/views/HelpView.qml",
     "qml/views/RepositoriesView.qml",
+    "qml/views/HistoryView.qml",
     "qml/components/AboutActionRow.qml",
     "qml/components/KxbpsIcon.qml",
     "qml/components/NavItem.qml",

@@ -13,6 +13,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt::Threading;
 use cxx_qt::casting::Upcast;
 use cxx_qt_lib::{QObjectMutPtr, QString, QStringList};
+use kxbps_core::history::History;
 use kxbps_core::types::CheckSchedule;
 use kxbps_core::{
     AUTO_GAP_MS, CheckOutcome, CheckStatus, InstalledMap, LocalError, LocalPackage, Plan, PlanItem,
@@ -37,6 +38,9 @@ use kxbps_core::xbps::parse_repos;
 #[cxx_qt::bridge]
 pub mod qobject {
     unsafe extern "C++" {
+        include!("cxx-qt-lib/core/qlist/qlist_QVariant.h");
+        type QList_QVariant = cxx_qt_lib::QList<cxx_qt_lib::QVariant>;
+
         include!("cxx-qt-lib/qobjectmutptr.h");
         type QObjectMutPtr = cxx_qt_lib::QObjectMutPtr;
 
@@ -167,6 +171,10 @@ pub mod qobject {
         #[qproperty(QStringList, check_error_args, READ, NOTIFY)]
         // The installed version that wants a restart; empty means no prompt.
         #[qproperty(QString, restart_version, READ, NOTIFY)]
+        /// Finished transactions, oldest first; empty until the first one.
+        #[qproperty(QList_QVariant, history_entries, READ, NOTIFY)]
+        /// The history file existed and could not be read.
+        #[qproperty(bool, history_broken, READ, CONSTANT)]
         type InstalledBackend = super::InstalledBackendRust;
 
         #[qinvokable]
@@ -355,6 +363,10 @@ pub mod qobject {
         // not invokable.
         fn sync_landed(self: Pin<&mut InstalledBackend>);
 
+        // Called by `kxbps_installed_history_landed` after any job settled, so
+        // the history page shows the entry the job just wrote.
+        fn history_landed(self: Pin<&mut InstalledBackend>);
+
         // Called on the GUI thread when the read lands; not invokable.
         fn finish_restart_check(self: Pin<&mut InstalledBackend>, version: &QString);
 
@@ -432,6 +444,9 @@ pub struct InstalledBackendRust {
     /// The installed pkgver when the window started; `None` for a build tree.
     running_pkgver: Option<String>,
     restart_version: QString,
+    history: History,
+    history_entries: cxx_qt_lib::QList<cxx_qt_lib::QVariant>,
+    history_broken: bool,
 }
 
 impl Default for InstalledBackendRust {
@@ -439,6 +454,9 @@ impl Default for InstalledBackendRust {
     fn default() -> Self {
         Self {
             store: Store::fresh(),
+            history: History::default(),
+            history_entries: cxx_qt_lib::QList::default(),
+            history_broken: false,
             packages: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
             queue_model: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
             query_backend: unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) },
@@ -525,6 +543,13 @@ impl cxx_qt::Initialize for qobject::InstalledBackend {
             .collect::<QStringList>();
         data.last_check_at = data.store.prefs.last_check_at;
         data.running_pkgver = running_pkgver;
+        let (history, history_broken) = match data_dir() {
+            Ok(dir) => History::load_at(&dir),
+            Err(_) => (History::default(), false),
+        };
+        data.history_entries = crate::history_view::rows(history.entries());
+        data.history = history;
+        data.history_broken = history_broken;
     }
 }
 
@@ -864,6 +889,22 @@ impl qobject::InstalledBackend {
     /// update list is recomputed against it.
     fn sync_landed(mut self: Pin<&mut Self>) {
         self.as_mut().check_updates(true, 0);
+    }
+
+    /// Reloads the file: a job has just written its entry.
+    fn history_landed(mut self: Pin<&mut Self>) {
+        let (history, history_broken) = match data_dir() {
+            Ok(dir) => History::load_at(&dir),
+            Err(_) => (History::default(), false),
+        };
+        let entries = crate::history_view::rows(history.entries());
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.history = history;
+            data.history_entries = entries;
+            data.history_broken = history_broken;
+        }
+        self.as_mut().history_entries_changed();
     }
 
     fn dismiss_restart(mut self: Pin<&mut Self>) {

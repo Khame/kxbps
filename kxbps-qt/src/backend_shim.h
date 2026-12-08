@@ -86,6 +86,7 @@ void kxbps_installed_hold_landed(QObject *owner);
 // Tells the owner that the index sync ended, so the update list is recomputed
 // against the indexes xbps just wrote.
 void kxbps_installed_sync_landed(QObject *owner);
+void kxbps_installed_history_landed(QObject *owner);
 
 // The privileged transaction has started: ask the store owner to stop any other job, then
 // take the single-transaction slot.

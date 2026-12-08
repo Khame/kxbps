@@ -1,0 +1,272 @@
+// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The transactions that ran, newest first: what changed, how it ended and what
+// the commands were.
+
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.ki18n 1.0
+import "../components"
+
+Item {
+    id: view
+
+    property var installedBackend
+
+    // The store keeps the oldest first; the page reads like a log, newest on top.
+    readonly property var rows: installedBackend === null
+                                ? [] : installedBackend.historyEntries.slice().reverse()
+    readonly property bool broken: installedBackend !== null && installedBackend.historyBroken
+    property int currentIndex: -1
+    readonly property var current: currentIndex >= 0 && currentIndex < rows.length
+                                   ? rows[currentIndex] : null
+
+    function resultText(key) {
+        switch (key) {
+        case "historyFailed":
+            return i18nd("kxbps", "Failed")
+        case "historyCancelled":
+            return i18nd("kxbps", "Cancelled")
+        }
+        return i18nd("kxbps", "Done")
+    }
+
+    function resultColor(key) {
+        switch (key) {
+        case "historyFailed":
+            return Kirigami.Theme.negativeTextColor
+        case "historyCancelled":
+            return Kirigami.Theme.disabledTextColor
+        }
+        return Kirigami.Theme.positiveTextColor
+    }
+
+    function actionText(key) {
+        switch (key) {
+        case "install":
+            return i18nd("kxbps", "Install")
+        case "remove":
+            return i18nd("kxbps", "Remove")
+        case "update":
+            return i18nd("kxbps", "Update")
+        case "reinstall":
+            return i18nd("kxbps", "Reinstall")
+        }
+        return key
+    }
+
+    // ISO order reads the same in every locale and sorts as text.
+    function dateText(milliseconds) {
+        return Qt.formatDateTime(new Date(milliseconds), "yyyy-MM-dd HH:mm")
+    }
+
+    function durationText(milliseconds) {
+        return (milliseconds / 1000).toFixed(1) + " s"
+    }
+
+    readonly property var packages: current === null ? [] : JSON.parse(current.itemsJson)
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        // The column titles carry the meaning of the three numbers; a header
+        // word per column beats a legend under the table.
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.largeSpacing
+            Layout.rightMargin: Kirigami.Units.largeSpacing
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            Layout.bottomMargin: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.largeSpacing
+
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+                text: i18nd("kxbps", "Date")
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+            }
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                horizontalAlignment: Text.AlignRight
+                text: i18nd("kxbps", "Install")
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+            }
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                horizontalAlignment: Text.AlignRight
+                text: i18nd("kxbps", "Update")
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+            }
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                horizontalAlignment: Text.AlignRight
+                text: i18nd("kxbps", "Remove")
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: i18nd("kxbps", "Result")
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+            }
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                horizontalAlignment: Text.AlignRight
+                text: i18nd("kxbps", "Duration")
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+            }
+        }
+
+        Kirigami.Separator {
+            Layout.fillWidth: true
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.largeSpacing
+            visible: view.broken
+            text: i18nd("kxbps", "The history file could not be read; the list starts empty.")
+            color: Kirigami.Theme.negativeTextColor
+            wrapMode: Text.WordWrap
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.margins: Kirigami.Units.largeSpacing
+            visible: view.rows.length === 0 && !view.broken
+            text: i18nd("kxbps", "No transactions yet.")
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            color: Kirigami.Theme.disabledTextColor
+        }
+
+        ListView {
+            id: list
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: view.rows.length > 0
+            clip: true
+            model: view.rows
+            currentIndex: view.currentIndex
+            onCurrentIndexChanged: view.currentIndex = currentIndex
+
+            delegate: QQC2.ItemDelegate {
+                id: row
+
+                required property int index
+                required property var modelData
+
+                width: list.width
+                highlighted: ListView.isCurrentItem
+                onClicked: view.currentIndex = row.index
+
+                contentItem: RowLayout {
+                    spacing: Kirigami.Units.largeSpacing
+
+                    QQC2.Label {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+                        text: view.dateText(row.modelData.startedAt)
+                    }
+                    QQC2.Label {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                        horizontalAlignment: Text.AlignRight
+                        text: row.modelData.installs
+                        color: row.modelData.installs > 0 ? Kirigami.Theme.textColor
+                                                          : Kirigami.Theme.disabledTextColor
+                    }
+                    QQC2.Label {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                        horizontalAlignment: Text.AlignRight
+                        text: row.modelData.updates
+                        color: row.modelData.updates > 0 ? Kirigami.Theme.textColor
+                                                         : Kirigami.Theme.disabledTextColor
+                    }
+                    QQC2.Label {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                        horizontalAlignment: Text.AlignRight
+                        text: row.modelData.removals
+                        color: row.modelData.removals > 0 ? Kirigami.Theme.textColor
+                                                          : Kirigami.Theme.disabledTextColor
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        text: view.resultText(row.modelData.result)
+                        color: view.resultColor(row.modelData.result)
+                        elide: Text.ElideRight
+                    }
+                    QQC2.Label {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 4
+                        horizontalAlignment: Text.AlignRight
+                        text: view.durationText(row.modelData.durationMs)
+                        color: Kirigami.Theme.disabledTextColor
+                    }
+                }
+            }
+        }
+
+        Kirigami.Separator {
+            Layout.fillWidth: true
+            visible: view.current !== null
+        }
+
+        // The selected entry: the commands that ran and the packages they moved.
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.largeSpacing
+            Layout.rightMargin: Kirigami.Units.largeSpacing
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            Layout.bottomMargin: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.smallSpacing
+            visible: view.current !== null
+
+            QQC2.Label {
+                text: i18nd("kxbps", "Commands")
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+            }
+
+            Repeater {
+                model: view.current === null ? [] : view.current.commands
+
+                QQC2.Label {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    text: modelData
+                    font.family: "monospace"
+                    elide: Text.ElideMiddle
+                }
+            }
+
+            QQC2.Label {
+                Layout.topMargin: Kirigami.Units.smallSpacing
+                visible: view.packages.length > 0
+                text: i18nd("kxbps", "Packages")
+                font: Kirigami.Theme.smallFont
+                color: Kirigami.Theme.disabledTextColor
+            }
+
+            Repeater {
+                model: view.packages
+
+                QQC2.Label {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    text: modelData.name + " · " + view.actionText(modelData.action)
+                          + (modelData.from ? "  " + modelData.from : "")
+                          + (modelData.to ? " → " + modelData.to : "")
+                    elide: Text.ElideRight
+                }
+            }
+        }
+    }
+}

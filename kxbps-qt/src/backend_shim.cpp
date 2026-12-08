@@ -208,6 +208,11 @@ void kxbps_installed_sync_landed(QObject *owner)
     static_cast<InstalledBackend *>(owner)->syncLanded();
 }
 
+void kxbps_installed_history_landed(QObject *owner)
+{
+    static_cast<InstalledBackend *>(owner)->historyLanded();
+}
+
 bool kxbps_job_begin(QObject *job)
 {
     return static_cast<JobBackend *>(job)->beginTransaction();

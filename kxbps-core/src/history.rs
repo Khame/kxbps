@@ -8,7 +8,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::store::StoreError;
-use crate::types::PlanItem;
+use crate::types::{PlanAction, PlanItem};
 
 /// The file keeps the newest entries only; the cap is what stops it growing.
 pub const LIMIT: usize = 200;
@@ -64,6 +64,37 @@ impl History {
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
+}
+
+/// How many packages of each kind an entry touched.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Summary {
+    pub installs: usize,
+    pub updates: usize,
+    pub removals: usize,
+}
+
+impl Summary {
+    pub fn of(items: &[PlanItem]) -> Self {
+        let mut summary = Self::default();
+        for item in items {
+            match item.action {
+                PlanAction::Install | PlanAction::Reinstall => summary.installs += 1,
+                PlanAction::Update => summary.updates += 1,
+                PlanAction::Remove => summary.removals += 1,
+            }
+        }
+        summary
+    }
+}
+
+/// The command as the history shows it: the privilege wrapper is noise.
+pub fn display_command(argv: &[String]) -> String {
+    let argv = match argv.first().map(String::as_str) {
+        Some("pkexec") if argv.len() > 1 => &argv[1..],
+        _ => argv,
+    };
+    argv.join(" ")
 }
 
 /// Appends one entry, drops the oldest past [`LIMIT`] and writes the file.
@@ -149,6 +180,64 @@ mod tests {
             history.entries().last().map(|entry| entry.started_at),
             Some(LIMIT as i64),
             "the newest entry is the last one"
+        );
+    }
+
+    #[test]
+    fn the_summary_counts_installs_updates_and_removals() {
+        let items = vec![
+            item("vim", PlanAction::Install, None, Some("9.1_1")),
+            item("nano", PlanAction::Update, Some("8.0_1"), Some("8.1_1")),
+            item("sl", PlanAction::Remove, Some("5.0_1"), None),
+            item("curl", PlanAction::Install, None, Some("8.0_1")),
+        ];
+
+        assert_eq!(
+            Summary::of(&items),
+            Summary {
+                installs: 2,
+                updates: 1,
+                removals: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn a_reinstall_counts_as_an_install() {
+        let items = vec![item(
+            "vim",
+            PlanAction::Reinstall,
+            Some("9.1_1"),
+            Some("9.1_1"),
+        )];
+
+        assert_eq!(Summary::of(&items).installs, 1);
+    }
+
+    #[test]
+    fn an_entry_without_packages_has_a_zero_summary() {
+        assert_eq!(Summary::of(&[]), Summary::default());
+    }
+
+    #[test]
+    fn the_displayed_command_drops_the_privilege_wrapper() {
+        assert_eq!(
+            display_command(&[
+                "pkexec".to_owned(),
+                "/usr/bin/xbps-install".to_owned(),
+                "-S".to_owned(),
+            ]),
+            "/usr/bin/xbps-install -S"
+        );
+        assert_eq!(
+            display_command(&["xbps-remove".to_owned(), "-y".to_owned(), "vim".to_owned()]),
+            "xbps-remove -y vim"
+        );
+        assert_eq!(display_command(&[]), "");
+        assert_eq!(
+            display_command(&["pkexec".to_owned()]),
+            "pkexec",
+            "a bare wrapper is still a command"
         );
     }
 
