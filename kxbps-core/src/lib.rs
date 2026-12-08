@@ -7,6 +7,7 @@
 //! without a QML/CXX-Qt bridge.
 
 pub mod engine;
+pub mod file_actions;
 pub mod format;
 pub mod local;
 pub mod mirror_apply;

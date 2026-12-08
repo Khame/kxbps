@@ -13,6 +13,10 @@
 // most of the window, never all of it, and scales with the font. Every answer
 // comes from the backend's worker thread; nothing here invents a row while the
 // read is in flight.
+//
+// The actions work on paths that exist: a repository package lists files the
+// system does not hold, and opening one would fail in the handler after the
+// click. Copying a path stays available either way, since it is only text.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -33,6 +37,12 @@ QQC2.Dialog {
     // the filter changes, never on every `ListView` rebind: a package like
     // linux-firmware has thousands of paths.
     property var shownFiles: []
+
+    // Indices into `shownFiles`; the last one is the row the buttons act on.
+    property var selected: []
+    property int anchorIndex: -1
+    // The sentence for an action that could not start, empty when none failed.
+    property string actionError: ""
 
     title: i18nd("kxbps", "Package files")
     modal: true
@@ -65,6 +75,9 @@ QQC2.Dialog {
     function refilter() {
         const source = dialog.catalogBackend ? dialog.catalogBackend.files : []
         const needle = filterField.text.trim().toLowerCase()
+        // A new row set makes the old indices meaningless.
+        dialog.selected = []
+        dialog.anchorIndex = -1
         if (needle.length === 0) {
             dialog.shownFiles = source
             return
@@ -78,9 +91,118 @@ QQC2.Dialog {
         dialog.shownFiles = kept
     }
 
+    function currentPath() {
+        if (dialog.selected.length === 0) {
+            return ""
+        }
+        return dialog.shownFiles[dialog.selected[dialog.selected.length - 1]]
+    }
+
+    // Whether the row the buttons act on names a path that exists now.
+    readonly property bool currentExists: {
+        const path = dialog.currentPath()
+        return path.length > 0 && dialog.catalogBackend
+                && dialog.catalogBackend.fileExists(path)
+    }
+
+    function selectRow(index, ctrl, shift) {
+        if (index < 0 || index >= dialog.shownFiles.length) {
+            return
+        }
+        let next = dialog.selected.slice()
+        if (shift && dialog.anchorIndex >= 0) {
+            const first = Math.min(dialog.anchorIndex, index)
+            const last = Math.max(dialog.anchorIndex, index)
+            next = []
+            for (let i = first; i <= last; ++i) {
+                next.push(i)
+            }
+        } else if (ctrl) {
+            const at = next.indexOf(index)
+            if (at >= 0) {
+                next.splice(at, 1)
+            } else {
+                next.push(index)
+            }
+            dialog.anchorIndex = index
+        } else {
+            next = [index]
+            dialog.anchorIndex = index
+        }
+        dialog.selected = next
+        dialog.actionError = ""
+        fileList.currentIndex = index
+    }
+
+    function moveCurrent(delta) {
+        if (dialog.shownFiles.length === 0) {
+            return
+        }
+        const from = dialog.selected.length > 0
+                     ? dialog.selected[dialog.selected.length - 1]
+                     : (delta > 0 ? -1 : dialog.shownFiles.length)
+        const index = Math.max(0, Math.min(dialog.shownFiles.length - 1, from + delta))
+        dialog.selectRow(index, false, false)
+        fileList.positionViewAtIndex(index, ListView.Contain)
+    }
+
+    function openCurrent() {
+        const path = dialog.currentPath()
+        if (path.length === 0 || !dialog.catalogBackend
+                || !dialog.catalogBackend.fileExists(path)) {
+            return
+        }
+        if (dialog.catalogBackend.openFile(path)) {
+            dialog.actionError = ""
+        } else {
+            dialog.actionError = i18nd("kxbps", "Could not open the file.")
+        }
+    }
+
+    function showInFolder() {
+        const path = dialog.currentPath()
+        if (path.length === 0 || !dialog.catalogBackend) {
+            return
+        }
+        if (dialog.catalogBackend.openDirectory(path)) {
+            dialog.actionError = ""
+        } else {
+            dialog.actionError = i18nd("kxbps", "Could not open the folder.")
+        }
+    }
+
+    function terminalHere() {
+        const path = dialog.currentPath()
+        if (path.length === 0 || !dialog.catalogBackend) {
+            return
+        }
+        if (dialog.catalogBackend.openTerminal(path)) {
+            dialog.actionError = ""
+        } else {
+            dialog.actionError = i18nd("kxbps", "Could not start the terminal.")
+        }
+    }
+
+    function copySelected() {
+        if (dialog.selected.length === 0 || !dialog.catalogBackend) {
+            return
+        }
+        const paths = []
+        for (let i = 0; i < dialog.selected.length; ++i) {
+            paths.push(dialog.shownFiles[dialog.selected[i]])
+        }
+        clipboard.text = dialog.catalogBackend.pathsText(paths)
+        clipboard.selectAll()
+        clipboard.copy()
+        dialog.actionError = ""
+    }
+
     // Reading on open, not on construction: the dialog is built with the pane
     // and the package changes while it is closed.
     onOpened: {
+        dialog.selected = []
+        dialog.anchorIndex = -1
+        dialog.actionError = ""
         dialog.refilter()
         if (dialog.packageName.length > 0) {
             dialog.catalogBackend.readPackageFiles(dialog.packageName)
@@ -93,6 +215,12 @@ QQC2.Dialog {
         function onFilesChanged() {
             dialog.refilter()
         }
+    }
+
+    // QML has no clipboard API; a hidden TextEdit is what the log drawer uses.
+    TextEdit {
+        id: clipboard
+        visible: false
     }
 
     contentItem: ColumnLayout {
@@ -114,6 +242,13 @@ QQC2.Dialog {
             Layout.fillWidth: true
             placeholderText: i18nd("kxbps", "Filter paths…")
             onTextChanged: dialog.refilter()
+            // Enter hands the list the first match; the next Enter opens it.
+            onAccepted: {
+                if (dialog.shownFiles.length > 0) {
+                    dialog.selectRow(0, false, false)
+                    fileList.forceActiveFocus()
+                }
+            }
         }
 
         QQC2.Label {
@@ -126,6 +261,48 @@ QQC2.Dialog {
             color: Kirigami.Theme.negativeTextColor
             font: Kirigami.Theme.smallFont
             wrapMode: Text.WordWrap
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            DenseButton {
+                text: i18nd("kxbps", "Open")
+                enabled: dialog.currentExists
+                onClicked: dialog.openCurrent()
+            }
+
+            DenseButton {
+                text: i18nd("kxbps", "Show in folder")
+                enabled: dialog.currentExists
+                onClicked: dialog.showInFolder()
+            }
+
+            DenseButton {
+                text: i18nd("kxbps", "Terminal here")
+                enabled: dialog.currentExists
+                onClicked: dialog.terminalHere()
+            }
+
+            DenseButton {
+                text: i18nd("kxbps", "Copy path")
+                enabled: dialog.selected.length > 0
+                onClicked: dialog.copySelected()
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            QQC2.Label {
+                visible: dialog.actionError.length > 0
+                text: dialog.actionError
+                color: Kirigami.Theme.negativeTextColor
+                font: Kirigami.Theme.smallFont
+                elide: Text.ElideRight
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 30
+            }
         }
 
         Item {
@@ -142,19 +319,75 @@ QQC2.Dialog {
                 id: fileList
                 anchors.fill: parent
                 clip: true
+                focus: true
                 visible: !(dialog.catalogBackend && dialog.catalogBackend.filesLoading)
                          && dialog.shownFiles.length > 0
                 model: dialog.shownFiles
                 boundsBehavior: Flickable.StopAtBounds
                 QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
 
-                delegate: QQC2.Label {
+                Keys.onPressed: (event) => {
+                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        dialog.openCurrent()
+                        event.accepted = true
+                    } else if (event.key === Qt.Key_C
+                               && (event.modifiers & Qt.ControlModifier) !== 0) {
+                        dialog.copySelected()
+                        event.accepted = true
+                    } else if (event.key === Qt.Key_Down) {
+                        dialog.moveCurrent(1)
+                        event.accepted = true
+                    } else if (event.key === Qt.Key_Up) {
+                        dialog.moveCurrent(-1)
+                        event.accepted = true
+                    }
+                }
+
+                delegate: Rectangle {
+                    id: row
                     required property string modelData
-                    width: fileList.width - Kirigami.Units.smallSpacing
-                    text: modelData
-                    font.family: "monospace"
-                    textFormat: Text.PlainText
-                    elide: Text.ElideMiddle
+                    required property int index
+
+                    readonly property bool picked: dialog.selected.indexOf(index) >= 0
+
+                    width: fileList.width
+                    height: Math.max(Kirigami.Units.gridUnit * 1.4,
+                                     pathLabel.implicitHeight + Kirigami.Units.smallSpacing)
+                    color: picked
+                           ? Kirigami.Theme.highlightColor
+                           : (rowMouse.containsMouse
+                              ? Kirigami.Theme.hoverColor
+                              : "transparent")
+
+                    QQC2.Label {
+                        id: pathLabel
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: Kirigami.Units.smallSpacing
+                        anchors.rightMargin: Kirigami.Units.smallSpacing
+                        text: row.modelData
+                        font.family: "monospace"
+                        textFormat: Text.PlainText
+                        elide: Text.ElideMiddle
+                        color: row.picked
+                               ? Kirigami.Theme.highlightedTextColor
+                               : Kirigami.Theme.textColor
+                    }
+
+                    MouseArea {
+                        id: rowMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton
+                        onClicked: (mouse) => {
+                            fileList.forceActiveFocus()
+                            dialog.selectRow(row.index,
+                                             (mouse.modifiers & Qt.ControlModifier) !== 0,
+                                             (mouse.modifiers & Qt.ShiftModifier) !== 0)
+                        }
+                        onDoubleClicked: dialog.openCurrent()
+                    }
                 }
             }
 

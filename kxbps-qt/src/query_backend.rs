@@ -7,6 +7,7 @@
 //! a list row.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -114,6 +115,26 @@ pub mod qobject {
         /// Reads the files a package owns; an empty pkgver clears the list.
         #[qinvokable]
         fn read_package_files(self: Pin<&mut QueryBackend>, pkgver: &QString);
+
+        /// Whether the row names a path that exists now; the actions need one.
+        #[qinvokable]
+        fn file_exists(self: &QueryBackend, path: &QString) -> bool;
+
+        /// Opens the file with the desktop handler; `false` when it could not start.
+        #[qinvokable]
+        fn open_file(self: &QueryBackend, path: &QString) -> bool;
+
+        /// Opens the directory that holds the file.
+        #[qinvokable]
+        fn open_directory(self: &QueryBackend, path: &QString) -> bool;
+
+        /// Starts `konsole --workdir <directory>`.
+        #[qinvokable]
+        fn open_terminal(self: &QueryBackend, path: &QString) -> bool;
+
+        /// The clipboard text for the selected paths, one per line.
+        #[qinvokable]
+        fn paths_text(self: &QueryBackend, paths: &QStringList) -> QString;
 
         /// Reads the repository hits for the list's search field; answers `listSearchDone`.
         #[qinvokable]
@@ -224,6 +245,29 @@ impl cxx_qt::Initialize for qobject::QueryBackend {
     fn initialize(self: Pin<&mut Self>) {}
 }
 
+/// Runs a detached program and reaps it, so no zombie outlives the click.
+fn spawn_detached(argv: Vec<String>) -> bool {
+    let mut argv = argv.into_iter();
+    let Some(program) = argv.next() else {
+        return false;
+    };
+    let mut command = std::process::Command::new(program);
+    command
+        .args(argv)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    match command.spawn() {
+        Ok(mut child) => {
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 impl qobject::QueryBackend {
     fn version(&self) -> QString {
         QString::from(env!("CARGO_PKG_VERSION"))
@@ -253,6 +297,47 @@ impl qobject::QueryBackend {
         if let Some((generation, repository)) = started {
             self.as_mut().run_files(generation, pkgver, repository);
         }
+    }
+
+    /// Whether the row names a path that exists now.
+    fn file_exists(&self, path: &cxx_qt_lib::QString) -> bool {
+        kxbps_core::file_actions::target(Path::new(&path.to_string())).is_some()
+    }
+
+    /// Opens the file with whatever the desktop maps the type to.
+    fn open_file(&self, path: &cxx_qt_lib::QString) -> bool {
+        let path = path.to_string();
+        if kxbps_core::file_actions::target(Path::new(&path)).is_none() {
+            return false;
+        }
+        spawn_detached(vec![String::from("xdg-open"), path])
+    }
+
+    /// Opens the directory that holds the file.
+    fn open_directory(&self, path: &cxx_qt_lib::QString) -> bool {
+        let path = path.to_string();
+        let Some(target) = kxbps_core::file_actions::target(Path::new(&path)) else {
+            return false;
+        };
+        spawn_detached(vec![
+            String::from("xdg-open"),
+            target.directory.display().to_string(),
+        ])
+    }
+
+    /// Starts a terminal in the directory that holds the file.
+    fn open_terminal(&self, path: &cxx_qt_lib::QString) -> bool {
+        let path = path.to_string();
+        let Some(target) = kxbps_core::file_actions::target(Path::new(&path)) else {
+            return false;
+        };
+        spawn_detached(kxbps_core::file_actions::terminal_argv(&target.directory))
+    }
+
+    /// The clipboard text for the selected paths, one per line.
+    fn paths_text(&self, paths: &cxx_qt_lib::QStringList) -> QString {
+        let paths = paths.iter().map(ToString::to_string).collect::<Vec<_>>();
+        QString::from(kxbps_core::file_actions::copy_text(&paths).as_str())
     }
 
     /// The facts of one pkgver: the cached answer, or an empty map while a read
