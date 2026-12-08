@@ -15,10 +15,7 @@ build_helper="qmake6"
 hostmakedepends="gettext lld qt6-base qt6-declarative-host-tools"
 makedepends="qt6-base-devel qt6-declarative-devel kf6-kirigami-devel
  kf6-ki18n-devel kf6-kstatusnotifieritem-devel"
-# check stage: python3, git, reuse; the probe tests build and compress their
-# fixtures with tar and zstd, which base-chroot does not carry. The instance
-# and smoke tests start the real app offscreen, so its QML modules and the SVG
-# image plugin have to be present too; depends are not installed here.
+# check stage: the tests run tar and zstd and start the app's QML.
 checkdepends="git python3 reuse tar zstd kf6-qqc2-desktop-style qt6-svg"
 
 # depends: the pieces the automatic scan cannot see.
@@ -69,9 +66,7 @@ pre_build() {
 	fi
 }
 
-# The default cargo check builds with --release, but the instance tests start
-# the real binary and drive its test hooks, which are compiled only when
-# debug assertions are on. The packaged binary stays the release build.
+# The instance tests need the debug-only test hooks; the package stays release.
 do_check() {
 	: ${make_cmd:=cargo auditable}
 	${make_cmd} test --locked --target ${RUST_TARGET} ${configure_args}

@@ -209,8 +209,7 @@ pub fn validate_repodata(dir: &Path, arch: &str) -> bool {
     }
     // Not command_path: test hook.
     let Ok(mut child) = Command::new(XBPS_QUERY)
-        // xbps-query picks the repodata name from XBPS_ARCH; pin it to the
-        // arch this call validates, whatever the caller's environment says.
+        // xbps-query reads the repodata name from XBPS_ARCH.
         .env("XBPS_ARCH", arch)
         .arg("-i")
         .arg("-r")
