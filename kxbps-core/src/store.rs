@@ -122,7 +122,10 @@ fn default_prefs() -> Prefs {
         dismissed: String::new(),
         start_with_session: true,
         update_check_minutes: DEFAULT_UPDATE_CHECK_MINUTES,
+        schedule: crate::types::CheckSchedule::Interval,
+        daily_at: 8 * 60,
         last_check_at: 0,
+        last_attempt_at: 0,
         notified_at: 0,
         reminded: String::new(),
         schema: 5,
@@ -341,6 +344,37 @@ impl Store {
             return false;
         }
         self.prefs.update_check_minutes = minutes;
+        self.dirty = true;
+        true
+    }
+
+    /// How the update check is scheduled.
+    pub fn set_pref_schedule(&mut self, schedule: crate::types::CheckSchedule) -> bool {
+        if self.prefs.schedule == schedule {
+            return false;
+        }
+        self.prefs.schedule = schedule;
+        self.dirty = true;
+        true
+    }
+
+    /// The local time a daily check runs, in minutes since midnight.
+    pub fn set_pref_daily_at(&mut self, minutes: u32) -> bool {
+        let minutes = crate::types::normalize_daily_at(minutes);
+        if self.prefs.daily_at == minutes {
+            return false;
+        }
+        self.prefs.daily_at = minutes;
+        self.dirty = true;
+        true
+    }
+
+    /// When the last check started, successful or not; `0` means never.
+    pub fn set_pref_last_attempt_at(&mut self, at: i64) -> bool {
+        if self.prefs.last_attempt_at == at {
+            return false;
+        }
+        self.prefs.last_attempt_at = at;
         self.dirty = true;
         true
     }
@@ -756,7 +790,10 @@ mod tests {
             dismissed: "7".to_string(),
             start_with_session: false,
             update_check_minutes: 60,
+            schedule: crate::types::CheckSchedule::Interval,
+            daily_at: 8 * 60,
             last_check_at: 0,
+            last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
             schema: 5,
@@ -1468,7 +1505,10 @@ mod tests {
                 dismissed: String::new(),
                 start_with_session: true,
                 update_check_minutes: 360,
+                schedule: crate::types::CheckSchedule::Interval,
+                daily_at: 8 * 60,
                 last_check_at: 0,
+                last_attempt_at: 0,
                 notified_at: 0,
                 reminded: String::new(),
                 schema: 5,

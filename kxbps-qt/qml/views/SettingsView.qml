@@ -109,10 +109,22 @@ Item {
                 // them; the keys are compared with `updateCheckMinutes`, which
                 // the store already normalized to one of these.
                 readonly property var minutes: [30, 60, 180, 360, 720, 1440]
+                // The two schedules that are not an interval.
+                readonly property int dailyIndex: 6
+                readonly property int manualIndex: 7
                 // A sentence per entry, each its own `i18nd` call: gettext
                 // cannot follow a string built from a fragment, and the plural
                 // forms differ per language, so the labels are not derived from
                 // the number.
+                function clockText() {
+                    if (view.prefsBackend === null) {
+                        return "08:00"
+                    }
+                    const hour = Math.floor(view.prefsBackend.dailyAt / 60)
+                    const minute = view.prefsBackend.dailyAt % 60
+                    return (hour < 10 ? "0" : "") + hour + ":"
+                           + (minute < 10 ? "0" : "") + minute
+                }
                 function labelText(index) {
                     switch (index) {
                     case 0:
@@ -127,17 +139,30 @@ Item {
                         return i18nd("kxbps", "Every 12 hours")
                     case 5:
                         return i18nd("kxbps", "Every 24 hours")
+                    case 6:
+                        return i18nd("kxbps", "Once a day at %1", clockText())
+                    case 7:
+                        return i18nd("kxbps", "Never (check manually)")
                     default:
                         return ""
                     }
                 }
-                model: [labelText(0), labelText(1), labelText(2), labelText(3), labelText(4), labelText(5)]
+                model: [labelText(0), labelText(1), labelText(2), labelText(3),
+                        labelText(4), labelText(5), labelText(6), labelText(7)]
                 textRole: "modelData"
                 // Written on `activated` only: a binding that wrote back would
                 // save on every keyboard step through the list, and a click
                 // assigns `currentIndex` itself, which kills a plain binding.
                 onActivated: {
-                    if (view.prefsBackend !== null) {
+                    if (view.prefsBackend === null) {
+                        return
+                    }
+                    if (currentIndex === dailyIndex) {
+                        view.prefsBackend.checkSchedule = "daily"
+                    } else if (currentIndex === manualIndex) {
+                        view.prefsBackend.checkSchedule = "manual"
+                    } else {
+                        view.prefsBackend.checkSchedule = "interval"
                         view.prefsBackend.updateCheckMinutes = minutes[currentIndex]
                     }
                 }
@@ -148,10 +173,66 @@ Item {
                         if (view.prefsBackend === null) {
                             return -1
                         }
+                        if (view.prefsBackend.checkSchedule === "daily") {
+                            return intervalCombo.dailyIndex
+                        }
+                        if (view.prefsBackend.checkSchedule === "manual") {
+                            return intervalCombo.manualIndex
+                        }
                         const at = intervalCombo.minutes.indexOf(view.prefsBackend.updateCheckMinutes)
                         return at >= 0 ? at : -1
                     }
                     restoreMode: Binding.RestoreNone
+                }
+            }
+
+            RowLayout {
+                visible: view.prefsBackend !== null
+                         && view.prefsBackend.checkSchedule === "daily"
+                Kirigami.FormData.label: i18nd("kxbps", "Daily check:")
+
+                QQC2.SpinBox {
+                    id: hourBox
+                    from: 0
+                    to: 23
+                    editable: true
+                    Accessible.name: i18nd("kxbps", "Hour")
+                    onValueModified: {
+                        if (view.prefsBackend !== null) {
+                            view.prefsBackend.dailyAt = value * 60 + minuteBox.value
+                        }
+                    }
+                    Binding {
+                        target: hourBox
+                        property: "value"
+                        value: view.prefsBackend !== null
+                               ? Math.floor(view.prefsBackend.dailyAt / 60) : 8
+                        restoreMode: Binding.RestoreNone
+                    }
+                }
+
+                QQC2.Label {
+                    text: ":"
+                }
+
+                QQC2.SpinBox {
+                    id: minuteBox
+                    from: 0
+                    to: 59
+                    editable: true
+                    Accessible.name: i18nd("kxbps", "Minute")
+                    onValueModified: {
+                        if (view.prefsBackend !== null) {
+                            view.prefsBackend.dailyAt = hourBox.value * 60 + value
+                        }
+                    }
+                    Binding {
+                        target: minuteBox
+                        property: "value"
+                        value: view.prefsBackend !== null
+                               ? view.prefsBackend.dailyAt % 60 : 0
+                        restoreMode: Binding.RestoreNone
+                    }
                 }
             }
         }

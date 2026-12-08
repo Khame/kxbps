@@ -15,12 +15,13 @@ use cxx_qt::CxxQtType;
 use cxx_qt::Threading;
 use cxx_qt::casting::Upcast;
 use cxx_qt_lib::{QObjectMutPtr, QString, QStringList};
+use kxbps_core::types::CheckSchedule;
 use kxbps_core::{
     AUTO_GAP_MS, CheckOutcome, CheckStatus, InstalledMap, LocalError, LocalPackage, Plan, PlanItem,
-    QueueAction, QueueItem, Store, StoreError, UpdatesOrigin, check_status, clean_argv, data_dir,
-    discard, drop_applied_updates, effective_updates, held_updates_in, index_argv, inspect,
-    installs_as_updates, is_due, is_offline, link, local_replaces, local_repo_dir, not_installed,
-    plan_repo_dir, stage, update_signature_of,
+    QueueAction, QueueItem, Store, StoreError, UpdatesOrigin, check_status, clean_argv, daily_due,
+    data_dir, discard, drop_applied_updates, effective_updates, held_updates_in, index_argv,
+    inspect, installs_as_updates, is_due, is_offline, link, local_replaces, local_repo_dir,
+    not_installed, plan_repo_dir, stage, update_signature_of,
 };
 
 use crate::job_backend::JobPayload;
@@ -292,7 +293,7 @@ pub mod qobject {
         /// ignores the gap and the reachability reading, an automatic check
         /// respects both.
         #[qinvokable]
-        fn check_updates(self: Pin<&mut InstalledBackend>, force: bool);
+        fn check_updates(self: Pin<&mut InstalledBackend>, force: bool, now_minute: u32) -> bool;
 
         #[qinvokable]
         fn reset(self: Pin<&mut InstalledBackend>);
@@ -846,7 +847,7 @@ impl qobject::InstalledBackend {
     /// Called by `kxbps_installed_sync_landed`: the disk index moved, so the
     /// update list is recomputed against it.
     fn sync_landed(mut self: Pin<&mut Self>) {
-        self.as_mut().check_updates(true);
+        self.as_mut().check_updates(true, 0);
     }
 
     /// Plans the transaction queue on a worker thread.
@@ -1278,22 +1279,41 @@ impl qobject::InstalledBackend {
 
     /// GUI thread only decides whether to start and marks `checking`; a check
     /// superseded by a newer one is dropped.
-    fn check_updates(mut self: Pin<&mut Self>, force: bool) {
+    fn check_updates(mut self: Pin<&mut Self>, force: bool, now_minute: u32) -> bool {
         let now = now_ms();
         let already = self.checking;
         if already {
-            return;
+            return false;
         }
-        if !force && !is_due(self.store.prefs.last_check_at, now, AUTO_GAP_MS) {
-            return;
+        if !force {
+            // The schedule decides for the timer, the start and the window show;
+            // the sync button passes `force`.
+            let due = {
+                let prefs = &self.store.prefs;
+                match prefs.schedule {
+                    CheckSchedule::Manual => false,
+                    CheckSchedule::Daily => {
+                        daily_due(now_minute, prefs.daily_at, prefs.last_attempt_at, now)
+                    }
+                    CheckSchedule::Interval => is_due(prefs.last_check_at, now, AUTO_GAP_MS),
+                }
+            };
+            if !due {
+                return false;
+            }
         }
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.store.set_pref_last_attempt_at(now);
+        }
+        save_store(self.as_mut());
         let offline = is_offline((self.reachability)());
         if !force && offline {
             // Nothing to run; this runs on the GUI thread.
             let status = self.check_age(now);
             let status = check_status(&CheckOutcome::Offline, &status);
             self.finish_check_offline(&status);
-            return;
+            return false;
         }
 
         let generation = self.check_generation.fetch_add(1, Ordering::SeqCst) + 1;
@@ -1318,6 +1338,7 @@ impl qobject::InstalledBackend {
                 })
                 .ok();
         });
+        true
     }
 
     /// Applies a finished check, unless a newer one has started since.

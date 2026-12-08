@@ -35,6 +35,15 @@ pub fn is_due(last: i64, now: i64, gap_ms: i64) -> bool {
     now - last >= gap_ms
 }
 
+/// The gap a daily check needs, so a failing check is not retried every minute.
+pub const DAILY_GAP_MS: i64 = 20 * 60 * 60 * 1000;
+
+/// Whether the daily check at `target_minute` is due; `now_minute` is the local
+/// wall clock in minutes since midnight.
+pub fn daily_due(now_minute: u32, target_minute: u32, last_attempt_at: i64, now: i64) -> bool {
+    now_minute >= target_minute && is_due(last_attempt_at, now, DAILY_GAP_MS)
+}
+
 /// Whether a list read from the local index may replace the current one.
 ///
 /// A remote list younger than `gap_ms` wins; no remote list, a stale one, or one
@@ -245,6 +254,36 @@ mod tests {
             installed_size: 1,
             download_size: 1,
         }]));
+    }
+
+    #[test]
+    fn a_daily_check_waits_for_its_time_of_day() {
+        let now = 1_700_000_000_000;
+        assert!(!daily_due(479, 480, 0, now), "one minute before the target");
+        assert!(daily_due(480, 480, 0, now), "the target itself");
+        assert!(daily_due(600, 480, 0, now), "later the same day");
+    }
+
+    #[test]
+    fn a_daily_check_does_not_repeat_inside_its_gap() {
+        let now = 1_700_000_000_000;
+        let just_checked = now - 60 * MINUTE;
+        assert!(!daily_due(600, 480, just_checked, now));
+        let yesterday = now - 21 * 60 * MINUTE;
+        assert!(daily_due(600, 480, yesterday, now));
+    }
+
+    #[test]
+    fn a_skipped_hour_still_checks_after_the_target() {
+        // DST moves 02:00 to 03:00; a 02:30 target is due at 03:00.
+        let now = 1_700_000_000_000;
+        assert!(daily_due(180, 150, 0, now));
+    }
+
+    #[test]
+    fn a_daily_check_with_a_backwards_clock_still_runs() {
+        let now = 1_700_000_000_000;
+        assert!(daily_due(600, 480, now + 60 * MINUTE, now));
     }
 
     #[test]

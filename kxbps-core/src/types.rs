@@ -143,6 +143,19 @@ pub enum DialogState {
     Job,
 }
 
+/// How the update check is scheduled.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum CheckSchedule {
+    /// Every `update_check_minutes`.
+    #[default]
+    Interval,
+    /// Once a day at `daily_at`.
+    Daily,
+    /// Only when the user asks.
+    Manual,
+}
+
 /// User preferences persisted across sessions.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -161,9 +174,18 @@ pub struct Prefs {
     /// because [`normalize_interval`] runs on load.
     #[serde(default = "default_update_check_minutes")]
     pub update_check_minutes: u32,
+    /// How the check is scheduled; an older file reads as an interval.
+    #[serde(default)]
+    pub schedule: CheckSchedule,
+    /// The local time a daily check runs, in minutes since midnight.
+    #[serde(default = "default_daily_at")]
+    pub daily_at: u32,
     /// Last successful update check, epoch milliseconds; `0` means never.
     #[serde(default)]
     pub last_check_at: i64,
+    /// Last check that started, successful or not; `0` means never.
+    #[serde(default)]
+    pub last_attempt_at: i64,
     /// First announcement of the current set, epoch milliseconds; `0` means
     /// never. The reminder and the 24 h cap between announcements count from it.
     #[serde(default)]
@@ -184,6 +206,20 @@ fn default_start_with_session() -> bool {
 
 /// The intervals the settings page offers, in minutes.
 pub const UPDATE_INTERVALS: [u32; 6] = [30, 60, 180, 360, 720, 1440];
+
+/// The default of [`Prefs::daily_at`]: 08:00.
+fn default_daily_at() -> u32 {
+    8 * 60
+}
+
+/// `minutes` when it is a time of day, otherwise 08:00.
+pub fn normalize_daily_at(minutes: u32) -> u32 {
+    if minutes < 24 * 60 {
+        minutes
+    } else {
+        default_daily_at()
+    }
+}
 
 /// The default of [`Prefs::update_check_minutes`]: six hours.
 fn default_update_check_minutes() -> u32 {
@@ -246,6 +282,43 @@ mod tests {
     }
 
     #[test]
+    fn an_old_prefs_block_checks_on_an_interval_at_eight() {
+        let prefs: Prefs = serde_json::from_str(
+            r#"{"notifyOnStart":true,"desktop":true,"dismissed":"","startWithSession":true}"#,
+        )
+        .expect("the old block still reads");
+        assert_eq!(prefs.schedule, CheckSchedule::Interval);
+        assert_eq!(prefs.daily_at, 8 * 60);
+        assert_eq!(prefs.last_attempt_at, 0);
+    }
+
+    #[test]
+    fn the_daily_time_is_a_time_of_day() {
+        assert_eq!(normalize_daily_at(0), 0);
+        assert_eq!(normalize_daily_at(1439), 1439);
+        assert_eq!(normalize_daily_at(1440), 8 * 60);
+        assert_eq!(normalize_daily_at(u32::MAX), 8 * 60);
+    }
+
+    #[test]
+    fn the_schedule_and_the_daily_time_survive_the_round_trip() {
+        let mut prefs: Prefs = serde_json::from_str(
+            r#"{"notifyOnStart":true,"desktop":true,"dismissed":"","startWithSession":true}"#,
+        )
+        .expect("block");
+        prefs.schedule = CheckSchedule::Daily;
+        prefs.daily_at = 7 * 60 + 30;
+        prefs.last_attempt_at = 123;
+
+        let json = serde_json::to_string(&prefs).expect("serialise");
+
+        assert!(json.contains("\"schedule\":\"daily\""));
+        assert!(json.contains("\"dailyAt\":450"));
+        assert!(json.contains("\"lastAttemptAt\":123"));
+        assert_eq!(serde_json::from_str::<Prefs>(&json).expect("decode"), prefs);
+    }
+
+    #[test]
     fn the_interval_is_one_of_the_offered_values() {
         assert_eq!(UPDATE_INTERVALS, [30, 60, 180, 360, 720, 1440]);
         for minutes in UPDATE_INTERVALS {
@@ -265,7 +338,10 @@ mod tests {
             dismissed: String::new(),
             start_with_session: false,
             update_check_minutes: 180,
+            schedule: CheckSchedule::Interval,
+            daily_at: 8 * 60,
             last_check_at: 1_700_000_000_000,
+            last_attempt_at: 0,
             notified_at: 1_700_000_100_000,
             reminded: "sig-a".to_string(),
             schema: 5,
@@ -297,7 +373,10 @@ mod tests {
             dismissed: String::new(),
             start_with_session: false,
             update_check_minutes: 360,
+            schedule: CheckSchedule::Interval,
+            daily_at: 8 * 60,
             last_check_at: 0,
+            last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
             schema: 5,

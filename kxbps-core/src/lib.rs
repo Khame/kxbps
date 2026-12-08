@@ -68,8 +68,8 @@ pub use types::{
     ViewId, normalize_interval,
 };
 pub use update_check::{
-    AUTO_GAP_MS, CheckOutcome, CheckStatus, UpdatesOrigin, check_status, claims_up_to_date, is_due,
-    is_offline, local_replaces, offline_key,
+    AUTO_GAP_MS, CheckOutcome, CheckStatus, UpdatesOrigin, check_status, claims_up_to_date,
+    daily_due, is_due, is_offline, local_replaces, offline_key,
 };
 pub use xbps::{
     InstallState, InstalledPackage, RepoEntry, SearchHit, SizeEntry, UpdateEntry, XbpsAction,

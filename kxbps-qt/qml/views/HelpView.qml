@@ -68,7 +68,8 @@ Item {
         {
             heading: i18nd("kxbps", "Updates"),
             paragraphs: [
-                i18nd("kxbps", "KXbps checks for updates on the interval set in Settings. The check also runs when the window opens after a pause."),
+                i18nd("kxbps", "KXbps checks for updates on the schedule set in Settings: an interval, once a day at a set time, or only when you ask."),
+                i18nd("kxbps", "A check that is not due starts no process. The timer runs while KXbps runs; with the window closed nothing checks unless the autostart entry starts KXbps in the tray."),
                 i18nd("kxbps", "The check fetches the repository indexes into memory, so it needs no password and writes nothing. The Available list is refreshed the same way on the same clock, which is how a package added to a repository shows up without a sync."),
                 i18nd("kxbps", "When updates wait, the tray icon shows an arrow and the open window's dock button carries their number."),
                 i18nd("kxbps", "The button on this page is the real sync: it runs xbps-install -S through polkit, writes the indexes to disk and asks for the password. Every later read then sees the new packages, in this window and in a terminal."),
@@ -87,7 +88,7 @@ Item {
         {
             heading: i18nd("kxbps", "Settings"),
             paragraphs: [
-                i18nd("kxbps", "Settings holds the update interval, the startup switch and the two notification switches."),
+                i18nd("kxbps", "Settings holds the update schedule, the startup switch and the two notification switches."),
                 i18nd("kxbps", "Start with the session writes an autostart entry. The other switches and the chosen mirror are saved in the state directory.")
             ]
         },

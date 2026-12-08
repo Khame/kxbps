@@ -224,11 +224,12 @@ Kirigami.ApplicationWindow {
         installedBackend.packages.filter = "installed"
         installedBackend.reload()
         // Runs after the local read so the table appears immediately; the backend
-        // decides whether the check is due.
-        installedBackend.checkUpdates(false)
-        // The Available listing is read from the index on disk, which only moves on
-        // sync; this asks the repositories for theirs in memory. Writes nothing.
-        catalogBackend.refreshListSearch("", false)
+        // decides whether the schedule is due.
+        if (installedBackend.checkUpdates(false, root.nowMinuteOfDay())) {
+            // The Available listing is read from the index on disk, which only
+            // moves on sync; this asks the repositories for theirs in memory.
+            catalogBackend.refreshListSearch("", false)
+        }
         // `--filter <token>` opens on a given page, so a launcher entry or the
         // tray's "show updates" needs no second window.
         const at = Qt.application.arguments.indexOf("--filter")
@@ -311,29 +312,43 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The fresh check: the repositories are asked for updates. It runs in the tray
-    // too, so the timer never stops; the backend decides whether it is due.
-    Timer {
-        interval: prefsBackend.updateCheckMinutes * 60 * 1000
-        running: true
-        repeat: true
-        onTriggered: {
-            // The list on screen ages too: read locally, then ask. A local read
-            // landing after a fresh remote one keeps the remote list.
-            installedBackend.reload()
-            installedBackend.checkUpdates(false)
+    // Minutes since midnight, as the daily schedule reads the clock.
+    function nowMinuteOfDay() {
+        const now = new Date()
+        return now.getHours() * 60 + now.getMinutes()
+    }
+
+    // A scheduled check; the backend decides whether the schedule is due, so a
+    // failed attempt is not retried on every tick.
+    function runScheduledCheck() {
+        installedBackend.reload()
+        if (installedBackend.checkUpdates(false, root.nowMinuteOfDay())) {
             catalogBackend.refreshListSearch("", false)
         }
+    }
+
+    // The interval schedule; it runs in the tray too, so the timer never stops.
+    Timer {
+        interval: prefsBackend.updateCheckMinutes * 60 * 1000
+        running: prefsBackend.checkSchedule === "interval"
+        repeat: true
+        onTriggered: root.runScheduledCheck()
         onIntervalChanged: restart()
+    }
+
+    // One minute is enough: the backend holds the daily time and the gap.
+    Timer {
+        interval: 60 * 1000
+        running: prefsBackend.checkSchedule === "daily"
+        repeat: true
+        onTriggered: root.runScheduledCheck()
     }
 
     // The same check after a local read: the index only knows the last sync, and
     // the backend skips it when the last check is younger than its gap.
     function checkOnShow() {
         if (root.visible) {
-            installedBackend.reload()
-            installedBackend.checkUpdates(false)
-            catalogBackend.refreshListSearch("", false)
+            root.runScheduledCheck()
         }
     }
 

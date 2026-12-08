@@ -10,6 +10,7 @@ use std::pin::Pin;
 
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QObjectMutPtr, QString};
+use kxbps_core::types::{CheckSchedule, normalize_daily_at};
 use kxbps_core::{DEFAULT_UPDATE_CHECK_MINUTES, Prefs, Store};
 
 #[cxx_qt::bridge]
@@ -76,6 +77,16 @@ pub mod qobject {
             WRITE = set_update_check_minutes,
             NOTIFY
         )]
+        // How the update check is scheduled: `interval`, `daily` or `manual`.
+        #[qproperty(
+            QString,
+            check_schedule,
+            READ,
+            WRITE = set_check_schedule,
+            NOTIFY
+        )]
+        // The local time a daily check runs, in minutes since midnight.
+        #[qproperty(i32, daily_at, READ, WRITE = set_daily_at, NOTIFY)]
         type PrefsBackend = super::PrefsBackendRust;
 
         fn set_owner(self: Pin<&mut PrefsBackend>, value: QObjectMutPtr);
@@ -89,6 +100,10 @@ pub mod qobject {
         fn set_start_with_session(self: Pin<&mut PrefsBackend>, value: bool);
 
         fn set_update_check_minutes(self: Pin<&mut PrefsBackend>, value: i32);
+
+        fn set_check_schedule(self: Pin<&mut PrefsBackend>, value: QString);
+
+        fn set_daily_at(self: Pin<&mut PrefsBackend>, value: i32);
 
         // Writes or removes the autostart entry so the file matches the
         // preference. Called by QML on every start and after every toggle; the
@@ -118,6 +133,28 @@ pub mod keys {
     pub const START_WITH_SESSION: &str = "startWithSession";
     /// How often to check for updates, in minutes.
     pub const UPDATE_CHECK_MINUTES: &str = "updateCheckMinutes";
+    /// How the check is scheduled.
+    pub const CHECK_SCHEDULE: &str = "schedule";
+    /// The daily check time, in minutes since midnight.
+    pub const DAILY_AT: &str = "dailyAt";
+}
+
+/// The string a schedule crosses the bridge with.
+pub fn schedule_key(schedule: CheckSchedule) -> &'static str {
+    match schedule {
+        CheckSchedule::Interval => "interval",
+        CheckSchedule::Daily => "daily",
+        CheckSchedule::Manual => "manual",
+    }
+}
+
+/// The schedule a string names; an unknown value is the interval.
+pub fn schedule_of(value: &str) -> CheckSchedule {
+    match value {
+        "daily" => CheckSchedule::Daily,
+        "manual" => CheckSchedule::Manual,
+        _ => CheckSchedule::Interval,
+    }
 }
 
 /// One of the persisted preferences, i.e. one `prefs.json` key.
@@ -128,6 +165,8 @@ pub enum Field {
     Dismissed,
     StartWithSession,
     UpdateCheckMinutes,
+    CheckSchedule,
+    DailyAt,
 }
 
 impl Field {
@@ -139,6 +178,8 @@ impl Field {
             Self::Dismissed => keys::DISMISSED,
             Self::StartWithSession => keys::START_WITH_SESSION,
             Self::UpdateCheckMinutes => keys::UPDATE_CHECK_MINUTES,
+            Self::CheckSchedule => keys::CHECK_SCHEDULE,
+            Self::DailyAt => keys::DAILY_AT,
         }
     }
 
@@ -150,6 +191,10 @@ impl Field {
             Self::Dismissed => PrefWrite::Dismissed(prefs.dismissed.clone()),
             Self::StartWithSession => PrefWrite::StartWithSession(prefs.start_with_session),
             Self::UpdateCheckMinutes => PrefWrite::UpdateCheckMinutes(prefs.update_check_minutes),
+            Self::CheckSchedule => {
+                PrefWrite::CheckSchedule(schedule_key(prefs.schedule).to_owned())
+            }
+            Self::DailyAt => PrefWrite::DailyAt(prefs.daily_at),
         }
     }
 }
@@ -166,6 +211,10 @@ pub enum PrefWrite {
     StartWithSession(bool),
     /// The update-check interval; already normalized by the store.
     UpdateCheckMinutes(u32),
+    /// The schedule, as `interval`, `daily` or `manual`.
+    CheckSchedule(String),
+    /// The daily check time, in minutes since midnight.
+    DailyAt(u32),
 }
 
 impl PrefWrite {
@@ -177,6 +226,8 @@ impl PrefWrite {
             Self::Dismissed(_) => Field::Dismissed,
             Self::StartWithSession(_) => Field::StartWithSession,
             Self::UpdateCheckMinutes(_) => Field::UpdateCheckMinutes,
+            Self::CheckSchedule(_) => Field::CheckSchedule,
+            Self::DailyAt(_) => Field::DailyAt,
         }
     }
 
@@ -198,6 +249,8 @@ impl PrefWrite {
             Self::Dismissed(value) => prefs.dismissed.clone_from(value),
             Self::StartWithSession(value) => prefs.start_with_session = *value,
             Self::UpdateCheckMinutes(value) => prefs.update_check_minutes = *value,
+            Self::CheckSchedule(value) => prefs.schedule = schedule_of(value),
+            Self::DailyAt(value) => prefs.daily_at = normalize_daily_at(*value),
         }
     }
 
@@ -210,6 +263,12 @@ impl PrefWrite {
             Self::StartWithSession(value) => store.set_pref_start_with_session(*value),
             Self::UpdateCheckMinutes(value) => {
                 store.set_pref_update_check_minutes(*value);
+            }
+            Self::CheckSchedule(value) => {
+                store.set_pref_schedule(schedule_of(value));
+            }
+            Self::DailyAt(value) => {
+                store.set_pref_daily_at(*value);
             }
         }
     }
@@ -230,6 +289,13 @@ impl PrefWrite {
             // The store normalizes; a value it refuses is corrected on the next
             // adopt rather than guessed at here.
             Self::UpdateCheckMinutes(value) => {
+                let value = i32::try_from(*value).unwrap_or(i32::MAX);
+                qobject::installed_set_pref_int(owner, &key, value);
+            }
+            Self::CheckSchedule(value) => {
+                qobject::installed_set_pref_string(owner, &key, &QString::from(value.as_str()));
+            }
+            Self::DailyAt(value) => {
                 let value = i32::try_from(*value).unwrap_or(i32::MAX);
                 qobject::installed_set_pref_int(owner, &key, value);
             }
@@ -276,6 +342,10 @@ pub fn bool_write(key: &str, value: bool) -> Option<PrefWrite> {
 pub fn string_write(key: &str, value: &str) -> Option<PrefWrite> {
     match key {
         keys::DISMISSED => Some(PrefWrite::Dismissed(value.to_string())),
+        keys::CHECK_SCHEDULE => match value {
+            "interval" | "daily" | "manual" => Some(PrefWrite::CheckSchedule(value.to_string())),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -288,6 +358,7 @@ pub fn int_write(key: &str, value: i32) -> Option<PrefWrite> {
     let value = u32::try_from(value).ok()?;
     match key {
         keys::UPDATE_CHECK_MINUTES => Some(PrefWrite::UpdateCheckMinutes(value)),
+        keys::DAILY_AT => Some(PrefWrite::DailyAt(value)),
         _ => None,
     }
 }
@@ -319,9 +390,13 @@ pub struct PrefsBackendRust {
     dismissed_version: QString,
     start_with_session: bool,
     update_check_minutes: i32,
+    check_schedule: QString,
+    daily_at: i32,
     /// The last check time is carried through; the notifier writes it, this
     /// backend keeps a copy so its block equals the store's.
     last_check_at: i64,
+    /// The last attempt, successful or not, carried through like the above.
+    last_attempt_at: i64,
     /// The announcement bookkeeping, carried through for the same reason.
     notified_at: i64,
     reminded: QString,
@@ -340,7 +415,10 @@ impl Default for PrefsBackendRust {
             dismissed_version: QString::from(""),
             start_with_session: true,
             update_check_minutes: DEFAULT_UPDATE_CHECK_MINUTES as i32,
+            check_schedule: QString::from("interval"),
+            daily_at: 8 * 60,
             last_check_at: 0,
+            last_attempt_at: 0,
             notified_at: 0,
             reminded: QString::from(""),
             schema: 5,
@@ -358,7 +436,10 @@ impl PrefsBackendRust {
             start_with_session: self.start_with_session,
             update_check_minutes: u32::try_from(self.update_check_minutes)
                 .unwrap_or(DEFAULT_UPDATE_CHECK_MINUTES),
+            schedule: schedule_of(&self.check_schedule.to_string()),
+            daily_at: normalize_daily_at(u32::try_from(self.daily_at).unwrap_or(8 * 60)),
             last_check_at: self.last_check_at,
+            last_attempt_at: self.last_attempt_at,
             notified_at: self.notified_at,
             reminded: self.reminded.to_string(),
             schema: self.schema,
@@ -373,6 +454,8 @@ impl PrefsBackendRust {
             dismissed: self.dismissed_version.to_string() != prefs.dismissed,
             start_with_session: self.start_with_session != prefs.start_with_session,
             update_check_minutes: self.update_check_minutes != prefs.update_check_minutes as i32,
+            check_schedule: self.check_schedule.to_string() != schedule_key(prefs.schedule),
+            daily_at: self.daily_at != prefs.daily_at as i32,
         };
         self.set_from_prefs(prefs);
         changed
@@ -385,7 +468,10 @@ impl PrefsBackendRust {
         self.dismissed_version = QString::from(prefs.dismissed.as_str());
         self.start_with_session = prefs.start_with_session;
         self.update_check_minutes = prefs.update_check_minutes as i32;
+        self.check_schedule = QString::from(schedule_key(prefs.schedule));
+        self.daily_at = prefs.daily_at as i32;
         self.last_check_at = prefs.last_check_at;
+        self.last_attempt_at = prefs.last_attempt_at;
         self.notified_at = prefs.notified_at;
         self.reminded = QString::from(prefs.reminded.as_str());
         self.schema = prefs.schema;
@@ -401,6 +487,8 @@ pub struct Moved {
     dismissed: bool,
     start_with_session: bool,
     update_check_minutes: bool,
+    check_schedule: bool,
+    daily_at: bool,
 }
 
 impl qobject::PrefsBackend {
@@ -451,6 +539,22 @@ impl qobject::PrefsBackend {
     /// QML cannot silently move the timer to the default.
     fn set_update_check_minutes(self: Pin<&mut Self>, value: i32) {
         let Some(write) = int_write(keys::UPDATE_CHECK_MINUTES, value) else {
+            return;
+        };
+        self.write(write);
+    }
+
+    /// How the update check is scheduled.
+    fn set_check_schedule(self: Pin<&mut Self>, value: QString) {
+        let Some(write) = string_write(keys::CHECK_SCHEDULE, &value.to_string()) else {
+            return;
+        };
+        self.write(write);
+    }
+
+    /// The local time a daily check runs, in minutes since midnight.
+    fn set_daily_at(self: Pin<&mut Self>, value: i32) {
+        let Some(write) = int_write(keys::DAILY_AT, value) else {
             return;
         };
         self.write(write);
@@ -512,6 +616,8 @@ impl qobject::PrefsBackend {
             Field::Dismissed => self.as_mut().dismissed_version_changed(),
             Field::StartWithSession => self.as_mut().start_with_session_changed(),
             Field::UpdateCheckMinutes => self.as_mut().update_check_minutes_changed(),
+            Field::CheckSchedule => self.as_mut().check_schedule_changed(),
+            Field::DailyAt => self.as_mut().daily_at_changed(),
         }
     }
 
@@ -541,6 +647,12 @@ impl qobject::PrefsBackend {
         if changed.update_check_minutes {
             self.as_mut().update_check_minutes_changed();
         }
+        if changed.check_schedule {
+            self.as_mut().check_schedule_changed();
+        }
+        if changed.daily_at {
+            self.as_mut().daily_at_changed();
+        }
     }
 }
 
@@ -569,7 +681,10 @@ mod tests {
             dismissed: "sig-42".to_string(),
             start_with_session: false,
             update_check_minutes: 360,
+            schedule: CheckSchedule::Interval,
+            daily_at: 8 * 60,
             last_check_at: 0,
+            last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
             schema: 5,
@@ -597,7 +712,10 @@ mod tests {
             dismissed: String::new(),
             start_with_session: true,
             update_check_minutes: 360,
+            schedule: CheckSchedule::Interval,
+            daily_at: 8 * 60,
             last_check_at: 0,
+            last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
             schema: 5,
@@ -624,7 +742,10 @@ mod tests {
             dismissed: String::new(),
             start_with_session: true,
             update_check_minutes: 360,
+            schedule: CheckSchedule::Interval,
+            daily_at: 8 * 60,
             last_check_at: 0,
+            last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
             schema: 5,
@@ -657,7 +778,10 @@ mod tests {
             dismissed: String::new(),
             start_with_session: true,
             update_check_minutes: 360,
+            schedule: CheckSchedule::Interval,
+            daily_at: 8 * 60,
             last_check_at: 0,
+            last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
             schema: 5,
@@ -690,7 +814,10 @@ mod tests {
             dismissed: dismissed.to_string(),
             start_with_session: true,
             update_check_minutes: 360,
+            schedule: CheckSchedule::Interval,
+            daily_at: 8 * 60,
             last_check_at: 0,
+            last_attempt_at: 0,
             notified_at: 0,
             reminded: String::new(),
             schema: 5,
