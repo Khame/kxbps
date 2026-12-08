@@ -2,22 +2,27 @@
 # SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Check that the version and the source checksum agree everywhere.
+"""Check release metadata or a testing template.
 
-The same release fact is written in five places: the workspace manifest, the
-manual page, the AppStream metadata, the changelog, and the `xbps-src` template.
-A tag cut while one of them lags produces a package nobody can build from a clean
-tree, so this exits nonzero on the first mismatch.
+Release mode checks the version and source checksum across the workspace
+manifest, the manual page, the AppStream metadata, the changelog, the
+`xbps-src` template, and a release `void-packages` checkout. It exits nonzero
+on the first mismatch.
+
+Testing mode checks a testing template without comparing its revision or
+checksum to the release template.
 
 usage: verify-release.py [--void-packages DIR] [--tarball FILE]
+       verify-release.py --testing-template FILE [--testing-archive FILE]
 
-Without `--tarball` the checksum check is skipped: the file is not in the
-repository, only the template's copy of its digest is.
+Without `--tarball` or `--testing-archive` the checksum check is skipped: the
+file is not in the repository, only the template's copy of its digest is.
 """
 
 import argparse
 import hashlib
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -71,6 +76,8 @@ def template_values(path: Path) -> dict[str, str]:
     missing = {"version", "revision", "checksum"} - values.keys()
     if missing:
         fail(f"{path} has no {', '.join(sorted(missing))}")
+    if not re.fullmatch(r"[0-9a-f]{64}", values["checksum"]):
+        fail(f"{path} checksum is not a sha256")
     return values
 
 
@@ -83,6 +90,43 @@ def template_depends(path: Path) -> list[str]:
     return match.group(1).split()
 
 
+def template_distfiles(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    match = re.search(r'^distfiles="([^"]+)"', text, re.MULTILINE)
+    if not match:
+        fail(f"{path} has no distfiles")
+    return match.group(1)
+
+
+def expanded_distfiles(path: Path, version: str) -> str:
+    return template_distfiles(path).replace("${version}", version)
+
+
+def release_tag(distfiles: str) -> str | None:
+    match = re.search(r"/tags/(v[^/]+)\.tar\.gz$", distfiles)
+    return match.group(1) if match else None
+
+
+def check_release_tag(distfiles: str) -> None:
+    tag = release_tag(distfiles)
+    if tag is None:
+        return
+    if not (ROOT / ".git").exists():
+        print(f"skip release tag check: no git metadata for {tag}")
+        return
+    result = subprocess.run(
+        ["git", "-C", str(ROOT), "tag", "--list", tag],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        fail(f"git tag check failed: {result.stderr.strip()}")
+    if not result.stdout.strip():
+        fail(f"release template points at missing tag {tag}")
+    print(f"ok   release template tag: {tag}")
+
+
 def undocumented(depends: list[str]) -> list[str]:
     text = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
     return [name for name in depends if name not in text]
@@ -90,12 +134,28 @@ def undocumented(depends: list[str]) -> list[str]:
 
 def policy_helpers() -> set[str]:
     text = (ROOT / "packaging/io.github.khame.kxbps.policy").read_text(encoding="utf-8")
-    return set(
-        re.findall(
-            r'<annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/([^<]+)</annotate>',
-            text,
-        )
+    paths = re.findall(
+        r'<annotate key="org.freedesktop.policykit.exec.path">([^<]+)</annotate>',
+        text,
     )
+    if not paths:
+        fail("the policy names no exec.path")
+    helpers = set()
+    for path in paths:
+        if not path.startswith("/usr/libexec/"):
+            continue
+        helper = path.removeprefix("/usr/libexec/")
+        if not helper or "/" in helper:
+            fail(f"policy path is not a helper file: {path}")
+        helpers.add(helper)
+    if not helpers:
+        fail("the policy names no /usr/libexec helper")
+    return helpers
+
+
+def print_policy_paths(helpers: set[str]) -> None:
+    for helper in sorted(helpers):
+        print(f"ok   policy path: /usr/libexec/{helper}")
 
 
 def installer_helpers() -> set[str]:
@@ -113,19 +173,72 @@ def template_helpers(path: Path) -> set[str]:
 
 def check_helpers(label: str, installed: set[str], expected: set[str]) -> None:
     if installed != expected:
-        fail(
-            f"{label}: {', '.join(sorted(installed)) or 'none'}, "
-            f"expected {', '.join(sorted(expected))}"
-        )
+        missing = expected - installed
+        extra = installed - expected
+        details = []
+        if missing:
+            details.append(f"missing {', '.join(sorted(missing))}")
+        if extra:
+            details.append(f"unexpected {', '.join(sorted(extra))}")
+        fail(f"{label}: {'; '.join(details) or 'none'}")
     print(f"ok   {label}: {len(expected)} helpers")
 
 
+def check_testing_template(path: Path, archive: Path | None) -> int:
+    print("mode: testing template")
+    values = template_values(path)
+    version = workspace_version()
+    check("testing template version", values["version"], version)
+    if not re.fullmatch(r"[1-9][0-9]*", values["revision"]):
+        fail(f"testing template revision is not a positive integer: {values['revision']!r}")
+    print(f"ok   testing template revision: {values['revision']}")
+
+    helpers = policy_helpers()
+    if "kxbps-transaction-apply" not in helpers:
+        fail("the policy does not name kxbps-transaction-apply")
+    print_policy_paths(helpers)
+    check_helpers("testing template helpers", template_helpers(path), helpers)
+
+    distfiles = expanded_distfiles(path, values["version"])
+    if archive is None:
+        print("skip testing archive: no --testing-archive given")
+    else:
+        if not archive.is_file():
+            fail(f"{archive} does not exist")
+        check("testing archive name", archive.name, Path(distfiles).name)
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        check("testing archive checksum", digest, values["checksum"])
+
+    print("testing template checks passed")
+    return 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--void-packages", help="a void-packages checkout with srcpkgs/kxbps")
-    parser.add_argument("--tarball", help="the source tarball to hash")
+    parser = argparse.ArgumentParser(
+        description="Verify release metadata or a testing template."
+    )
+    parser.add_argument("--void-packages", help="a release void-packages checkout")
+    parser.add_argument("--tarball", help="the release source tarball to hash")
+    parser.add_argument("--testing-template", help="the testing template to verify")
+    parser.add_argument("--testing-archive", help="the testing source archive to hash")
+    parser.add_argument(
+        "--require-transaction-helper",
+        action="store_true",
+        help="fail if the release template omits kxbps-transaction-apply",
+    )
     args = parser.parse_args()
 
+    if args.testing_archive and not args.testing_template:
+        parser.error("--testing-archive requires --testing-template")
+    if args.testing_template:
+        if args.void_packages or args.tarball or args.require_transaction_helper:
+            parser.error("--testing-template cannot be combined with release options")
+        return check_testing_template(
+            Path(args.testing_template),
+            Path(args.testing_archive) if args.testing_archive else None,
+        )
+
+    print("mode: release")
     version = workspace_version()
     print(f"version {version}")
 
@@ -145,9 +258,25 @@ def main() -> int:
     print(f"ok   INSTALL.md names every template dependency: {len(depends)} packages")
 
     helpers = policy_helpers()
-    if not helpers:
-        fail("the policy names no /usr/libexec helper")
+    if "kxbps-transaction-apply" not in helpers:
+        fail("the policy does not name kxbps-transaction-apply")
+    print_policy_paths(helpers)
     check_helpers("install.sh helpers", installer_helpers(), helpers)
+
+    distfiles = expanded_distfiles(template, values["version"])
+    check_release_tag(distfiles)
+    release_expected = set(helpers)
+    historical = values["version"] == "0.13.0" and release_tag(distfiles) == "v0.13.0"
+    if historical:
+        print(
+            "prerequisite release template: v0.13.0 predates "
+            "kxbps-transaction-apply; add its vinstall and a new "
+            "distfile/checksum before the next tag"
+        )
+        release_expected.discard("kxbps-transaction-apply")
+        if args.require_transaction_helper:
+            fail("release template omits kxbps-transaction-apply; add it with the next tag")
+    check_helpers("release template helpers", template_helpers(template), release_expected)
 
     if args.tarball:
         tarball = Path(args.tarball)
@@ -164,11 +293,11 @@ def main() -> int:
         copy = Path(args.void_packages) / "srcpkgs/kxbps/template"
         if not copy.is_file():
             fail(f"{copy} does not exist")
-        check_helpers("void-packages helpers", template_helpers(copy), helpers)
         other = template_values(copy)
         check("void-packages version", other["version"], values["version"])
         check("void-packages revision", other["revision"], values["revision"])
         check("void-packages checksum", other["checksum"], values["checksum"])
+        check_helpers("void-packages helpers", template_helpers(copy), release_expected)
     else:
         print("skip void-packages copy: no --void-packages given")
 

@@ -13,7 +13,7 @@ Users should read [README.md](README.md) and [INSTALL.md](INSTALL.md) instead.
 |---|---|
 | `packaging/void/template` | the `xbps-src` template: version, revision, dependencies, `distfiles`, `checksum`, `do_install` |
 | `packaging/void/prepare-local.py` | creates the source tarball for a release and prints its SHA-256 |
-| `packaging/void/verify-release.py` | checks the version and checksum across `Cargo.toml`, the man page, the metainfo, `CHANGELOG.md`, the template, the tarball and a void-packages checkout |
+| `packaging/void/verify-release.py` | checks release metadata across `Cargo.toml`, the man page, the metainfo, `CHANGELOG.md`, the template, the tarball and a void-packages checkout, and checks a testing template |
 | `packaging/install.sh` | installs a checkout into `/usr`: binaries, icons, entries, policy, man page, catalogs |
 | `packaging/io.github.khame.kxbps.desktop` | launcher entry, `Icon=kxbps` |
 | `packaging/io.github.khame.kxbps.metainfo.xml` | AppStream data; carries one `<release>` per version |
@@ -297,6 +297,32 @@ The version has to agree in five places at the same time:
 first mismatch; the tarball is the fetched tag archive, not the local build.
 Run it before tagging and again after the checksum update.
 
+`verify-release.py` has two modes.
+
+Release mode is the default. It checks the version, the strict revision and
+checksum agreement between `packaging/void/template` and a release
+`--void-packages` checkout, the `install.sh` helper list, and the tag named by
+the template. The historical v0.13.0 template predates
+`kxbps-transaction-apply`, so it passes with a printed prerequisite: add the
+helper and a new distfile/checksum before the next tag.
+`--require-transaction-helper` turns that prerequisite into a failure; use it
+for the next release.
+
+Testing mode checks the external testing template without comparing its
+revision or checksum to the release template:
+
+```sh
+./packaging/void/verify-release.py \
+  --testing-template <void-packages>/srcpkgs/kxbps/template \
+  --testing-archive <void-packages>/hostdir/sources/kxbps-testing-<version>.tar.gz
+```
+
+It checks the template version, a positive revision, the policy helper paths
+against the template's `vinstall` lines (including
+`kxbps-transaction-apply`), and the archive name and checksum. The release
+mode's `--void-packages` check is not a substitute: the testing checkout's
+revision and checksum are expected to differ from the release template.
+
 ## Publishing
 
 Two repositories live in `Khame/void-packages`, both under `docs/` and both
@@ -322,9 +348,10 @@ To publish a new revision:
    bump `revision` only.
 2. Commit, tag `v<version>`, and push the tag. The template downloads the tag
    archive, so a tree that is only local cannot be built by anyone else.
-3. Take the checksum from that archive, put it in `packaging/void/template`, run
-   `./packaging/void/verify-release.py --void-packages <void-packages>` and
-   commit the result:
+3. Take the checksum from that archive, put it in `packaging/void/template`,
+   add the `kxbps-transaction-apply` vinstall, run
+   `./packaging/void/verify-release.py --require-transaction-helper --void-packages <void-packages>`
+   and commit the result:
 
    ```sh
    curl -fsSL https://github.com/Khame/kxbps/archive/refs/tags/v<version>.tar.gz |

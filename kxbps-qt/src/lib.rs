@@ -649,6 +649,55 @@ mod packaging_guard {
             "install.sh does not require the transaction helper binary"
         );
     }
+
+    #[test]
+    fn the_testing_template_requires_the_transaction_helper() {
+        use std::fs;
+        use std::process::Command;
+
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let script = root.join("packaging/void/verify-release.py");
+        let dir = std::env::temp_dir().join(format!("kxbps-verify-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let template = dir.join("template");
+        let body = format!(
+            "version={version}\nrevision=9\ndistfiles=\"kxbps-testing-${{version}}.tar.gz\"\nchecksum={checksum}\ndo_install() {{\n\tvinstall target/${{RUST_TARGET}}/release/kxbps-mirror-apply 755 usr/libexec\n\tvinstall target/${{RUST_TARGET}}/release/kxbps-repo-apply 755 usr/libexec\n\tvinstall target/${{RUST_TARGET}}/release/kxbps-transaction-apply 755 usr/libexec\n}}\n",
+            version = env!("CARGO_PKG_VERSION"),
+            checksum = "0".repeat(64),
+        );
+        fs::write(&template, &body).unwrap();
+
+        let run = || {
+            Command::new("python3")
+                .arg(&script)
+                .arg("--testing-template")
+                .arg(&template)
+                .output()
+                .unwrap()
+        };
+        let complete = run();
+        assert!(
+            complete.status.success(),
+            "{}",
+            String::from_utf8_lossy(&complete.stderr)
+        );
+
+        let missing = body.replace(
+            "\tvinstall target/${RUST_TARGET}/release/kxbps-transaction-apply 755 usr/libexec\n",
+            "",
+        );
+        fs::write(&template, missing).unwrap();
+        let incomplete = run();
+        assert!(!incomplete.status.success());
+        assert!(
+            String::from_utf8_lossy(&incomplete.stderr).contains("kxbps-transaction-apply"),
+            "{}",
+            String::from_utf8_lossy(&incomplete.stderr)
+        );
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }
 
 #[cfg(test)]
