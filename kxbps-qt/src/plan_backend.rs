@@ -8,7 +8,7 @@ use cxx_qt_lib::{
     QList, QMap, QMapPair_QString_QVariant, QObjectMutPtr, QString, QStringList, QVariant,
     QVariantValue,
 };
-use kxbps_core::{Blocked, Plan, PlanItem, action_key, plan_totals, reason_key};
+use kxbps_core::{Blocked, Plan, PlanAction, PlanItem, action_key, plan_totals, reason_key};
 use serde::{Deserialize, Serialize};
 
 #[cxx_qt::bridge]
@@ -48,6 +48,10 @@ pub mod qobject {
         #[qproperty(QStringList, error_args, READ, CONSTANT)]
         #[qproperty(QString, notice_key, READ, CONSTANT)]
         #[qproperty(bool, is_blocked, READ, CONSTANT)]
+        /// A plan with rows: items and no blocking message.
+        #[qproperty(bool, has_rows, READ, CONSTANT)]
+        /// The `-R` choice applies to this plan.
+        #[qproperty(bool, is_removal, READ, CONSTANT)]
         #[qproperty(QString, items_json, READ, CONSTANT)]
         #[qproperty(bool, recursive, READ, CONSTANT)]
         /// The local repository a file install reads from; empty when none.
@@ -173,6 +177,8 @@ pub struct PlanBackendRust {
     error_args: QStringList,
     notice_key: QString,
     is_blocked: bool,
+    has_rows: bool,
+    is_removal: bool,
     items_json: QString,
     recursive: bool,
     repository: QString,
@@ -185,6 +191,7 @@ impl PlanBackendRust {
         let download_total = i64::try_from(totals.download).unwrap_or(i64::MAX);
         let added = i64::try_from(totals.added).unwrap_or(i64::MAX);
         let removed = i64::try_from(totals.removed).unwrap_or(i64::MAX);
+        let blocked = !payload.blocked.is_empty();
 
         Self {
             items: QList::from(payload.items.iter().map(item_value).collect::<Vec<_>>()),
@@ -211,7 +218,21 @@ impl PlanBackendRust {
             error_key: QString::from(payload.error_key.as_str()),
             error_args: string_list(&payload.error_args),
             notice_key: QString::from(payload.notice_key.as_str()),
-            is_blocked: !payload.blocked.is_empty(),
+            is_blocked: blocked,
+            has_rows: has_rows(
+                payload.items.len(),
+                blocked,
+                !payload.notice_key.is_empty(),
+                !payload.error_key.is_empty(),
+            ),
+            is_removal: is_removal(
+                blocked,
+                &payload.title_key,
+                payload
+                    .items
+                    .iter()
+                    .any(|item| item.action == PlanAction::Remove),
+            ),
             recursive: payload.recursive,
             repository: QString::from(payload.repository.as_deref().unwrap_or("")),
             items_json: QString::from(
@@ -254,6 +275,16 @@ fn string_list(values: &[String]) -> QStringList {
 }
 
 /// One plan step as a `QVariantMap`, keyed for QML delegates.
+/// Whether the dialog has rows to show: items, and no blocking message.
+pub fn has_rows(count: usize, blocked: bool, notice: bool, error: bool) -> bool {
+    !blocked && !notice && !error && count > 0
+}
+
+/// Whether the `-R` choice applies: a removal title or a removal row.
+pub fn is_removal(blocked: bool, title_key: &str, removal_row: bool) -> bool {
+    !blocked && (title_key == keys::PLAN_REMOVE || title_key == keys::PLAN_CASCADE || removal_row)
+}
+
 fn item_value(item: &PlanItem) -> QVariant {
     let mut map = QMap::default();
     insert(&mut map, "name", &QString::from(item.name.as_str()));
@@ -452,6 +483,36 @@ mod tests {
         assert_eq!(backend.count, 0);
         assert_eq!(backend.items_json.to_string(), "[]");
         assert_eq!(backend.download_text.to_string(), "0 B");
+    }
+
+    #[test]
+    fn rows_need_items_and_no_blocking_message() {
+        assert!(has_rows(2, false, false, false));
+        assert!(
+            !has_rows(0, false, false, false),
+            "an empty plan has nothing to apply"
+        );
+        assert!(
+            !has_rows(2, true, false, false),
+            "a blocked plan applies nothing"
+        );
+        assert!(!has_rows(2, false, true, false), "a notice has no rows");
+        assert!(!has_rows(2, false, false, true), "an error has no rows");
+    }
+
+    #[test]
+    fn the_recursive_choice_follows_the_removal_rows() {
+        assert!(is_removal(false, keys::PLAN_REMOVE, false));
+        assert!(is_removal(false, keys::PLAN_CASCADE, false));
+        assert!(
+            is_removal(false, keys::PLAN_QUEUE, true),
+            "a removal row asks for -R"
+        );
+        assert!(!is_removal(false, keys::PLAN_QUEUE, false));
+        assert!(
+            !is_removal(true, keys::PLAN_REMOVE, true),
+            "a blocked plan offers nothing"
+        );
     }
 
     #[test]

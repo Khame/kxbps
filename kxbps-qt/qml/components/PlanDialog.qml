@@ -24,30 +24,12 @@ Kirigami.Dialog {
     // The user changed the removal flag; the window runs a new dry run.
     signal replanRequested(var names, bool cascade, bool recursive, bool queue)
 
-    readonly property bool hasRows: plan !== null && !plan.isBlocked
-                                    && plan.noticeKey.length === 0
-                                    && plan.errorKey.length === 0
-                                    && plan.count > 0
+    readonly property bool hasRows: plan !== null && plan.hasRows
     // A plan with steps is what turns Apply on; while a dry run is in flight
     // there is nothing to apply and nothing to say yet.
     readonly property bool waiting: dialog.loading
     // `-R` only matters when a removal row is in the plan.
-    readonly property bool isRemoval: plan !== null && !plan.isBlocked
-                                      && (plan.titleKey === "planRemove"
-                                          || plan.titleKey === "planCascade"
-                                          || planHasRemoval(plan))
-
-    function planHasRemoval(value) {
-        if (value === null) {
-            return false
-        }
-        for (let i = 0; i < value.items.length; ++i) {
-            if (value.items[i].action === "remove") {
-                return true
-            }
-        }
-        return false
-    }
+    readonly property bool isRemoval: plan !== null && plan.isRemoval
 
     function clearLoading() {
         loading = false
