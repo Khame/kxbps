@@ -275,7 +275,7 @@ Item {
 
         QQC2.Label {
             Layout.fillWidth: true
-            text: i18nd("kxbps", "The switches are saved to the application's state directory and survive a restart.")
+            text: i18nd("kxbps", "These settings are saved in the application's data directory and survive a restart.")
             color: Kirigami.Theme.disabledTextColor
             font: Kirigami.Theme.smallFont
             wrapMode: Text.WordWrap

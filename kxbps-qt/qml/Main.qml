@@ -88,7 +88,7 @@ Kirigami.ApplicationWindow {
         case "jobWorking":
             return i18nd("kxbps", "Running xbps…")
         case "jobSync":
-            return i18nd("kxbps", "Synchronising the repository index…")
+            return i18nd("kxbps", "Synchronising repository indexes…")
         case "jobDownload":
             return job.labelArg.length > 0 ? i18nd("kxbps", "Downloading %1…", job.labelArg)
                                            : i18nd("kxbps", "Downloading packages…")
@@ -151,7 +151,7 @@ Kirigami.ApplicationWindow {
         case "errorMirrorWrite":
             return i18nd("kxbps", "Could not write the xbps configuration: %1", job.labelArg)
         case "errorMirrorVerify":
-            return i18nd("kxbps", "The new repository URL is not in effect: %1", job.labelArg)
+            return i18nd("kxbps", "xbps is not using the new repository URL: %1", job.labelArg)
         case "errorMirrorRevert":
             return i18nd("kxbps", "The previous configuration could not be restored: %1", job.labelArg)
         case "errorMirrorHelper":
@@ -398,7 +398,7 @@ Kirigami.ApplicationWindow {
         case "queued":
             return i18nd("kxbps", "Queue")
         case "explicit":
-            return i18nd("kxbps", "Explicit")
+            return i18nd("kxbps", "Manually installed")
         case "orphans":
             return i18nd("kxbps", "Orphans")
         case "held":
@@ -783,9 +783,9 @@ Kirigami.ApplicationWindow {
         { token: "updates", label: i18nd("kxbps", "Upgradable"), icon: Icons.updates, alert: true },
         { token: "all", label: i18nd("kxbps", "Available"), icon: Icons.available, focusSearch: true },
         { token: "queued", label: i18nd("kxbps", "Marked"), icon: Icons.selected },
-        { token: "explicit", label: i18nd("kxbps", "Explicit"), icon: Icons.manual },
+        { token: "explicit", label: i18nd("kxbps", "Manually installed"), icon: Icons.manual },
         { token: "orphans", label: i18nd("kxbps", "Orphans"), icon: Icons.orphaned },
-        { token: "held", label: i18nd("kxbps", "On hold"), icon: Icons.locked }
+        { token: "held", label: i18nd("kxbps", "Held"), icon: Icons.locked }
     ]
 
     // Every window shortcut lives here and nowhere else: the Repeater below

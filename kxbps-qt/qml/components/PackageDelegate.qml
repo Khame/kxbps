@@ -213,7 +213,7 @@ QQC2.ItemDelegate {
                 // the normal case and would be a marker on every row.
                 QQC2.Label {
                     visible: model.held
-                    text: i18nd("kxbps", "Held")
+                    text: i18nd("kxbps", "On hold")
                     font: Kirigami.Theme.smallFont
                     color: Kirigami.Theme.neutralTextColor
                 }

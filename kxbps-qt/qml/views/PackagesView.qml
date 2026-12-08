@@ -514,7 +514,7 @@ Item {
         if (view.packages.searchLoading) {
             return view.packages.search.length > 0
                     ? i18nd("kxbps", "Searching the repositories…")
-                    : i18nd("kxbps", "Reading the repository list…")
+                    : i18nd("kxbps", "Reading the package list…")
         }
         // A pattern asks the repositories, so the number is the size of the
         // answer, not of the installed set.

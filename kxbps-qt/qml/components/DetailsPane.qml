@@ -112,7 +112,7 @@ Rectangle {
 
     readonly property string stateText: !pane.installed ? i18nd("kxbps", "Not installed")
                                         : (pane.orphan ? i18nd("kxbps", "Orphan")
-                                           : (pane.info.explicit ? i18nd("kxbps", "Explicit")
+                                           : (pane.info.explicit ? i18nd("kxbps", "Installed manually")
                                                                  : i18nd("kxbps", "Dependency")))
     readonly property color stateColor: !pane.installed || pane.orphan
                                         ? Kirigami.Theme.disabledTextColor
@@ -565,8 +565,8 @@ Rectangle {
                 }
 
                 Field {
-                    label: i18nd("kxbps", "Version hold")
-                    value: pane.info.held ? i18nd("kxbps", "Held") : i18nd("kxbps", "Not held")
+                    label: i18nd("kxbps", "Update hold")
+                    value: pane.info.held ? i18nd("kxbps", "On hold") : i18nd("kxbps", "Not on hold")
                 }
             }
 

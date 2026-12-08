@@ -142,11 +142,11 @@ Kirigami.Dialog {
     function reasonText(key) {
         switch (key) {
         case "requested":
-            return i18nd("kxbps", "Requested")
+            return i18nd("kxbps", "Selected by the user")
         case "dependency":
             return i18nd("kxbps", "Dependency")
         case "reverse":
-            return i18nd("kxbps", "Reverse dependency")
+            return i18nd("kxbps", "Dependent package")
         case "orphan":
             return i18nd("kxbps", "Orphan")
         }
@@ -180,7 +180,7 @@ Kirigami.Dialog {
         case "planRemove":
             return i18nd("kxbps", "Remove %1", plan.titleArgs[0] || "")
         case "planCascade":
-            return i18nd("kxbps", "Remove %1 and its dependents", plan.titleArgs[0] || "")
+            return i18nd("kxbps", "Remove %1 and the packages that depend on it", plan.titleArgs[0] || "")
         }
         // Notices and errors carry no title key of their own.
         return plan.titleKey.length > 0 ? plan.titleKey
@@ -233,7 +233,7 @@ Kirigami.Dialog {
             return i18nd("kxbps", "%1 exited with %2: %3", value.errorArgs[0] || "",
                          value.errorArgs[1] || "", value.errorArgs[2] || "")
         case "errorXbpsOutput":
-            return i18nd("kxbps", "%1 printed a line xbps cannot be read from: %3 (line %2)",
+            return i18nd("kxbps", "%1 printed a line that cannot be read: %3 (line %2)",
                          value.errorArgs[0] || "", value.errorArgs[1] || "",
                          value.errorArgs[2] || "")
         case "errorLocalIndex":
@@ -473,7 +473,7 @@ Kirigami.Dialog {
             }
 
             DenseButton {
-                text: i18nd("kxbps", "Review blocked packages")
+                text: i18nd("kxbps", "Review packages blocking removal")
                 onClicked: dialog.requestBlocked()
             }
         }

@@ -34,9 +34,9 @@ Item {
                 i18nd("kxbps", "Upgradable: installed packages with a newer version in the repository."),
                 i18nd("kxbps", "Available: repository packages, read fresh when the window starts. Typing filters them in place; a pattern with regex syntax is sent to xbps."),
                 i18nd("kxbps", "Marked: packages in the queue."),
-                i18nd("kxbps", "Explicit: packages installed on purpose, not as a dependency."),
+                i18nd("kxbps", "Manually installed: packages installed on purpose, not as a dependency."),
                 i18nd("kxbps", "Orphans: packages installed as a dependency that nothing needs now."),
-                i18nd("kxbps", "On hold: packages xbps keeps at their current version.")
+                i18nd("kxbps", "Held: packages xbps keeps at their current version.")
             ]
         },
         {
@@ -71,10 +71,10 @@ Item {
         {
             heading: i18nd("kxbps", "Updates"),
             paragraphs: [
-                i18nd("kxbps", "KXbps checks for updates on the schedule set in Settings: an interval, once a day at a set time, or only when you ask."),
+                i18nd("kxbps", "KXbps checks for updates on the schedule set in Settings: at a fixed interval, once a day at a set time, or only when you ask."),
                 i18nd("kxbps", "A check that is not due starts no process. The timer runs while KXbps runs; with the window closed nothing checks unless the autostart entry starts KXbps in the tray."),
                 i18nd("kxbps", "The check fetches the repository indexes into memory, so it needs no password and writes nothing. The Available list is refreshed the same way on the same clock, which is how a package added to a repository shows up without a sync."),
-                i18nd("kxbps", "When updates wait, the tray icon shows an arrow and the open window's dock button carries their number."),
+                i18nd("kxbps", "When updates are waiting, the tray icon shows an arrow and the KXbps button on the taskbar shows how many there are."),
                 i18nd("kxbps", "The button on this page is the real sync: it runs xbps-install -S through polkit, writes the indexes to disk and asks for the password. Every later read then sees the new packages, in this window and in a terminal."),
                 i18nd("kxbps", "Notifications are optional. Settings can turn them off, and then only the tray icon reports.")
             ]
@@ -91,12 +91,12 @@ Item {
         {
             heading: i18nd("kxbps", "Settings"),
             paragraphs: [
-                i18nd("kxbps", "Settings holds the update schedule, the startup switch and the two notification switches."),
-                i18nd("kxbps", "Start with the session writes an autostart entry. The other switches and the chosen mirror are saved in the state directory.")
+                i18nd("kxbps", "Settings set when KXbps checks for updates, whether it starts with the session and which notifications it shows."),
+                i18nd("kxbps", "Start with the session writes an autostart entry. The other settings and the chosen mirror are saved in the data directory.")
             ]
         },
         {
-            heading: i18nd("kxbps", "Where the state lives"),
+            heading: i18nd("kxbps", "Where KXbps keeps its data"),
             paragraphs: [
                 i18nd("kxbps", "The queue, the preferences and the chosen mirror are kept in ~/.local/share/kxbps/."),
                 i18nd("kxbps", "xbps reads its configuration from /etc/xbps.d.")
