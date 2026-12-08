@@ -1311,6 +1311,9 @@ mod tests {
             write(&root.join(case.cache).join(archive), "fake\n");
 
             let output = Command::new("xbps-remove")
+                // The archive name is fixed; a caller's XBPS_ARCH would make
+                // xbps skip it as foreign, so let xbps pick its own.
+                .env_remove("XBPS_ARCH")
                 .args(["-O", "-n", "-r"])
                 .arg(&root)
                 .arg("-C")
