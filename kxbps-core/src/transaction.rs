@@ -19,6 +19,8 @@
 //!   authorized;
 //! - anything else is xbps' own exit code, passed through untranslated.
 
+use std::path::{Path, PathBuf};
+
 use crate::types::{PlanAction, PlanItem};
 
 /// Where pkexec lives; polkit matches this exact path from the policy file.
@@ -36,6 +38,58 @@ pub const MIRROR_APPLY_PATH: &str = "/usr/libexec/kxbps-mirror-apply";
 
 /// The repository helper polkit runs as root.
 pub const REPO_APPLY_PATH: &str = "/usr/libexec/kxbps-repo-apply";
+
+/// The helpers a running binary drives.
+///
+/// A packaged `/usr/bin/kxbps` runs the packaged helpers. Any other binary — a
+/// build in `target/debug`, a release build started from the tree — runs the
+/// helpers built next to it, so a test never drives the rules the last package
+/// shipped. That mistake cost a session: the page called the 0.13.0 helper and
+/// got `errorRepoNotManaged` for a file the current source accepts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HelperPaths {
+    pub mirror: PathBuf,
+    pub repo: PathBuf,
+}
+
+impl HelperPaths {
+    /// The packaged paths, for a binary installed in `/usr/bin`.
+    pub fn installed() -> Self {
+        Self {
+            mirror: PathBuf::from(MIRROR_APPLY_PATH),
+            repo: PathBuf::from(REPO_APPLY_PATH),
+        }
+    }
+
+    /// The helpers `exe` must drive: its own directory first, the packaged
+    /// paths when no sibling was built.
+    pub fn resolve(exe: &Path) -> Self {
+        Self {
+            mirror: helper_path(MIRROR_APPLY_PATH, exe),
+            repo: helper_path(REPO_APPLY_PATH, exe),
+        }
+    }
+}
+
+/// One helper path for a running binary.
+pub fn helper_path(installed: &str, exe: &Path) -> PathBuf {
+    let packaged = Path::new("/usr/bin/kxbps");
+    if exe == packaged {
+        return PathBuf::from(installed);
+    }
+    let Some(dir) = exe.parent() else {
+        return PathBuf::from(installed);
+    };
+    let Some(name) = Path::new(installed).file_name() else {
+        return PathBuf::from(installed);
+    };
+    let sibling = dir.join(name);
+    if sibling.is_file() {
+        sibling
+    } else {
+        PathBuf::from(installed)
+    }
+}
 
 /// The polkit action that authorizes the repository helper.
 pub const REPO_ACTION_ID: &str = "io.github.khame.kxbps.repo";
@@ -268,16 +322,31 @@ fn install_xbps_argv(pkgvers: &[String], force: bool) -> Vec<String> {
 /// helper validates and normalises it, and a refused URL never reaches a
 /// write.
 pub fn mirror_argv(base: &str) -> Vec<String> {
-    Privileged::Mirror(base.to_owned()).argv()
+    mirror_argv_with(Path::new(MIRROR_APPLY_PATH), base)
+}
+
+/// The same argv with the helper a running binary must drive.
+pub fn mirror_argv_with(helper: &Path, base: &str) -> Vec<String> {
+    vec![
+        String::from(PKEXEC),
+        helper.display().to_string(),
+        base.to_owned(),
+    ]
 }
 
 /// The argv of one repository edit.
 pub fn repo_argv(verb: &str, value: &str) -> Vec<String> {
-    Privileged::Repo {
-        verb: verb.to_owned(),
-        value: value.to_owned(),
-    }
-    .argv()
+    repo_argv_with(Path::new(REPO_APPLY_PATH), verb, value)
+}
+
+/// The same argv with the helper a running binary must drive.
+pub fn repo_argv_with(helper: &Path, verb: &str, value: &str) -> Vec<String> {
+    vec![
+        String::from(PKEXEC),
+        helper.display().to_string(),
+        verb.to_owned(),
+        value.to_owned(),
+    ]
 }
 
 /// The argv of one hold change: `pkexec /usr/bin/xbps-pkgdb -m hold|unhold`.
@@ -884,6 +953,51 @@ mod tests {
         assert_eq!(MIRROR_APPLY_PATH, "/usr/libexec/kxbps-mirror-apply");
         assert_eq!(MIRROR_ACTION_ID, "io.github.khame.kxbps.mirror");
         assert_eq!(mirror_argv("https://a/")[1], MIRROR_APPLY_PATH);
+    }
+
+    #[test]
+    fn a_packaged_binary_runs_the_packaged_helpers() {
+        let paths = HelperPaths::resolve(Path::new("/usr/bin/kxbps"));
+        assert_eq!(paths.repo, PathBuf::from(REPO_APPLY_PATH));
+        assert_eq!(paths.mirror, PathBuf::from(MIRROR_APPLY_PATH));
+    }
+
+    #[test]
+    fn a_build_tree_binary_runs_the_helper_built_next_to_it() {
+        let dir = crate::test_support::temp_dir("helpers");
+        let helper = dir.join("kxbps-repo-apply");
+        std::fs::write(&helper, b"#!/bin/sh\n").expect("fixture");
+        let exe = dir.join("kxbps");
+        let paths = HelperPaths::resolve(&exe);
+        assert_eq!(paths.repo, helper, "the built helper wins");
+        assert_eq!(
+            paths.mirror,
+            PathBuf::from(MIRROR_APPLY_PATH),
+            "no mirror helper was built, so the packaged one is the answer"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn argv_names_the_helper_it_was_given() {
+        let helper = Path::new("/tmp/opencode/kxbps-repo-apply");
+        assert_eq!(
+            repo_argv_with(helper, "remove", "10-khame.conf"),
+            [
+                String::from("pkexec"),
+                String::from("/tmp/opencode/kxbps-repo-apply"),
+                String::from("remove"),
+                String::from("10-khame.conf"),
+            ]
+        );
+        assert_eq!(
+            mirror_argv_with(helper, "https://a/"),
+            [
+                String::from("pkexec"),
+                String::from("/tmp/opencode/kxbps-repo-apply"),
+                String::from("https://a/"),
+            ]
+        );
     }
 
     #[test]
