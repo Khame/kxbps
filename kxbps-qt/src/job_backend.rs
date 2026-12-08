@@ -46,11 +46,6 @@ use kxbps_core::types::{PlanAction, PlanReason};
 use kxbps_core::{Exit, PlanItem, TransactionPlan};
 use serde::{Deserialize, Serialize};
 
-/// The argv of the mirror helper, from the one place that defines it.
-fn mirror_argv(base: &str) -> Vec<String> {
-    kxbps_core::mirror_argv(base)
-}
-
 /// The list type the job's `pendingLines` property carries; the name is the one
 /// cxx-qt-lib gives the C++ alias, so the generated property matches it.
 #[allow(non_camel_case_types)]
@@ -417,6 +412,14 @@ impl JobPayload {
     /// `pkexec /usr/libexec/kxbps-mirror-apply <base>`, with the URL as a
     /// single argv element. A payload with neither runs nothing.
     pub fn commands(&self) -> Vec<Vec<String>> {
+        self.commands_with(&kxbps_core::transaction::HelperPaths::installed())
+    }
+
+    /// The same commands, driving the helpers the running binary owns.
+    pub fn commands_with(
+        &self,
+        helpers: &kxbps_core::transaction::HelperPaths,
+    ) -> Vec<Vec<String>> {
         let mut commands = Vec::new();
         // A toggle off removes the shadowing file first, then the package.
         if let Some(repo) = self
@@ -424,7 +427,11 @@ impl JobPayload {
             .as_ref()
             .filter(|repo| (repo.verb == "add" || repo.verb == "remove") && !repo.value.is_empty())
         {
-            commands.push(kxbps_core::transaction::repo_argv(&repo.verb, &repo.value));
+            commands.push(kxbps_core::transaction::repo_argv_with(
+                &helpers.repo,
+                &repo.verb,
+                &repo.value,
+            ));
         }
         if let Some(plan) = TransactionPlan::for_items(&self.items, self.recursive) {
             commands.extend(plan.commands());
@@ -443,7 +450,10 @@ impl JobPayload {
             return commands;
         }
         if let Some(base) = self.mirror.as_ref().filter(|base| !base.is_empty()) {
-            commands.push(mirror_argv(base));
+            commands.push(kxbps_core::transaction::mirror_argv_with(
+                &helpers.mirror,
+                base,
+            ));
         }
         commands
     }
@@ -633,6 +643,32 @@ impl End {
 /// or a package name — so the line names the thing that changed instead of
 /// repeating the tool. A package plan has no single subject and reports its
 /// count.
+/// The verdict of a package transaction that also edits a repository file.
+///
+/// The helper runs first and the worker stops at the first non-zero code, so a
+/// code from the helper's own alphabet is the helper's answer, and naming it
+/// beats the generic "xbps failed with 4".
+fn plan_repo_verdict(code: i32, repo: &RepoRequest) -> Option<Verdict> {
+    if code == 0 {
+        return None;
+    }
+    kxbps_core::repository_edit::RepoError::from_code(code)
+        .map(|_| repo_verdict(code, &repo.value, repo.verb == "remove"))
+}
+
+/// Whether a finished job has to tell the page that started it.
+///
+/// A mirror apply, a repository edit and the official-extra transaction all
+/// change what xbps reads, and the page that started them keeps a busy flag
+/// until it is told. The queue's plan, a hold, a sync and a cache cleanup do
+/// not: their results reach the store through their own paths.
+fn tells_the_page(kind: JobKind) -> bool {
+    matches!(
+        kind,
+        JobKind::MirrorApply | JobKind::RepoApply { .. } | JobKind::Plan
+    )
+}
+
 fn success_line(kind: JobKind, subject: &str, item_count: usize) -> String {
     match kind {
         JobKind::HoldApply { held } => {
@@ -1208,6 +1244,9 @@ pub struct JobBackendRust {
     kind: JobKind,
     /// The base URL of a mirror apply, `None` for a package transaction.
     mirror: Option<String>,
+    /// The repository edit a package transaction runs first, when one is
+    /// present: its refusals are the helper's, not xbps's.
+    repo: Option<RepoRequest>,
     /// Whether the job finished: `cancel`, `pump` and `finish` are no-ops then.
     done: bool,
     /// This job's claim on the single-transaction slot; shared with the worker.
@@ -1237,10 +1276,6 @@ pub struct JobBackendRust {
     last_line: String,
     /// Whether the job is waiting for a lock right now; see [`lock_state`].
     waiting_for_lock: bool,
-    /// Whether this job was told to ask the owner for a fresh system read after
-    /// a successful mirror apply. A package transaction leaves it `false`: its
-    /// success goes through `installed_apply_plan` instead.
-    notify_owner: bool,
     /// The slot holding the cancel flag, so `cancel` can set it.
     cancel: Arc<AtomicBool>,
 }
@@ -1261,10 +1296,14 @@ impl JobBackendRust {
                 .clone()
                 .filter(|base| kind == JobKind::MirrorApply && !base.is_empty())
         };
+        let helpers = kxbps_core::transaction::HelperPaths::resolve(
+            &std::env::current_exe().unwrap_or_default(),
+        );
         Self {
-            commands: payload.commands(),
+            commands: payload.commands_with(&helpers),
             kind,
             mirror,
+            repo: payload.repo.clone(),
             done: false,
             slot: Arc::new(JobSlotState::default()),
             progress: 0,
@@ -1282,7 +1321,6 @@ impl JobBackendRust {
             items_json: String::new(),
             last_line: String::new(),
             waiting_for_lock: false,
-            notify_owner: false,
             cancel: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -1470,8 +1508,17 @@ impl qobject::JobBackend {
         let detail = self.last_line.to_string();
         let verdict = match end {
             End::Exit { code } => {
-                let url = self.mirror.as_deref().unwrap_or("");
-                self.kind.verdict(code, &detail, url)
+                let from_repo = match self.kind {
+                    JobKind::Plan => self
+                        .repo
+                        .as_ref()
+                        .and_then(|repo| plan_repo_verdict(code, repo)),
+                    _ => None,
+                };
+                from_repo.unwrap_or_else(|| {
+                    let url = self.mirror.as_deref().unwrap_or("");
+                    self.kind.verdict(code, &detail, url)
+                })
             }
             other => Verdict::of(other),
         };
@@ -1504,16 +1551,11 @@ impl qobject::JobBackend {
                         qobject::installed_hold_landed(owner);
                     }
                 }
-                // A mirror apply changes `/etc/xbps.d`, not the installed set:
-                // the store must not be touched, and the mirror view re-reads
-                // its system state through the notification below.
-                JobKind::MirrorApply => {
-                    if self.notify_owner && !owner.as_ptr().is_null() {
-                        qobject::installed_mirror_job_landed(owner);
-                    }
-                }
-                // The repositories page owns its own result.
-                JobKind::RepoApply { .. } => {}
+                // A mirror apply and a repository edit change `/etc/xbps.d`,
+                // not the installed set: the store is not touched here, and the
+                // page that started the job re-reads through the notification
+                // below.
+                JobKind::MirrorApply | JobKind::RepoApply { .. } => {}
                 // A sync moves the index on disk, not the installed set: the
                 // update list is recomputed against what xbps just wrote, and
                 // the catalog drops its cache on the job-finished path in QML.
@@ -1529,6 +1571,14 @@ impl qobject::JobBackend {
                     qobject::installed_apply_plan(owner, &items);
                 }
             }
+        }
+        // The page that started a repository job waits for the landing whatever
+        // the outcome. A cancelled password prompt used to leave `applyBusy`
+        // set, so the switches stayed disabled and the page never re-read; a
+        // successful extra install left the switch off for the same reason.
+        // No page registered, no call: `mirror_job_landed` answers to `0`.
+        if tells_the_page(self.kind) && !owner.as_ptr().is_null() {
+            qobject::installed_mirror_job_landed(owner);
         }
     }
 
@@ -1555,7 +1605,6 @@ impl qobject::JobBackend {
             data.lines = lines;
             data.owner_addr = owner.as_mut_ptr() as usize;
             data.items_json = items_json;
-            data.notify_owner = data.mirror.is_some();
             Arc::clone(&data.registry)
         };
 
@@ -2416,5 +2465,48 @@ mod tests {
             "repository 20-x.conf removed."
         );
         assert_eq!(success_line(JobKind::Plan, "", 3), "3 packages processed.");
+    }
+}
+
+#[cfg(test)]
+mod landing_tests {
+    use super::*;
+
+    #[test]
+    fn the_page_is_told_after_every_repository_job() {
+        assert!(tells_the_page(JobKind::MirrorApply));
+        assert!(tells_the_page(JobKind::RepoApply { remove: false }));
+        assert!(tells_the_page(JobKind::RepoApply { remove: true }));
+        assert!(
+            tells_the_page(JobKind::Plan),
+            "the official extra is a plan with one item"
+        );
+    }
+
+    #[test]
+    fn a_refused_repository_edit_names_the_helper_error() {
+        let repo = RepoRequest {
+            verb: String::from("remove"),
+            value: String::from("10-repository-nonfree.conf"),
+        };
+        let verdict = plan_repo_verdict(4, &repo).expect("code 4 is the helper's");
+        assert_eq!(verdict.key, "errorRepoNotManaged");
+        assert!(verdict.failed);
+        assert_eq!(
+            plan_repo_verdict(0, &repo),
+            None,
+            "success is not the helper's to name"
+        );
+        assert!(
+            plan_repo_verdict(1, &repo).is_none(),
+            "1 is xbps's own failure"
+        );
+    }
+
+    #[test]
+    fn a_queue_job_keeps_its_own_path() {
+        assert!(!tells_the_page(JobKind::HoldApply { held: true }));
+        assert!(!tells_the_page(JobKind::Sync));
+        assert!(!tells_the_page(JobKind::CacheClean { deep: false }));
     }
 }
