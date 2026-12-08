@@ -8,6 +8,7 @@
 
 pub mod engine;
 pub mod format;
+pub mod local;
 pub mod mirror_apply;
 pub mod mirror_config;
 pub mod mirrors;
@@ -30,6 +31,10 @@ pub use engine::{
     pending_updates, plan_totals, repos_from_installed, update_signature_of,
 };
 pub use format::{ByteUnit, action_key, byte_decimals, format_bytes, reason_key};
+pub use local::{
+    LocalError, LocalPackage, clean_argv, discard, index_argv, local_repo_dir,
+    parse_binpkg_file_name, stage, staged_names, staged_packages,
+};
 pub use mirror_apply::{
     ApplyRequest, ApplyResult, Cli, Exit, HELPER_PATH, XBPS_QUERY, apply, check_url, last_line,
     verify_argv, verify_repos,
@@ -47,8 +52,8 @@ pub use plan::{
 };
 pub use probe::{PROBE_TIMEOUT, PROBE_TIMEOUT_MS, ProbeError, check_probe_url, measure};
 pub use request::{
-    DryRun, PlanRequest, install_names, installs_as_updates, not_installed, reinstall_names,
-    remove_names,
+    DryRun, PlanRequest, install_names, installs_as_updates, local_repository, not_installed,
+    reinstall_names, remove_names,
 };
 pub use search::rank_search_hits;
 pub use store::{Store, StoreError, data_dir, installed_map};

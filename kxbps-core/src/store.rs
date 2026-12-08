@@ -269,6 +269,31 @@ impl Store {
         self.dirty = true;
     }
 
+    /// Queues a local install for `name`, replacing any entry it already has.
+    pub fn queue_local_install(&mut self, name: &str, source: PathBuf) {
+        self.queue.retain(|item| item.name != name);
+        self.queue.push(QueueItem {
+            name: name.to_owned(),
+            action: QueueAction::Install,
+            source: Some(source),
+        });
+        self.dirty = true;
+    }
+
+    /// Clears a queued item's staged source, keeping the item itself.
+    /// Returns whether anything changed.
+    pub fn unstage_queued(&mut self, name: &str) -> bool {
+        let Some(item) = self.queue.iter_mut().find(|item| item.name == name) else {
+            return false;
+        };
+        if item.source.is_none() {
+            return false;
+        }
+        item.source = None;
+        self.dirty = true;
+        true
+    }
+
     /// Drops every queued operation.
     pub fn clear_queue(&mut self) {
         self.queue.clear();
@@ -1228,6 +1253,44 @@ mod tests {
         store.toggle_queue("htop", QueueAction::Install);
         store.clear_queue();
         assert!(store.queue.is_empty());
+    }
+
+    #[test]
+    fn a_local_install_replaces_an_existing_queue_entry() {
+        let mut store = Store::fresh();
+        store.toggle_queue("ark", QueueAction::Remove);
+        store.queue_local_install(
+            "ark",
+            PathBuf::from("/state/local-repo/ark-1_1.x86_64.xbps"),
+        );
+
+        assert_eq!(
+            store.queue,
+            vec![QueueItem {
+                name: "ark".to_string(),
+                action: QueueAction::Install,
+                source: Some(PathBuf::from("/state/local-repo/ark-1_1.x86_64.xbps")),
+            }]
+        );
+        assert!(store.is_dirty());
+    }
+
+    #[test]
+    fn unstage_queued_clears_only_a_staged_source() {
+        let mut store = Store::fresh();
+        assert!(!store.unstage_queued("absent"));
+
+        store.toggle_queue("vim", QueueAction::Install);
+        assert!(!store.unstage_queued("vim"));
+
+        store.queue_local_install(
+            "vim",
+            PathBuf::from("/state/local-repo/vim-1_1.noarch.xbps"),
+        );
+        assert!(store.unstage_queued("vim"));
+        assert!(store.queue[0].source.is_none());
+        assert_eq!(store.queue[0].action, QueueAction::Install);
+        assert!(!store.unstage_queued("vim"));
     }
 
     #[test]

@@ -25,6 +25,18 @@ impl DryRun {
     }
 }
 
+/// The local repository the queue installs from, if any item came from a file.
+///
+/// Every local item lives in the same state directory, so the first one names
+/// the repository for the whole queue.
+pub fn local_repository(queue: &[QueueItem]) -> Option<String> {
+    queue
+        .iter()
+        .find_map(|item| item.source.as_ref())
+        .and_then(|path| path.parent())
+        .map(|dir| dir.display().to_string())
+}
+
 /// What one dry run should plan.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlanRequest {
@@ -42,6 +54,8 @@ pub struct PlanRequest {
     /// Reinstall an installed package (`xbps-install -f`). Without the flag
     /// xbps answers "already installed" and plans nothing.
     pub force: bool,
+    /// The local repository a file install reads from; `None` for the others.
+    pub repository: Option<String>,
 }
 
 impl PlanRequest {
@@ -85,6 +99,12 @@ impl PlanRequest {
             recursive,
             ..Self::default()
         }
+    }
+
+    /// The same request, reading from one local repository as well.
+    pub fn with_repository(mut self, repository: Option<String>) -> Self {
+        self.repository = repository;
+        self
     }
 
     /// The dry run this request asks for, or `None` when it asks for neither

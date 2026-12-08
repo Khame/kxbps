@@ -124,8 +124,13 @@ impl Transaction {
     /// The argv without pkexec: each pkgver one element, an install starting with
     /// `-S`, or xbps cannot find versions the plan read from memory.
     pub fn xbps_argv(self, pkgvers: &[String]) -> Vec<String> {
+        self.xbps_argv_with(pkgvers, None)
+    }
+
+    /// The same argv, reading from one local repository as well.
+    pub fn xbps_argv_with(self, pkgvers: &[String], repository: Option<&str>) -> Vec<String> {
         match self {
-            Self::Install => install_xbps_argv(pkgvers, false),
+            Self::Install => install_xbps_argv(pkgvers, false, repository),
             Self::Remove { recursive } => {
                 let mut list = vec![String::from(XPBS_REMOVE_PATH)];
                 if recursive {
@@ -140,9 +145,14 @@ impl Transaction {
 
     /// The complete argv list, with pkexec in front.
     pub fn argv(self, pkgvers: &[String]) -> Vec<String> {
-        let mut list = Vec::with_capacity(pkgvers.len() + 3);
+        self.argv_with(pkgvers, None)
+    }
+
+    /// The same argv, reading from one local repository as well.
+    pub fn argv_with(self, pkgvers: &[String], repository: Option<&str>) -> Vec<String> {
+        let mut list = Vec::with_capacity(pkgvers.len() + 5);
         list.push(String::from(PKEXEC));
-        list.extend(self.xbps_argv(pkgvers));
+        list.extend(self.xbps_argv_with(pkgvers, repository));
         list
     }
 
@@ -253,17 +263,27 @@ impl Privileged {
 /// `pkexec /usr/bin/xbps-install -S -y [-f] <pkgvers>`. `-f` is what makes a
 /// reinstall a reinstall; without it xbps answers "already installed".
 pub fn install_argv(pkgvers: &[String], force: bool) -> Vec<String> {
+    install_argv_with(pkgvers, force, None)
+}
+
+/// The same argv, reading from one local repository as well.
+pub fn install_argv_with(pkgvers: &[String], force: bool, repository: Option<&str>) -> Vec<String> {
     let mut list = vec![String::from(PKEXEC)];
-    list.extend(install_xbps_argv(pkgvers, force));
+    list.extend(install_xbps_argv(pkgvers, force, repository));
     list
 }
 
-fn install_xbps_argv(pkgvers: &[String], force: bool) -> Vec<String> {
-    let mut list = Vec::with_capacity(pkgvers.len() + 4);
+fn install_xbps_argv(pkgvers: &[String], force: bool, repository: Option<&str>) -> Vec<String> {
+    let mut list = Vec::with_capacity(pkgvers.len() + 6);
     list.push(String::from(XPBS_INSTALL_PATH));
     list.push(String::from("-S"));
     if force {
         list.push(String::from("-f"));
+    }
+    // The local repository a file install reads from; the configured ones stay.
+    if let Some(dir) = repository {
+        list.push(String::from("--repository"));
+        list.push(dir.to_owned());
     }
     list.push(String::from("-y"));
     list.extend(pkgvers.iter().cloned());
@@ -331,7 +351,11 @@ pub struct TransactionPlan {
 
 impl TransactionPlan {
     /// `None` for an empty plan, which has nothing to run.
-    pub fn for_items(items: &[PlanItem], recursive: bool) -> Option<Self> {
+    pub fn for_items(
+        items: &[PlanItem],
+        recursive: bool,
+        repository: Option<&str>,
+    ) -> Option<Self> {
         let reinstalls: Vec<&PlanItem> = items
             .iter()
             .filter(|item| item.action == PlanAction::Reinstall)
@@ -348,10 +372,14 @@ impl TransactionPlan {
         // A forced install must not carry the plain list: `-f` would reinstall
         // every package in it.
         if !reinstalls.is_empty() {
-            commands.push(install_argv(&pkgvers_of(&reinstalls), true));
+            commands.push(install_argv_with(
+                &pkgvers_of(&reinstalls),
+                true,
+                repository,
+            ));
         }
         if !installs.is_empty() {
-            commands.push(Transaction::Install.argv(&pkgvers_of(&installs)));
+            commands.push(Transaction::Install.argv_with(&pkgvers_of(&installs), repository));
         }
         if !removes.is_empty() {
             commands.push(Transaction::Remove { recursive }.argv(&pkgvers_of(&removes)));
@@ -487,6 +515,7 @@ mod tests {
                 item("vim", PlanAction::Install, None, Some("9.2.1031_1")),
             ],
             false,
+            None,
         )
         .expect("commands");
         assert_eq!(
@@ -653,7 +682,8 @@ mod tests {
     #[test]
     fn a_transaction_plan_is_the_argv_qml_would_read() {
         let items = [item("vim", PlanAction::Install, None, Some("9.2.1031_1"))];
-        let plan = TransactionPlan::for_items(&items, false).expect("a plan has a transaction");
+        let plan =
+            TransactionPlan::for_items(&items, false, None).expect("a plan has a transaction");
         assert_eq!(
             plan.commands(),
             [v(&[
@@ -668,7 +698,7 @@ mod tests {
             Transaction::Install.command_line(&v(&["vim-9.2.1031_1"])),
             "pkexec /usr/bin/xbps-install -S -y vim-9.2.1031_1"
         );
-        assert_eq!(TransactionPlan::for_items(&[], false), None);
+        assert_eq!(TransactionPlan::for_items(&[], false, None), None);
     }
 
     #[test]
@@ -683,7 +713,8 @@ mod tests {
                 Some("2.51.0_1"),
             ),
         ];
-        let plan = TransactionPlan::for_items(&items, false).expect("a mixed plan has commands");
+        let plan =
+            TransactionPlan::for_items(&items, false, None).expect("a mixed plan has commands");
         assert_eq!(
             plan.commands(),
             [
@@ -730,7 +761,8 @@ mod tests {
             item("tzdata", PlanAction::Remove, Some("2025.1_1"), None),
             item("nano", PlanAction::Remove, Some("8.0_1"), None),
         ];
-        let plan = TransactionPlan::for_items(&items, false).expect("a removal plan has commands");
+        let plan =
+            TransactionPlan::for_items(&items, false, None).expect("a removal plan has commands");
         assert_eq!(
             plan.commands(),
             [v(&[
@@ -749,7 +781,8 @@ mod tests {
             item("tzdata", PlanAction::Remove, Some("2025.1_1"), None),
             item("nano", PlanAction::Remove, Some("8.0_1"), None),
         ];
-        let plan = TransactionPlan::for_items(&items, true).expect("a removal plan has commands");
+        let plan =
+            TransactionPlan::for_items(&items, true, None).expect("a removal plan has commands");
         assert_eq!(
             plan.commands(),
             [v(&[
@@ -770,7 +803,8 @@ mod tests {
             item("vim", PlanAction::Install, None, Some("9.2.1031_1")),
             item("tzdata", PlanAction::Remove, Some("2025.1_1"), None),
         ];
-        let plan = TransactionPlan::for_items(&items, true).expect("a mixed plan has commands");
+        let plan =
+            TransactionPlan::for_items(&items, true, None).expect("a mixed plan has commands");
         let commands = plan.commands();
         assert!(
             !commands[0].iter().any(|arg| arg == "-R"),
@@ -800,7 +834,7 @@ mod tests {
                 Some("2.51.0_1"),
             ),
         ];
-        let plan = TransactionPlan::for_items(&items, false).expect("a plan has commands");
+        let plan = TransactionPlan::for_items(&items, false, None).expect("a plan has commands");
         assert_eq!(
             plan.commands(),
             [
@@ -825,7 +859,7 @@ mod tests {
 
     #[test]
     fn an_empty_plan_has_no_commands() {
-        assert_eq!(TransactionPlan::for_items(&[], false), None);
+        assert_eq!(TransactionPlan::for_items(&[], false, None), None);
         assert!(TransactionPlan::default().commands().is_empty());
     }
 
