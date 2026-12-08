@@ -855,7 +855,11 @@ impl qobject::InstalledBackend {
             if !names.is_empty() {
                 let invoke = Pin::get_mut(self.as_mut().rust_mut()).invoke.clone();
                 let mut lines = Vec::new();
-                let _ = discard_and_clean_names(&dir, &names, &*invoke, &mut lines);
+                if let Err((key, args)) =
+                    discard_and_clean_names(&dir, &names, &*invoke, &mut lines)
+                {
+                    set_local_error(self.as_mut(), &key, &args);
+                }
                 self.as_mut().append_check_lines(&lines);
             }
         }
@@ -1294,7 +1298,11 @@ impl qobject::InstalledBackend {
                 if let Ok(dir) = data_dir() {
                     let invoke = Pin::get_mut(self.as_mut().rust_mut()).invoke.clone();
                     let mut lines = Vec::new();
-                    let _ = discard_and_clean_names(&dir, &local, &*invoke, &mut lines);
+                    if let Err((key, args)) =
+                        discard_and_clean_names(&dir, &local, &*invoke, &mut lines)
+                    {
+                        set_local_error(self.as_mut(), &key, &args);
+                    }
                     self.as_mut().append_check_lines(&lines);
                 }
             }
@@ -1837,7 +1845,11 @@ impl qobject::InstalledBackend {
             if let Ok(dir) = data_dir() {
                 let invoke = Pin::get_mut(self.as_mut().rust_mut()).invoke.clone();
                 let mut lines = Vec::new();
-                let _ = discard_and_clean_names(&dir, &local, &*invoke, &mut lines);
+                if let Err((key, args)) =
+                    discard_and_clean_names(&dir, &local, &*invoke, &mut lines)
+                {
+                    set_local_error(self.as_mut(), &key, &args);
+                }
                 self.as_mut().append_check_lines(&lines);
             }
         }
