@@ -615,9 +615,10 @@ pub(crate) fn ensure_dir(dir: &Path) -> Result<(), StoreError> {
             source,
         })?;
     }
-    // Ownership failures are ignored here.
-    let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
-    Ok(())
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).map_err(|source| StoreError::Io {
+        path: dir.to_path_buf(),
+        source,
+    })
 }
 
 /// What one state file held.
@@ -1520,6 +1521,14 @@ mod tests {
         fs::set_permissions(&target, fs::Permissions::from_mode(0o750)).expect("loosen again");
         store.save_at(&target).expect("save");
         assert_eq!(mode(&target), 0o700, "save_at tightens an existing dir");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_directory_that_cannot_be_tightened_is_an_error() {
+        // procfs rejects chmod even for root.
+        let error = ensure_dir(Path::new("/proc/self")).expect_err("chmod fails");
+        assert!(matches!(error, StoreError::Io { .. }), "{error:?}");
     }
 
     #[test]
