@@ -1794,6 +1794,18 @@ Frankfurt|https://repo-de.voidlinux.org/|EU|Germany|1
         assert!(check_url("https://repo-default.voidlinux.org/current").is_err());
         assert!(check_url("http://repo-default.voidlinux.org/").is_err());
         assert!(check_url("").is_err());
+        assert!(check_url("https://repo.example/\ninclude=/etc/passwd").is_err());
+    }
+
+    #[test]
+    fn a_newline_in_the_url_is_refused_before_any_write() {
+        let dir = tempdir("newline-injection");
+        let path = dir.join("00-repository-main.conf");
+        fs::write(&path, MAIN).expect("fixture");
+        let result = apply(request(&path), "https://repo.example/\ninclude=/etc/passwd");
+        assert_eq!(result.exit, Exit::UrlRefused, "{}", result.detail);
+        assert_eq!(fs::read_to_string(&path).expect("read"), MAIN);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

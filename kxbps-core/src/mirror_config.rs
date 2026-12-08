@@ -241,6 +241,9 @@ pub fn parse_repository_conf(input: &str) -> Result<SystemConfig, ConfigError> {
 /// Validates repository value, splits base and tail.
 pub fn check_repository_value(value: &str) -> Result<SystemConfig, ConfigError> {
     let line = format!("repository={value}");
+    if value.chars().any(|c| c < ' ' || c == '\u{7f}') {
+        return Err(parse_error(&line, ParseReason::NotAUrl));
+    }
     if let Err(ProbeError::PlainHttp) = check_probe_url(value) {
         return Err(parse_error(&line, ParseReason::PlainHttp));
     }
@@ -814,6 +817,23 @@ mod tests {
     fn other_keys_are_not_repository_values() {
         let text = "repository-lock=/var/lock/xbps\nrepository=https://a.example/\n";
         assert_eq!(parse(text).base, "https://a.example/");
+    }
+
+    #[test]
+    fn control_characters_in_a_repository_value_are_refused() {
+        for value in [
+            "https://repo.example/\ninclude=/etc/passwd",
+            "https://repo.example/\rinclude=/etc/passwd",
+            "https://repo.example/\0x",
+            "https://repo.example/a\tb",
+            "https://repo.example/\u{7f}",
+        ] {
+            assert_eq!(
+                check_repository_value(value).unwrap_err().reason_text(),
+                ParseReason::NotAUrl.text(),
+                "{value:?}"
+            );
+        }
     }
 
     #[test]
