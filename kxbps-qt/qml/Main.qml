@@ -17,54 +17,45 @@ import "views"
 Kirigami.ApplicationWindow {
     id: root
 
-    // 16:10, clamped to the screen: at 2x the nominal width exceeds 1280 px, and
-    // an oversized window clips its own toolbar.
+    // 16:10, clamped to the screen.
     width: Math.min(Kirigami.Units.gridUnit * 72, Screen.width * 0.9)
     height: Math.min(Kirigami.Units.gridUnit * 42, Screen.height * 0.9)
     minimumWidth: Math.min(Kirigami.Units.gridUnit * 34, Screen.width * 0.9)
     minimumHeight: Math.min(Kirigami.Units.gridUnit * 28, Screen.height * 0.9)
 
-    // Below 60 grid units the toolbar drops its words and the sidebar narrows;
-    // the unit scales, so a 1280 px window at 2x is 35 units, not 70.
+    // Below 60 gu: compact layout.
     readonly property bool narrow: width < Kirigami.Units.gridUnit * 60
-    // QQmlApplicationEngine does not show the root window on its own.
+    // The engine does not show it.
     visible: true
     title: i18nd("kxbps", "KXbps")
 
-    // The window draws its own header; the Kirigami toolbar would repeat the
-    // page title above it.
+    // The window draws its header.
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
 
 
-    // Which sidebar entry is active. The package sections share one view and
-    // differ only by the model's filter.
+    // Active sidebar entry.
     property string section: Sections.packages
 
-    // The pages that show records rather than a form: they take the View colour set,
-    // which is how Kirigami's own pages pick between the Base and the window colour.
+    // Record pages take the View set.
     readonly property bool dataPage: section === Sections.packages
                                      || section === Sections.mirrors
                                      || section === Sections.repositories
                                      || section === Sections.history
 
-    // The current or last finished job, kept until the next transaction starts so
-    // the status strip and the log drawer stay readable afterwards.
+    // Current or last finished job.
     property var job: null
     property bool showJobResult: false
 
-    // A transaction owns the install set, so the keys that change state yield
-    // while it runs; the navigation, search and log keys stay live.
+    // State-changing keys yield to a job.
     readonly property bool jobRunning: job !== null && !job.done
     // One operation at a time.
     readonly property bool operationRunning: installedBackend.planLoading || jobRunning
 
-    // The one sentence the status strip carries when a transaction never started: the
-    // direct queue path dry-runs without a dialog, so a refusal has nowhere else to appear.
+    // Strip sentence for a silent refusal.
     property string stripMessage: ""
     property bool stripMessageIsError: false
 
-    // Milliseconds since the job was handed over. The 250 ms pass is what makes
-    // the log live: queued lines land while xbps runs, not in one burst after.
+    // Job age; the log ticks live.
     property real jobElapsed: 0
 
     Timer {
@@ -124,12 +115,10 @@ Kirigami.ApplicationWindow {
             return i18nd("kxbps", "Another transaction is running")
         case "jobFailed":
             return i18nd("kxbps", "Transaction failed")
-        // The success verdict carries no argument: the URL was named a moment
-        // ago in the dialog.
+        // The URL was named already.
         case "mirrorApplyDone":
             return i18nd("kxbps", "Mirror applied.")
-        // The mirror is written but `xbps-install -S` did not finish, so the
-        // package lists are still short; the sentence has to say both.
+        // Mirror written, index refresh failed.
         case "mirrorSyncFailed":
             return i18nd("kxbps", "Mirror set, but the package index could not be refreshed: %1", job.labelArg)
         case "repoAddDone":
@@ -156,8 +145,7 @@ Kirigami.ApplicationWindow {
             return i18nd("kxbps", "Removing it would leave xbps without a repository.")
         case "errorRepoIo":
             return i18nd("kxbps", "Could not write the repository configuration.")
-        // The helper's failures. `labelArg` carries only the first verdict
-        // argument, which for these keys is the helper's English sentence.
+        // Helper verdicts; arg is its sentence.
         case "errorMirrorUrlRefused":
             return i18nd("kxbps", "The helper refused the mirror URL.")
         case "errorMirrorWrite":
@@ -174,37 +162,34 @@ Kirigami.ApplicationWindow {
         return ""
     }
 
-    // The xbps reads behind the details pane and the Available listing.
+    // Reads behind details and listing.
     QueryBackend {
         id: catalogBackend
     }
 
-    // Owns the store: the package model, the queue, planning and applying.
+    // Owns the store and queue.
     InstalledBackend {
         id: installedBackend
-        // The query façade answers `search`/`get` from the same snapshot; without
-        // this wiring its results would report every package as not installed.
+        // Same snapshot for the query façade.
         queryBackend: catalogBackend
     }
 
-    // The version string the About dialog shows.
+    // Version shown in About.
     AppBackend {
         id: appBackend
     }
 
-    // The mirror list, its probe batch and the persisted selection.
+    // Mirror list, probe and selection.
     MirrorBackend {
         id: mirrorBackend
         owner: installedBackend
     }
 
-    // The user's preferences. `owner` must come first: a write before the owner
-    // attaches is overwritten by the block the store hands over on attach.
+    // Owner first; later writes lose.
     PrefsBackend {
         id: prefsBackend
         owner: installedBackend
-        // Once, after the owner's block is adopted: the file on disk is made to
-        // match the saved switch.
+        // Sync the file once adopted.
         Component.onCompleted: syncAutostart()
     }
 
@@ -215,8 +200,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The tray icon is a StatusNotifierItem owned by C++: the menu goes over
-    // D-Bus, so Wayland has no widget popup to grab.
+    // Tray menu goes over D-Bus.
     Binding {
         target: trayBackend
         property: "updateCount"
@@ -235,30 +219,25 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // `--tray` starts with the window hidden: that is what the autostart entry
-    // runs, and the argv is read here so the Rust side needs no argument parser.
+    // `--tray` starts hidden.
     Component.onCompleted: {
         if (Qt.application.arguments.indexOf("--tray") >= 0) {
             visible = false
         }
-        // The catalog fills the first frame; the worker thread fills the real list
-        // a moment later.
+        // Catalog fills the first frame.
         installedBackend.packages.filter = "installed"
         installedBackend.reload()
-        // Runs after the local read so the table appears immediately; the backend
-        // decides whether the schedule is due.
+        // Local read first, then schedule.
         if (installedBackend.checkUpdates(false, root.nowMinuteOfDay())) {
-            // The Available listing is read from the index on disk, which only
-            // moves on sync; this asks the repositories for theirs in memory.
+            // Available reads the index on disk.
             catalogBackend.refreshListSearch("", false)
         }
-        // `--filter <token>` opens on a given page, so a launcher entry or the
-        // tray's "show updates" needs no second window.
+        // `--filter` opens on a page.
         const at = Qt.application.arguments.indexOf("--filter")
         if (at >= 0 && at + 1 < Qt.application.arguments.length) {
             root.selectFilter(Qt.application.arguments[at + 1])
         }
-        // `--section <name>` opens on a page, for screenshots and for launchers.
+        // `--section` opens on a page.
         const sectionAt = Qt.application.arguments.indexOf("--section")
         if (sectionAt >= 0 && sectionAt + 1 < Qt.application.arguments.length) {
             const name = Qt.application.arguments[sectionAt + 1]
@@ -268,13 +247,10 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // Whether the tray icon is registered right now: hiding the window without a
-    // registered icon would leave the process unreachable.
+    // Tray registered right now?
     readonly property bool trayRegistered: trayBackend !== null && trayBackend.registered
 
-    // A window that is hidden while the icon is not registered cannot be reached:
-    // the same wait covers a start in the tray and a close the tray intercepted.
-    // Once the window is back it stays back; nothing hides it but the user.
+    // Hidden needs a registered icon.
     Timer {
         id: trayFallback
         interval: 15000
@@ -287,12 +263,10 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // `visible` must describe the real state, or a close the tray intercepted still
-    // counts as a close. `quitting` tells the closing handler which came from Quit.
+    // `visible` mirrors the real state.
     property bool quitting: false
 
-    // Whether the window was maximized when it went to the tray, so it comes back
-    // the way the user left it instead of plain windowed.
+    // Restores the previous maximize state.
     property bool maximizedBeforeTray: false
 
     // Tray, notification, second launch.
@@ -316,8 +290,7 @@ Kirigami.ApplicationWindow {
         showWindow()
     }
 
-    // The backend writes the bookkeeping in the same call that offers the
-    // announcement. The hook stays because two callers pass through it.
+    // Two callers pass through this hook.
 
     onClosing: function(close) {
         if (root.quitting) {
@@ -328,15 +301,13 @@ Kirigami.ApplicationWindow {
             root.visible = false
             return
         }
-        // Without an icon the window is the only way back, so closing is quitting:
-        // the same path the tray Quit action takes.
+        // No icon: closing quits.
         close.accepted = false
         root.quitting = true
         Qt.quit()
     }
 
-    // The close path is the only way the window leaves the screen, so the
-    // visibility tracker only remembers whether it was maximized.
+    // Only the maximize state is kept.
     onVisibilityChanged: function(visibility) {
         if (visibility === Window.Maximized) {
             root.maximizedBeforeTray = true
@@ -345,8 +316,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The sidebar is the only navigation, so every page change goes through this
-    // function. A filter change also clears the repository pattern.
+    // Every page change goes through here.
     function selectFilter(token) {
         section = Sections.packages
         root.clearSearch()
@@ -356,22 +326,19 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The field takes the text over when the user types, which breaks its
-    // binding to the view: a clear from code has to hand the binding back, or
-    // the old text stays on screen while the list is already unfiltered.
+    // Typing breaks the field binding.
     function clearSearch() {
         packagesView.clearSearch()
         toolbarSearch.text = Qt.binding(function() { return packagesView.searchText })
     }
 
-    // Minutes since midnight, as the daily schedule reads the clock.
+    // Minutes since midnight.
     function nowMinuteOfDay() {
         const now = new Date()
         return now.getHours() * 60 + now.getMinutes()
     }
 
-    // A scheduled check; the backend decides whether the schedule is due, so a
-    // failed attempt is not retried on every tick.
+    // The backend owns the schedule.
     function runScheduledCheck() {
         installedBackend.reload()
         if (installedBackend.checkUpdates(false, root.nowMinuteOfDay())) {
@@ -379,7 +346,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The interval schedule; it runs in the tray too, so the timer never stops.
+    // The interval timer never stops.
     Timer {
         interval: prefsBackend.updateCheckMinutes * 60 * 1000
         running: prefsBackend.checkSchedule === "interval"
@@ -388,7 +355,7 @@ Kirigami.ApplicationWindow {
         onIntervalChanged: restart()
     }
 
-    // One minute is enough: the backend holds the daily time and the gap.
+    // One minute is enough.
     Timer {
         interval: 60 * 1000
         running: prefsBackend.checkSchedule === "daily"
@@ -396,16 +363,14 @@ Kirigami.ApplicationWindow {
         onTriggered: root.runScheduledCheck()
     }
 
-    // The same check after a local read: the index only knows the last sync, and
-    // the backend skips it when the last check is younger than its gap.
+    // Same check after a local read.
     function checkOnShow() {
         if (root.visible) {
             root.runScheduledCheck()
         }
     }
 
-    // The header follows the filter, not the sidebar entry: clicking "Orphans"
-    // must not keep saying "Installed".
+    // Header follows the filter, not sidebar.
     function headerTitle() {
         if (section === Sections.mirrors) {
             return i18nd("kxbps", "Mirrors")
@@ -442,22 +407,20 @@ Kirigami.ApplicationWindow {
     }
 
     function headerSubtitle(count) {
-        // The mirror page has no subtitle: its count is already in the table footer.
+        // Mirrors: the footer counts.
         if (section === Sections.settings) {
             return i18nd("kxbps", "Notifications and startup")
         }
         return ""
     }
 
-    // The muted band above the page. A page with no subtitle adds none rather than
-    // trailing a separator into the band.
+    // No subtitle, no separator.
     function headerLine(count) {
         const subtitle = headerSubtitle(count)
         return subtitle.length > 0 ? headerTitle() + " · " + subtitle : headerTitle()
     }
 
-    // The sentence for a missing privileged half, chosen by the backend's key; a
-    // disabled button with no reason is the bug this names.
+    // Why Apply is disabled.
     function mirrorHelperText(key) {
         switch (key) {
         case "errorMirrorHelperMissing":
@@ -487,11 +450,19 @@ Kirigami.ApplicationWindow {
     // Read sentences, shared with the table.
     XbpsErrors { id: xbpsErrors }
 
+    // Read failure: cleared by success.
+    readonly property string readFailureText: i18nd("kxbps", "The package list could not be read. See the log.")
+
     // One failure: log once, open drawer.
     function logFailure(details) {
         if (details.length > 0) {
             installedBackend.checkLog.appendFailure(details)
         }
+    }
+
+    // Verdicts whose detail is the log.
+    readonly property bool jobLabelIsDiagnostic: {
+        return job !== null && job.labelKey === "jobXbpsFailed"
     }
 
     // A refusal stays beside its control.
@@ -509,13 +480,13 @@ Kirigami.ApplicationWindow {
             root.showRefusal(refusal)
             return
         }
-        // The backend releases the previous job when it hands over the next.
+        // The backend releases the old job.
         job = started
         jobElapsed = 0
         showJobResult = false
-        // The sentence described a queue that has now become a transaction.
+        // The sentence described the queue.
         root.stripMessage = ""
-        // The drawer scrolls itself: its list follows the last line.
+        // Szuflada idzie za ostatnią linią.
         logDrawer.expand()
     }
 
@@ -530,15 +501,14 @@ Kirigami.ApplicationWindow {
     Connections {
         target: installedBackend
         function onQueueCountChanged() {
-            // The plan prunes entries xbps called already installed.
+            // The plan prunes installed entries.
             if (installedBackend.planPruning) {
                 return
             }
-            // A queue change invalidates the plan a dialog shows. The pending
-            // request goes too: its answer must not reopen the dialog.
+            // A queue change invalidates the plan.
             root.planPending = 0
             root.applyDirectly = false
-            // The sentence described the queue the user just changed.
+            // The sentence described the old queue.
             root.stripMessage = ""
             if (planDialog.opened) {
                 planDialog.close()
@@ -547,21 +517,18 @@ Kirigami.ApplicationWindow {
                 root.showJobResult = false
             }
         }
-        // One revision per store mutation, including the hold toggle the counters
-        // cannot see; the query facade receives the same snapshot.
+        // One revision per store mutation.
         function onStateRevisionChanged() {
         }
     }
 
-    // Whether the next announcement may leave the start sequence: the start switch
-    // gates it, and a popup that went out closes the sequence.
+    // The start switch gates the offer.
     property bool startupOffer: true
 
-    // The notification tries once per start, when the first read answers.
+    // One try per start.
     property bool startNotified: false
 
-    // Why the last call was silent: the window was on screen, so the offer was
-    // deferred rather than dropped, and a timer retries it.
+    // Why the last call was silent.
     property bool announcementDeferred: false
 
     function updateStartNotified() {
@@ -572,15 +539,14 @@ Kirigami.ApplicationWindow {
         root.considerAnnouncement()
     }
 
-    // Offers one announcement and keeps the reminder cycle in step: a delivered
-    // popup arms the reminder, a deferred one arms the retry.
+    // One offer; the reminder follows.
     function considerAnnouncement() {
         if (notifierLoader.item === null) {
             return
         }
         const kind = notifierLoader.item.consider(root.visible, root.startupOffer)
         if (kind !== "") {
-            // A popup went out, so the start gate closes for the next cycle.
+            // A popup closes the start gate.
             root.startupOffer = false
         }
         if (kind === "first") {
@@ -590,15 +556,13 @@ Kirigami.ApplicationWindow {
             reminderTimer.stop()
             root.announcementDeferred = false
         } else {
-            // Nothing sent. A window on screen deferred the offer, so it is due the
-            // moment the window is hidden; otherwise only the timer can change it.
+            // Nothing sent; the window deferred it.
             root.announcementDeferred = root.visible
             reminderTimer.stop()
         }
     }
 
-    // The one reminder, three hours after the first popup. A restart past the mark
-    // is caught by the start call; this only covers a running instance.
+    // One reminder, three hours later.
     Timer {
         id: reminderTimer
         interval: 3 * 60 * 60 * 1000
@@ -609,14 +573,12 @@ Kirigami.ApplicationWindow {
     Connections {
         target: installedBackend
         function onLoadingChanged() {
-            // The answer arrives before `loading` turns false, so the counters and
-            // the signature are already current here.
+            // Counters are current when it arrives.
             if (!installedBackend.loading) {
                 root.updateStartNotified()
             }
         }
-        // A reload while the window sits in the tray. The first consideration
-        // belongs to the start sequence; a later one is a check while open.
+        // A reload while in the tray.
         function onPendingSignatureChanged() {
             const first = !root.startNotified
             root.updateStartNotified()
@@ -627,15 +589,13 @@ Kirigami.ApplicationWindow {
             root.considerAnnouncement()
         }
 
-        // The dock badge: Plasma's task manager reads the count from Qt's Unity
-        // `LauncherEntry.Update` signal, and zero clears it. `--tray` has no button.
+        // Dock badge via Unity LauncherEntry.
         function onUpdatesCountChanged() {
             appBackend.setBadge(installedBackend.updatesCount)
         }
     }
 
-    // A click on the popup. The bus refuses activation without a token on Wayland,
-    // so visibility is what the user is guaranteed, not activation.
+    // Wayland refuses activation without a token.
     Connections {
         target: appBackend
         function onNotificationActivated() {
@@ -643,16 +603,12 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The table's second consumer. `Qt.WindowShortcut` is the default and what
-    // the window needs: a key fires whatever holds the focus, but not while a
-    // dialog is open. A row without `run` documents a key another surface owns
-    // and binds nothing here.
+    // Window shortcuts; rows without run.
     Item {
         Repeater {
             model: root.shortcutTable
 
-            // The row is an Item because a Repeater only accepts those; the
-            // `Shortcut` inside it takes the window from the parent item.
+            // Item wrapper for the Repeater.
             delegate: Item {
                 required property var modelData
 
@@ -692,30 +648,28 @@ Kirigami.ApplicationWindow {
             root.showUpdates()
         }
         function onQuitRequested() {
-            // The flag first, or `onClosing` hides the window and leaves the
-            // process running with no tray to bring it back.
+            // Flag first, or closing hides it.
             root.quitting = true
             Qt.quit()
         }
     }
 
-    // No notify signal on the orphan count; read it against `stateRevision`.
+    // No signal; read against stateRevision.
     readonly property int orphansCount: {
         installedBackend.stateRevision
         return installedBackend.orphansCount()
     }
 
-    // Orphans not queued yet; the bulk button turns off at zero.
+    // Orphans still unqueued.
     readonly property int orphansToQueue: {
         installedBackend.stateRevision
         installedBackend.queueCount
         return installedBackend.orphansToQueue()
     }
 
-    // The request id waiting for its plan; 0 means nothing is pending.
+    // Pending request id; 0 means none.
     property real planPending: 0
-    // True while a plan is computed only to be applied at once: the dry run still
-    // turns the queue into exact versions and sizes, but the queue is the confirmation.
+    // Apply directly; the queue confirms.
     property bool applyDirectly: false
 
     Connections {
@@ -723,24 +677,21 @@ Kirigami.ApplicationWindow {
         function onDoneChanged() {
             if (root.job !== null && root.job.done) {
                 root.showJobResult = true
-                // A transaction can move the index; the next Available visit reads
-                // it instead of the cached listing.
+                // A transaction moves the index.
                 catalogBackend.invalidateListSearch()
-                // It also moved the installed set, and a failed exit code does not
-                // mean nothing happened: without this read the update list keeps
-                // showing what was just applied.
+                // The installed set moved too.
                 installedBackend.reload()
                 root.logJobError()
             }
         }
     }
 
-    // The confirm surface: queue plan, system plan, named install and the cascade
-    // plan BlockedDialog produces all arrive here.
+    // Every plan arrives here.
     PlanDialog {
         id: planDialog
         installedBackend: installedBackend
         busy: root.jobRunning
+        timestamps: prefsBackend.logTimestamps
         onJobStarted: (started) => root.startJob(started, "")
         onApplyRefused: (reason) => {
             planDialog.refusalText = root.refusalText(reason)
@@ -759,8 +710,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // One `.xbps` file: only its path is queued here. The copy into the state
-    // directory is made when the plan is applied, so cancelling writes nothing.
+    // Only the path is queued here.
     FileDialog {
         id: packageFileDialog
         title: i18nd("kxbps", "Open a package file")
@@ -771,16 +721,14 @@ Kirigami.ApplicationWindow {
         onAccepted: {
             const path = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
             installedBackend.addLocalPackage(path)
-            // The queue is where the file lands; show it without a second click.
-            // Nothing ran yet, so the log stays closed.
+            // The queue shows the picked file.
             if (installedBackend.localError.length === 0) {
                 root.selectFilter("queued")
             }
         }
     }
 
-    // A probe writes into the log, so the drawer opens as it would for a
-    // transaction.
+    // A probe writes into the log.
     Connections {
         target: mirrorBackend
         function onProbingChanged() {
@@ -790,8 +738,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // Closing the dialog abandons its pending request, or an answer arriving after
-    // Cancel would find its id live and reopen the dialog.
+    // Closing abandons the pending request.
     Connections {
         target: planDialog
         function onClosed() {
@@ -800,8 +747,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The dry run answered: build the plan and hand it to the dialog, which owns and
-    // releases it from then on.
+    // The dialog owns the plan now.
     Connections {
         target: installedBackend
         function onPlanReady(payloadJson, request) {
@@ -818,8 +764,7 @@ Kirigami.ApplicationWindow {
             }
             if (root.applyDirectly) {
                 root.applyDirectly = false
-                // A blocked transaction cannot run, and the dialog is the only
-                // surface naming what still needs the packages.
+                // Blocked: the dialog names why.
                 if (plan.isBlocked) {
                     planDialog.showPlan(plan)
                     return
@@ -868,7 +813,7 @@ Kirigami.ApplicationWindow {
         id: restartDialog
         installedBackend: installedBackend
         onRestartRequested: {
-            // The flag first, or `onClosing` hides the window instead of quitting.
+            // Flag first, or closing hides it.
             root.quitting = true
             Qt.quit()
         }
@@ -883,8 +828,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // Applying the selected mirror rewrites the file xbps reads, for every user: the
-    // pkexec prompt is the confirmation and the drawer carries the helper's log.
+    // pkexec confirms; the drawer logs.
     function applySystemMirror() {
         const started = mirrorBackend.applySystemMirror()
         // The backend names the reason.
@@ -892,8 +836,7 @@ Kirigami.ApplicationWindow {
     }
 
 
-    // The sidebar's filter entries, most used first: installed, updates, search,
-    // then the queue and the diagnostic filters. Repositories are search-only.
+    // Sidebar filters, most used first.
     readonly property var filterEntries: [
         { token: "installed", label: i18nd("kxbps", "Installed"), icon: Icons.installed },
         { token: "updates", label: i18nd("kxbps", "Upgradable"), icon: Icons.updates, alert: true },
@@ -904,10 +847,7 @@ Kirigami.ApplicationWindow {
         { token: "held", label: i18nd("kxbps", "Held"), icon: Icons.locked }
     ]
 
-    // Every window shortcut lives here and nowhere else: the Repeater below
-    // turns a row into a `Shortcut`, and the help page renders the same rows, so
-    // the keys and the cheat sheet cannot drift apart. Key labels are never
-    // typed by hand; `StandardKey` and the platform produce them.
+    // One shortcut table, help reads it.
     readonly property var shortcutTable: [
         { keys: StandardKey.Find,
           description: i18nd("kxbps", "Focus the package search"),
@@ -968,23 +908,20 @@ Kirigami.ApplicationWindow {
           run: function() { root.quitting = true; Qt.quit() } }
     ]
 
-    // Refreshing xbps: the installed set and the repository list are two different
-    // reads, and the cached listing drops with them so Available re-reads the index.
+    // Refresh drops the cached listing.
     function refreshAll() {
         installedBackend.reload()
         mirrorBackend.refreshSystem()
         catalogBackend.invalidateListSearch()
     }
 
-    // The queue, applied from the toolbar's Apply and the drawer's Review. Marking
-    // is the confirmation, so the dry run is silent: the password prompt comes first.
+    // Marking is the confirmation.
     function reviewQueue() {
         if (installedBackend.queueCount === 0 || root.operationRunning) {
             return
         }
         root.stripMessage = ""
-        // A removal carries the `-R` choice, so it goes through the dialog;
-        // everything else applies from the queue.
+        // A removal goes through the dialog.
         const direct = installedBackend.queueRemoveCount() === 0
         const request = installedBackend.openQueuePlan(true)
         if (request === 0) {
@@ -1072,12 +1009,17 @@ Kirigami.ApplicationWindow {
         // Empty table: strip names the read.
         function onReadErrorChanged() {
             if (installedBackend.readError.length === 0) {
+                // The sentence described the old read.
+                if (root.stripMessage === root.readFailureText) {
+                    root.stripMessage = ""
+                    root.stripMessageIsError = false
+                }
                 return
             }
             root.logFailure(xbpsErrors.readText(installedBackend.readError,
                                                installedBackend.readErrorArgs))
             root.stripMessageIsError = true
-            root.stripMessage = i18nd("kxbps", "The package list could not be read. See the log.")
+            root.stripMessage = root.readFailureText
         }
     }
 
@@ -1101,7 +1043,7 @@ Kirigami.ApplicationWindow {
         return root.checkText()
     }
 
-    // Silent dry run: failure logged, notice shown.
+    // Silent dry run: log or notice.
     function showPlanMessage(plan) {
         let text = ""
         let failed = true
@@ -1125,12 +1067,9 @@ Kirigami.ApplicationWindow {
 
     pageStack.initialPage: Kirigami.Page {
         padding: 0
-        // The page carries no header of its own: the window draws one toolbar, and a
-        // second title would repeat what the selected sidebar row says.
+        // The window draws the header.
 
-        // Kirigami's own rule: a page that lists records takes the View colour set and
-        // its Base background, a form page keeps the window's. The chrome around the
-        // page is always the window colour, so the two never merge.
+        // Kirigami's colour rule: records or form.
         Kirigami.Theme.colorSet: root.dataPage ? Kirigami.Theme.View : Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
         background: Rectangle {
@@ -1141,21 +1080,18 @@ Kirigami.ApplicationWindow {
             anchors.fill: parent
             spacing: 0
 
-            // The persistent sidebar. Navigation, not decoration: its rows
-            // change what the table shows and nothing else.
+            // Sidebar navigates, it does not decorate.
             Rectangle {
                 Layout.preferredWidth: Kirigami.Units.gridUnit * (root.narrow ? 10 : 12.5)
                 Layout.minimumWidth: Kirigami.Units.gridUnit * (root.narrow ? 10 : 12.5)
                 Layout.maximumWidth: Kirigami.Units.gridUnit * (root.narrow ? 10 : 12.5)
                 Layout.fillHeight: true
-                // Chrome, not data: the window colour, so the sidebar reads as the
-                // frame around the recessed page.
+                // Chrome colour, not data.
                 Kirigami.Theme.colorSet: Kirigami.Theme.Window
                 Kirigami.Theme.inherit: false
                 color: Kirigami.Theme.backgroundColor
 
-                // The sidebar's edge: a Separator draws its line from the theme's
-                // `frameContrast`, so the line follows any palette and stays quiet.
+                // Separator follows the theme palette.
                 Kirigami.Separator {
                     anchors.right: parent.right
                     anchors.top: parent.top
@@ -1273,8 +1209,7 @@ Kirigami.ApplicationWindow {
                         Layout.topMargin: Kirigami.Units.smallSpacing
                     }
 
-                    // Settings sits at the bottom, the place a desktop
-                    // application keeps it.
+                    // Settings sits at the bottom.
                     NavItem {
                         Layout.fillWidth: true
                         label: i18nd("kxbps", "Settings")
@@ -1283,8 +1218,7 @@ Kirigami.ApplicationWindow {
                         onClicked: root.section = Sections.settings
                     }
 
-                    // The architecture is not exposed by any backend; the dot shows
-                    // whether the last read failed.
+                    // Architecture is missing; show the read.
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.leftMargin: Kirigami.Units.smallSpacing
@@ -1311,21 +1245,19 @@ Kirigami.ApplicationWindow {
                 }
             }
 
-            // The page column: one toolbar, the page, the xbps log strip, the
-            // status bar. Nothing above the toolbar repeats what it says.
+            // Toolbar, page, log strip, status.
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 0
 
-                // The window toolbar exists only where it carries an action: the
-                // package list and the mirrors page.
+                // A toolbar only where it acts.
                 Rectangle {
                     Layout.fillWidth: true
                     visible: root.section === Sections.packages || root.section === Sections.mirrors
                     implicitHeight: toolbarLayout.implicitHeight
                                     + Kirigami.Units.smallSpacing * 2
-                    // The toolbar is chrome: the window colour, not the page's Base.
+                    // Toolbar is chrome.
                     Kirigami.Theme.colorSet: Kirigami.Theme.Window
                     Kirigami.Theme.inherit: false
                     color: Kirigami.Theme.backgroundColor
@@ -1345,15 +1277,13 @@ Kirigami.ApplicationWindow {
                         anchors.bottomMargin: Kirigami.Units.smallSpacing
                         spacing: Kirigami.Units.smallSpacing
 
-                        // No menu button: navigation is the sidebar and every page action
-                        // sits on this toolbar.
+                        // No menu; the sidebar navigates.
                         ActionButton {
                             icon.name: Icons.refresh
                             caption: i18nd("kxbps", "Refresh")
                             Accessible.name: i18nd("kxbps", "Refresh")
                             enabled: !installedBackend.loading
-                            // The updates page has its own sync button, which asks for
-                            // the password; a plain re-read would be the weaker one.
+                            // Sync asks for the password.
                             visible: !(installedBackend.packages
                                       && installedBackend.packages.filter === "updates")
                             onClicked: root.refreshAll()
@@ -1363,8 +1293,7 @@ Kirigami.ApplicationWindow {
                             id: toolbarSearch
                             Layout.fillWidth: true
                             Layout.minimumWidth: Kirigami.Units.gridUnit * 6
-                            // The repository query belongs to the package page; a
-                            // pattern typed here would change that page too.
+                            // The pattern belongs to packages.
                             visible: root.section === Sections.packages
                             placeholderText: i18nd("kxbps", "Search packages…")
                             text: packagesView.searchText
@@ -1372,17 +1301,15 @@ Kirigami.ApplicationWindow {
                             onAccepted: packagesView.submitSearch()
                         }
 
-                        // The package page's actions, one group with one spacing, so
-                        // a change never lands inside a set of buttons.
+                        // One group, one spacing.
                         RowLayout {
                             visible: root.section === Sections.packages
                             Layout.alignment: Qt.AlignVCenter
                             spacing: Kirigami.Units.smallSpacing
 
-                            // The two bulk gestures: below 60 gu they keep their icons
-                            // and drop the words, so the row stays one line.
+                            // Below 60 gu, icons only.
                             ActionButton {
-                                // Marking orphans queues a removal, not an update.
+                                // Orphans queue removal, not update.
                                 visible: installedBackend.packages !== null
                                          && installedBackend.packages.filter === "orphans"
                                 caption: i18nd("kxbps", "Mark all for removal")
@@ -1395,8 +1322,7 @@ Kirigami.ApplicationWindow {
                             }
 
                             ActionButton {
-                                // This gesture belongs to Updates; other filters have
-                                // their own.
+                                // Updates owns this gesture.
                                 visible: installedBackend.packages !== null
                                          && installedBackend.packages.filter === "updates"
                                 caption: i18nd("kxbps", "Mark all upgrades")
@@ -1408,8 +1334,7 @@ Kirigami.ApplicationWindow {
                                 onClicked: installedBackend.queueAllUpdates()
                             }
 
-                            // The queue page owns the gesture: a file lands in the
-                            // queue, so the picker lives where the row appears.
+                            // The queue page owns the picker.
                             ActionButton {
                                 visible: installedBackend.packages !== null
                                          && installedBackend.packages.filter === "queued"
@@ -1434,15 +1359,13 @@ Kirigami.ApplicationWindow {
                                 onClicked: installedBackend.clearQueue()
                             }
 
-                            // The one accent action: it opens the dry run, the only step
-                            // that can change the system.
+                            // Accent action: opens the dry run.
                             ActionButton {
                                 caption: installedBackend.queueCount > 0
                                          ? i18ndp("kxbps", "Apply (%1)", "Apply (%1)", installedBackend.queueCount)
                                          : i18nd("kxbps", "Apply")
                                 icon.name: Icons.apply
-                                // The frame separates the accent action from the flat
-                                // controls around it.
+                                // Frame separates the accent action.
                                 flat: false
                                 highlighted: installedBackend.queueCount > 0
                                 enabled: installedBackend.queueCount > 0
@@ -1451,8 +1374,7 @@ Kirigami.ApplicationWindow {
                             }
                         }
 
-                        // The mirrors page has no search field, so the row needs an
-                        // explicit stretch to push its actions right.
+                        // No search here; stretch the row.
                         Item {
                             Layout.fillWidth: true
                             visible: root.section === Sections.mirrors
@@ -1463,8 +1385,7 @@ Kirigami.ApplicationWindow {
                             Layout.alignment: Qt.AlignVCenter
                             spacing: Kirigami.Units.smallSpacing
 
-                            // A menu button, not a combo box: the native combo paints
-                            // its value on the border, where no QML padding moves it.
+                            // Menu button: the native combo clips.
                             ActionButton {
                                 id: regionFilter
                                 caption: {
@@ -1474,11 +1395,9 @@ Kirigami.ApplicationWindow {
                                            ? entries[index] + " \u25BE"
                                            : "\u25BE"
                                 }
-                                // A filter, not an action: the gap says so, and the
-                                // buttons keep their own tighter spacing.
+                                // A filter, not an action.
                                 Layout.rightMargin: Kirigami.Units.largeSpacing
-                                // Baselines, not boxes: a label with a descender sits a
-                                // pixel lower when centred, which reads as out of line.
+                                // Align baselines, not boxes.
                                 Layout.alignment: Qt.AlignBaseline
                                 Accessible.name: i18nd("kxbps", "Mirror filter")
                                 onClicked: regionMenu.open()
@@ -1504,8 +1423,7 @@ Kirigami.ApplicationWindow {
                                 }
                             }
 
-                            // "Check", not "Check all": the batch covers the rows the
-                            // filter leaves visible.
+                            // The batch covers visible rows.
                             ActionButton {
                                 caption: i18nd("kxbps", "Check")
                                 Layout.alignment: Qt.AlignBaseline
@@ -1516,13 +1434,12 @@ Kirigami.ApplicationWindow {
                                 onClicked: mirrorBackend.probeAll()
                             }
 
-                            // Writing `/etc/xbps.d` needs root, so the button only
-                            // opens a confirmation; the job dialog carries progress.
+                            // Root needs a confirmation first.
                             ActionButton {
                                 caption: i18nd("kxbps", "Apply to system")
                                 Layout.alignment: Qt.AlignBaseline
                                 icon.name: Icons.apply
-                                // The other accent action: it writes /etc/xbps.d.
+                                // This one writes /etc/xbps.d.
                                 flat: false
                                 enabled: mirrorBackend.pending
                                          && !mirrorBackend.probing
@@ -1535,8 +1452,7 @@ Kirigami.ApplicationWindow {
                     }
                 }
 
-                // The page's own title, kept as a single muted line so the toolbar stays
-                // one row and the table starts as high as it can.
+                // One muted title line.
                 QQC2.Label {
                     Layout.fillWidth: true
                     Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -1621,6 +1537,7 @@ Kirigami.ApplicationWindow {
                     Layout.fillWidth: true
                     job: root.job
                     jobLabel: root.jobLabel
+                    jobLabelIsDiagnostic: root.jobLabelIsDiagnostic
                     preparing: installedBackend.planLoading
                     showResult: root.showJobResult
                     message: root.stripMessage
@@ -1648,16 +1565,14 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The repository list is read once at start, and again whenever the
-    // Mirrors page or a job changes what xbps reads.
+    // Repositories read at start and after.
     onVisibleChanged: {
         if (visible) {
             mirrorBackend.refreshSystem()
-            // A window brought back from the tray shows a list as old as the
-            // last check; the backend skips this when that check is fresh.
+            // A fresh check on return.
             root.checkOnShow()
         } else if (root.announcementDeferred) {
-            // The window was hidden: the deferred announcement is due now.
+            // The deferred announcement is due.
             root.considerAnnouncement()
         }
     }

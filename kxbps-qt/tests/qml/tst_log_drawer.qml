@@ -26,7 +26,7 @@ Item {
             count += 1
         }
 
-        // One failed operation, as the log model records it.
+        // One failure, as the model records.
         function fail(stamp, summary) {
             add(stamp, "kxbps: " + summary)
             failureRevision += 1
@@ -292,6 +292,21 @@ Item {
             logSource.fail("13:50:00", "xbps failed with exit code 2")
             wait(10)
             verify(drawer.expanded)
+        }
+
+        function test_a_failure_opens_on_its_own_line() {
+            for (let i = 0; i < 40; i++) {
+                logSource.add("13:46:00", "filler line " + i)
+            }
+            wait(10)
+            drawer.expanded = false
+            wait(10)
+            logSource.fail("13:51:00", "xbps failed with exit code 2")
+            wait(20)
+            verify(drawer.expanded)
+            verify(window.logScroll.contentY + window.logScroll.height
+                   >= window.logScroll.contentHeight - Kirigami.Units.smallSpacing,
+                   "the summary must be in view")
         }
 
         function test_a_closed_drawer_survives_further_lines() {

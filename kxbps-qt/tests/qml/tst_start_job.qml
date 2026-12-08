@@ -38,6 +38,8 @@ Item {
         id: backend
         property string localError: ""
         property var localErrorArgs: []
+        property string checkErrorKey: ""
+        property string checkSentence: ""
         property var checkLog: log
     }
 
@@ -150,10 +152,20 @@ Item {
         root.logFailure(root.jobLabel)
     }
 
+    function checkErrorArrived() {
+        if (installedBackend.checkErrorKey.length === 0) {
+            return
+        }
+        root.logFailure(installedBackend.checkSentence)
+    }
+
     Connections {
         target: backend
         function onLocalErrorChanged() {
             root.localErrorArrived()
+        }
+        function onCheckErrorKeyChanged() {
+            root.checkErrorArrived()
         }
     }
 
@@ -181,6 +193,8 @@ Item {
             root.showJobResult = false
             backend.localError = ""
             backend.localErrorArgs = []
+            backend.checkErrorKey = ""
+            backend.checkSentence = ""
             log.lines = []
             log.failureRevision = 0
         }
@@ -260,6 +274,21 @@ Item {
             verify(root.stripMessageIsError)
             compare(log.lines.length, 0)
             compare(log.failureRevision, 0)
+        }
+
+        function test_a_failed_check_logs_one_sentence() {
+            backend.checkSentence = "No network connection. The update list could not be refreshed."
+            backend.checkErrorKey = "checkOffline"
+            compare(log.lines.length, 1)
+            compare(log.lines[0], "kxbps: " + backend.checkSentence)
+            compare(log.failureRevision, 1)
+        }
+
+        function test_a_recovered_check_is_not_an_event() {
+            backend.checkSentence = "sentence"
+            backend.checkErrorKey = "checkOffline"
+            backend.checkErrorKey = ""
+            compare(log.failureRevision, 1, "only the failure is an event")
         }
 
         function test_a_failed_job_logs_once() {

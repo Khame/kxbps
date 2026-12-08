@@ -67,12 +67,31 @@ Item {
         }
     }
 
-    // A failure opens once; lines never.
+    // A failure opens on its line.
+    function expandToLatest() {
+        if (expanded) {
+            return
+        }
+        expand()
+        if (logArea.selectedText.length > 0) {
+            return
+        }
+        logScroll.followToken += 1
+        const token = logScroll.followToken
+        Qt.callLater(function() {
+            if (token === logScroll.followToken
+                    && logArea.selectedText.length === 0) {
+                logScroll.scrollToEnd()
+            }
+        })
+    }
+
+    // A failure opens once.
     Connections {
         target: drawer.lines
         ignoreUnknownSignals: true
         function onFailureRevisionChanged() {
-            drawer.expand()
+            drawer.expandToLatest()
         }
     }
 
@@ -228,7 +247,7 @@ Item {
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.largeSpacing * 2
             visible: !drawer.hasLines
-            text: i18nd("kxbps", "Nothing has run on this page yet.")
+            text: i18nd("kxbps", "Nothing has run yet.")
             color: Kirigami.Theme.disabledTextColor
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap

@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The sentence for a failed xbps read, shared by the table, the details pane and
-// the files dialog. An unknown key returns "" so the caller adds its own.
+// A failed xbps read sentence.
 
 import QtQml
 
@@ -31,7 +30,7 @@ QtObject {
         case "errorXbpsTimeout":
             return i18nd("kxbps", "%1 did not answer within %2 seconds.", a, b)
         case "errorXbpsExit":
-            // A dangling colon when xbps exits with an empty stderr.
+            // Avoids a dangling colon.
             return c.length > 0
                    ? i18nd("kxbps", "%1 failed with exit code %2: %3", a, b, c)
                    : i18nd("kxbps", "%1 failed with exit code %2.", a, b)

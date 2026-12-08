@@ -9,11 +9,25 @@ Item {
     height: 600
 
     QtObject {
+        id: stubLog
+        property int count: 0
+        property var rows: []
+        function joinedText(timestamps) {
+            return rows.join("\n")
+        }
+        function add(line) {
+            rows.push(line)
+            count += 1
+        }
+    }
+
+    QtObject {
         id: backend
         property int applyCalls: 0
         property var nextStarted: null
         property var released: []
         property string applyRefusal: ""
+        property var checkLog: stubLog
 
         function applyPlan(plan) {
             applyCalls += 1
@@ -61,7 +75,7 @@ Item {
             (c) => c.text !== undefined && c.text === text)
     }
 
-    // A dry run whose verdict only repeats what xbps printed.
+    // A dry run repeating only xbps.
     function diagnosticPlan() {
         const plan = window.plan()
         plan.hasRows = false
@@ -109,6 +123,9 @@ Item {
             strip.message = ""
             strip.checkMessage = ""
             strip.checkIsError = false
+            strip.jobLabelIsDiagnostic = false
+            stubLog.rows = []
+            stubLog.count = 0
         }
 
         function test_apply_refusal_keeps_the_plan_and_reports_the_reason() {
@@ -205,11 +222,32 @@ Item {
             compare(strip.statusText, "Finished.")
         }
 
+        function test_the_dialog_panel_shows_the_log() {
+            stubLog.add("kxbps: xbps-install exited with 2: ERROR: transaction failed")
+            planDialog.showPlan(window.diagnosticPlan())
+            verify(planDialog.hasLog)
+            planDialog.logOpen = true
+            const area = window.findControl(planDialog.contentItem,
+                (c) => c.readOnly === true && c.selectByMouse === true)
+            verify(area !== null, "the dialog must carry a log view")
+            verify(area.text.indexOf("ERROR: transaction failed") >= 0)
+        }
+
         function test_a_failed_job_shows_the_outcome_only() {
             strip.job = { done: true, failed: true, progress: 100, cancellable: false }
             strip.jobLabel = "xbps failed with exit code 2"
+            strip.jobLabelIsDiagnostic = true
             strip.showResult = true
             compare(strip.statusText, i18nd("kxbps", "Operation failed. See the log."))
+            verify(strip.statusIsError)
+        }
+
+        function test_a_recovery_warning_keeps_its_sentence() {
+            strip.job = { done: true, failed: true, progress: 100, cancellable: false }
+            strip.jobLabel = "The index for repository X could not be fetched, and the new configuration could not be removed."
+            strip.jobLabelIsDiagnostic = false
+            strip.showResult = true
+            compare(strip.statusText, strip.jobLabel)
             verify(strip.statusIsError)
         }
 

@@ -3,8 +3,7 @@
 
 //! QML-facing bridge for KXbps.
 
-// Keep the Quick Controls extras crate in the link graph: its initializer archive is
-// only pulled in by the linker when some Rust code references the crate.
+// Keeps the extras crate linked.
 #[allow(unused_imports)]
 use cxx_qt_lib_extras as _;
 
@@ -41,11 +40,10 @@ pub mod xbps_plan;
 pub mod xbps_runner;
 pub mod xbps_snapshot;
 
-/// The version every surface shows: the About dialog, `--version`, and the header of the
-/// manual page.
+/// Version for About, CLI and manual.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// A one-line warning when this binary embeds QML older than the tree.
+/// Warns when embedded QML is stale.
 pub fn stale_qml_hint() -> Option<String> {
     if !cfg!(debug_assertions) {
         return None;
@@ -61,9 +59,9 @@ pub fn stale_qml_hint() -> Option<String> {
     ))
 }
 
-/// The text the About page reports about this build.
+/// What About reports about this build.
 pub mod about {
-    /// `"Void Linux (xcb)"` — the product name and the Qt platform plugin.
+    /// Product name and Qt platform plugin.
     pub fn platform_label(pretty: &str, plugin: &str) -> String {
         if plugin.is_empty() {
             pretty.to_string()
@@ -72,8 +70,7 @@ pub mod about {
         }
     }
 
-    /// The block "Copy to clipboard" puts on the clipboard: one library per
-    /// line, version after the name, the platform last.
+    /// The About clipboard block.
     pub fn libraries_text(version: &str, kf: &str, qt: &str, platform: &str) -> String {
         format!("KXbps {version}\nKDE Frameworks {kf}\nQt {qt}\n{platform}")
     }
@@ -90,14 +87,13 @@ pub mod qobject {
         include!("cxx-qt-lib/qqmlengine.h");
         type QQmlEngine = cxx_qt_lib::QQmlEngine;
 
-        // Implemented in `src/k18n_shim.cpp`; `Pin<&mut T>` is passed as `T&`.
+        // Implemented in k18n_shim.cpp.
         include!("k18n_shim.h");
 
         #[cxx_name = "kxbps_setup_i18n"]
         fn setup_i18n(engine: Pin<&mut QQmlEngine>);
 
-        /// Implemented in `src/k18n_shim.cpp`; caps the application font at
-        /// 10 pt before the QML engine starts.
+        /// Caps the font before QML starts.
         #[cxx_name = "kxbps_set_compact_font"]
         fn set_compact_font();
 
@@ -107,8 +103,7 @@ pub mod qobject {
         #[cxx_name = "kxbps_install_fonts"]
         fn install_fonts(engine: Pin<&mut QQmlEngine>);
 
-        /// Implemented in `src/style_shim.cpp`; stops the desktop style from
-        /// underlining button mnemonics.
+        /// Stops underlined button mnemonics.
         include!("style_shim.h");
 
         #[cxx_name = "kxbps_set_plain_buttons"]
@@ -143,12 +138,10 @@ pub mod qobject {
         #[cxx_name = "kxbps_test_quit_after"]
         fn test_quit_after(delay_ms: i32);
 
-        // Implemented in `src/backend_shim.cpp`; Qt Widgets owns the native
-        // tray, so QML asks before it creates a `SystemTrayIcon`.
+        // Qt Widgets owns the native tray.
         include!("backend_shim.h");
 
-        // Implemented in `src/about_shim.cpp`; the About page reports the
-        // libraries this build actually links against, not a copied string.
+        // About reports the linked libraries.
         include!("about_shim.h");
 
         #[cxx_name = "kxbps_qt_version"]
@@ -176,49 +169,45 @@ pub mod qobject {
             owner: Pin<&mut QObject>,
         );
 
-        // Connects this object to the notification server's `ActionInvoked` signal once per
-        // process; the signal calls `onNotificationAction`.
+        // One ActionInvoked connection per process.
         #[cxx_name = "kxbps_notification_watch_actions"]
         fn notification_watch_actions(owner: Pin<&mut QObject>);
 
-        // The dock badge, through stock Qt: `QGuiApplication::setBadgeNumber` publishes the
-        // Unity `LauncherEntry.Update` signal that Plasma's task manager draws as a number
+        // Dock badge via Qt's badge number.
         #[cxx_name = "kxbps_set_badge"]
         fn set_badge_on_dock(count: i64);
     }
 
-    // `auto_cxx_name` turns `update_count` into the QML-facing `updateCount`;
-    // without it CXX-Qt exposes the raw snake_case name to QML.
+    // `auto_cxx_name` gives QML camelCase.
     #[auto_cxx_name]
     unsafe extern "RustQt" {
         #[qobject]
         #[qml_element]
         #[qproperty(i32, update_count)]
-        /// Whether this session has a tray host; constant for the run.
+        /// Tray host present; constant per run.
         #[qproperty(bool, tray_available, READ, CONSTANT)]
         type AppBackend = super::AppBackendRust;
 
         #[qinvokable]
         fn version(self: &AppBackend) -> QString;
 
-        /// The Qt runtime the window is using, shown in About.
+        /// Qt runtime, shown in About.
         #[qinvokable]
         fn qt_version(self: &AppBackend) -> QString;
 
-        /// The KDE Frameworks version KXbps was built against, shown in About.
+        /// Frameworks version, shown in About.
         #[qinvokable]
         fn kf_version(self: &AppBackend) -> QString;
 
-        /// The product name and the Qt platform plugin, shown in About.
+        /// Product and platform, in About.
         #[qinvokable]
         fn platform_name(self: &AppBackend) -> QString;
 
-        /// The "Copy to clipboard" block of the About page.
+        /// About's clipboard block.
         #[qinvokable]
         fn libraries_text(self: &AppBackend) -> QString;
 
-        /// Announces a set of available updates. The strings arrive already
-        /// translated; this only forwards them to the session bus.
+        /// Forwards a translated announcement.
         #[qinvokable]
         fn notify(
             self: Pin<&mut AppBackend>,
@@ -228,23 +217,21 @@ pub mod qobject {
             action: &QString,
         );
 
-        /// Publishes the update count as the dock badge, or clears it when the
-        /// count is zero. Called from QML whenever `updatesCount` moves.
+        /// Publishes the badge, clears at zero.
         #[qinvokable]
         fn set_badge(self: &AppBackend, count: i32);
 
-        // Called by `backend_shim.cpp`: the notification server answered a popup with its
-        // id, or with `none` when the call failed.
+        // The server's answer: id or none.
         #[qinvokable]
         #[cxx_name = "rememberNotificationId"]
         fn remember_notification_id(self: Pin<&mut AppBackend>, id: &QString);
 
-        // A D-Bus slot, called when the user clicks the popup's default action.
+        // The popup's default action.
         #[qinvokable]
         #[cxx_name = "onNotificationAction"]
         fn on_notification_action(self: Pin<&mut AppBackend>, id: u32, key: &QString);
 
-        /// The user clicked the update popup: the window should come back.
+        /// The update popup was clicked.
         #[qsignal]
         fn notification_activated(self: Pin<&mut AppBackend>);
     }
@@ -254,22 +241,20 @@ pub mod qobject {
 pub struct AppBackendRust {
     update_count: i32,
     tray_available: bool,
-    /// Ids the notification server handed out for this process's popups, newest last.
+    /// Server ids, newest last.
     notification_ids: Vec<u32>,
 }
 
-/// How many notification ids are remembered: enough for the popups a tray session produces
-/// before the user acts.
+/// Enough ids for a tray session.
 const REMEMBERED_NOTIFICATION_IDS: usize = 10;
 
-/// The number the dock badge shows: the update count, never negative.
+/// The badge number, never negative.
 fn badge_value(count: i32) -> i64 {
     i64::from(count.max(0))
 }
 
 impl Default for AppBackendRust {
-    /// The tray answer is fixed for the run, so it is read once, when QML
-    /// instantiates the backend (the application already exists by then).
+    /// Tray answer fixed for the run.
     fn default() -> Self {
         Self {
             update_count: 0,
@@ -280,29 +265,29 @@ impl Default for AppBackendRust {
 }
 
 impl qobject::AppBackend {
-    /// Application version shown in the About dialog.
+    /// Version in About.
     fn version(&self) -> cxx_qt_lib::QString {
         cxx_qt_lib::QString::from(crate::VERSION)
     }
 
-    /// The Qt runtime the window is using.
+    /// Qt runtime in use.
     fn qt_version(&self) -> cxx_qt_lib::QString {
         qobject::system_qt_version()
     }
 
-    /// The KDE Frameworks version this build was compiled against.
+    /// Frameworks version compiled against.
     fn kf_version(&self) -> cxx_qt_lib::QString {
         qobject::system_kf_version()
     }
 
-    /// The product name and the Qt platform plugin.
+    /// Product and platform plugin.
     fn platform_name(&self) -> cxx_qt_lib::QString {
         let pretty = qobject::system_platform_pretty().to_string();
         let plugin = qobject::system_platform_plugin().to_string();
         cxx_qt_lib::QString::from(crate::about::platform_label(&pretty, &plugin))
     }
 
-    /// The "Copy to clipboard" block: one library per line.
+    /// Clipboard block, one library per line.
     fn libraries_text(&self) -> cxx_qt_lib::QString {
         let kf = qobject::system_kf_version().to_string();
         let qt = qobject::system_qt_version().to_string();
@@ -315,7 +300,7 @@ impl qobject::AppBackend {
         ))
     }
 
-    /// Forwards one announcement to the desktop's notification service.
+    /// Forwards one announcement.
     fn notify(
         self: Pin<&mut Self>,
         summary: &cxx_qt_lib::QString,
@@ -323,19 +308,17 @@ impl qobject::AppBackend {
         icon: &cxx_qt_lib::QString,
         action: &cxx_qt_lib::QString,
     ) {
-        // The C++ side needs the generated `QObject` itself, and it never stores the
-        // pointer: the async reply writes the id back through `rememberNotificationId`.
+        // C++ borrows it, never stores it.
         let this = cxx_qt::casting::Upcast::<cxx_qt::QObject>::upcast_pin(self);
         qobject::notify(summary, body, icon, action, this);
     }
 
-    /// Publishes the update count as the dock badge, or clears it.
+    /// Publishes the badge, or clears it.
     fn set_badge(&self, count: i32) {
         qobject::set_badge_on_dock(badge_value(count));
     }
 
-    /// Keeps the id the notification server answered with; `none` is a failed
-    /// call and is dropped.
+    /// Keeps the id; none is dropped.
     fn remember_notification_id(mut self: Pin<&mut Self>, id: &cxx_qt_lib::QString) {
         let Some(id) = id.to_string().parse::<u32>().ok() else {
             return;
@@ -349,8 +332,7 @@ impl qobject::AppBackend {
         }
     }
 
-    /// A click on some popup: ours when the id matches one this process sent
-    /// and the action is `default`.
+    /// Ours: id matches and default action.
     fn on_notification_action(mut self: Pin<&mut Self>, id: u32, key: &cxx_qt_lib::QString) {
         if key.to_string() != "default" {
             return;
@@ -359,7 +341,7 @@ impl qobject::AppBackend {
             let data = self.as_mut().rust_mut().get_mut();
             match data.notification_ids.iter().position(|known| *known == id) {
                 Some(at) => {
-                    // One click per popup: a repeated action is ignored.
+                    // A repeated click is ignored.
                     data.notification_ids.remove(at);
                     true
                 }
@@ -372,20 +354,19 @@ impl qobject::AppBackend {
     }
 }
 
-/// Registers the `org.kde.kxbps` QML module (types and QML resources).
+/// Registers the QML module.
 pub fn init() {
     cxx_qt::init_qml_module!("org.kde.kxbps");
 }
 
-/// Installs the KI18n `KLocalizedContext` on the engine's root context so QML can call
-/// `i18nd()` / `i18n()`.
+/// Makes `i18nd()` callable in QML.
 pub fn setup_i18n(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
     use cxx_qt::casting::Upcast;
 
     qobject::setup_i18n(Upcast::<cxx_qt_lib::QQmlEngine>::upcast_pin(engine));
 }
 
-/// Caps the application font at 10 pt.
+/// Caps the font at 10 pt.
 pub fn set_compact_font() {
     qobject::set_compact_font();
 }
@@ -397,12 +378,12 @@ pub fn install_fonts(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
     qobject::install_fonts(Upcast::<cxx_qt_lib::QQmlEngine>::upcast_pin(engine));
 }
 
-/// Stops the desktop style from underlining the keyboard mnemonic in a button label.
+/// Stops underlined button mnemonics.
 pub fn set_plain_buttons() {
     qobject::set_plain_buttons();
 }
 
-/// Creates the tray icon and installs it as the `trayBackend` context property.
+/// Installs the tray backend property.
 pub fn install_tray(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
     use cxx_qt::casting::Upcast;
 
@@ -473,11 +454,10 @@ pub fn test_quit_after_start() {
     qobject::test_quit_after(delay);
 }
 
-/// The module URI is spelled out in four independent literals that no compiler check
-/// connects: `build.rs` (`QmlModule::new`), this file (`init_qml_module!`).
+/// The URI lives in four places.
 #[cfg(test)]
 mod uri_guard {
-    /// The double-quoted literal that follows `marker` in `source`.
+    /// The literal after `marker`.
     fn quoted_after(source: &str, marker: &str) -> String {
         let start = source
             .find(marker)
@@ -505,8 +485,7 @@ mod uri_guard {
             "the URI `init()` registers differs from the one `build.rs` declares"
         );
 
-        // `cxx-qt-build` serves the module's resources below the URI with dots
-        // turned into separators.
+        // Resources sit below the dotted URI.
         let uri_path = declared.replace('.', "/");
         assert_eq!(
             quoted_after(main_rs, "QUrl::from(\""),
@@ -526,8 +505,7 @@ mod uri_guard {
     }
 }
 
-/// A finished job changes the installed set, and the update list is built from it:
-/// without a read after the job the page keeps showing what was just applied.
+/// A job changes the installed set.
 #[cfg(test)]
 mod settled_job_guard {
     #[test]
@@ -694,8 +672,8 @@ mod plan_busy_guard {
         assert!(STRIP.contains("i18nd(\"kxbps\", \"Operation failed. See the log.\")"));
         assert!(STRIP.contains("i18nd(\"kxbps\", \"The update check failed. See the log.\")"));
         assert!(
-            STRIP.contains("if (job !== null && job.failed === true)"),
-            "a failed transaction must not repeat its verdict in the strip"
+            STRIP.contains("job.failed === true && bar.jobLabelIsDiagnostic"),
+            "only a diagnostic verdict goes neutral"
         );
         assert!(STRIP.contains("if (bar.checkIsError)"));
         assert!(
@@ -723,9 +701,26 @@ mod plan_busy_guard {
         );
         assert!(PACKAGES.contains("i18nd(\"kxbps\", \"The search failed. See the log.\")"));
         assert!(MAIN.contains("function onReadErrorChanged"));
+        assert!(MAIN.contains("readonly property string readFailureText"));
         assert!(
-            MAIN.contains("i18nd(\"kxbps\", \"The package list could not be read. See the log.\")")
+            MAIN.contains("root.stripMessage === root.readFailureText"),
+            "a successful read must clear the old sentence"
         );
+    }
+
+    #[test]
+    fn a_recovery_warning_keeps_its_sentence() {
+        assert!(STRIP.contains("property bool jobLabelIsDiagnostic"));
+        assert!(STRIP.contains("bar.jobLabelIsDiagnostic"));
+        assert!(MAIN.contains("job.labelKey === \"jobXbpsFailed\""));
+        assert!(MAIN.contains("jobLabelIsDiagnostic: root.jobLabelIsDiagnostic"));
+    }
+
+    #[test]
+    fn the_dialog_log_shows_for_any_failure() {
+        assert!(PLAN.contains("readonly property bool hasLog"));
+        assert!(PLAN.contains("visible: dialog.hasLog"));
+        assert!(PLAN.contains("joinedText(dialog.timestamps)"));
     }
 
     #[test]
@@ -957,7 +952,7 @@ mod slot_isolation_guard {
     }
 }
 
-/// The dock badge shows the update count, and zero means "no badge".
+/// Badge shows the count; zero clears.
 #[cfg(test)]
 mod badge_value_tests {
     use super::badge_value;
@@ -977,8 +972,7 @@ mod badge_value_tests {
     }
 }
 
-/// The version lives in `Cargo.toml`, but two files cannot read it: the manual page and the
-/// AppStream metadata are shipped as they are written.
+/// Two files repeat the version.
 #[cfg(test)]
 mod version_guard {
     use super::VERSION;
@@ -1201,7 +1195,7 @@ mod about_tests {
 
 #[cfg(test)]
 mod about_runtime_tests {
-    //! The two values the About page reports from the libraries this build links against.
+    //! Two values from the linked libraries.
 
     #[test]
     fn the_qt_version_comes_from_the_runtime() {
@@ -1227,15 +1221,13 @@ mod about_runtime_tests {
     }
 }
 
-/// The window's shortcut table is the only place a key is declared: the
-/// cheat sheet renders the same rows, so a key the table does not carry is a
-/// key the help cannot show and the tests cannot guard.
+/// One table for keys and help.
 #[cfg(test)]
 mod shortcut_guard {
     const MAIN: &str = include_str!("../qml/Main.qml");
     const HELP: &str = include_str!("../qml/views/HelpView.qml");
 
-    /// One entry per `{ keys: …` row, its lines joined into one string.
+    /// One entry per row, joined.
     fn rows(source: &str) -> Vec<String> {
         let mut rows = Vec::new();
         let mut current: Option<String> = None;
@@ -1259,7 +1251,7 @@ mod shortcut_guard {
         rows
     }
 
-    /// The key a row binds, as the table writes it.
+    /// The key a row binds.
     fn key_of(row: &str) -> String {
         row.trim_start_matches("{ keys:")
             .split(',')
@@ -1309,7 +1301,7 @@ mod shortcut_guard {
         );
     }
 
-    // The keys that change the system state while the queue is only a queue.
+    // Keys that change state yield.
     fn is_state_changing(key: &str) -> bool {
         matches!(
             key,
@@ -1521,10 +1513,18 @@ mod log_drawer_guard {
     }
 
     #[test]
-    fn a_failure_opens_the_drawer_once() {
+    fn a_failure_opens_on_its_own_line() {
         assert!(DRAWER.contains("function onFailureRevisionChanged()"));
-        assert!(DRAWER.contains("drawer.expand()"));
-        assert!(!DRAWER.contains("function onCountChanged() {\n            drawer.expand()"));
+        assert!(DRAWER.contains("drawer.expandToLatest()"));
+        assert!(DRAWER.contains("function expandToLatest()"));
+        let sync = DRAWER
+            .split("function syncText()")
+            .nth(1)
+            .expect("the drawer has no syncText");
+        let body = &sync[..sync
+            .find("Component.onCompleted")
+            .expect("syncText never ends")];
+        assert!(!body.contains("expand()"), "a line must not reopen it");
     }
 
     #[test]

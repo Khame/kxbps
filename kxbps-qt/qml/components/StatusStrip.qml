@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The thin bar at the bottom: what the tool is doing and the way into the xbps log; counts
-// live in the page footer, so this bar answers one question only.
+// Bottom bar: state and log access.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -16,20 +15,19 @@ Rectangle {
 
     property var job
     property string jobLabel
+    // The log repeats this label.
+    property bool jobLabelIsDiagnostic: false
     // Dry run in flight.
     property bool preparing: false
-    // False once the queue is used again; the last transaction's result must
-    // not outlive its state.
+    // The result must not outlive it.
     property bool showResult: false
-    // Why a transaction never started: a dry run xbps refused, or one that
-    // found nothing to do.
+    // Why a transaction never started.
     property string message: ""
     property bool messageIsError: false
-    // The last update check's sentence; below a running job and a dry-run
-    // message, because the user's own action is more recent.
+    // Last check sentence, below newer actions.
     property string checkMessage: ""
     property bool checkIsError: false
-    // Whether the log drawer below is open.
+    // Whether the log drawer is open.
     property bool logOpen: false
 
     signal cancelRequested()
@@ -40,7 +38,7 @@ Rectangle {
 
     // Outcome here, reason in the log.
     readonly property string resultText: {
-        if (job !== null && job.failed === true) {
+        if (job !== null && job.failed === true && bar.jobLabelIsDiagnostic) {
             return i18nd("kxbps", "Operation failed. See the log.")
         }
         return bar.jobLabel
@@ -90,13 +88,12 @@ Rectangle {
         return bar.checkLine.length > 0 && checkIsError
     }
 
-    // The status bar is chrome, like the toolbar and the sidebar.
+    // Chrome, like toolbar and sidebar.
     Kirigami.Theme.colorSet: Kirigami.Theme.Window
     Kirigami.Theme.inherit: false
     color: Kirigami.Theme.backgroundColor
 
-    // The buttons are the same height as every other action; the strip grows
-    // with them instead of clipping their bottom border.
+    // Grows with its buttons.
     implicitHeight: row.implicitHeight + Kirigami.Units.smallSpacing * 2
 
     Kirigami.Separator {
@@ -139,8 +136,7 @@ Rectangle {
         }
 
         ActionButton {
-            // A cancel is only possible before xbps exists; hide it once it
-            // runs.
+            // Cancel works only before xbps starts.
             visible: bar.running && (bar.job === null || bar.job.cancellable)
             caption: i18nd("kxbps", "Cancel")
             icon.name: "dialog-cancel"

@@ -157,7 +157,7 @@ pub struct LogModelRust {
     failure_revision: u32,
 }
 
-/// Failure line, apart from raw xbps output.
+/// Failure line, apart from raw output.
 fn failure_line(summary: &str) -> Option<String> {
     (!summary.is_empty()).then(|| format!("kxbps: {summary}"))
 }

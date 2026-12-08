@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The confirmation surface for a resolved transaction plan.
+// Confirmation surface for a plan.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -14,8 +14,7 @@ Kirigami.Dialog {
 
     property var installedBackend
     property var plan: null
-    // A dry run is a process; until it answers the dialog says so instead of
-    // showing an empty plan.
+    // Waits for the dry run.
     property bool loading: false
     property string loadingText: ""
     // The transaction slot is busy.
@@ -24,19 +23,20 @@ Kirigami.Dialog {
     property string refusalText: ""
     // Verdict inside the dialog, plan kept.
     property bool logOpen: false
+    // Timestamps follow the Settings switch.
+    property bool timestamps: false
 
     signal jobStarted(var startedJob)
     signal blockedRequested(var blockedPlan)
     // Backend refused; window words it.
     signal applyRefused(string reason)
-    // The user changed the removal flag; the window runs a new dry run.
+    // The removal flag changed; replan.
     signal replanRequested(var names, bool cascade, bool recursive, bool queue)
 
     readonly property bool hasRows: plan !== null && plan.hasRows
-    // A plan with steps is what turns Apply on; while a dry run is in flight
-    // there is nothing to apply and nothing to say yet.
+    // Steps only, no dry run.
     readonly property bool waiting: dialog.loading
-    // `-R` only matters when a removal row is in the plan.
+    // `-R` matters for removals only.
     readonly property bool isRemoval: plan !== null && plan.isRemoval
 
     function clearLoading() {
@@ -53,8 +53,7 @@ Kirigami.Dialog {
 
     title: dialog.loading ? dialog.loadingText : dialog.titleText()
     preferredWidth: Kirigami.Units.gridUnit * 46
-    // The list is the only thing that may scroll; the dialog never grows past
-    // 70 % of the window.
+    // Only the list scrolls; 70% cap.
     maximumHeight: (parent ? parent.height : Kirigami.Units.gridUnit * 36) * 0.7
     padding: Kirigami.Units.largeSpacing
 
@@ -90,7 +89,7 @@ Kirigami.Dialog {
         return count
     }
 
-    // `-R` changes the plan, so the old list is stale: run the dry run again.
+        // `-R` changes the plan; replan.
     function replan(recursive) {
         if (plan === null || !isRemoval) {
             return
@@ -129,8 +128,7 @@ Kirigami.Dialog {
         jobStarted(started)
     }
 
-    // Hand the blocked plan to the BlockedDialog without releasing it here:
-    // that dialog owns it from now on and releases it on close.
+    // BlockedDialog owns it from now on.
     function requestBlocked() {
         if (plan === null || !plan.isBlocked) {
             return
@@ -152,7 +150,7 @@ Kirigami.Dialog {
         case "reinstall":
             return i18nd("kxbps", "Reinstall")
         }
-        // A key the QML layer does not know yet must still name the action.
+        // An unknown key still names it.
         return key
     }
 
@@ -199,13 +197,12 @@ Kirigami.Dialog {
         case "planCascade":
             return i18nd("kxbps", "Remove %1 and the packages that depend on it", plan.titleArgs[0] || "")
         }
-        // Notices and errors carry no title key of their own.
+        // Notices and errors have no title.
         return plan.titleKey.length > 0 ? plan.titleKey
                                         : i18nd("kxbps", "Transaction plan")
     }
 
-    // The sentences are built from a plan the caller passes in, so the window can reuse
-    // them for the status strip when a silent dry run ends without a transaction.
+    // Built from a passed plan, reusable.
     function noticeText() {
         return dialog.noticeTextFor(dialog.plan)
     }
@@ -238,7 +235,15 @@ Kirigami.Dialog {
         }
         const log = dialog.installedBackend.checkLog
         log.count
-        return log.joinedText(false)
+        return log.joinedText(dialog.timestamps)
+    }
+
+    // Any failure stays reachable here.
+    readonly property bool hasLog: {
+        if (!dialog.installedBackend || !dialog.installedBackend.checkLog) {
+            return false
+        }
+        return dialog.installedBackend.checkLog.count > 0
     }
 
     // Repeat-only verdict logged; actionable stays.
@@ -290,8 +295,7 @@ Kirigami.Dialog {
         return plan.noteKey
     }
 
-    // One full sentence per sign: translated fragments must not be glued
-    // together, because the sign and the wording around it differ per language.
+    // One sentence per sign, never glued.
     function diskText() {
         if (plan === null) {
             return ""
@@ -314,8 +318,7 @@ Kirigami.Dialog {
         Keys.onReturnPressed: if (dialog.canApply) dialog.apply()
         Keys.onEnterPressed: if (dialog.canApply) dialog.apply()
 
-        // One dry run answers in a moment; a block of text is enough, and the
-        // Close action stays available if xbps is slow.
+        // Text block; Close stays live.
         QQC2.BusyIndicator {
             visible: dialog.waiting
             running: dialog.waiting
@@ -331,7 +334,7 @@ Kirigami.Dialog {
             color: Kirigami.Theme.disabledTextColor
         }
 
-        // Column header, repeated by the row delegate below.
+        // Column header, repeated below.
         RowLayout {
             visible: dialog.hasRows
             Layout.fillWidth: true
@@ -375,7 +378,7 @@ Kirigami.Dialog {
             }
         }
 
-        // `-R` is a choice, so it sits above the list it changes.
+        // The choice sits above its list.
         QQC2.CheckBox {
             id: recursiveBox
             visible: dialog.isRemoval
@@ -450,8 +453,7 @@ Kirigami.Dialog {
             }
         }
 
-        // A blocked plan has no steps: show what stands in the way, and offer
-        // the confirmation surface that can turn it into a cascade.
+        // Blocked: show what blocks it.
         ColumnLayout {
             visible: dialog.plan !== null && dialog.plan.isBlocked
             Layout.fillWidth: true
@@ -511,7 +513,7 @@ Kirigami.Dialog {
 
         // Log opens inside the dialog.
         ActionButton {
-            visible: dialog.diagnosticError(dialog.plan)
+            visible: dialog.hasLog
             Layout.topMargin: Kirigami.Units.smallSpacing
             caption: dialog.logOpen ? i18nd("kxbps", "Hide the log")
                                     : i18nd("kxbps", "Show the log")
@@ -520,7 +522,7 @@ Kirigami.Dialog {
         }
 
         Rectangle {
-            visible: dialog.diagnosticError(dialog.plan) && dialog.logOpen
+            visible: dialog.hasLog && dialog.logOpen
             Layout.fillWidth: true
             Layout.preferredHeight: Kirigami.Units.gridUnit * 8
             Layout.topMargin: Kirigami.Units.smallSpacing

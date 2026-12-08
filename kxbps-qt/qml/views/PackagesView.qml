@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The package table and the controls that narrow it.
+// The package table and its controls.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -9,8 +9,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 import "../icons/IconNames.js" as Icons
-// `Window` is where the narrow drawer attaches its parent; the attached
-// property is not exported by the plain QtQuick import set.
+// `Window` is where the drawer attaches.
 import QtQuick.Window
 import "../components"
 
@@ -20,12 +19,12 @@ Item {
     property var packages
     property var installedBackend
     property var catalogBackend
-    // The current or last finished job: the log strip reports it.
+    // Current or last job.
     property var job
     // The check yields to it.
     property bool busy: false
 
-    // The selected row, as the `name-version_revision` xbps prints.
+    // Selected row, as xbps prints it.
     property string selectedName: ""
     property string selectedPkgver: ""
 
@@ -37,36 +36,30 @@ Item {
         }
     }
 
-    // The row form, from the space the table actually gets: the view's width only settles
-    // after the sidebar and the page column have taken theirs.
+    // Form follows the real width.
     readonly property real tableWidth: Math.max(0, list.width - view.listScrollBarSpace)
-    // The queue is a list of changes, not a table of packages: the action, the version and
-    // the size are the whole row.
+    // The queue is changes, not packages.
     readonly property bool queueMode: view.packages !== null
                                       && view.packages.filter === "queued"
                                       && view.packages.search.length === 0
-    // A read is in flight with nothing to show yet; without this the list says
-    // "nothing here" before the answer lands.
+    // A pending read is not empty.
     readonly property bool listLoading: view.packages !== null
                                         && view.packages.count === 0
                                         && (installedBackend.loading
                                             || view.packages.searchLoading
                                             || view.catalogBackend.listSearchChecking)
-    // The header row's height. The bars sit on it, so both read one number.
+    // One height for header and bars.
     readonly property real headerHeight: Kirigami.Units.gridUnit * 2
-    // The thresholds are the window sizes the acceptance test names, carried over to the
-    // table by the width the sidebar takes.
+    // Breakpoints from the acceptance sizes.
     readonly property bool wide: view.tableWidth >= Kirigami.Units.gridUnit * 44
     readonly property bool medium: view.tableWidth >= Kirigami.Units.gridUnit * 28
     readonly property int rowLayout: view.wide ? PackageDelegate.Wide
                                     : (view.medium ? PackageDelegate.Medium
                                                    : PackageDelegate.Narrow)
 
-    // Column widths, shared by the header and the delegates. Grid units, not
-    // pixels: the same numbers scale with the user's font.
+    // Column widths in grid units.
     readonly property real checkWidth: Kirigami.Units.gridUnit * 1.75
-    // The gutter between two columns. The resize bar lives in it, so a bar can
-    // never sit on top of a value.
+    // The gutter holds the resize bar.
     readonly property real gutter: Kirigami.Units.gridUnit * 0.75
     readonly property bool wideRow: view.rowLayout === PackageDelegate.Wide
     readonly property bool narrowRow: view.rowLayout === PackageDelegate.Narrow
@@ -80,13 +73,12 @@ Item {
     property real sizeWidth: Kirigami.Units.gridUnit * 5
     property real downloadWidth: Kirigami.Units.gridUnit * 6
 
-    // The repository version is worth a column where the row is about moving between
-    // versions: the updates and the whole repository.
+    // Repository version only when it moves.
     readonly property bool showAvailable: view.packages !== null
                                           && (view.packages.filter === "updates"
                                               || view.packages.filter === "all")
 
-    // The columns with a width of their own, in the order the row draws them.
+    // Fixed columns, in drawing order.
     function sizedColumns(skip) {
         const columns = []
         if (skip !== "name") {
@@ -110,8 +102,7 @@ Item {
         return columns
     }
 
-    // What a row of these columns takes: the row's own insets, the checkbox,
-    // the widths, and one gutter between each pair.
+    // What one row takes.
     function rowWidth(columns) {
         let width = Kirigami.Units.mediumSpacing * 2 + view.checkWidth
         for (let i = 0; i < columns.length; ++i) {
@@ -120,31 +111,27 @@ Item {
         return width + view.gutter * columns.length
     }
 
-    // The description stretches: it is the column that can be long without losing meaning.
+    // The description takes the slack.
     readonly property real descriptionWidth: {
         if (!view.wideRow) {
             return 0
         }
-        // Two spacings of slack: a row that asks for exactly the width it has gets squeezed
-        // by the layout's own rounding.
+        // Two spacings of slack for rounding.
         const room = view.tableWidth - view.rowWidth(view.sizedColumns("description"))
                      - view.gutter - Kirigami.Units.smallSpacing * 2
         return Math.max(Kirigami.Units.gridUnit * 6, room)
     }
 
-    // In the two narrow forms there is no description column, so the name takes the
-    // leftover instead: the row still ends at the window's edge.
+    // No description: the name takes it.
     readonly property real effectiveNameWidth: view.wideRow
         ? view.nameWidth
         : Math.max(Kirigami.Units.gridUnit * 8,
                    view.tableWidth - view.rowWidth(view.sizedColumns("name")) - view.gutter)
 
-    // The space the list's scrollbar takes when it is visible. Delegates and
-    // the header end before it, so the bar never covers a control or a number.
+    // Room for the visible scrollbar.
     readonly property real listScrollBarSpace: listBar.visible ? listBar.width : 0
 
-    // The pane sits to the right of the table while both fit: a 24–32 gu panel
-    // and a table that still keeps its columns. Below that the drawer takes over.
+    // Pane beside the table.
     readonly property real detailsWidth: Math.max(Kirigami.Units.gridUnit * 24,
                                                   Math.min(Kirigami.Units.gridUnit * 32,
                                                            view.width * 0.36))
@@ -152,7 +139,7 @@ Item {
                                           >= Kirigami.Units.gridUnit * 28
     readonly property bool detailsVisible: view.detailsBeside && view.selectedName.length > 0
 
-    // The narrow form has no pane; the strip above the log opens the drawer.
+    // Narrow: the strip opens the drawer.
     readonly property bool narrowDetails: !view.detailsBeside && view.selectedName.length > 0
 
     onDetailsVisibleChanged: view.syncDetailsPlacement()
@@ -166,11 +153,9 @@ Item {
         }
     }
 
-    // One selection, whatever moved it: a click and the keyboard both land here, so the row
-    // highlight and the details pane follow either.
+    // One selection for click and keys.
     function select(item) {
-        // A delegate that is being created or destroyed has no name yet, and the row it
-        // described is gone: the selection goes with it.
+        // A dying delegate drops the selection.
         if (item === null || item === undefined || item.packageName === undefined
                 || item.packageName.length === 0) {
             view.clearSelection()
@@ -180,13 +165,13 @@ Item {
         view.selectedPkgver = item.packagePkgver
     }
 
-    // Drops the selection, so the details area closes with the row it described.
+    // Drops the selection with the row.
     function clearSelection() {
         view.selectedName = ""
         view.selectedPkgver = ""
     }
 
-    // A filter or a search change is a new list: the row the selection named is not on it.
+    // A new list drops the selection.
     Connections {
         target: view.packages
 
@@ -201,8 +186,7 @@ Item {
         }
     }
 
-    // The header's drag handles call this: one place clamps and assigns, so a handle cannot
-    // make a column narrower than its header or wider than the table.
+    // One place clamps a dragged column.
     function setColumnWidth(name, width, minimum, maximum) {
         const next = Math.min(Math.max(width, minimum), maximum)
         switch (name) {
@@ -232,16 +216,14 @@ Item {
             return
         }
         if (right === "description") {
-            // The description is derived, so it cannot be assigned; instead the
-            // name stops where the description would fall under its minimum.
+            // The description is derived, not assigned.
             const room = startLeft + (startRight - minRight)
             setColumnWidth(left, Math.min(startLeft + dx, room), minLeft, maxLeft)
             return
         }
         let leftWidth = Math.min(Math.max(startLeft + dx, minLeft), maxLeft)
         if (right.length === 0) {
-            // The last column has no neighbour to trade with, so it is the only
-            // one that can widen the row. Clamp it to the room the table has.
+            // The last column can only widen.
             const room = view.tableWidth - view.rowWidth(view.sizedColumns("download"))
                          - view.gutter
             leftWidth = Math.min(leftWidth, Math.max(room, minLeft))
@@ -261,8 +243,7 @@ Item {
         setColumnWidth(right, rightWidth, minRight, maxRight)
     }
 
-    // The columns the current form draws, left to right, each with the width it starts at
-    // and the range a drag may take it to.
+    // Columns, left to right.
     function visibleColumns() {
         const gu = Kirigami.Units.gridUnit
         const wide = view.wideRow
@@ -294,8 +275,7 @@ Item {
         return columns
     }
 
-    // The column behind a key, as the current form draws it, or null when the
-    // form leaves it out.
+    // The column a key names.
     function columnInfo(key) {
         const columns = view.visibleColumns()
         for (let i = 0; i < columns.length; ++i) {
@@ -306,8 +286,7 @@ Item {
         return null
     }
 
-    // The column on the other side of a boundary, or null when the key is the
-    // last column the form draws.
+    // The neighbour column, or null.
     function nextColumnInfo(key) {
         const columns = view.visibleColumns()
         for (let i = 0; i < columns.length; ++i) {
@@ -318,16 +297,14 @@ Item {
         return null
     }
 
-    // The x of a column's right edge, in the table's coordinates: the header's left inset
-    // and the checkbox column.
+    // A column's right edge.
     function columnEdge(key) {
         const gap = view.gutter
         const columns = view.visibleColumns()
         let start = Kirigami.Units.mediumSpacing + view.checkWidth + gap
         for (let i = 0; i < columns.length; ++i) {
             if (columns[i].key === key) {
-                // The middle of the gutter that follows the column: the bar
-                // stands on the column's right edge, not on its left one.
+                // The bar sits right.
                 return start + columns[i].width + gap / 2
             }
             start += columns[i].width + gap
@@ -335,7 +312,7 @@ Item {
         return 0
     }
 
-    // The resize bar on a column's right edge.
+    // The resize bar.
     component ColumnGrip: MouseArea {
         id: grip
 
@@ -355,13 +332,11 @@ Item {
         height: parent === null ? 0 : parent.height
         z: 5
         hoverEnabled: true
-        // Without this the list's Flickable takes the drag and the boundary
-        // never moves.
+        // Or the Flickable takes the drag.
         preventStealing: true
         cursorShape: Qt.SplitHCursor
 
-        // A separator, not an accent: the same line the rows are divided by, standing on
-        // end and a little short of the row's height.
+        // A separator, not an accent.
         Kirigami.Separator {
             anchors.centerIn: parent
             width: Kirigami.Units.smallSpacing / 2
@@ -369,8 +344,7 @@ Item {
             visible: !grip.containsMouse && !grip.pressed
         }
 
-        // Under the pointer the line becomes the accent colour: that is the
-        // only moment it has to be loud.
+        // The accent appears under the pointer.
         Rectangle {
             anchors.centerIn: parent
             width: Kirigami.Units.smallSpacing / 2
@@ -395,22 +369,19 @@ Item {
         }
     }
 
-    // The sidebar's `Available` entry: no command lists what a repository holds,
-    // so the entry puts the cursor where that list would come from.
+    // `Available` focuses the search field.
     function focusSearch() {
         view.searchFieldRequested()
     }
 
-    // The window owns the field, so asking it to take focus is a signal.
+    // The window owns the field.
     signal searchFieldRequested()
-    // A hold change runs through pkexec like any other privileged action,
-    // so the window shows the prompt, the log and the result.
+    // A hold is a privileged job.
     signal holdStarted(var started)
-    // The index sync is a privileged job like a hold: the view hands it up, and
-    // the window keeps it for the bar and the drawer.
+    // The sync is a privileged job.
     signal syncStarted(var started)
 
-    // Enter in the toolbar's field applies the pattern at once.
+    // Enter applies the pattern at once.
     function submitSearch() {
         searchDebounce.stop()
         if (view.packages !== null) {
@@ -418,13 +389,9 @@ Item {
         }
     }
 
-    // A filter change narrows the installed set, so it drops the repository search; the
-    // field has to drop the pattern with it.
-    // Delete takes the selected row out of the queue. The key lives on the list
-    // rather than in the window table, so a text field keeps its own Delete.
+    // A filter change drops the search.
     function removeSelectedFromQueue() {
-        // A transaction rewrites the installed set while a job runs; the queue
-        // must not change underneath it.
+        // A job owns the queue meanwhile.
         if (view.job !== null && !view.job.done) {
             return
         }
@@ -438,8 +405,7 @@ Item {
         view.searchText = ""
     }
 
-    // The row as xbps names it: `installedVersion` is the version the system
-    // has, `version` the repository's.
+    // `installedVersion` is what the system has.
     function pkgverOf(pkg, name) {
         const version = pkg.installedVersion !== "" ? pkg.installedVersion : pkg.version
         return name + "-" + version
@@ -464,7 +430,7 @@ Item {
         return i18nd("kxbps", "No packages.")
     }
 
-    // The one sentence for a failed save, chosen by the key the backend sent.
+    // Sentence for a failed save.
     function storeErrorText(key, args) {
         const a = args.length > 0 ? args[0] : ""
         const b = args.length > 1 ? args[1] : ""
@@ -479,32 +445,28 @@ Item {
         return i18nd("kxbps", "Could not save the system state.")
     }
 
-    // The table's own footer: the count of what the list shows.
+    // Footer counts what the list shows.
     function footerText() {
         if (view.packages === null) {
             return ""
         }
-        // The queue page reads the store's own list, which also holds queued
-        // installs the package table cannot show.
+        // The queue reads the store's list.
         if (view.queueMode) {
             return i18ndp("kxbps", "%1 queued package", "%1 queued packages",
                           view.installedBackend.queueModel.count)
         }
         const count = view.packages.count
-        // A fresh listing is in flight: the rows on screen are the disk answer,
-        // and the count would describe a list that is about to change.
+        // A fresh listing is not counted.
         if (view.catalogBackend.listSearchChecking && view.packages.search.length === 0) {
             return i18nd("kxbps", "Synchronising repository indexes…")
         }
-        // A read in flight: the rows on screen are the previous answer, so a
-        // number would describe a list that is about to change.
+        // A pending read shows old rows.
         if (view.packages.searchLoading) {
             return view.packages.search.length > 0
                     ? i18nd("kxbps", "Searching the repositories…")
                     : i18nd("kxbps", "Reading the package list…")
         }
-        // A pattern asks the repositories, so the number is the size of the
-        // answer, not of the installed set.
+        // A pattern counts the repository answer.
         if (view.packages.search.length > 0) {
             return i18ndp("kxbps", "%1 search result", "%1 search results", count)
         }
@@ -528,7 +490,7 @@ Item {
             Layout.fillHeight: true
             spacing: 0
 
-        // The list cannot read xbps itself: it holds no transport.
+        // The list holds no transport.
         Connections {
             target: view.packages
             function onSearchRequested(pattern) {
@@ -540,16 +502,14 @@ Item {
             target: view.catalogBackend
             function onListSearchDone(request, json) {
                 const answer = JSON.parse(json)
-                // `applySearchResults` takes the hits on their own: the model
-                // ranks rows, it does not parse the transport's envelope.
+                // Hits arrive without the envelope.
                 view.installedBackend.applySearchResults(JSON.stringify(answer.hits),
                                                          answer.errorKey,
                                                          answer.errorArgs)
             }
         }
 
-        // A store that could not be loaded or saved keeps the session going in
-        // memory; the reason is technical and wrapped here.
+        // A broken store keeps the session.
         QQC2.Label {
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.largeSpacing
@@ -568,13 +528,14 @@ Item {
             Layout.rightMargin: Kirigami.Units.largeSpacing
             Layout.topMargin: Kirigami.Units.smallSpacing
             visible: view.packages.searchError.length > 0
-            text: i18nd("kxbps", "The search failed. See the log.")
+            text: view.searchText.length > 0
+                  ? i18nd("kxbps", "The search failed. See the log.")
+                  : i18nd("kxbps", "The package list could not be read. See the log.")
             color: Kirigami.Theme.negativeTextColor
             wrapMode: Text.WordWrap
         }
 
-        // The queue in its own form: one change per row, with the gesture that takes it
-        // back out.
+        // The queue: one change per row.
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -594,8 +555,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    // The queue is the store's own list, so a queued install of a package
-                    // the machine does not hold is on it.
+                    // A queued install can be absent.
                     model: view.installedBackend.queueModel
                     currentIndex: -1
 
@@ -611,8 +571,7 @@ Item {
             }
         }
 
-        // The table is one box so a resize bar can run its whole height: the header is a
-        // fixed row, the list scrolls under it, and the bars sit over both.
+        // One box, full-height bars.
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -623,8 +582,7 @@ Item {
                 anchors.fill: parent
                 spacing: 0
 
-                // The header is a sibling of the list, not its `header`: a fixed row that
-                // never scrolls away and never draws over the first package.
+                // The header is a fixed sibling.
                 Item {
                     id: headerRow
                     Layout.fillWidth: true
@@ -644,13 +602,12 @@ Item {
 
                     RowLayout {
                         anchors.fill: parent
-                        // Must match the delegate's row padding and column spacing, or the
-                        // header drifts off its columns.
+                        // Must match the delegate's insets.
                         anchors.leftMargin: Kirigami.Units.mediumSpacing
                         anchors.rightMargin: Kirigami.Units.mediumSpacing
                         spacing: view.gutter
 
-                        // The checkbox cell has no label, but the header needs its width.
+                        // The header needs the checkbox width.
                         Item {
                             Layout.preferredWidth: view.checkWidth
                             Layout.minimumWidth: view.checkWidth
@@ -723,12 +680,10 @@ Item {
                             text: i18nd("kxbps", "Size")
                             font.bold: true
                             color: Kirigami.Theme.disabledTextColor
-                            // A header is a word, not a value: a small right inset
-                            // keeps it from touching the next column's label.
+                            // A word needs a small inset.
                             rightPadding: Kirigami.Units.smallSpacing
 
-                            // The whole list is sorted, not the visible rows: the model
-                            // orders every candidate before filtering.
+                            // The model sorts every candidate.
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: {
@@ -755,8 +710,7 @@ Item {
                     }
                 }
 
-                // The header and the list share one column grid, so the header rows sit
-                // exactly over the cells they name.
+                // One grid for header and list.
                 ListView {
                     id: list
                     Layout.fillWidth: true
@@ -765,11 +719,10 @@ Item {
                     clip: true
                     model: view.packages
                     currentIndex: -1
-                    // Arrow keys move the current row; the selection follows it.
+                    // Arrow keys move the selection.
                     onCurrentItemChanged: view.select(currentItem)
                     Keys.onDeletePressed: view.removeSelectedFromQueue()
-                    // A model reset (filter or search change) drops the current row: the
-                    // window must not keep acting on a row that is no longer on screen.
+                    // A reset drops the current row.
                     onCountChanged: {
                         if (currentIndex >= count) {
                             currentIndex = -1
@@ -802,8 +755,7 @@ Item {
                         }
                     }
 
-                    // The empty state stays centred in the list's own area, under the A
-                    // sentence, not an illustration.
+                    // The empty state stays centred.
                     ColumnLayout {
                         anchors.centerIn: parent
                         width: parent.width - Kirigami.Units.largeSpacing * 2
@@ -845,8 +797,7 @@ Item {
 
             }
 
-            // One bar per column edge, on the header row: that is where the column names
-            // are, so that is where the hand looks for the edge.
+            // One bar per column edge.
             Item {
                 id: gripLayer
                 anchors.top: parent.top
@@ -856,8 +807,7 @@ Item {
                 z: 10
 
                 Repeater {
-                    // A fixed list, so the bars are created once: a model that is rebuilt
-                    // on every width change would destroy the bar that is being dragged.
+                    // A fixed list, so bars persist.
                     model: ["name", "description", "installed", "available", "size"]
 
                     ColumnGrip {
@@ -879,8 +829,7 @@ Item {
             }
         }
 
-        // The table's footer: what the list shows, right under it. The window
-        // bar carries the tool's state instead of numbers.
+        // Footer: what the list shows.
         Kirigami.Separator {
             Layout.fillWidth: true
         }
@@ -896,7 +845,7 @@ Item {
             elide: Text.ElideRight
         }
 
-        // The fresh check, on the page whose rows it produces.
+        // The check runs on this page.
         RowLayout {
             visible: view.packages !== null && view.packages.filter === "updates"
             Layout.rightMargin: Kirigami.Units.largeSpacing
@@ -919,15 +868,13 @@ Item {
                          : i18nd("kxbps", "Check for updates")
                 Accessible.name: i18nd("kxbps", "Check for updates")
                 onClicked: {
-                    // The real sync: `xbps-install -S` under polkit writes the index to
-                    // disk, so a package added to a repository becomes visible everywhere.
+                    // The sync writes the index.
                     view.syncStarted(view.installedBackend.syncIndexes())
                 }
             }
         }
 
-        // The narrow form's way into the facts, next to the log strip. It only
-        // exists while the pane cannot sit beside the table.
+        // Narrow: facts open from a strip.
         QQC2.ItemDelegate {
             Layout.fillWidth: true
             visible: view.narrowDetails
@@ -951,8 +898,7 @@ Item {
         }
         }
 
-        // The pane's own hairline: a Separator, so the line is the theme's
-        // `frameContrast` and not a colour of ours.
+        // The pane's hairline is a Separator.
         Kirigami.Separator {
             Layout.fillHeight: true
             Layout.preferredWidth: 1
@@ -974,16 +920,14 @@ Item {
         }
     }
 
-    // The narrow placement: the same facts, opened from the `Details` strip above the log.
+    // Narrow: same facts, as a drawer.
     Kirigami.OverlayDrawer {
         id: detailsDrawer
-        // The drawer belongs to the window overlay, not to the page: created as
-        // a page child, its handle binding reads a null parent at startup.
+        // The drawer belongs to the window.
         parent: view.Window.window ? view.Window.window.overlay : null
         edge: Qt.RightEdge
         modal: true
-        // No edge handle: the pane opens from the strip, and a handle on the
-        // window edge would sit on top of the log drawer.
+        // No edge handle for the drawer.
         handleVisible: false
         width: Math.min(Kirigami.Units.gridUnit * 26,
                         view.Window.window ? view.Window.window.width * 0.85
@@ -1006,8 +950,7 @@ Item {
         }
     }
 
-    // Typing narrows the list once the pattern settles; `submitSearch` applies it at once
-    // when the field is accepted.
+    // Typing narrows; Enter applies at once.
     Timer {
         id: searchDebounce
         interval: 200
