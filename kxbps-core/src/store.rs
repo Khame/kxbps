@@ -272,10 +272,8 @@ impl Store {
         self.dirty = true;
     }
 
-    /// Queues a local install for `name`, replacing any entry it already has.
-    ///
-    /// `source` is the user's file; the copy into the local repository is made
-    /// when the plan is applied, so cancelling leaves nothing behind.
+    /// Queues a local install; `source` is the user's file, copied when the plan
+    /// is applied.
     pub fn queue_local_install(&mut self, name: &str, source: PathBuf) {
         self.queue.retain(|item| item.name != name);
         self.queue.push(QueueItem {

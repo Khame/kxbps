@@ -289,9 +289,8 @@ pub mod qobject {
         #[qinvokable]
         fn reload(self: Pin<&mut InstalledBackend>);
 
-        /// Asks the repositories for updates (`xbps-install -M -un`); `force`
-        /// ignores the gap and the reachability reading, an automatic check
-        /// respects both.
+        /// Asks the repositories for updates; `force` ignores the schedule and
+        /// the reachability reading.
         #[qinvokable]
         fn check_updates(self: Pin<&mut InstalledBackend>, force: bool, now_minute: u32) -> bool;
 
