@@ -25,8 +25,8 @@ The sidebar filters the package table:
 | On hold | `xbps-query -H` |
 
 The tools below the filters open their own pages: Mirrors (the mirror list and
-the system mirror), Repositories (the files under `/etc/xbps.d`), Help and
-Settings.
+the system mirror), Repositories (the files under `/etc/xbps.d`), History (the
+transactions KXbps ran), Help and Settings.
 
 The mirror page writes one line, `repository=<mirror>/current<tail>`. The part
 after `/current` belongs to the system rather than to the mirror: `musl` on a
@@ -159,7 +159,12 @@ opens the package table on one filter (`installed`, `updates`, `all`, `queued`,
 display.
 
 State lives in `~/.local/share/kxbps/` (`queue.json`, `prefs.json`,
-`mirror.json`), mode 0700.
+`mirror.json`, `history.json`), mode 0700.
+
+`history.json` keeps the last 200 transactions KXbps ran: the commands, the
+packages, the exit code and the duration. It is user state, not part of the
+package, so it survives an update or a reinstall of KXbps. xbps itself keeps no
+transaction log, so a transaction run outside KXbps is not recorded.
 
 ## Build and test
 

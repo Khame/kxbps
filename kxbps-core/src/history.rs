@@ -12,11 +12,13 @@ use crate::types::{PlanAction, PlanItem};
 
 /// The file keeps the newest entries only; the cap is what stops it growing.
 pub const LIMIT: usize = 200;
+/// The file's own version; a later field is added with a default, not a rewrite.
+pub const SCHEMA: u32 = 1;
 pub const HISTORY_FILE: &str = "history.json";
 
 /// One transaction that actually ran. A dry run leaves no entry.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct HistoryEntry {
     /// Epoch milliseconds when the job started.
     pub started_at: i64,
@@ -108,6 +110,7 @@ pub fn record_at(dir: &Path, entry: HistoryEntry) -> Result<(), StoreError> {
         dir,
         HISTORY_FILE,
         &HistoryFile {
+            schema: SCHEMA,
             entries: history.entries,
         },
     )
@@ -115,8 +118,19 @@ pub fn record_at(dir: &Path, entry: HistoryEntry) -> Result<(), StoreError> {
 
 /// The file itself: one object, so a later field does not break older files.
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 struct HistoryFile {
+    schema: u32,
     entries: Vec<HistoryEntry>,
+}
+
+impl Default for HistoryFile {
+    fn default() -> Self {
+        Self {
+            schema: SCHEMA,
+            entries: Vec::new(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -239,6 +253,34 @@ mod tests {
             "pkexec",
             "a bare wrapper is still a command"
         );
+    }
+
+    #[test]
+    fn an_entry_from_an_older_version_still_loads() {
+        let dir = TempDir::new("history-older");
+        // What 0.13 writes today, minus `durationMs` and `schema`.
+        std::fs::write(
+            dir.path().join(HISTORY_FILE),
+            br#"{"entries":[{"startedAt":7,"commands":[["xbps-install","-S"]],"items":[],"exitCode":0,"failed":false,"cancelled":false}]}"#,
+        )
+        .expect("seed");
+
+        let (history, broken) = History::load_at(dir.path());
+
+        assert!(!broken, "a missing field must not invalidate the file");
+        assert_eq!(history.len(), 1);
+        assert_eq!(history.entries()[0].started_at, 7);
+        assert_eq!(history.entries()[0].duration_ms, 0);
+        assert_eq!(history.entries()[0].commands.len(), 1);
+    }
+
+    #[test]
+    fn the_file_carries_its_schema() {
+        let dir = TempDir::new("history-schema");
+        record_at(dir.path(), entry(1)).expect("record");
+
+        let raw = std::fs::read_to_string(dir.path().join(HISTORY_FILE)).expect("read");
+        assert!(raw.contains(&format!("\"schema\": {SCHEMA}")), "{raw}");
     }
 
     #[test]
