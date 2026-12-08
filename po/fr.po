@@ -441,6 +441,10 @@ msgstr ""
 "Disponibles : paquets des dépôts, lus à l'ouverture. La saisie les filtre "
 "sur place ; un motif avec une syntaxe regex est envoyé à xbps."
 
+#: kxbps-qt/qml/views/HistoryView.qml:289
+msgid "Back"
+msgstr "Retour"
+
 #: kxbps-qt/qml/views/HelpView.qml:59
 msgid ""
 "Before anything is written, xbps runs a dry run. The plan shows the "

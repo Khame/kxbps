@@ -441,6 +441,10 @@ msgstr ""
 "Disponibles: paquetes de los repositorios, leídos al arrancar. Escribir los "
 "filtra al momento; un patrón con sintaxis regex se envía a xbps."
 
+#: kxbps-qt/qml/views/HistoryView.qml:289
+msgid "Back"
+msgstr "Volver"
+
 #: kxbps-qt/qml/views/HelpView.qml:59
 msgid ""
 "Before anything is written, xbps runs a dry run. The plan shows the "

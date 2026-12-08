@@ -2616,6 +2616,18 @@ mod tests {
         assert!(!entry.cancelled);
         assert_eq!(entry.exit_code, 4);
     }
+
+    #[test]
+    fn a_timed_out_job_is_recorded_as_timed_out() {
+        let verdict = Verdict::of(End::TimedOut { code: 0 });
+
+        let entry = history_entry(10, 20, &[], "[]", &verdict);
+
+        assert!(entry.timed_out);
+        assert!(entry.failed);
+        assert!(!entry.cancelled);
+        assert_eq!(entry.exit_code, 0);
+    }
 }
 
 #[cfg(test)]

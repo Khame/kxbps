@@ -82,6 +82,10 @@ fn insert<T: QVariantValue>(map: &mut QMap<QMapPair_QString_QVariant>, key: &str
 mod tests {
     use super::*;
 
+    use crate::job_backend::{End, Verdict, history_entry};
+    use kxbps_core::history::{History, record_at};
+    use kxbps_core::test_support::TempDir;
+
     #[test]
     fn a_timed_out_entry_has_its_own_result() {
         let entry = HistoryEntry {
@@ -90,5 +94,34 @@ mod tests {
             ..HistoryEntry::default()
         };
         assert_eq!(result_key(&entry), TIMED_OUT);
+    }
+
+    #[test]
+    fn timeout_outranks_failure_and_cancellation() {
+        let entry = HistoryEntry {
+            timed_out: true,
+            failed: true,
+            cancelled: true,
+            ..HistoryEntry::default()
+        };
+        assert_eq!(result_key(&entry), TIMED_OUT);
+    }
+
+    #[test]
+    fn every_verdict_reaches_its_row_through_the_file() {
+        let dir = TempDir::new("history-outcomes");
+        for (verdict, expected) in [
+            (Verdict::of(End::Exit { code: 0 }), DONE),
+            (Verdict::of(End::Exit { code: 4 }), FAILED),
+            (Verdict::of(End::Cancelled), CANCELLED),
+            (Verdict::of(End::TimedOut { code: 0 }), TIMED_OUT),
+        ] {
+            let entry = history_entry(1, 2, &[], "[]", &verdict);
+            record_at(dir.path(), entry).expect("record");
+            let (history, broken) = History::load_at(dir.path());
+            assert!(!broken);
+            let last = history.entries().last().expect("the entry just written");
+            assert_eq!(result_key(last), expected);
+        }
     }
 }

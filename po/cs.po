@@ -452,6 +452,10 @@ msgstr ""
 "Dostupné: balíčky z repozitářů, načtené znovu při spuštění okna. Psaní je "
 "filtruje na místě; vzor se syntaxí regulárního výrazu se posílá do xbps."
 
+#: kxbps-qt/qml/views/HistoryView.qml:289
+msgid "Back"
+msgstr "Zpět"
+
 #: kxbps-qt/qml/views/HelpView.qml:59
 msgid ""
 "Before anything is written, xbps runs a dry run. The plan shows the "

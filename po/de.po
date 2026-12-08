@@ -442,6 +442,10 @@ msgstr ""
 "Verfügbar: Repository-Pakete, beim Start frisch gelesen. Tippen filtert sie "
 "direkt; ein Muster mit Regex-Syntax geht an xbps."
 
+#: kxbps-qt/qml/views/HistoryView.qml:289
+msgid "Back"
+msgstr "Zurück"
+
 #: kxbps-qt/qml/views/HelpView.qml:59
 msgid ""
 "Before anything is written, xbps runs a dry run. The plan shows the "

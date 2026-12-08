@@ -15,6 +15,7 @@ Item {
     id: view
 
     property var installedBackend
+    property bool active: false
 
     property string searchText: ""
     property string appliedSearch: ""
@@ -94,6 +95,24 @@ Item {
 
     onAppliedSearchChanged: currentIndex = -1
     onSearchTextChanged: searchDebounce.restart()
+    onRowsChanged: {
+        // Reload clears the detail.
+        currentIndex = -1
+        Qt.callLater(function() {
+            view.currentIndex = -1
+        })
+    }
+
+    function back() {
+        currentIndex = -1
+        list.forceActiveFocus()
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: view.active && view.current !== null
+        onActivated: view.back()
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -193,6 +212,7 @@ Item {
             Layout.fillHeight: true
             visible: view.rows.length > 0
             clip: true
+            activeFocusOnTab: true
             model: view.rows
             currentIndex: view.currentIndex
             onCurrentIndexChanged: view.currentIndex = currentIndex
@@ -265,6 +285,13 @@ Item {
             Layout.bottomMargin: Kirigami.Units.smallSpacing
             spacing: Kirigami.Units.smallSpacing
             visible: view.current !== null
+
+            ActionButton {
+                Layout.alignment: Qt.AlignLeft
+                caption: i18nd("kxbps", "Back")
+                icon.name: "go-previous"
+                onClicked: view.back()
+            }
 
             QQC2.Label {
                 text: i18nd("kxbps", "Commands")

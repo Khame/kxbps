@@ -646,7 +646,9 @@ Kirigami.ApplicationWindow {
                 required property var modelData
 
                 Shortcut {
-                    enabled: modelData.run !== undefined && !(root.operationRunning && modelData.busy === true)
+                    enabled: modelData.run !== undefined
+                             && !(root.operationRunning && modelData.busy === true)
+                             && (modelData.enabled === undefined || modelData.enabled)
                     sequences: [modelData.keys]
                     onActivated: modelData.run()
                 }
@@ -927,6 +929,7 @@ Kirigami.ApplicationWindow {
           description: i18nd("kxbps", "Show the %1 list", root.filterEntries[6].label),
           run: function() { root.selectFilter("held") } },
         { keys: "Escape",
+          enabled: !(root.section === Sections.history && historyView.current !== null),
           description: i18nd("kxbps", "Clear the search, then the selection"),
           run: function() {
               if (packagesView.searchText.length > 0) {
@@ -1558,6 +1561,8 @@ Kirigami.ApplicationWindow {
                     }
 
                     HistoryView {
+                        id: historyView
+                        active: root.section === Sections.history
                         installedBackend: installedBackend
                     }
                 }

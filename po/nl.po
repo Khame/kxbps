@@ -437,6 +437,10 @@ msgstr ""
 "Beschikbaar: repository-pakketten, bij het starten vers gelezen. Typen "
 "filtert ze direct; een patroon met regex-syntaxis gaat naar xbps."
 
+#: kxbps-qt/qml/views/HistoryView.qml:289
+msgid "Back"
+msgstr "Terug"
+
 #: kxbps-qt/qml/views/HelpView.qml:59
 msgid ""
 "Before anything is written, xbps runs a dry run. The plan shows the "

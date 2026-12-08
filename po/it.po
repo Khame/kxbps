@@ -441,6 +441,10 @@ msgstr ""
 "Disponibili: pacchetti dei repository, letti all'avvio. Digitare li filtra "
 "sul posto; un pattern con sintassi regex viene inviato a xbps."
 
+#: kxbps-qt/qml/views/HistoryView.qml:289
+msgid "Back"
+msgstr "Indietro"
+
 #: kxbps-qt/qml/views/HelpView.qml:59
 msgid ""
 "Before anything is written, xbps runs a dry run. The plan shows the "

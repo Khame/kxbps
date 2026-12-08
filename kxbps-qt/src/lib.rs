@@ -551,9 +551,8 @@ mod plan_busy_guard {
             "the window must combine a pending plan and a running job"
         );
         assert!(
-            MAIN.contains(
-                "enabled: modelData.run !== undefined && !(root.operationRunning && modelData.busy === true)"
-            ),
+            MAIN.contains("enabled: modelData.run !== undefined")
+                && MAIN.contains("&& !(root.operationRunning && modelData.busy === true)"),
             "the busy shortcuts must yield to preparation too"
         );
         assert!(
@@ -763,6 +762,36 @@ mod schedule_combo_guard {
         assert!(
             SETTINGS.contains("onActivated: (index) =>") && SETTINGS.contains("minutes[index]"),
             "the activated index must not be read back from currentIndex"
+        );
+    }
+}
+
+/// Item 29: history navigation.
+#[cfg(test)]
+mod history_navigation_guard {
+    const VIEW: &str = include_str!("../qml/views/HistoryView.qml");
+    const MAIN: &str = include_str!("../qml/Main.qml");
+
+    #[test]
+    fn escape_closes_the_history_detail_without_quitting() {
+        assert!(VIEW.contains("function back()"));
+        assert!(VIEW.contains("list.forceActiveFocus()"));
+        assert!(VIEW.contains("sequence: \"Escape\""));
+        assert!(VIEW.contains("enabled: view.active && view.current !== null"));
+        assert!(VIEW.contains("onActivated: view.back()"));
+        assert!(VIEW.contains("caption: i18nd(\"kxbps\", \"Back\")"));
+        assert!(VIEW.contains("activeFocusOnTab: true"));
+        assert!(MAIN.contains("id: historyView"));
+        assert!(MAIN.contains("active: root.section === Sections.history"));
+        assert!(
+            MAIN.contains(
+                "enabled: !(root.section === Sections.history && historyView.current !== null)"
+            ),
+            "the window Escape must yield while the detail is open"
+        );
+        assert!(
+            MAIN.contains("modelData.enabled === undefined || modelData.enabled"),
+            "the shortcut table must honour a row's enabled flag"
         );
     }
 }
@@ -1253,13 +1282,11 @@ mod shortcut_guard {
     fn the_window_delegates_learn_the_job_state() {
         let enabled = MAIN
             .lines()
-            .find(|line| {
-                line.contains("enabled: modelData.run") && line.contains("operationRunning")
-            })
+            .find(|line| line.contains("modelData.busy === true"))
             .expect("the window's `enabled` lost its busy guard");
         assert!(
-            enabled.contains("modelData.busy === true"),
-            "the delegate reads the busy state without the row flag: {enabled}"
+            enabled.contains("operationRunning"),
+            "the delegate reads the busy state without the job state: {enabled}"
         );
     }
 

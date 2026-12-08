@@ -416,6 +416,10 @@ msgstr ""
 msgid "Available: repository packages, read fresh when the window starts. Typing filters them in place; a pattern with regex syntax is sent to xbps."
 msgstr ""
 
+#: kxbps-qt/qml/views/HistoryView.qml:289
+msgid "Back"
+msgstr ""
+
 #: kxbps-qt/qml/views/HelpView.qml:59
 msgid "Before anything is written, xbps runs a dry run. The plan shows the packages, the actions and the exact bytes to download and install."
 msgstr ""

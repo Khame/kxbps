@@ -440,6 +440,10 @@ msgstr ""
 "Disponíveis: pacotes dos repositórios, lidos na abertura. Digitar filtra na "
 "hora; um padrão com sintaxe regex vai para o xbps."
 
+#: kxbps-qt/qml/views/HistoryView.qml:289
+msgid "Back"
+msgstr "Voltar"
+
 #: kxbps-qt/qml/views/HelpView.qml:59
 msgid ""
 "Before anything is written, xbps runs a dry run. The plan shows the "
