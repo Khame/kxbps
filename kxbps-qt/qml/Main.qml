@@ -358,7 +358,6 @@ Kirigami.ApplicationWindow {
 
     // The backend owns the schedule.
     function runScheduledCheck() {
-        installedBackend.reload()
         if (installedBackend.checkUpdates(false, root.nowMinuteOfDay())) {
             catalogBackend.refreshListSearch("", false)
         }
