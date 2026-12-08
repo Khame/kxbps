@@ -16,8 +16,10 @@ hostmakedepends="gettext lld qt6-base qt6-declarative-host-tools"
 makedepends="qt6-base-devel qt6-declarative-devel kf6-kirigami-devel
  kf6-ki18n-devel kf6-kstatusnotifieritem-devel"
 # check stage: python3, git, reuse; the probe tests build and compress their
-# fixtures with tar and zstd, which base-chroot does not carry.
-checkdepends="git python3 reuse tar zstd"
+# fixtures with tar and zstd, which base-chroot does not carry. The instance
+# tests start the real app offscreen, so the QML modules it imports and the
+# SVG image plugin have to be present too; depends are not installed here.
+checkdepends="git python3 reuse tar zstd kf6-qqc2-desktop-style qt6-svg"
 
 # depends: the pieces the automatic scan cannot see.
 #  kf6-kirigami, kf6-qqc2-desktop-style  QML modules loaded by import, never linked
