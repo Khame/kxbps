@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kxbps 0.13.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 19:29+0000\n"
+"POT-Creation-Date: 2026-11-24 19:34+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: English\n"
@@ -417,7 +417,7 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: kxbps-qt/qml/views/HistoryView.qml:32
+#: kxbps-qt/qml/views/HistoryView.qml:51
 msgid "Cancelled"
 msgstr ""
 
@@ -460,7 +460,7 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: kxbps-qt/qml/views/HistoryView.qml:233
+#: kxbps-qt/qml/views/HistoryView.qml:266
 msgid "Commands"
 msgstr ""
 
@@ -561,7 +561,7 @@ msgstr ""
 msgid "Daily check:"
 msgstr ""
 
-#: kxbps-qt/qml/views/HistoryView.qml:88
+#: kxbps-qt/qml/views/HistoryView.qml:120
 msgid "Date"
 msgstr ""
 
@@ -598,7 +598,7 @@ msgstr ""
 msgid "Donate"
 msgstr ""
 
-#: kxbps-qt/qml/views/HistoryView.qml:34
+#: kxbps-qt/qml/views/HistoryView.qml:53
 msgid "Done"
 msgstr ""
 
@@ -618,7 +618,7 @@ msgstr ""
 msgid "Downloading packages…"
 msgstr ""
 
-#: kxbps-qt/qml/views/HistoryView.qml:122
+#: kxbps-qt/qml/views/HistoryView.qml:154
 msgid "Duration"
 msgstr ""
 
@@ -668,7 +668,7 @@ msgid "Explicit: packages installed on purpose, not as a dependency."
 msgstr ""
 
 #: kxbps-qt/qml/components/MirrorDelegate.qml:110
-#: kxbps-qt/qml/views/HistoryView.qml:30 kxbps-qt/qml/views/MirrorsView.qml:72
+#: kxbps-qt/qml/views/HistoryView.qml:49 kxbps-qt/qml/views/MirrorsView.qml:72
 msgid "Failed"
 msgstr ""
 
@@ -756,7 +756,7 @@ msgid "In use"
 msgstr ""
 
 #: kxbps-qt/qml/components/PlanDialog.qml:130
-#: kxbps-qt/qml/views/HistoryView.qml:50 kxbps-qt/qml/views/HistoryView.qml:95
+#: kxbps-qt/qml/views/HistoryView.qml:69 kxbps-qt/qml/views/HistoryView.qml:127
 msgid "Install"
 msgstr ""
 
@@ -979,7 +979,7 @@ msgstr ""
 msgid "No response"
 msgstr ""
 
-#: kxbps-qt/qml/views/HistoryView.qml:146
+#: kxbps-qt/qml/views/HistoryView.qml:178
 msgid "No transactions yet."
 msgstr ""
 
@@ -1019,6 +1019,10 @@ msgstr ""
 
 #: kxbps-qt/qml/views/PackagesView.qml:435
 msgid "Nothing marked. Add packages from the list."
+msgstr ""
+
+#: kxbps-qt/qml/views/HistoryView.qml:179
+msgid "Nothing matches."
 msgstr ""
 
 #: kxbps-qt/qml/components/PlanDialog.qml:204
@@ -1099,7 +1103,7 @@ msgstr ""
 msgid "Package files"
 msgstr ""
 
-#: kxbps-qt/qml/Main.qml:388 kxbps-qt/qml/views/HistoryView.qml:253
+#: kxbps-qt/qml/Main.qml:388 kxbps-qt/qml/views/HistoryView.qml:286
 msgid "Packages"
 msgstr ""
 
@@ -1170,7 +1174,7 @@ msgstr ""
 #: kxbps-qt/qml/components/DetailsPane.qml:510
 #: kxbps-qt/qml/components/PlanDialog.qml:136
 #: kxbps-qt/qml/components/QueueDelegate.qml:39
-#: kxbps-qt/qml/views/HistoryView.qml:56
+#: kxbps-qt/qml/views/HistoryView.qml:75
 msgid "Reinstall"
 msgstr ""
 
@@ -1179,7 +1183,7 @@ msgid "Removal"
 msgstr ""
 
 #: kxbps-qt/qml/components/PlanDialog.qml:132
-#: kxbps-qt/qml/views/HistoryView.qml:52 kxbps-qt/qml/views/HistoryView.qml:109
+#: kxbps-qt/qml/views/HistoryView.qml:71 kxbps-qt/qml/views/HistoryView.qml:141
 msgid "Remove"
 msgstr ""
 
@@ -1274,7 +1278,7 @@ msgstr ""
 msgid "Restart now"
 msgstr ""
 
-#: kxbps-qt/qml/views/HistoryView.qml:115
+#: kxbps-qt/qml/views/HistoryView.qml:147
 msgid "Result"
 msgstr ""
 
@@ -1288,6 +1292,10 @@ msgstr ""
 
 #: kxbps-qt/qml/Main.qml:78
 msgid "Running xbps…"
+msgstr ""
+
+#: kxbps-qt/qml/views/HistoryView.qml:103
+msgid "Search packages or commands…"
 msgstr ""
 
 #: kxbps-qt/qml/Main.qml:1089
@@ -1437,7 +1445,7 @@ msgstr ""
 msgid "The helper refused the repository URL."
 msgstr ""
 
-#: kxbps-qt/qml/views/HistoryView.qml:136
+#: kxbps-qt/qml/views/HistoryView.qml:168
 msgid "The history file could not be read; the list starts empty."
 msgstr ""
 
@@ -1583,7 +1591,7 @@ msgstr ""
 
 #: kxbps-qt/qml/components/PlanDialog.qml:134
 #: kxbps-qt/qml/components/QueueDelegate.qml:37
-#: kxbps-qt/qml/views/HistoryView.qml:54 kxbps-qt/qml/views/HistoryView.qml:102
+#: kxbps-qt/qml/views/HistoryView.qml:73 kxbps-qt/qml/views/HistoryView.qml:134
 msgid "Update"
 msgstr ""
 

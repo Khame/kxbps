@@ -1695,3 +1695,11 @@ msgstr "Noch keine Transaktionen."
 #: kxbps-qt/qml/views/HistoryView.qml:136
 msgid "The history file could not be read; the list starts empty."
 msgstr "Die Verlaufsdatei konnte nicht gelesen werden; die Liste beginnt leer."
+
+#: kxbps-qt/qml/views/HistoryView.qml:103
+msgid "Search packages or commands…"
+msgstr "Pakete oder Befehle suchen…"
+
+#: kxbps-qt/qml/views/HistoryView.qml:179
+msgid "Nothing matches."
+msgstr "Nichts passt."

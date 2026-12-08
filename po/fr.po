@@ -1695,3 +1695,11 @@ msgstr "Aucune transaction pour le moment."
 #: kxbps-qt/qml/views/HistoryView.qml:136
 msgid "The history file could not be read; the list starts empty."
 msgstr "Le fichier d'historique n'a pas pu être lu ; la liste démarre vide."
+
+#: kxbps-qt/qml/views/HistoryView.qml:103
+msgid "Search packages or commands…"
+msgstr "Rechercher des paquets ou des commandes…"
+
+#: kxbps-qt/qml/views/HistoryView.qml:179
+msgid "Nothing matches."
+msgstr "Aucun résultat."

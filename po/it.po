@@ -1695,3 +1695,11 @@ msgstr "Nessuna transazione."
 #: kxbps-qt/qml/views/HistoryView.qml:136
 msgid "The history file could not be read; the list starts empty."
 msgstr "Impossibile leggere il file della cronologia; l'elenco parte vuoto."
+
+#: kxbps-qt/qml/views/HistoryView.qml:103
+msgid "Search packages or commands…"
+msgstr "Cerca pacchetti o comandi…"
+
+#: kxbps-qt/qml/views/HistoryView.qml:179
+msgid "Nothing matches."
+msgstr "Nessun risultato."
