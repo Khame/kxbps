@@ -64,6 +64,7 @@ pub mod qobject {
         #[qml_element]
         #[qml_uncreatable]
         #[qproperty(i32, count, READ, NOTIFY)]
+        #[qproperty(u32, failure_revision, READ, NOTIFY)]
         type LogModel = super::LogModelRust;
 
         #[qinvokable]
@@ -92,6 +93,10 @@ pub mod qobject {
 
         #[qinvokable]
         fn append(self: Pin<&mut LogModel>, line: &QString);
+
+        /// Failure event; the drawer opens once.
+        #[qinvokable]
+        fn append_failure(self: Pin<&mut LogModel>, summary: &QString);
 
         /// Clipboard text.
         #[qinvokable]
@@ -149,6 +154,12 @@ pub struct LogModelRust {
     rows: Vec<LogRow>,
     count: i32,
     last_date: String,
+    failure_revision: u32,
+}
+
+/// Failure line, apart from raw xbps output.
+fn failure_line(summary: &str) -> Option<String> {
+    (!summary.is_empty()).then(|| format!("kxbps: {summary}"))
 }
 
 impl LogModelRust {
@@ -199,6 +210,14 @@ impl LogModelRust {
         self.rows.clear();
         self.count = 0;
         self.last_date.clear();
+    }
+
+    /// Records one failure; returns its row.
+    fn push_failure(&mut self, summary: &str, date: &str, time: &str) -> Option<usize> {
+        let line = failure_line(summary)?;
+        let row = self.push_at(&line, date, time);
+        self.failure_revision = self.failure_revision.wrapping_add(1);
+        Some(row)
     }
 }
 
@@ -276,6 +295,27 @@ impl qobject::LogModel {
         }
         qobject::log_model_end_insert_rows(base(self.as_mut()));
         self.as_mut().count_changed();
+    }
+
+    fn append_failure(mut self: Pin<&mut Self>, summary: &cxx_qt_lib::QString) {
+        let text = summary.to_string();
+        if failure_line(&text).is_none() {
+            return;
+        }
+        let date = qobject::log_date().to_string();
+        let time = qobject::log_time().to_string();
+        let row = {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.count
+        };
+        qobject::log_model_begin_insert_rows(base(self.as_mut()), row, row);
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.push_failure(&text, &date, &time);
+        }
+        qobject::log_model_end_insert_rows(base(self.as_mut()));
+        self.as_mut().count_changed();
+        self.as_mut().failure_revision_changed();
     }
 }
 
@@ -367,5 +407,66 @@ mod tests {
     #[test]
     fn role_table_has_the_line_and_timestamp_roles() {
         assert_eq!(ROLES, [(256, "line"), (257, "timestamp")]);
+    }
+
+    #[test]
+    fn a_failure_line_carries_the_product_prefix() {
+        assert_eq!(
+            failure_line("xbps failed with exit code 2"),
+            Some("kxbps: xbps failed with exit code 2".to_owned())
+        );
+        assert_eq!(failure_line(""), None, "an empty summary adds no line");
+    }
+
+    #[test]
+    fn a_failure_is_one_row_and_one_event() {
+        let mut model = LogModelRust::default();
+        assert_eq!(
+            model.push_failure("first", "2026-12-04", "13:45:01"),
+            Some(0)
+        );
+        assert_eq!(model.count, 1);
+        assert_eq!(model.failure_revision, 1);
+        assert_eq!(model.line_at(0), Some("kxbps: first"));
+        assert_eq!(
+            model.push_failure("", "2026-12-04", "13:45:02"),
+            None,
+            "an empty summary is not an event"
+        );
+        assert_eq!(model.count, 1);
+        assert_eq!(model.failure_revision, 1);
+    }
+
+    #[test]
+    fn two_identical_failures_are_two_events() {
+        let mut model = LogModelRust::default();
+        model.push_failure("xbps failed", "2026-12-04", "13:45:01");
+        model.push_failure("xbps failed", "2026-12-04", "13:45:02");
+        assert_eq!(model.count, 2);
+        assert_eq!(model.failure_revision, 2);
+        assert_eq!(model.line_at(0), model.line_at(1));
+    }
+
+    #[test]
+    fn raw_output_and_failures_share_the_log_in_order() {
+        let mut model = LogModelRust::default();
+        model.push_at("$ xbps-install -Su", "2026-12-04", "13:45:01");
+        model.push_failure("xbps failed with exit code 2", "2026-12-04", "13:45:02");
+        model.push_at("ERROR: transaction failed", "2026-12-04", "13:45:03");
+        assert_eq!(
+            model.joined(false),
+            "$ xbps-install -Su\nkxbps: xbps failed with exit code 2\nERROR: transaction failed"
+        );
+        assert_eq!(model.failure_revision, 1);
+    }
+
+    #[test]
+    fn clearing_keeps_the_event_counter_monotonic() {
+        let mut model = LogModelRust::default();
+        model.push_failure("first", "2026-12-04", "13:45:01");
+        model.clear();
+        assert_eq!(model.failure_revision, 1);
+        model.push_failure("second", "2026-12-04", "13:46:00");
+        assert_eq!(model.failure_revision, 2, "a new event is a new revision");
     }
 }

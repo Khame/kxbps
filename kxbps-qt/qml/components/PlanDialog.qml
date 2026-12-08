@@ -22,6 +22,8 @@ Kirigami.Dialog {
     property bool busy: false
     // Why Apply did not start.
     property string refusalText: ""
+    // Verdict inside the dialog, plan kept.
+    property bool logOpen: false
 
     signal jobStarted(var startedJob)
     signal blockedRequested(var blockedPlan)
@@ -64,6 +66,7 @@ Kirigami.Dialog {
         }
         loading = false
         refusalText = ""
+        logOpen = false
         if (value !== plan) {
             dialog.releasePlan()
         }
@@ -226,6 +229,22 @@ Kirigami.Dialog {
 
     function errorText() {
         return dialog.errorTextFor(dialog.plan)
+    }
+
+    // Session log, re-read on every line.
+    readonly property string logText: {
+        if (!dialog.installedBackend || !dialog.installedBackend.checkLog) {
+            return ""
+        }
+        const log = dialog.installedBackend.checkLog
+        log.count
+        return log.joinedText(false)
+    }
+
+    // Repeat-only verdict logged; actionable stays.
+    function diagnosticError(value) {
+        return value !== null && value.errorKey.length > 0
+                && value.errorKey.indexOf("errorXbps") === 0
     }
 
     function errorTextFor(value) {
@@ -483,9 +502,48 @@ Kirigami.Dialog {
             visible: dialog.plan !== null && dialog.plan.errorKey.length > 0
             Layout.fillWidth: true
             Layout.topMargin: Kirigami.Units.smallSpacing
-            text: dialog.errorText()
+            text: dialog.diagnosticError(dialog.plan)
+                  ? i18nd("kxbps", "The dry run failed. See the log.")
+                  : dialog.errorText()
             color: Kirigami.Theme.negativeTextColor
             wrapMode: Text.WordWrap
+        }
+
+        // Log opens inside the dialog.
+        ActionButton {
+            visible: dialog.diagnosticError(dialog.plan)
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            caption: dialog.logOpen ? i18nd("kxbps", "Hide the log")
+                                    : i18nd("kxbps", "Show the log")
+            icon.name: "view-list-text"
+            onClicked: dialog.logOpen = !dialog.logOpen
+        }
+
+        Rectangle {
+            visible: dialog.diagnosticError(dialog.plan) && dialog.logOpen
+            Layout.fillWidth: true
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 8
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            color: Kirigami.Theme.alternateBackgroundColor
+
+            QQC2.ScrollView {
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.smallSpacing
+                clip: true
+
+                QQC2.TextArea {
+                    readOnly: true
+                    selectByMouse: true
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.Wrap
+                    font.family: fixedFontFamily
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize + 1
+                    color: Kirigami.Theme.textColor
+                    selectionColor: Kirigami.Theme.highlightColor
+                    selectedTextColor: Kirigami.Theme.highlightedTextColor
+                    text: dialog.logText
+                }
+            }
         }
 
         QQC2.Label {

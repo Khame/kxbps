@@ -21,8 +21,16 @@ Item {
     QtObject {
         id: log
         property var lines: []
+        property int failureRevision: 0
         function append(line) {
             lines.push(line)
+        }
+        function appendFailure(summary) {
+            if (summary.length === 0) {
+                return
+            }
+            lines.push("kxbps: " + summary)
+            failureRevision += 1
         }
     }
 
@@ -88,17 +96,9 @@ Item {
         return ""
     }
 
-    function logOwnSentence(text) {
-        if (text.length > 0) {
-            installedBackend.checkLog.append("kxbps: " + text)
-        }
-    }
-
-    function showStripMessage(text, isError) {
-        root.stripMessageIsError = isError
-        root.stripMessage = text
-        if (isError) {
-            root.logOwnSentence(text)
+    function logFailure(details) {
+        if (details.length > 0) {
+            installedBackend.checkLog.appendFailure(details)
         }
     }
 
@@ -106,7 +106,8 @@ Item {
         if (installedBackend.localError.length === 0) {
             return
         }
-        root.showStripMessage(root.localErrorText(), true)
+        root.stripMessageIsError = true
+        root.stripMessage = root.localErrorText()
     }
 
     function refusalText(reason) {
@@ -126,13 +127,8 @@ Item {
         if (text.length === 0) {
             return
         }
-        // Local error already logged.
-        if (reason === "local") {
-            root.stripMessageIsError = true
-            root.stripMessage = text
-            return
-        }
-        root.showStripMessage(text, true)
+        root.stripMessageIsError = true
+        root.stripMessage = text
     }
 
     function startJob(started, refusal) {
@@ -151,7 +147,7 @@ Item {
         if (job === null || !job.done || !job.failed) {
             return
         }
-        root.logOwnSentence(root.jobLabel)
+        root.logFailure(root.jobLabel)
     }
 
     Connections {
@@ -186,6 +182,7 @@ Item {
             backend.localError = ""
             backend.localErrorArgs = []
             log.lines = []
+            log.failureRevision = 0
         }
 
         function test_a_reasonless_null_keeps_the_local_error() {
@@ -234,43 +231,35 @@ Item {
             verify(!root.showJobResult)
         }
 
-        function test_a_local_error_logs_once_across_apply() {
+        function test_a_local_error_stays_in_the_strip() {
             backend.localErrorArgs = ["fixture failure"]
             backend.localError = "errorLocalIndex"
-            compare(log.lines.length, 1)
-            root.startJob(null, "local")
-            compare(log.lines.length, 1)
-            compare(log.lines[0],
-                    "kxbps: " + i18nd("kxbps", "Could not index the package file: %1",
-                                      "fixture failure"))
+            compare(log.lines.length, 0)
+            compare(log.failureRevision, 0)
+            compare(root.stripMessage,
+                    i18nd("kxbps", "Could not index the package file: %1",
+                          "fixture failure"))
             verify(root.stripMessageIsError)
         }
 
-        function test_a_local_error_logs_once_from_the_dialog() {
+        function test_a_local_error_from_the_dialog_is_not_logged() {
             backend.localErrorArgs = ["fixture failure"]
             backend.localError = "errorLocalIndex"
-            compare(log.lines.length, 1)
             root.showRefusal("local")
-            compare(log.lines.length, 1)
-            compare(log.lines[0],
-                    "kxbps: " + i18nd("kxbps", "Could not index the package file: %1",
-                                      "fixture failure"))
+            compare(log.lines.length, 0)
+            compare(log.failureRevision, 0)
+            compare(root.stripMessage,
+                    i18nd("kxbps", "Could not index the package file: %1",
+                          "fixture failure"))
         }
 
-        function test_two_identical_local_errors_log_twice() {
-            backend.localErrorArgs = ["fixture failure"]
-            backend.localError = "errorLocalIndex"
-            backend.localError = ""
-            backend.localError = "errorLocalIndex"
-            compare(log.lines.length, 2)
-            compare(log.lines[0], log.lines[1])
-        }
-
-        function test_a_busy_refusal_logs_once() {
+        function test_a_busy_refusal_stays_in_the_strip() {
             root.startJob(null, "busy")
-            compare(log.lines.length, 1)
-            compare(log.lines[0],
-                    "kxbps: " + i18nd("kxbps", "Another transaction is running"))
+            compare(root.stripMessage,
+                    i18nd("kxbps", "Another transaction is running"))
+            verify(root.stripMessageIsError)
+            compare(log.lines.length, 0)
+            compare(log.failureRevision, 0)
         }
 
         function test_a_failed_job_logs_once() {
@@ -280,6 +269,7 @@ Item {
             compare(log.lines.length, 1)
             compare(log.lines[0],
                     "kxbps: " + i18nd("kxbps", "The transaction could not start"))
+            compare(log.failureRevision, 1)
         }
 
         function test_two_identical_failed_jobs_log_twice() {
@@ -291,6 +281,7 @@ Item {
             wait(0)
             compare(log.lines.length, 2)
             compare(log.lines[0], log.lines[1])
+            compare(log.failureRevision, 2)
         }
 
         function test_a_timeout_logs_its_sentence() {

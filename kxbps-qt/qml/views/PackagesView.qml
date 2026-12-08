@@ -464,21 +464,6 @@ Item {
         return i18nd("kxbps", "No packages.")
     }
 
-    XbpsErrors { id: xbpsErrors }
-
-    function readErrorText(key, args) {
-        if (key === "errorXbpsEmpty") {
-            return i18nd("kxbps", "%1 printed no packages.",
-                         args.length > 0 ? args[0] : "")
-        }
-        const shared = xbpsErrors.text(key, args)
-        if (shared.length > 0) {
-            return shared
-        }
-        return i18nd("kxbps", "Could not read the installed packages: %1",
-                     args.length > 0 ? args[0] : "")
-    }
-
     // The one sentence for a failed save, chosen by the key the backend sent.
     function storeErrorText(key, args) {
         const a = args.length > 0 ? args[0] : ""
@@ -576,28 +561,14 @@ Item {
             wrapMode: Text.WordWrap
         }
 
-            // A read of the system that failed; the backend sends the key and
-            // its arguments, the sentence belongs here.
-        QQC2.Label {
-            Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.largeSpacing
-            Layout.rightMargin: Kirigami.Units.largeSpacing
-            Layout.topMargin: Kirigami.Units.smallSpacing
-            visible: installedBackend.readError.length > 0
-            color: Kirigami.Theme.negativeTextColor
-            text: view.readErrorText(installedBackend.readError, installedBackend.readErrorArgs)
-            wrapMode: Text.WordWrap
-        }
-
-        // A repository search that failed says so where the pattern was typed:
-        // an empty list otherwise reads like "no such package".
+        // Search failure here; verdict in log.
         QQC2.Label {
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.largeSpacing
             Layout.rightMargin: Kirigami.Units.largeSpacing
             Layout.topMargin: Kirigami.Units.smallSpacing
             visible: view.packages.searchError.length > 0
-            text: view.readErrorText(view.packages.searchError, view.packages.searchErrorArgs)
+            text: i18nd("kxbps", "The search failed. See the log.")
             color: Kirigami.Theme.negativeTextColor
             wrapMode: Text.WordWrap
         }

@@ -12,6 +12,7 @@ Item {
     QtObject {
         id: logSource
         property int count: 0
+        property int failureRevision: 0
         property var rows: []
 
         function joinedText(timestamps) {
@@ -23,6 +24,12 @@ Item {
         function add(stamp, line) {
             rows.push({ stamp: stamp, line: line })
             count += 1
+        }
+
+        // One failed operation, as the log model records it.
+        function fail(stamp, summary) {
+            add(stamp, "kxbps: " + summary)
+            failureRevision += 1
         }
 
         function clear() {
@@ -276,6 +283,49 @@ Item {
             wait(20)
             compare(window.logScroll.contentY, y)
             verify(window.logArea.selectedText.length > 0)
+        }
+
+        function test_a_failure_opens_the_drawer_once() {
+            drawer.expanded = false
+            wait(0)
+            verify(!drawer.expanded)
+            logSource.fail("13:50:00", "xbps failed with exit code 2")
+            wait(10)
+            verify(drawer.expanded)
+        }
+
+        function test_a_closed_drawer_survives_further_lines() {
+            logSource.fail("13:50:00", "xbps failed with exit code 2")
+            wait(10)
+            verify(drawer.expanded)
+            drawer.toggleExpanded()
+            verify(!drawer.expanded)
+            logSource.add("13:50:01", "[*] transaction failed")
+            logSource.add("13:50:02", "ERROR: could not lock database")
+            wait(10)
+            verify(!drawer.expanded)
+        }
+
+        function test_a_second_failure_opens_the_drawer_again() {
+            logSource.fail("13:50:00", "xbps failed with exit code 2")
+            wait(10)
+            drawer.toggleExpanded()
+            verify(!drawer.expanded)
+            logSource.fail("13:51:00", "xbps failed with exit code 2")
+            wait(10)
+            verify(drawer.expanded)
+            compare(logSource.count, 6, "two events, two rows")
+        }
+
+        function test_opening_does_not_touch_the_selection() {
+            logSource.fail("13:50:00", "xbps failed with exit code 2")
+            wait(10)
+            selectRows("$ xbps-install", "installed.")
+            const selected = window.logArea.selectedText
+            drawer.toggleExpanded()
+            logSource.fail("13:51:00", "another failure")
+            wait(10)
+            compare(window.logArea.selectedText, selected)
         }
     }
 }

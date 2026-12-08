@@ -67,6 +67,15 @@ Item {
         }
     }
 
+    // A failure opens once; lines never.
+    Connections {
+        target: drawer.lines
+        ignoreUnknownSignals: true
+        function onFailureRevisionChanged() {
+            drawer.expand()
+        }
+    }
+
     // Copy all text.
     function copyText() {
         return drawer.lines === null || drawer.lines === undefined

@@ -348,15 +348,9 @@ Kirigami.ApplicationWindow {
     // The sidebar is the only navigation, so every page change goes through this
     // function. A filter change also clears the repository pattern.
     function selectFilter(token) {
-        const changed = section !== Sections.packages
-                        || installedBackend.packages.filter !== token
         section = Sections.packages
         root.clearSearch()
         installedBackend.packages.filter = token
-        // One log per page: the entry that takes over starts with an empty one.
-        if (changed) {
-            installedBackend.checkLog.clear()
-        }
         if (token === "all") {
             packagesView.focusSearch()
         }
@@ -490,33 +484,24 @@ Kirigami.ApplicationWindow {
         return ""
     }
 
-    // Strip and log share words.
-    function logOwnSentence(text) {
-        if (text.length > 0) {
-            installedBackend.checkLog.append("kxbps: " + text)
+    // Read sentences, shared with the table.
+    XbpsErrors { id: xbpsErrors }
+
+    // One failure: log once, open drawer.
+    function logFailure(details) {
+        if (details.length > 0) {
+            installedBackend.checkLog.appendFailure(details)
         }
     }
 
-    function showStripMessage(text, isError) {
-        root.stripMessageIsError = isError
-        root.stripMessage = text
-        if (isError) {
-            root.logOwnSentence(text)
-        }
-    }
-
+    // A refusal stays beside its control.
     function showRefusal(reason) {
         const text = root.refusalText(reason)
         if (text.length === 0) {
             return
         }
-        // Local error already logged.
-        if (reason === "local") {
-            root.stripMessageIsError = true
-            root.stripMessage = text
-            return
-        }
-        root.showStripMessage(text, true)
+        root.stripMessageIsError = true
+        root.stripMessage = text
     }
 
     function startJob(started, refusal) {
@@ -534,12 +519,12 @@ Kirigami.ApplicationWindow {
         logDrawer.expand()
     }
 
-    // Logs one failed job sentence.
+    // Failed job: outcome here, reason logged.
     function logJobError() {
         if (job === null || !job.done || !job.failed) {
             return
         }
-        root.logOwnSentence(root.jobLabel)
+        root.logFailure(root.jobLabel)
     }
 
     Connections {
@@ -851,6 +836,10 @@ Kirigami.ApplicationWindow {
                 root.startJob(started, installedBackend.applyRefusal)
                 return
             }
+            // Plan stays; verdict goes to log.
+            if (planDialog.diagnosticError(plan)) {
+                root.logFailure(planDialog.errorTextFor(plan))
+            }
             planDialog.showPlan(plan)
         }
     }
@@ -1063,19 +1052,44 @@ Kirigami.ApplicationWindow {
 
     Connections {
         target: installedBackend
+        // Picked file: strip answers, log silent.
         function onLocalErrorChanged() {
             if (installedBackend.localError.length === 0) {
                 return
             }
-            root.showStripMessage(root.localErrorText(), true)
+            root.stripMessageIsError = true
+            root.stripMessage = root.localErrorText()
         }
 
-        // Failed check keeps its sentence.
+        // Check: sentence logged, strip says failed.
         function onCheckErrorKeyChanged() {
             if (installedBackend.checkErrorKey.length === 0) {
                 return
             }
-            root.logOwnSentence(root.checkText())
+            root.logFailure(root.checkText())
+        }
+
+        // Empty table: strip names the read.
+        function onReadErrorChanged() {
+            if (installedBackend.readError.length === 0) {
+                return
+            }
+            root.logFailure(xbpsErrors.readText(installedBackend.readError,
+                                               installedBackend.readErrorArgs))
+            root.stripMessageIsError = true
+            root.stripMessage = i18nd("kxbps", "The package list could not be read. See the log.")
+        }
+    }
+
+    Connections {
+        target: installedBackend.packages
+        // Search: field explains, verdict logged.
+        function onSearchErrorChanged() {
+            if (installedBackend.packages.searchError.length === 0) {
+                return
+            }
+            root.logFailure(xbpsErrors.readText(installedBackend.packages.searchError,
+                                                installedBackend.packages.searchErrorArgs))
         }
     }
 
@@ -1087,7 +1101,7 @@ Kirigami.ApplicationWindow {
         return root.checkText()
     }
 
-    // Dry-run words from dialog.
+    // Silent dry run: failure logged, notice shown.
     function showPlanMessage(plan) {
         let text = ""
         let failed = true
@@ -1097,9 +1111,16 @@ Kirigami.ApplicationWindow {
             text = planDialog.noticeTextFor(plan)
             failed = false
         }
-        root.showStripMessage(text.length > 0 ? text
-                                              : i18nd("kxbps", "The dry run returned nothing that could be applied."),
-                                failed)
+        if (!failed) {
+            root.stripMessageIsError = false
+            root.stripMessage = text
+            return
+        }
+        root.logFailure(text.length > 0
+                        ? text
+                        : i18nd("kxbps", "The dry run returned nothing that could be applied."))
+        root.stripMessageIsError = true
+        root.stripMessage = i18nd("kxbps", "The dry run failed. See the log.")
     }
 
     pageStack.initialPage: Kirigami.Page {
@@ -1642,11 +1663,7 @@ Kirigami.ApplicationWindow {
     }
 
     onSectionChanged: {
-        // The non-package pages are switched by `section` alone; their log
-        // starts empty and the previous page's log is dropped, not kept.
-        if (section !== Sections.packages) {
-            installedBackend.checkLog.clear()
-        }
+        // Drawer is chrome; log survives pages.
         if (section === Sections.repositories) {
             mirrorBackend.refreshSystem()
         }

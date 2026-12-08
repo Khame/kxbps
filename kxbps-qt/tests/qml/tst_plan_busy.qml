@@ -41,6 +41,37 @@ Item {
     property var started: null
     property string refusalReason: ""
 
+    function findControl(item, predicate) {
+        const children = item.children
+        for (let i = 0; i < children.length; i++) {
+            const child = children[i]
+            if (predicate(child)) {
+                return child
+            }
+            const found = window.findControl(child, predicate)
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    function labelWith(text) {
+        return window.findControl(planDialog.contentItem,
+            (c) => c.text !== undefined && c.text === text)
+    }
+
+    // A dry run whose verdict only repeats what xbps printed.
+    function diagnosticPlan() {
+        const plan = window.plan()
+        plan.hasRows = false
+        plan.items = []
+        plan.count = 0
+        plan.errorKey = "errorXbpsExit"
+        plan.errorArgs = ["xbps-install", "2", "ERROR: transaction failed"]
+        return plan
+    }
+
     PlanDialog {
         id: planDialog
         installedBackend: backend
@@ -77,6 +108,7 @@ Item {
             strip.showResult = false
             strip.message = ""
             strip.checkMessage = ""
+            strip.checkIsError = false
         }
 
         function test_apply_refusal_keeps_the_plan_and_reports_the_reason() {
@@ -171,6 +203,63 @@ Item {
             compare(strip.statusText, "Nothing to remove.")
             strip.message = ""
             compare(strip.statusText, "Finished.")
+        }
+
+        function test_a_failed_job_shows_the_outcome_only() {
+            strip.job = { done: true, failed: true, progress: 100, cancellable: false }
+            strip.jobLabel = "xbps failed with exit code 2"
+            strip.showResult = true
+            compare(strip.statusText, i18nd("kxbps", "Operation failed. See the log."))
+            verify(strip.statusIsError)
+        }
+
+        function test_a_failed_check_shows_the_consequence_only() {
+            strip.checkMessage = "Could not read 2 of 3 repositories (2). Last successful check: 1 hour ago."
+            strip.checkIsError = true
+            compare(strip.statusText,
+                    i18nd("kxbps", "The update check failed. See the log."))
+            verify(strip.statusIsError)
+        }
+
+        function test_a_successful_check_keeps_its_sentence() {
+            strip.checkMessage = i18nd("kxbps", "System is up to date")
+            strip.checkIsError = false
+            compare(strip.statusText, i18nd("kxbps", "System is up to date"))
+            verify(!strip.statusIsError)
+        }
+
+        function test_a_diagnostic_error_keeps_the_plan_and_shows_a_short_line() {
+            planDialog.showPlan(window.diagnosticPlan())
+            verify(planDialog.plan !== null)
+            verify(planDialog.diagnosticError(planDialog.plan))
+            verify(!planDialog.canApply, "a failed dry run is not applicable")
+            const short = i18nd("kxbps", "The dry run failed. See the log.")
+            verify(window.labelWith(short) !== null)
+            const raw = i18nd("kxbps", "%1 exited with %2: %3", "xbps-install", "2",
+                              "ERROR: transaction failed")
+            verify(window.labelWith(raw) === null, "the verdict is not repeated in the dialog")
+            compare(planDialog.errorText(), raw, "the verdict is what the log receives")
+        }
+
+        function test_the_dialog_exposes_the_log_without_dropping_the_plan() {
+            planDialog.showPlan(window.diagnosticPlan())
+            const plan = planDialog.plan
+            planDialog.logOpen = true
+            verify(planDialog.logOpen)
+            verify(planDialog.plan === plan, "the plan survives the log toggle")
+            planDialog.logOpen = false
+            verify(planDialog.plan === plan)
+        }
+
+        function test_an_actionable_error_stays_in_the_dialog() {
+            const plan = window.plan()
+            plan.errorKey = "errorNotInstalled"
+            plan.errorArgs = ["bash"]
+            planDialog.showPlan(plan)
+            verify(!planDialog.diagnosticError(planDialog.plan))
+            const sentence = i18nd("kxbps", "Not installed: %1", "bash")
+            compare(planDialog.errorText(), sentence)
+            verify(window.labelWith(sentence) !== null)
         }
     }
 }

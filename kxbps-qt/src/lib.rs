@@ -690,6 +690,45 @@ mod plan_busy_guard {
     }
 
     #[test]
+    fn a_failure_is_one_log_entry_and_a_short_status() {
+        assert!(STRIP.contains("i18nd(\"kxbps\", \"Operation failed. See the log.\")"));
+        assert!(STRIP.contains("i18nd(\"kxbps\", \"The update check failed. See the log.\")"));
+        assert!(
+            STRIP.contains("if (job !== null && job.failed === true)"),
+            "a failed transaction must not repeat its verdict in the strip"
+        );
+        assert!(STRIP.contains("if (bar.checkIsError)"));
+        assert!(
+            STRIP.contains("return bar.resultText"),
+            "the result branch must use the short sentence"
+        );
+    }
+
+    #[test]
+    fn a_diagnostic_dry_run_keeps_the_plan_and_exposes_the_log() {
+        assert!(PLAN.contains("function diagnosticError(value)"));
+        assert!(PLAN.contains("i18nd(\"kxbps\", \"The dry run failed. See the log.\")"));
+        assert!(PLAN.contains("i18nd(\"kxbps\", \"Show the log\")"));
+        assert!(PLAN.contains("i18nd(\"kxbps\", \"Hide the log\")"));
+        assert!(PLAN.contains("text: dialog.logText"));
+        assert!(MAIN.contains("if (planDialog.diagnosticError(plan))"));
+        assert!(MAIN.contains("root.logFailure(planDialog.errorTextFor(plan))"));
+    }
+
+    #[test]
+    fn a_failed_read_has_one_surface() {
+        assert!(
+            !PACKAGES.contains("installedBackend.readError"),
+            "the page header must not repeat the read's verdict"
+        );
+        assert!(PACKAGES.contains("i18nd(\"kxbps\", \"The search failed. See the log.\")"));
+        assert!(MAIN.contains("function onReadErrorChanged"));
+        assert!(
+            MAIN.contains("i18nd(\"kxbps\", \"The package list could not be read. See the log.\")")
+        );
+    }
+
+    #[test]
     fn a_stale_plan_cannot_be_applied() {
         assert!(
             PLAN.contains(
@@ -1447,30 +1486,45 @@ mod log_drawer_guard {
     }
 
     #[test]
-    fn strip_errors_reach_the_log() {
-        assert!(MAIN.contains("function logOwnSentence"));
-        assert!(MAIN.contains("\"kxbps: \" + text"));
-        assert!(MAIN.contains("root.showStripMessage(text, true)"));
-        assert!(MAIN.contains("root.showStripMessage(root.localErrorText(), true)"));
+    fn failures_reach_the_log_once() {
+        assert!(MAIN.contains("function logFailure"));
+        assert!(MAIN.contains("checkLog.appendFailure(details)"));
         assert!(MAIN.contains("function onCheckErrorKeyChanged"));
-        assert!(MAIN.contains("root.logOwnSentence(root.checkText())"));
+        assert!(MAIN.contains("root.logFailure(root.checkText())"));
+        assert!(MAIN.contains("root.logFailure(xbpsErrors.readText("));
+        assert!(
+            !MAIN.contains("logOwnSentence"),
+            "one entry point writes a failure"
+        );
     }
 
     #[test]
-    fn a_local_error_is_logged_once() {
-        assert!(MAIN.contains("if (reason === \"local\")"));
-        assert!(MAIN.contains("// Local error already logged."));
-        assert!(MAIN.contains("root.stripMessageIsError = true\n            root.stripMessage = text\n            return"));
+    fn a_refusal_stays_beside_its_control() {
+        assert!(MAIN.contains("function showRefusal"));
+        assert!(MAIN.contains("root.stripMessage = text"));
+        assert!(
+            !MAIN.contains("showStripMessage"),
+            "a refusal is not a log entry"
+        );
+        assert!(MAIN.contains("function onLocalErrorChanged"));
+        assert!(MAIN.contains("root.stripMessage = root.localErrorText()"));
     }
 
     #[test]
     fn a_failed_job_logs_its_sentence_once() {
         assert!(MAIN.contains("function logJobError"));
         assert!(MAIN.contains("if (job === null || !job.done || !job.failed)"));
-        assert!(MAIN.contains("root.logOwnSentence(root.jobLabel)"));
+        assert!(MAIN.contains("root.logFailure(root.jobLabel)"));
         assert!(MAIN.contains("target: root.job"));
         assert!(MAIN.contains("function onDoneChanged()"));
         assert!(MAIN.contains("root.logJobError()"));
+    }
+
+    #[test]
+    fn a_failure_opens_the_drawer_once() {
+        assert!(DRAWER.contains("function onFailureRevisionChanged()"));
+        assert!(DRAWER.contains("drawer.expand()"));
+        assert!(!DRAWER.contains("function onCountChanged() {\n            drawer.expand()"));
     }
 
     #[test]

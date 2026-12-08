@@ -7,6 +7,20 @@
 import QtQml
 
 QtObject {
+    // Failed read sentence, table and search.
+    function readText(key, args) {
+        if (key === "errorXbpsEmpty") {
+            return i18nd("kxbps", "%1 printed no packages.",
+                         args.length > 0 ? args[0] : "")
+        }
+        const shared = text(key, args)
+        if (shared.length > 0) {
+            return shared
+        }
+        return i18nd("kxbps", "Could not read the installed packages: %1",
+                     args.length > 0 ? args[0] : "")
+    }
+
     function text(key, args) {
         const a = args.length > 0 ? args[0] : ""
         const b = args.length > 1 ? args[1] : ""

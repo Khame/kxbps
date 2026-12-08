@@ -38,6 +38,22 @@ Rectangle {
     readonly property bool running: job !== null && !job.done
     readonly property bool resultVisible: !running && showResult && job !== null && job.done
 
+    // Outcome here, reason in the log.
+    readonly property string resultText: {
+        if (job !== null && job.failed === true) {
+            return i18nd("kxbps", "Operation failed. See the log.")
+        }
+        return bar.jobLabel
+    }
+
+    // Consequence here, failed read in log.
+    readonly property string checkLine: {
+        if (bar.checkIsError) {
+            return i18nd("kxbps", "The update check failed. See the log.")
+        }
+        return bar.checkMessage
+    }
+
     // Job, preparation, message, result, check.
     readonly property string statusText: {
         if (running) {
@@ -50,10 +66,10 @@ Rectangle {
             return message
         }
         if (resultVisible) {
-            return bar.jobLabel
+            return bar.resultText
         }
-        if (checkMessage.length > 0) {
-            return checkMessage
+        if (bar.checkLine.length > 0) {
+            return bar.checkLine
         }
         return i18nd("kxbps", "Ready")
     }
@@ -71,7 +87,7 @@ Rectangle {
         if (resultVisible) {
             return job !== null && job.failed === true
         }
-        return checkMessage.length > 0 && checkIsError
+        return bar.checkLine.length > 0 && checkIsError
     }
 
     // The status bar is chrome, like the toolbar and the sidebar.
