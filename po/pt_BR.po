@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
+# SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Brazilian Portuguese translation for KXbps.
 # Copyright (C) 2026 KXbps contributors
@@ -9,7 +9,7 @@ msgstr ""
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-06 10:50+0000\n"
 "PO-Revision-Date: 2026-11-22 14:21+0000\n"
-"Last-Translator: KXbps translation contributors <khame.dev@protonmail.com>\n"
+"Last-Translator: KXbps translation contributors <kxbps@khame.dev>\n"
 "Language-Team: Brazilian Portuguese\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"

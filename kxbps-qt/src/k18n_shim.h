@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com> SPDX-
+// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev> SPDX-
 // License-Identifier.
 
 #pragma once

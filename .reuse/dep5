@@ -1,7 +1,7 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: kxbps
-Upstream-Contact: Łukasz "Khame" Linhard <khame.dev@protonmail.com>
+Upstream-Contact: Łukasz "Khame" Linhard <kxbps@khame.dev>
 
 Files: *
-Copyright: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
+Copyright: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 License: GPL-3.0-or-later

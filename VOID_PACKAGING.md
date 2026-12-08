@@ -230,7 +230,7 @@ Sign it, and remove the old signature first:
 pkg=$(ls -t hostdir/binpkgs/kxbps-*.x86_64.xbps | head -1)
 rm -f "$pkg.sig2"
 xbps-rindex -S --privkey="$HOME/.config/Khame-void-repo-private.pem" \
-    --signedby="Khame <khame.dev@protonmail.com>" "$pkg"
+    --signedby="Khame <kxbps@khame.dev>" "$pkg"
 ```
 
 Install it from a local repository, with the default repository alongside it so
@@ -242,7 +242,7 @@ cp hostdir/binpkgs/kxbps-*.x86_64.xbps* /tmp/kxbps-local-repo/
 cd /tmp/kxbps-local-repo
 xbps-rindex -c . && xbps-rindex -a kxbps-*.x86_64.xbps
 xbps-rindex -s --privkey="$HOME/.config/Khame-void-repo-private.pem" \
-    --signedby="Khame <khame.dev@protonmail.com>" .
+    --signedby="Khame <kxbps@khame.dev>" .
 
 sudo xbps-install -R /tmp/kxbps-local-repo \
     -R https://repo-default.voidlinux.org/current kxbps
@@ -422,7 +422,7 @@ To publish a new revision:
    for pkg in hostdir/binpkgs/kxbps-<version>_<revision>.x86_64*.xbps; do
        rm -f "$pkg.sig2"
        xbps-rindex -S --privkey="$HOME/.config/Khame-void-repo-private.pem" \
-           --signedby="Khame <khame.dev@protonmail.com>" "$pkg"
+           --signedby="Khame <kxbps@khame.dev>" "$pkg"
    done
    ```
 
@@ -439,7 +439,7 @@ To publish a new revision:
        xbps-rindex -c "$dir"
        xbps-rindex -a "$dir"/*.xbps
        xbps-rindex -s --privkey="$HOME/.config/Khame-void-repo-private.pem" \
-           --signedby="Khame <khame.dev@protonmail.com>" "$dir"
+           --signedby="Khame <kxbps@khame.dev>" "$dir"
    done
    ```
 
@@ -474,6 +474,6 @@ to `void-linux/void-packages` or to an upstream project.
 ## Author and license
 
 Khame ([@Khame](https://github.com/Khame)),
-[khame.dev@protonmail.com](mailto:khame.dev@protonmail.com)
+[kxbps@khame.dev](mailto:kxbps@khame.dev)
 
 GPL-3.0-or-later, the same as the program.

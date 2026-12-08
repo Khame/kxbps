@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
+# SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Assemble po/kxbps.pot from the QML template and the Rust keys.
 
@@ -63,7 +63,7 @@ for block in entries:
 now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M+0000")
 
 out = [
-    "# SPDX-FileCopyrightText: 2026 Łukasz \"Khame\" Linhard <khame.dev@protonmail.com>",
+    "# SPDX-FileCopyrightText: 2026 Łukasz \"Khame\" Linhard <kxbps@khame.dev>",
     "# SPDX-License-Identifier: GPL-3.0-or-later",
     "",
     "# Translation template for KXbps.",

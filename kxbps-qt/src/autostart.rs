@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
+// SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The per-user autostart entry: `~/.config/autostart/io.github.khame.kxbps.desktop`.

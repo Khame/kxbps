@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <khame.dev@protonmail.com>
+# SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Make po/pl.po ready to commit after msgmerge.
 
@@ -41,7 +41,7 @@ if pot_path.is_file():
         )
 
 now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M+0000")
-translator = "KXbps translation contributors <khame.dev@protonmail.com>"
+translator = "KXbps translation contributors <kxbps@khame.dev>"
 
 fields = []
 for line in header.split("\n"):

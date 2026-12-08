@@ -29,7 +29,7 @@ checkdepends="git python3"
 depends="kf6-kirigami kf6-kstatusnotifieritem kf6-qqc2-desktop-style kf6-sonnet
  polkit qt6-plugin-tls-openssl qt6-svg xbps"
 short_desc="Native KDE Plasma front end for the xbps package manager"
-maintainer="Khame <khame.dev@protonmail.com>"
+maintainer="Khame <kxbps@khame.dev>"
 license="GPL-3.0-or-later"
 homepage="https://kxbps.khame.dev/"
 distfiles="https://github.com/Khame/kxbps/archive/refs/tags/v${version}.tar.gz"
