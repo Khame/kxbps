@@ -270,6 +270,9 @@ impl Store {
     }
 
     /// Queues a local install for `name`, replacing any entry it already has.
+    ///
+    /// `source` is the user's file; the copy into the local repository is made
+    /// when the plan is applied, so cancelling leaves nothing behind.
     pub fn queue_local_install(&mut self, name: &str, source: PathBuf) {
         self.queue.retain(|item| item.name != name);
         self.queue.push(QueueItem {
@@ -278,20 +281,6 @@ impl Store {
             source: Some(source),
         });
         self.dirty = true;
-    }
-
-    /// Clears a queued item's staged source, keeping the item itself.
-    /// Returns whether anything changed.
-    pub fn unstage_queued(&mut self, name: &str) -> bool {
-        let Some(item) = self.queue.iter_mut().find(|item| item.name == name) else {
-            return false;
-        };
-        if item.source.is_none() {
-            return false;
-        }
-        item.source = None;
-        self.dirty = true;
-        true
     }
 
     /// Drops every queued operation.
@@ -1273,24 +1262,6 @@ mod tests {
             }]
         );
         assert!(store.is_dirty());
-    }
-
-    #[test]
-    fn unstage_queued_clears_only_a_staged_source() {
-        let mut store = Store::fresh();
-        assert!(!store.unstage_queued("absent"));
-
-        store.toggle_queue("vim", QueueAction::Install);
-        assert!(!store.unstage_queued("vim"));
-
-        store.queue_local_install(
-            "vim",
-            PathBuf::from("/state/local-repo/vim-1_1.noarch.xbps"),
-        );
-        assert!(store.unstage_queued("vim"));
-        assert!(store.queue[0].source.is_none());
-        assert_eq!(store.queue[0].action, QueueAction::Install);
-        assert!(!store.unstage_queued("vim"));
     }
 
     #[test]

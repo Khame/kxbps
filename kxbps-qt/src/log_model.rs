@@ -47,6 +47,12 @@ pub mod qobject {
         #[cxx_name = "kxbps_log_model_create_index"]
         fn log_model_create_index(model: &QAbstractItemModel, row: i32, column: i32)
         -> QModelIndex;
+
+        #[cxx_name = "kxbps_log_model_begin_reset"]
+        fn log_model_begin_reset(model: Pin<&mut QAbstractItemModel>);
+
+        #[cxx_name = "kxbps_log_model_end_reset"]
+        fn log_model_end_reset(model: Pin<&mut QAbstractItemModel>);
     }
 
     #[auto_cxx_name]
@@ -88,6 +94,11 @@ pub mod qobject {
         /// as text by people, and a list of rows cannot be selected.
         #[qinvokable]
         fn joined_text(self: &LogModel) -> QString;
+
+        /// Drops every line: one page keeps its own log, and a page switch
+        /// starts the next one empty.
+        #[qinvokable]
+        fn clear(self: Pin<&mut LogModel>);
     }
 
     impl cxx_qt::Constructor<()> for LogModel {}
@@ -194,6 +205,20 @@ impl qobject::LogModel {
 
     fn joined_text(&self) -> cxx_qt_lib::QString {
         cxx_qt_lib::QString::from(&self.joined())
+    }
+
+    fn clear(mut self: Pin<&mut Self>) {
+        if self.count == 0 {
+            return;
+        }
+        qobject::log_model_begin_reset(base(self.as_mut()));
+        {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.lines.clear();
+            data.count = 0;
+        }
+        qobject::log_model_end_reset(base(self.as_mut()));
+        self.as_mut().count_changed();
     }
 
     fn append(mut self: Pin<&mut Self>, line: &cxx_qt_lib::QString) {

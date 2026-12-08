@@ -184,7 +184,12 @@ pub mod qobject {
         fn cancel(self: Pin<&mut JobBackend>);
 
         /// Called by `kxbps_start_job`; not invokable, so QML cannot restart a running job.
-        fn start(self: Pin<&mut JobBackend>, payload_json: &QString, owner: QObjectMutPtr);
+        fn start(
+            self: Pin<&mut JobBackend>,
+            payload_json: &QString,
+            owner: QObjectMutPtr,
+            log_model: QObjectMutPtr,
+        );
 
         /// Takes the single-transaction slot; `false` means another job owns it.
         fn begin_transaction(self: Pin<&mut JobBackend>) -> bool;
@@ -1440,7 +1445,12 @@ impl qobject::JobBackend {
     }
 
     /// Starts the privileged transaction on a worker thread.
-    fn start(mut self: Pin<&mut Self>, payload_json: &cxx_qt_lib::QString, owner: QObjectMutPtr) {
+    fn start(
+        mut self: Pin<&mut Self>,
+        payload_json: &cxx_qt_lib::QString,
+        owner: QObjectMutPtr,
+        log_model: QObjectMutPtr,
+    ) {
         let payload: JobPayload =
             serde_json::from_str(&payload_json.to_string()).unwrap_or_default();
         if self.commands().is_empty() {
@@ -1456,7 +1466,14 @@ impl qobject::JobBackend {
                 <qobject::JobBackend as Upcast<cxx_qt::QObject>>::upcast_ptr(&*self).cast_mut(),
             )
         };
-        let lines = qobject::create_log_model(self_ptr);
+        // A package transaction shares the owner's log, so the copy and index
+        // lines of a local install stay above the transaction output; a job
+        // with no log to share builds its own.
+        let lines = if log_model.as_ptr().is_null() {
+            qobject::create_log_model(self_ptr)
+        } else {
+            log_model
+        };
         let registry = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
             data.lines = lines;
@@ -1465,6 +1482,13 @@ impl qobject::JobBackend {
             Arc::clone(&data.registry)
         };
 
+        // A package transaction logs its own argv, as the helper jobs already
+        // do, so the drawer reads as one shell session.
+        if self.kind == JobKind::Plan {
+            for command in &commands {
+                append_line(self.as_ref(), &kxbps_core::format::logged_command(command));
+            }
+        }
         set_label(self.as_mut(), keys::START, "");
         {
             let data = Pin::get_mut(self.as_mut().rust_mut());

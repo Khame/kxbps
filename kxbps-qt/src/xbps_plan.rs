@@ -55,7 +55,13 @@ impl PlanError {
 /// queued update unknown to the stale on-disk index comes back as `already
 /// installed` and the plan is empty while the window shows updates.
 pub fn install_argv(names: &[String], force: bool, repository: Option<&str>) -> Vec<String> {
-    let mut args = vec!["-M", "-n"];
+    let mut args = Vec::new();
+    // `-M` fetches the indexes into memory; a local install reads the index the
+    // staging step wrote instead, so the dry run needs no network.
+    if repository.is_none() {
+        args.push("-M");
+    }
+    args.push("-n");
     if force {
         args.push("-f");
     }
@@ -99,8 +105,10 @@ pub fn remove_argv(names: &[String], recursive: bool) -> Vec<String> {
 ///
 /// Installs and updates to one run, reinstalls to one with `-f`, removals to one
 /// `xbps-remove -n`; an empty half never runs.
-pub fn queue_requests(queue: &[QueueItem]) -> (PlanRequest, PlanRequest, PlanRequest) {
-    let repository = kxbps_core::local_repository(queue);
+pub fn queue_requests(
+    queue: &[QueueItem],
+    repository: Option<String>,
+) -> (PlanRequest, PlanRequest, PlanRequest) {
     (
         PlanRequest::install(kxbps_core::install_names(queue)).with_repository(repository.clone()),
         PlanRequest::reinstall(kxbps_core::reinstall_names(queue)).with_repository(repository),
@@ -279,12 +287,13 @@ pub fn queue_payload(
     installed: &InstalledMap,
     queue: &[QueueItem],
     recursive: bool,
+    repository: Option<String>,
     invoke: &Invoke,
 ) -> PlanPayload {
     if queue.is_empty() {
         return PlanPayload::notice(plan_keys::NOTICE_EMPTY_QUEUE);
     }
-    let (install, reinstall, remove) = queue_requests(queue);
+    let (install, reinstall, remove) = queue_requests(queue, repository.clone());
     let mut items = Vec::new();
     let mut satisfied = Vec::new();
     if !install.names.is_empty() {
@@ -338,7 +347,7 @@ pub fn queue_payload(
         recursive,
     );
     payload.satisfied = satisfied;
-    payload.repository = kxbps_core::local_repository(queue);
+    payload.repository = repository;
     payload
 }
 
@@ -658,6 +667,7 @@ mod tests {
             &installed(&[("vim", "9.2.1000_1"), ("bash", "5.2.037_1")]),
             &queue,
             true,
+            None,
             &*invoke,
         );
         assert_eq!(payload.items.len(), 1);
@@ -768,7 +778,7 @@ mod tests {
                 source: None,
             },
         ];
-        let (install, reinstall, remove) = queue_requests(&queue);
+        let (install, reinstall, remove) = queue_requests(&queue, None);
         assert_eq!(install.names, ["vim", "git"]);
         assert!(reinstall.names.is_empty());
         assert_eq!(remove.names, ["zramen"]);
@@ -786,7 +796,7 @@ mod tests {
         let line = "zramen-0.2_1 remove x86_64 https://r/current 0 1024\n";
 
         let (invoke, seen) = one_answer(&reply(0, line, ""));
-        let payload = queue_payload(&installed, &queue, true, &*invoke);
+        let payload = queue_payload(&installed, &queue, true, None, &*invoke);
         assert!(payload.recursive);
         assert_eq!(
             seen.lock().map(|seen| seen[0].clone()).unwrap(),
@@ -794,7 +804,7 @@ mod tests {
         );
 
         let (invoke, seen) = one_answer(&reply(0, line, ""));
-        let payload = queue_payload(&installed, &queue, false, &*invoke);
+        let payload = queue_payload(&installed, &queue, false, None, &*invoke);
         assert!(!payload.recursive);
         assert_eq!(
             seen.lock().map(|seen| seen[0].clone()).unwrap(),
@@ -815,7 +825,7 @@ mod tests {
         let line = "7zip-26.06_1 reinstall x86_64 https://r/current 2802302 1232079\n";
 
         let (invoke, seen) = one_answer(&reply(0, line, ""));
-        let payload = queue_payload(&installed, &queue, true, &*invoke);
+        let payload = queue_payload(&installed, &queue, true, None, &*invoke);
         assert_eq!(
             seen.lock().map(|seen| seen[0].clone()).unwrap(),
             ["xbps-install", "-M", "-n", "-f", "7zip"]

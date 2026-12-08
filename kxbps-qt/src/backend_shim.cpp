@@ -82,6 +82,11 @@ void kxbps_log_model_append(QObject *model, const QString &line)
     static_cast<LogModel *>(model)->append(line);
 }
 
+QObject *kxbps_installed_check_log(QObject *owner)
+{
+    return owner ? static_cast<InstalledBackend *>(owner)->getCheckLog() : nullptr;
+}
+
 void kxbps_installed_check_log_append(QObject *owner, const QString &line)
 {
     if (!owner) {
@@ -98,21 +103,21 @@ QObject *kxbps_create_plan_backend(QObject *parent, const QString &payloadJson)
     return new PlanBackend(payloadJson, parent);
 }
 
-QObject *kxbps_start_job(QObject *owner, const QString &payloadJson)
+QObject *kxbps_start_job(QObject *owner, const QString &payloadJson, QObject *logModel)
 {
     // The job parses the payload itself; the parent keeps Qt ownership if QML
     // never releases it.
     auto *job = new JobBackend(payloadJson, owner);
     // The constructor only builds the command list; without this nothing runs.
-    job->start(payloadJson, owner);
+    job->start(payloadJson, owner, logModel);
     return job;
 }
 
-QObject *kxbps_start_mirror_job(QObject *owner, const QString &payloadJson)
+QObject *kxbps_start_mirror_job(QObject *owner, const QString &payloadJson, QObject *logModel)
 {
     // A distinct name for the mirror view: two Rust bridges cannot both declare
     // `kxbps_start_job` without emitting the same CXX thunk twice.
-    return kxbps_start_job(owner, payloadJson);
+    return kxbps_start_job(owner, payloadJson, logModel);
 }
 
 bool kxbps_tray_available()

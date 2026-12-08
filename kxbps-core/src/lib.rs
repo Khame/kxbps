@@ -32,8 +32,8 @@ pub use engine::{
 };
 pub use format::{ByteUnit, action_key, byte_decimals, format_bytes, reason_key};
 pub use local::{
-    LocalError, LocalPackage, clean_argv, discard, index_argv, local_repo_dir,
-    parse_binpkg_file_name, stage, staged_names, staged_packages,
+    LocalError, LocalPackage, clean_argv, discard, index_argv, inspect, link, local_repo_dir,
+    parse_binpkg_file_name, plan_repo_dir, stage, staged_packages,
 };
 pub use mirror_apply::{
     ApplyRequest, ApplyResult, Cli, Exit, HELPER_PATH, XBPS_QUERY, apply, check_url, last_line,
@@ -52,8 +52,8 @@ pub use plan::{
 };
 pub use probe::{PROBE_TIMEOUT, PROBE_TIMEOUT_MS, ProbeError, check_probe_url, measure};
 pub use request::{
-    DryRun, PlanRequest, install_names, installs_as_updates, local_repository, not_installed,
-    reinstall_names, remove_names,
+    DryRun, PlanRequest, install_names, installs_as_updates, not_installed, reinstall_names,
+    remove_names,
 };
 pub use search::rank_search_hits;
 pub use store::{Store, StoreError, data_dir, installed_map};

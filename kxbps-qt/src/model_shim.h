@@ -36,6 +36,8 @@ QModelIndex kxbps_queue_model_create_index(const QAbstractItemModel &model,
 QModelIndex kxbps_log_model_create_index(const QAbstractItemModel &model,
                                            int row,
                                            int column);
+void kxbps_log_model_begin_reset(QAbstractItemModel &model);
+void kxbps_log_model_end_reset(QAbstractItemModel &model);
 void kxbps_log_model_begin_insert_rows(QAbstractItemModel &model, int first, int last);
 void kxbps_log_model_end_insert_rows(QAbstractItemModel &model);
 

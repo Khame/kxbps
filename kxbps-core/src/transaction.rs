@@ -276,7 +276,11 @@ pub fn install_argv_with(pkgvers: &[String], force: bool, repository: Option<&st
 fn install_xbps_argv(pkgvers: &[String], force: bool, repository: Option<&str>) -> Vec<String> {
     let mut list = Vec::with_capacity(pkgvers.len() + 6);
     list.push(String::from(XPBS_INSTALL_PATH));
-    list.push(String::from("-S"));
+    // A local install reads the index the staging step just wrote, so it needs
+    // no sync and works offline; the configured repositories stay readable.
+    if repository.is_none() {
+        list.push(String::from("-S"));
+    }
     if force {
         list.push(String::from("-f"));
     }

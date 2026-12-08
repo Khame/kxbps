@@ -49,6 +49,9 @@ void kxbps_log_model_append(QObject *model, const QString &line);
 // drawer shows when no transaction has run.
 void kxbps_installed_check_log_append(QObject *owner, const QString &line);
 
+// The one session log, owned by the store owner; every job appends to it.
+QObject *kxbps_installed_check_log(QObject *owner);
+
 // A fully populated plan dialog model, built from one JSON payload.
 QObject *kxbps_create_plan_backend(QObject *parent, const QString &payloadJson);
 
@@ -87,11 +90,11 @@ void kxbps_notification_watch_actions(QObject &owner);
 
 // The one entry point a job is created through; `owner` parents it and QML
 // releases it when the dialog closes.
-QObject *kxbps_start_job(QObject *owner, const QString &payloadJson);
+QObject *kxbps_start_job(QObject *owner, const QString &payloadJson, QObject *logModel);
 
 // The mirror view's entry point; forwards to `kxbps_start_job` under a name of
 // its own, because two Rust bridges cannot declare one C++ function.
-QObject *kxbps_start_mirror_job(QObject *owner, const QString &payloadJson);
+QObject *kxbps_start_mirror_job(QObject *owner, const QString &payloadJson, QObject *logModel);
 
 // Called on the GUI thread when a job finishes: applies the plan to the store,
 // saves it and refreshes the models.

@@ -263,6 +263,13 @@ Kirigami.Dialog {
             return i18nd("kxbps", "%1 printed a line xbps cannot be read from: %3 (line %2)",
                          value.errorArgs[0] || "", value.errorArgs[1] || "",
                          value.errorArgs[2] || "")
+        case "errorLocalIndex":
+            return i18nd("kxbps", "Could not index the package file: %1", value.errorArgs[0] || "")
+        case "errorLocalNotFile":
+            return i18nd("kxbps", "That path is not a package file.")
+        case "errorLocalName":
+            return i18nd("kxbps", "The file name does not look like a package: %1",
+                         value.errorArgs[0] || "")
         }
         return value.errorKey
     }

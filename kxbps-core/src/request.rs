@@ -25,18 +25,6 @@ impl DryRun {
     }
 }
 
-/// The local repository the queue installs from, if any item came from a file.
-///
-/// Every local item lives in the same state directory, so the first one names
-/// the repository for the whole queue.
-pub fn local_repository(queue: &[QueueItem]) -> Option<String> {
-    queue
-        .iter()
-        .find_map(|item| item.source.as_ref())
-        .and_then(|path| path.parent())
-        .map(|dir| dir.display().to_string())
-}
-
 /// What one dry run should plan.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlanRequest {
@@ -178,7 +166,9 @@ pub fn installs_as_updates(queue: &[QueueItem], installed: &InstalledMap) -> Vec
                 QueueItem {
                     name: item.name.clone(),
                     action: QueueAction::Update,
-                    source: None,
+                    // A local file stays the source: xbps still reads the
+                    // package from the private repository.
+                    source: item.source.clone(),
                 }
             } else {
                 item.clone()

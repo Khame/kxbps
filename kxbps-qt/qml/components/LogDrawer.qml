@@ -19,17 +19,17 @@ Item {
     id: drawer
 
     property var job
-    /// The lines the update checks printed; a check has no job, so its output
-    /// arrives here and the drawer shows it until a transaction exists.
-    property var checkLines
+    /// The one session log: checks, probes, local staging and every job append
+    /// to it, so the drawer keeps the whole history of the window.
+    property var lines
     property bool expanded: false
     // The height the user dragged to; collapsed and clamped by the properties
     // below; not persisted.
     property real expandedHeight: Kirigami.Units.gridUnit * 10
 
     readonly property bool hasJob: job !== null
-    readonly property bool hasLines: hasJob
-                                      || (checkLines !== null && checkLines.count > 0)
+    readonly property bool hasLines: lines !== null && lines !== undefined
+                                     && lines.count > 0
     // The bar's height is the button plus one padding step above and below; a
     // round grid unit left it clipped.
     readonly property real headerHeight: Kirigami.Units.gridUnit * 1.6
@@ -80,8 +80,8 @@ Item {
     // What "copy" hands over: the lines the list shows, as text; the model has
     // no change signal, so the text is read at the click.
     function copyText() {
-        const model = drawer.hasJob ? drawer.job.lines : drawer.checkLines
-        return model === null || model === undefined ? "" : model.joinedText()
+        return drawer.lines === null || drawer.lines === undefined
+                ? "" : drawer.lines.joinedText()
     }
 
     QQC2.ItemDelegate {
@@ -240,7 +240,7 @@ Item {
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.largeSpacing * 2
             visible: !drawer.hasLines
-            text: i18nd("kxbps", "No transaction has run in this session yet.")
+            text: i18nd("kxbps", "Nothing has run on this page yet.")
             color: Kirigami.Theme.disabledTextColor
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
@@ -252,7 +252,7 @@ Item {
             anchors.margins: Kirigami.Units.smallSpacing
             visible: drawer.hasLines
             clip: true
-            model: drawer.hasJob ? drawer.job.lines : drawer.checkLines
+            model: drawer.lines
 
             // Follows the last line until the user scrolls up, then stays put;
             // scrolling back to the end resumes.

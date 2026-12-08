@@ -35,6 +35,7 @@ Kirigami.ApplicationWindow {
     // page title above it.
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
 
+
     // Which sidebar entry is active. The package sections share one view and
     // differ only by the model's filter.
     property string section: Sections.packages
@@ -49,9 +50,6 @@ Kirigami.ApplicationWindow {
     // else to appear. Empty means the strip shows only its counts.
     property string stripMessage: ""
     property bool stripMessageIsError: false
-    // Local package names the user reviewed for apply; the prompt after a
-    // successful transaction asks whether their staged copies stay.
-    property var localAfterApply: []
 
     // Milliseconds since the job was handed over. The 250 ms pass is what makes
     // the log live: queued lines land while xbps runs, not in one burst after.
@@ -299,9 +297,15 @@ Kirigami.ApplicationWindow {
     // The sidebar is the only navigation, so every page change goes through this
     // function. A filter change also clears the repository pattern.
     function selectFilter(token) {
+        const changed = section !== Sections.packages
+                        || installedBackend.packages.filter !== token
         section = Sections.packages
         packagesView.clearSearch()
         installedBackend.packages.filter = token
+        // One log per page: the entry that takes over starts with an empty one.
+        if (changed) {
+            installedBackend.checkLog.clear()
+        }
         if (token === "all") {
             packagesView.focusSearch()
         }
@@ -572,13 +576,6 @@ Kirigami.ApplicationWindow {
                 // A transaction can move the index; the next Available visit reads
                 // it instead of the cached listing.
                 catalogBackend.invalidateListSearch()
-                const applied = root.job.exitCode === 0 && !root.job.failed
-                                && !root.job.cancelled
-                if (applied && root.localAfterApply.length > 0) {
-                    keepFileDialog.names = root.localAfterApply
-                    keepFileDialog.open()
-                }
-                root.localAfterApply = []
             }
         }
     }
@@ -597,8 +594,8 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // One `.xbps` file: the copy is indexed in the state directory and queued
-    // like a repository package, so Apply treats both the same.
+    // One `.xbps` file: only its path is queued here. The copy into the state
+    // directory is made when the plan is applied, so cancelling writes nothing.
     FileDialog {
         id: packageFileDialog
         title: i18nd("kxbps", "Open a package file")
@@ -610,80 +607,9 @@ Kirigami.ApplicationWindow {
             const path = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
             installedBackend.addLocalPackage(path)
             // The queue is where the file lands; show it without a second click.
+            // Nothing ran yet, so the log stays closed.
             if (installedBackend.localError.length === 0) {
                 root.selectFilter("queued")
-            }
-        }
-    }
-
-    // The staged copy is not the user's original: deleting it frees the state
-    // directory and nothing else. The picked file stays where it is.
-    QQC2.Dialog {
-        id: keepFileDialog
-        title: i18nd("kxbps", "Keep the package file?")
-        modal: true
-        anchors.centerIn: parent
-        property var names: []
-
-        function namesText() {
-            let text = ""
-            for (let i = 0; i < keepFileDialog.names.length; ++i) {
-                text += (i > 0 ? "\n" : "") + keepFileDialog.names[i]
-            }
-            return text
-        }
-
-        ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
-
-            QQC2.Label {
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
-                wrapMode: Text.WordWrap
-                color: Kirigami.Theme.textColor
-                text: i18ndp("kxbps", "%1 local package was installed.",
-                             "%1 local packages were installed.",
-                             keepFileDialog.names.length)
-            }
-
-            QQC2.Label {
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
-                wrapMode: Text.WrapAnywhere
-                font.family: "monospace"
-                color: Kirigami.Theme.textColor
-                text: keepFileDialog.namesText()
-            }
-
-            QQC2.Label {
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
-                wrapMode: Text.WordWrap
-                color: Kirigami.Theme.textColor
-                text: i18nd("kxbps", "The copy in the state directory can be deleted. The file you picked stays where it is.")
-            }
-        }
-
-        footer: Item {
-            implicitHeight: keepButtons.implicitHeight
-
-            RowLayout {
-                id: keepButtons
-                anchors.right: parent.right
-                spacing: Kirigami.Units.smallSpacing
-
-                QQC2.Button {
-                    text: i18nd("kxbps", "Delete the copy")
-                    onClicked: {
-                        for (let i = 0; i < keepFileDialog.names.length; ++i) {
-                            installedBackend.discardLocalPackage(keepFileDialog.names[i])
-                        }
-                        keepFileDialog.close()
-                    }
-                }
-
-                QQC2.Button {
-                    text: i18nd("kxbps", "Keep it")
-                    highlighted: true
-                    onClicked: keepFileDialog.close()
-                }
             }
         }
     }
@@ -705,7 +631,6 @@ Kirigami.ApplicationWindow {
         target: planDialog
         function onClosed() {
             root.planPending = 0
-            root.localAfterApply = []
         }
     }
 
@@ -804,8 +729,6 @@ Kirigami.ApplicationWindow {
             return
         }
         root.stripMessage = ""
-        // Read before the plan prunes the entries; the copies outlive the queue.
-        root.localAfterApply = installedBackend.localNames
         // A removal carries the `-R` choice, so it goes through the dialog;
         // everything else applies from the queue.
         root.applyDirectly = installedBackend.queueRemoveCount() === 0
@@ -1391,7 +1314,7 @@ Kirigami.ApplicationWindow {
                     id: logDrawer
                     Layout.fillWidth: true
                     job: root.job
-                    checkLines: installedBackend.checkLog
+                    lines: installedBackend.checkLog
                 }
             }
         }
@@ -1412,6 +1335,11 @@ Kirigami.ApplicationWindow {
     }
 
     onSectionChanged: {
+        // The non-package pages are switched by `section` alone; their log
+        // starts empty and the previous page's log is dropped, not kept.
+        if (section !== Sections.packages) {
+            installedBackend.checkLog.clear()
+        }
         if (section === Sections.repositories) {
             mirrorBackend.refreshSystem()
         }

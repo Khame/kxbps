@@ -96,11 +96,20 @@ pub mod qobject {
         #[cxx_name = "kxbps_installed_check_log_append"]
         fn installed_check_log_append(owner: QObjectMutPtr, line: &QString);
 
+        /// The one session log, so a mirror or repository job lands in the same
+        /// history as a package transaction.
+        #[cxx_name = "kxbps_installed_check_log"]
+        fn installed_check_log(owner: QObjectMutPtr) -> QObjectMutPtr;
+
         // The one entry point a mirror job is created through. A distinct shim
         // name, not `kxbps_start_job`: two bridges declaring the same C++ function
         // would emit the same `cxxbridge1$…` thunk twice and the linker refuses.
         #[cxx_name = "kxbps_start_mirror_job"]
-        fn start_mirror_job(owner: QObjectMutPtr, payload_json: &QString) -> QObjectMutPtr;
+        fn start_mirror_job(
+            owner: QObjectMutPtr,
+            payload_json: &QString,
+            log_model: QObjectMutPtr,
+        ) -> QObjectMutPtr;
 
         // Tells the store owner which mirror backend waits for the next apply job;
         // the owner forwards the end through `kxbps_mirror_apply_landed`.
@@ -757,7 +766,11 @@ impl qobject::MirrorBackend {
         self.log_line(&kxbps_core::format::logged_command(
             &kxbps_core::mirror_argv(&selected),
         ));
-        let job = qobject::start_mirror_job(owner, &QString::from(payload.as_str()));
+        let job = qobject::start_mirror_job(
+            owner,
+            &QString::from(payload.as_str()),
+            qobject::installed_check_log(owner),
+        );
         let moved = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
             let moved = data.apply_state.start(!job.as_ptr().is_null());
@@ -824,7 +837,11 @@ impl qobject::MirrorBackend {
         }
         let payload =
             crate::job_backend::repo_extra_payload_json(&extra.package, &extra.shadow, on);
-        let job = qobject::start_mirror_job(owner, &QString::from(payload.as_str()));
+        let job = qobject::start_mirror_job(
+            owner,
+            &QString::from(payload.as_str()),
+            qobject::installed_check_log(owner),
+        );
         let moved = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
             let moved = data.apply_state.start(!job.as_ptr().is_null());
@@ -860,7 +877,11 @@ impl qobject::MirrorBackend {
         };
         self.as_mut().log_line(&logged);
         let payload = crate::job_backend::repo_payload_json(verb, value);
-        let job = qobject::start_mirror_job(owner, &QString::from(payload.as_str()));
+        let job = qobject::start_mirror_job(
+            owner,
+            &QString::from(payload.as_str()),
+            qobject::installed_check_log(owner),
+        );
         let moved = {
             let data = Pin::get_mut(self.as_mut().rust_mut());
             let moved = data.apply_state.start(!job.as_ptr().is_null());

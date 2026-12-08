@@ -41,6 +41,27 @@ the update checks and mirror probes of this session, and the drawer's header
 copies those lines to the clipboard. Before any of them has run the drawer says
 there is nothing to show yet.
 
+### Installing from a file
+
+The queue page also has an `Install from file…` action. It opens a file picker,
+and the chosen `.xbps` joins the queue like a package from a repository.
+
+xbps installs a package by name from a repository, never from a file path, so
+picking the file only checks its name and queues its path. Nothing is written.
+
+The copy belongs to the approved transaction. When the plan is applied, KXbps
+copies the file into `~/.local/share/kxbps/local-repo/` (mode 0700) and indexes
+it with `xbps-rindex -a`. The transaction passes `--repository` with that
+directory, which adds it to the configured repositories, so dependencies still
+resolve from the system. A successful transaction deletes the copy, and so does
+removing the row from the queue. The file you picked stays where it is.
+
+The dry run behind the plan dialog needs an indexed repository too, so it reads
+the packages through links in a private temporary directory and drops it before
+the dialog opens. Cancelling the plan therefore leaves the state directory
+untouched. The log drawer shows each step of an applied transaction: the copy,
+the `xbps-rindex` call, the transaction and the removal.
+
 ## Update checks
 
 `xbps-install -un` reads the local index, so the Upgradable list is as old as the
