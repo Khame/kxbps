@@ -2067,3 +2067,31 @@ msgstr "zkontrolováno %1"
 #: kxbps-qt/qml/components/CacheSection.qml:265
 msgid "These figures may be out of date. Check again."
 msgstr "Tyto údaje mohou být zastaralé. Zkontrolujte je znovu."
+
+#: kxbps-qt/qml/views/HelpView.qml:98
+msgid "A whole plan runs under one authorisation through a privileged helper, so a mixed plan asks for the password once."
+msgstr "Celý plán běží pod jedním oprávněním přes privilegovaného pomocníka, takže smíšený plán požádá o heslo jednou."
+
+#: kxbps-qt/qml/views/HelpView.qml:106
+msgid "Appearance chooses System, Light or Dark; System follows the desktop. The log timestamps can be shown or hidden."
+msgstr "Vzhled volí Systém, Světlý nebo Tmavý; Systém následuje plochu. Časové značky v protokolu lze zobrazit nebo skrýt."
+
+#: kxbps-qt/qml/views/HelpView.qml:114
+msgid "Clean outdated packages drops archives no repository offers any more. Clean packages not installed drops the cached archives of packages that are not installed. Neither uninstalls anything."
+msgstr "Vyčistit zastaralé balíčky odstraní archivy, které už žádné úložiště nenabízí. Vyčistit nenainstalované balíčky odstraní uložené archivy balíčků, které v systému nejsou. Ani jedna akce nic neodinstaluje."
+
+#: kxbps-qt/qml/views/HelpView.qml:69
+msgid "Every finished transaction is kept in history.json, newest first, with its commands, packages and result."
+msgstr "Každá dokončená transakce se ukládá do history.json, nejnovější první, s příkazy, balíčky a výsledkem."
+
+#: kxbps-qt/qml/views/HelpView.qml:70
+msgid "Selecting an entry shows its commands and packages; Back returns to the list."
+msgstr "Výběr záznamu zobrazí jeho příkazy a balíčky; Zpět se vrátí na seznam."
+
+#: kxbps-qt/qml/views/HelpView.qml:113
+msgid "The cache card measures the downloaded package archives in /var/cache/xbps."
+msgstr "Karta mezipaměti měří stažené archivy balíčků v /var/cache/xbps."
+
+#: kxbps-qt/qml/views/HelpView.qml:121
+msgid "The history is kept in the same directory as history.json."
+msgstr "Historie se ukládá ve stejném adresáři jako history.json."

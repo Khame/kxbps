@@ -10,7 +10,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kxbps 0.13.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 12:53+0000\n"
+"POT-Creation-Date: 2026-12-06 17:05+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: English\n"
@@ -296,7 +296,7 @@ msgstr ""
 msgid "%1, %2"
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:78
+#: kxbps-qt/qml/views/HelpView.qml:85
 msgid "A check that is not due starts no process. The timer runs while KXbps runs; with the window closed nothing checks unless the autostart entry starts KXbps in the tray."
 msgstr ""
 
@@ -316,8 +316,12 @@ msgstr ""
 msgid "A repository added here is written to %1 and read by xbps for every user."
 msgstr ""
 
+#: kxbps-qt/qml/views/HelpView.qml:98
+msgid "A whole plan runs under one authorisation through a privileged helper, so a mixed plan asks for the password once."
+msgstr ""
+
 #: kxbps-qt/qml/components/AboutDialog.qml:32
-#: kxbps-qt/qml/views/HelpView.qml:307
+#: kxbps-qt/qml/views/HelpView.qml:324
 msgid "About KXbps"
 msgstr ""
 
@@ -362,6 +366,10 @@ msgstr ""
 
 #: kxbps-qt/qml/views/SettingsView.qml:81
 msgid "Appearance"
+msgstr ""
+
+#: kxbps-qt/qml/views/HelpView.qml:106
+msgid "Appearance chooses System, Light or Dark; System follows the desktop. The log timestamps can be shown or hidden."
 msgstr ""
 
 #: kxbps-qt/qml/views/SettingsView.qml:80
@@ -411,7 +419,7 @@ msgstr ""
 msgid "Authentication was dismissed"
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:86
+#: kxbps-qt/qml/views/HelpView.qml:93
 msgid "Authorisation"
 msgstr ""
 
@@ -437,6 +445,7 @@ msgid "Build: license, maintainer, architecture and the homepage, which opens in
 msgstr ""
 
 #: kxbps-qt/qml/components/CacheSection.qml:155
+#: kxbps-qt/qml/views/HelpView.qml:111
 msgid "Cache"
 msgstr ""
 
@@ -500,6 +509,10 @@ msgstr ""
 
 #: kxbps-qt/qml/components/CacheSection.qml:215
 msgid "Clean outdated packages"
+msgstr ""
+
+#: kxbps-qt/qml/views/HelpView.qml:114
+msgid "Clean outdated packages drops archives no repository offers any more. Clean packages not installed drops the cached archives of packages that are not installed. Neither uninstalls anything."
 msgstr ""
 
 #: kxbps-qt/qml/components/CacheSection.qml:234
@@ -764,6 +777,10 @@ msgstr ""
 msgid "Every 6 hours"
 msgstr ""
 
+#: kxbps-qt/qml/views/HelpView.qml:69
+msgid "Every finished transaction is kept in history.json, newest first, with its commands, packages and result."
+msgstr ""
+
 #: kxbps-qt/qml/views/SettingsView.qml:218
 msgid "Every hour"
 msgstr ""
@@ -842,6 +859,7 @@ msgid "Hide the log"
 msgstr ""
 
 #: kxbps-qt/qml/Main.qml:406 kxbps-qt/qml/Main.qml:1211
+#: kxbps-qt/qml/views/HelpView.qml:67
 msgid "History"
 msgstr ""
 
@@ -853,11 +871,11 @@ msgstr ""
 msgid "Hour"
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:71
+#: kxbps-qt/qml/views/HelpView.qml:78
 msgid "If a command fails, the last lines carry the reason xbps printed."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:91
+#: kxbps-qt/qml/views/HelpView.qml:99
 msgid "If the prompt is dismissed or refused, the status strip says so and nothing changes."
 msgstr ""
 
@@ -909,7 +927,7 @@ msgstr ""
 msgid "Installed: packages in the system."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:90
+#: kxbps-qt/qml/views/HelpView.qml:97
 msgid "Installing, removing, changing the mirror and adding a repository need authorisation through polkit. The password prompt belongs to the system."
 msgstr ""
 
@@ -921,7 +939,7 @@ msgstr ""
 msgid "It installs, updates and removes packages, switches the mirror and adds repositories. It asks for authorisation through polkit before it changes anything."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:70
+#: kxbps-qt/qml/views/HelpView.qml:77
 msgid "It opens when a transaction starts. The button in the status strip opens and closes it, and the top edge can be dragged to resize."
 msgstr ""
 
@@ -929,11 +947,11 @@ msgstr ""
 msgid "KDE Frameworks %1"
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:77
+#: kxbps-qt/qml/views/HelpView.qml:84
 msgid "KXbps checks for updates on the schedule set in Settings: at a fixed interval, once a day at a set time, or only when you ask."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:301
+#: kxbps-qt/qml/views/HelpView.qml:318
 msgid "KXbps is a native KDE package manager for Void Linux. It reads and changes the system through xbps."
 msgstr ""
 
@@ -949,7 +967,7 @@ msgstr ""
 msgid "Kept configured by %1; remove that file first."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:251
+#: kxbps-qt/qml/views/HelpView.qml:268
 msgid "Keyboard shortcuts"
 msgstr ""
 
@@ -1053,7 +1071,7 @@ msgstr ""
 msgid "Mirrors"
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:109
+#: kxbps-qt/qml/views/HelpView.qml:126
 msgid "More"
 msgstr ""
 
@@ -1178,7 +1196,7 @@ msgstr ""
 msgid "Notifications and startup"
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:82
+#: kxbps-qt/qml/views/HelpView.qml:89
 msgid "Notifications are optional. Settings can turn them off, and then only the tray icon reports."
 msgstr ""
 
@@ -1322,7 +1340,7 @@ msgstr ""
 msgid "Quit KXbps"
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:88
+#: kxbps-qt/qml/views/HelpView.qml:95
 msgid "Reading package lists needs no root."
 msgstr ""
 
@@ -1517,16 +1535,20 @@ msgstr ""
 msgid "Selecting a row opens the pane under the table. It describes one package and holds the actions that need a selection."
 msgstr ""
 
+#: kxbps-qt/qml/views/HelpView.qml:70
+msgid "Selecting an entry shows its commands and packages; Back returns to the list."
+msgstr ""
+
 #: kxbps-qt/qml/views/MirrorsView.qml:186
 msgid "Server"
 msgstr ""
 
 #: kxbps-qt/qml/Main.qml:397 kxbps-qt/qml/Main.qml:1233
-#: kxbps-qt/qml/views/HelpView.qml:95
+#: kxbps-qt/qml/views/HelpView.qml:103
 msgid "Settings"
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:97
+#: kxbps-qt/qml/views/HelpView.qml:105
 msgid "Settings set when KXbps checks for updates, whether it starts with the session and which notifications it shows."
 msgstr ""
 
@@ -1584,7 +1606,7 @@ msgstr ""
 msgid "Start with the session"
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:98
+#: kxbps-qt/qml/views/HelpView.qml:107
 msgid "Start with the session writes an autostart entry. The other settings and the chosen mirror are saved in the data directory."
 msgstr ""
 
@@ -1604,7 +1626,7 @@ msgstr ""
 msgid "Synchronising repository indexes…"
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:89
+#: kxbps-qt/qml/views/HelpView.qml:96
 msgid "Syncing the repository indexes writes the index files, so it asks for the password as well."
 msgstr ""
 
@@ -1648,8 +1670,12 @@ msgstr ""
 msgid "The application framework KXbps is built with."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:81
+#: kxbps-qt/qml/views/HelpView.qml:88
 msgid "The button on this page is the real sync: it runs xbps-install -S through polkit, writes the indexes to disk and asks for the password. Every later read then sees the new packages, in this window and in a terminal."
+msgstr ""
+
+#: kxbps-qt/qml/views/HelpView.qml:113
+msgid "The cache card measures the downloaded package archives in /var/cache/xbps."
 msgstr ""
 
 #: kxbps-qt/qml/components/CacheSection.qml:129
@@ -1660,7 +1686,7 @@ msgstr ""
 msgid "The cache directory %1 does not exist."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:79
+#: kxbps-qt/qml/views/HelpView.qml:86
 msgid "The check fetches the repository indexes into memory, so it needs no password and writes nothing. The Available list is refreshed the same way on the same clock, which is how a package added to a repository shows up without a sync."
 msgstr ""
 
@@ -1708,6 +1734,10 @@ msgstr ""
 msgid "The history file could not be read; the list starts empty."
 msgstr ""
 
+#: kxbps-qt/qml/views/HelpView.qml:121
+msgid "The history is kept in the same directory as history.json."
+msgstr ""
+
 #: kxbps-qt/qml/Main.qml:139
 msgid "The index for repository %1 could not be fetched, and the new configuration could not be removed."
 msgstr ""
@@ -1716,7 +1746,7 @@ msgstr ""
 msgid "The index for repository %1 could not be fetched; nothing was changed."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:69
+#: kxbps-qt/qml/views/HelpView.qml:76
 msgid "The log drawer at the bottom of the window shows the raw output of every xbps command. Lines are not translated."
 msgstr ""
 
@@ -1728,7 +1758,7 @@ msgstr ""
 msgid "The main repository: change it on the Mirror servers page."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:111
+#: kxbps-qt/qml/views/HelpView.qml:128
 msgid "The manual page, man kxbps, covers the command line."
 msgstr ""
 
@@ -1773,7 +1803,7 @@ msgstr ""
 msgid "The queue does not change the system."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:104
+#: kxbps-qt/qml/views/HelpView.qml:120
 msgid "The queue, the preferences and the chosen mirror are kept in ~/.local/share/kxbps/."
 msgstr ""
 
@@ -1845,7 +1875,7 @@ msgstr ""
 msgid "The xbps configuration could not be parsed."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:67
+#: kxbps-qt/qml/views/HelpView.qml:74
 msgid "The xbps log"
 msgstr ""
 
@@ -1924,7 +1954,7 @@ msgstr ""
 msgid "Update hold"
 msgstr ""
 
-#: kxbps-qt/qml/Main.qml:412 kxbps-qt/qml/views/HelpView.qml:75
+#: kxbps-qt/qml/Main.qml:412 kxbps-qt/qml/views/HelpView.qml:82
 #: kxbps-qt/qml/views/SettingsView.qml:185
 msgid "Updates"
 msgstr ""
@@ -1974,11 +2004,11 @@ msgstr ""
 msgid "When off, only the tray icon shows available updates."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:80
+#: kxbps-qt/qml/views/HelpView.qml:87
 msgid "When updates are waiting, the tray icon shows an arrow and the KXbps button on the taskbar shows how many there are."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:102
+#: kxbps-qt/qml/views/HelpView.qml:118
 msgid "Where KXbps keeps its data"
 msgstr ""
 
@@ -2050,6 +2080,6 @@ msgstr ""
 msgid "xbps reads it, but no void-repo package installs it."
 msgstr ""
 
-#: kxbps-qt/qml/views/HelpView.qml:105
+#: kxbps-qt/qml/views/HelpView.qml:122
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr ""

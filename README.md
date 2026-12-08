@@ -8,8 +8,6 @@ catalog: a fresh install starts with an empty store, and every list is read from
 xbps when a screen asks for it. The one cache is the installed map from the last
 `xbps-query -l`.
 
-![KXbps showing the installed packages, three queued for update](https://github.com/Khame/kxbps/releases/download/v0.12.3/en-dark-queue.png)
-
 ## What the window has
 
 The sidebar filters the package table:
@@ -27,6 +25,12 @@ The sidebar filters the package table:
 The tools below the filters open their own pages: Mirrors (the mirror list and
 the system mirror), Repositories (the files under `/etc/xbps.d`), History (the
 transactions KXbps ran), Help and Settings.
+
+The Settings page chooses the appearance (System, Light or Dark), the update
+schedule, the notifications and whether the log shows timestamps. It measures
+the downloaded package archives in `/var/cache/xbps` and can clean the outdated
+ones or every cached archive of a package that is not installed. Neither clean
+action uninstalls a package.
 
 The mirror page rewrites the host of the main repository and of every
 sub-repository (`multilib`, `multilib/nonfree`, `nonfree`, `debug`, `musl`,
@@ -70,12 +74,12 @@ the `xbps-rindex` call, the transaction and the removal.
 ## Update checks
 
 `xbps-install -un` reads the local index, so the Upgradable list is as old as the
-last repository sync. The timer in Settings (30 minutes, 1, 3, 6, 12 or 24
-hours), the start of the app and the moment the window is shown again run
-`xbps-install -M -un` instead: xbps fetches the repository indexes into memory,
-writes nothing and needs no root. The Available list is refreshed the same way
-and on the same clock, so a package added to a repository appears without a
-sync.
+last repository sync. The schedule in Settings (30 minutes, 1, 3, 6, 12 or 24
+hours, once a day at a set time, or only when you ask), the start of the app and
+the moment the window is shown again run `xbps-install -M -un` instead: xbps
+fetches the repository indexes into memory, writes nothing and needs no root.
+The Available list is refreshed the same way and on the same clock, so a package
+added to a repository appears without a sync.
 
 The **Check for updates** button on that page is the real sync: `xbps-install -S`
 through polkit, which writes the indexes to disk and asks for the password. It is
@@ -110,7 +114,7 @@ there is no dock button to badge and the tray icon carries the news alone.
 
 ## Privileges
 
-Reading needs no root. Every write goes through `pkexec` and one of five polkit
+Reading needs no root. Every write goes through `pkexec` and one of six polkit
 actions:
 
 | Action | What it does |
@@ -120,9 +124,11 @@ actions:
 | `io.github.khame.kxbps.hold` | `xbps-pkgdb -m hold` or `unhold` for one package |
 | `io.github.khame.kxbps.mirror` | rewrites the Void repositories and syncs the indexes |
 | `io.github.khame.kxbps.repo` | adds or removes one `20-kxbps-*.conf` file and syncs the indexes |
+| `io.github.khame.kxbps.transaction` | runs a whole plan under one authorisation |
 
-The helpers behind the last two actions live in `/usr/libexec`. The window
-starts them; there is nothing to run by hand.
+The helpers behind the mirror, repository and transaction actions live in
+`/usr/libexec`. The window starts them; there is nothing to run by hand. A mixed
+plan, with an install and a removal, asks for the password once.
 
 ## Requirements
 
@@ -155,7 +161,7 @@ kxbps
 ```
 
 `kxbps --section mirrors` opens one page directly (`packages`, `mirrors`,
-`repositories`, `settings`, `help`), and `kxbps --filter queued`
+`repositories`, `history`, `settings`, `help`), and `kxbps --filter queued`
 opens the package table on one filter (`installed`, `updates`, `all`, `queued`,
 `explicit`, `orphans`, `held`).
 
@@ -231,9 +237,10 @@ build installs every catalog it finds, so nothing else changes.
 
 ## Documentation
 
-The Help page in the window describes the queue, the update checks,
-authorisation and where the state lives; it is translated with the rest of the
-interface. `man kxbps` and `kxbps --help` cover the command line.
+The Help page in the window covers the filters, the details pane, the queue and
+the plan, the log, the update checks, authorisation, settings, history and where
+the state lives; it is translated with the rest of the interface. `man kxbps`
+and `kxbps --help` cover the command line.
 
 [docs/xbps-integration.md](docs/xbps-integration.md) lists which xbps command
 feeds which screen and what is parsed from its output.

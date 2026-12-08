@@ -38,11 +38,12 @@ pub fn usage() -> String {
         "  --filter TOKEN   open the package table on one filter:",
         "                   installed, updates, all, queued, explicit, orphans, held",
         "  --section NAME   open one page: packages, mirrors, repositories,",
-        "                   settings, help",
+        "                   history, settings, help",
         "  --help, -h       print this text and exit",
         "  --version, -V    print the version and exit",
         "",
-        "State lives in ~/.local/share/kxbps/ (queue.json, prefs.json, mirror.json).",
+        "State lives in ~/.local/share/kxbps/ (queue.json, prefs.json, mirror.json,",
+        "history.json).",
         "Reading needs no root; every change goes through polkit.",
     ]
     .join("\n")
@@ -88,7 +89,14 @@ mod tests {
         for flag in ["--tray", "--filter", "--section", "--help", "--version"] {
             assert!(text.contains(flag), "usage does not mention {flag}");
         }
-        for section in ["packages", "mirrors", "repositories", "settings", "help"] {
+        for section in [
+            "packages",
+            "mirrors",
+            "repositories",
+            "history",
+            "settings",
+            "help",
+        ] {
             assert!(
                 text.contains(section),
                 "usage does not mention the {section} page"

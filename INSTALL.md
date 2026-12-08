@@ -72,17 +72,18 @@ It installs these files, plus one catalog per language under
 | `/usr/bin/kxbps` | the window |
 | `/usr/libexec/kxbps-mirror-apply` | the mirror helper polkit runs |
 | `/usr/libexec/kxbps-repo-apply` | the repository helper polkit runs |
+| `/usr/libexec/kxbps-transaction-apply` | the helper that runs a whole plan under one authorisation |
 | `/usr/share/applications/io.github.khame.kxbps.desktop` | launcher entry |
 | `/usr/share/icons/hicolor/scalable/apps/kxbps.svg` | the window's icon |
 | `/usr/share/icons/hicolor/scalable/apps/kxbps-updates.svg` | the icon with the update arrow |
 | `/usr/share/icons/hicolor/scalable/status/kxbps-tray*.svg` | the tray icons: `kxbps-tray`, `kxbps-tray-updates` and their `-symbolic` forms |
 | `/usr/share/metainfo/io.github.khame.kxbps.metainfo.xml` | AppStream data |
-| `/usr/share/polkit-1/actions/io.github.khame.kxbps.policy` | the five actions |
+| `/usr/share/polkit-1/actions/io.github.khame.kxbps.policy` | the six actions |
 | `/usr/share/man/man1/kxbps.1` | the manual page |
-| `/usr/share/locale/<lang>/LC_MESSAGES/kxbps.mo` | translations: `de`, `es`, `fr`, `it`, `nl`, `pl`, `pt_BR` |
+| `/usr/share/locale/<lang>/LC_MESSAGES/kxbps.mo` | translations: `cs`, `de`, `es`, `fr`, `it`, `nl`, `pl`, `pt_BR` |
 
-`PREFIX` and `DESTDIR` move `bin/` and `share/`. The two helpers always land in
-`/usr/libexec`, because the policy names that path and polkit resolves it as
+`PREFIX` and `DESTDIR` move `bin/` and `share/`. The three helpers always land
+in `/usr/libexec`, because the policy names that path and polkit resolves it as
 root. The QML is compiled into the binary, so there is no module directory to
 install.
 
@@ -102,11 +103,12 @@ dependencies: the `xbps-install` line above.
 xbps-query -p pkgver kxbps                  # only when installed as a package
 test -x /usr/libexec/kxbps-mirror-apply && echo mirror helper ok
 test -x /usr/libexec/kxbps-repo-apply && echo repository helper ok
+test -x /usr/libexec/kxbps-transaction-apply && echo transaction helper ok
 grep -c 'action id=' /usr/share/polkit-1/actions/io.github.khame.kxbps.policy
 QT_QPA_PLATFORM=offscreen timeout 5 kxbps
 ```
 
-The `grep` prints `5`. The last command should end on exit status 124 with
+The `grep` prints `6`. The last command should end on exit status 124 with
 nothing on stderr; the timeout is what stops it.
 
 ## Removing a checkout install
@@ -115,6 +117,7 @@ nothing on stderr; the timeout is what stops it.
 sudo rm -f /usr/bin/kxbps \
     /usr/libexec/kxbps-mirror-apply \
     /usr/libexec/kxbps-repo-apply \
+    /usr/libexec/kxbps-transaction-apply \
     /usr/share/applications/io.github.khame.kxbps.desktop \
     /usr/share/icons/hicolor/scalable/apps/kxbps.svg \
     /usr/share/icons/hicolor/scalable/apps/kxbps-updates.svg \

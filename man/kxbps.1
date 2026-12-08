@@ -1,4 +1,4 @@
-.TH KXBPS 1 "2026-11-21" "kxbps 0.13.0" "User Commands"
+.TH KXBPS 1 "2026-12-06" "kxbps 0.13.0" "User Commands"
 .SH NAME
 kxbps \- a native KDE package manager for Void Linux
 .SH SYNOPSIS
@@ -19,11 +19,22 @@ exact byte count, and only then starts the transaction. Installing, removing,
 switching the mirror, adding a repository and syncing the repository indexes go
 through polkit; reading the package lists needs no privileges.
 .PP
-The update check follows the interval set in the Settings page, announces a set
-of available updates once, reminds after three hours, and afterwards reports
-through the tray icon and the dock badge alone. It fetches the repository
-indexes into memory and writes nothing, and the same read refreshes the list of
-installable packages.
+The update check follows the schedule set in the Settings page: a fixed
+interval, once a day at a set local time, or only when the user asks. It
+announces a set of available updates once, reminds after three hours, and
+afterwards reports through the tray icon and the dock badge alone. It fetches
+the repository indexes into memory and writes nothing, and the same read
+refreshes the list of installable packages.
+.PP
+The History page keeps the last 200 finished transactions with their commands,
+packages and result. Settings also measures and clears the downloaded package
+archives in
+.I /var/cache/xbps
+with
+.BR xbps\-remove " \-O"
+or
+.BR \-OO ;
+neither uninstalls a package.
 .PP
 The button on the Updates page is the one read that writes: it runs
 .B xbps-install \-S
@@ -66,6 +77,7 @@ Open one page directly. The names are
 .BR packages ,
 .BR mirrors ,
 .BR repositories ,
+.BR history ,
 .BR settings
 and
 .BR help .
@@ -138,6 +150,9 @@ The preferences behind the Settings page.
 .TP
 .I ~/.local/share/kxbps/mirror.json
 The mirror KXbps set, and the one it replaced.
+.TP
+.I ~/.local/share/kxbps/history.json
+The last 200 finished transactions, with their commands, packages and result.
 .PP
 The directory is created with mode 0700. Nothing outside it is written by the
 unprivileged part of the program; the privileged helpers rewrite files under
@@ -147,8 +162,8 @@ only when the user confirms a change.
 .TP
 .B LANGUAGE ", " LC_ALL ", " LC_MESSAGES
 Choose the interface language, in the usual gettext way. The catalogs ship in
-the German, Spanish, French, Italian, Dutch, Polish and Brazilian Portuguese
-translations.
+the Czech, German, Spanish, French, Italian, Dutch, Polish and Brazilian
+Portuguese translations.
 .PP
 The polkit password dialog follows the same locale: the action descriptions in
 the policy file carry one element per language, because polkit reads no gettext

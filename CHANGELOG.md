@@ -3,6 +3,57 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses semantic versioning.
 
+## [Unreleased]
+
+The next release collects the work on `testing` since 0.13.0.
+
+### Added
+
+- History page: the last 200 transactions with their commands, packages and
+  result, kept across restarts.
+- Install a local `.xbps` file, also by dropping it on the window.
+- Package file list: open, show in folder, terminal here, copy path.
+- Reinstall from the details pane.
+- Update checks on an interval, once a day at a set time, or only when asked.
+- One authorisation for a whole plan; a mixed install and removal asks once.
+- The mirror catalogue ships as data, and a switch rewrites the multilib,
+  nonfree, debug and musl repositories too.
+- Adding a repository tests the URL first; a failed sync removes the file again.
+- Cache card: measures `/var/cache/xbps`, cleans outdated archives or those of
+  packages that are not installed.
+- Appearance: System, Light or Dark, applied without a restart.
+- Help: a cheat sheet for every shortcut; the man page and `--help` list the
+  History page.
+- Czech catalog; all eight catalogs reviewed.
+
+### Changed
+
+- One button look across the window.
+- The details pane sits on the right edge at full height.
+- The log drawer shows kxbps' own errors, timestamps and a larger body.
+- Content text uses the body font; hints stay smaller.
+- The Settings page is three cards: General, Updates, Cache.
+
+### Fixed
+
+- History showed the wrong result for a finished transaction and had no Back
+  action.
+- Editing the daily time reset the schedule to 30 minutes.
+- Removing a package that was not installed ended in an error instead of an
+  empty plan.
+- A mixed plan repeated a removal that `xbps-install` had already done, so a
+  successful update ended with exit code 2.
+- A failed mirror sync was reported as success; the sync check now covers every
+  repository.
+- Disabling an official extra with both an `/etc` override and its package
+  asked for the password twice.
+- Cache numbers stayed after a failed refresh without saying they were stale.
+- Only one writable instance runs; a second launch forwards navigation to it.
+- A failed autostart write is reported.
+- The log drawer keeps the user's scroll position and selection.
+- An unsigned local repository no longer breaks the repository list.
+- A dead mirror is not written to `/etc/xbps.d`.
+
 ## [0.13.0] - 2026-11-21
 
 The 0.13.0_3 package revision backports two fixes; the source stays the

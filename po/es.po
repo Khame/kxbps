@@ -2051,3 +2051,31 @@ msgstr "comprobado %1"
 #: kxbps-qt/qml/components/CacheSection.qml:265
 msgid "These figures may be out of date. Check again."
 msgstr "Estas cifras pueden estar desactualizadas. Compruébalas de nuevo."
+
+#: kxbps-qt/qml/views/HelpView.qml:98
+msgid "A whole plan runs under one authorisation through a privileged helper, so a mixed plan asks for the password once."
+msgstr "Todo un plan se ejecuta con una sola autorización mediante un ayudante privilegiado, así que un plan mixto pide la contraseña una vez."
+
+#: kxbps-qt/qml/views/HelpView.qml:106
+msgid "Appearance chooses System, Light or Dark; System follows the desktop. The log timestamps can be shown or hidden."
+msgstr "Apariencia elige Sistema, Claro u Oscuro; Sistema sigue al escritorio. Las marcas de tiempo del registro se pueden mostrar u ocultar."
+
+#: kxbps-qt/qml/views/HelpView.qml:114
+msgid "Clean outdated packages drops archives no repository offers any more. Clean packages not installed drops the cached archives of packages that are not installed. Neither uninstalls anything."
+msgstr "Limpiar paquetes obsoletos elimina los archivos que ningún repositorio ofrece ya. Limpiar paquetes no instalados elimina los archivos guardados de paquetes que no están instalados. Ninguna de las dos acciones desinstala nada."
+
+#: kxbps-qt/qml/views/HelpView.qml:69
+msgid "Every finished transaction is kept in history.json, newest first, with its commands, packages and result."
+msgstr "Cada transacción terminada se guarda en history.json, la más reciente primero, con sus comandos, paquetes y resultado."
+
+#: kxbps-qt/qml/views/HelpView.qml:70
+msgid "Selecting an entry shows its commands and packages; Back returns to the list."
+msgstr "Al seleccionar una entrada se muestran sus comandos y paquetes; Volver regresa a la lista."
+
+#: kxbps-qt/qml/views/HelpView.qml:113
+msgid "The cache card measures the downloaded package archives in /var/cache/xbps."
+msgstr "La tarjeta de caché mide los archivos de paquetes descargados en /var/cache/xbps."
+
+#: kxbps-qt/qml/views/HelpView.qml:121
+msgid "The history is kept in the same directory as history.json."
+msgstr "El historial se guarda en el mismo directorio que history.json."

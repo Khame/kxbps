@@ -64,6 +64,13 @@ Item {
             ]
         },
         {
+            heading: i18nd("kxbps", "History"),
+            paragraphs: [
+                i18nd("kxbps", "Every finished transaction is kept in history.json, newest first, with its commands, packages and result."),
+                i18nd("kxbps", "Selecting an entry shows its commands and packages; Back returns to the list.")
+            ]
+        },
+        {
             heading: i18nd("kxbps", "The xbps log"),
             paragraphs: [
                 i18nd("kxbps", "The log drawer at the bottom of the window shows the raw output of every xbps command. Lines are not translated."),
@@ -88,6 +95,7 @@ Item {
                 i18nd("kxbps", "Reading package lists needs no root."),
                 i18nd("kxbps", "Syncing the repository indexes writes the index files, so it asks for the password as well."),
                 i18nd("kxbps", "Installing, removing, changing the mirror and adding a repository need authorisation through polkit. The password prompt belongs to the system."),
+                i18nd("kxbps", "A whole plan runs under one authorisation through a privileged helper, so a mixed plan asks for the password once."),
                 i18nd("kxbps", "If the prompt is dismissed or refused, the status strip says so and nothing changes.")
             ]
         },
@@ -95,13 +103,22 @@ Item {
             heading: i18nd("kxbps", "Settings"),
             paragraphs: [
                 i18nd("kxbps", "Settings set when KXbps checks for updates, whether it starts with the session and which notifications it shows."),
+                i18nd("kxbps", "Appearance chooses System, Light or Dark; System follows the desktop. The log timestamps can be shown or hidden."),
                 i18nd("kxbps", "Start with the session writes an autostart entry. The other settings and the chosen mirror are saved in the data directory.")
+            ]
+        },
+        {
+            heading: i18nd("kxbps", "Cache"),
+            paragraphs: [
+                i18nd("kxbps", "The cache card measures the downloaded package archives in /var/cache/xbps."),
+                i18nd("kxbps", "Clean outdated packages drops archives no repository offers any more. Clean packages not installed drops the cached archives of packages that are not installed. Neither uninstalls anything.")
             ]
         },
         {
             heading: i18nd("kxbps", "Where KXbps keeps its data"),
             paragraphs: [
                 i18nd("kxbps", "The queue, the preferences and the chosen mirror are kept in ~/.local/share/kxbps/."),
+                i18nd("kxbps", "The history is kept in the same directory as history.json."),
                 i18nd("kxbps", "xbps reads its configuration from /etc/xbps.d.")
             ]
         },

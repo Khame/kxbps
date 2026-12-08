@@ -23,7 +23,7 @@ None of these needs root, and none of them changes a file.
 | `xbps-query -Rs <pattern>` | search, all repositories | `[*]`/`[-]`, `name-version_revision`, description |
 | `xbps-query -M -Rs <pattern>` | the same search, fresh indexes | same shape |
 | `xbps-query -s <pattern>` | search, installed only | same shape |
-| `xbps-query -L` | Repositories tab | count, URL, `(RSA signed)` / `(RSA maybe-signed)` / no note |
+| `xbps-query -L` | Repositories tab | count, URL, `(RSA signed)` / `(RSA maybe-signed)` / `(RSA unsigned)` / no note |
 | `xbps-query -p <props> <pkg>` | details pane | one raw value per line, by name |
 | `xbps-query -R -p <props> <pkg>` | details pane, repository facts | same |
 | `xbps-query -x <pkg>` | details pane, dependencies | one pkgver per line |
@@ -63,10 +63,11 @@ Two reads close that gap without root and without writing:
 | `xbps-install -M -un` | the update check | nothing; indexes fetched into memory |
 | `xbps-query -M -Rs <pattern>` | the Available listing | nothing; same, for the package list |
 
-Both run on the same clock (`AUTO_GAP_MS`, five minutes, plus the interval in
-Settings), and neither is doubled while one is in flight. The listing keeps the
-disk answer on screen until the fresh one lands, and a failed download leaves
-the clock alone so the next visit tries again.
+Both run on the same clock (`AUTO_GAP_MS`, five minutes, plus the schedule in
+Settings: an interval, a daily time or a manual check), and neither is doubled
+while one is in flight. The listing keeps the disk answer on screen until the
+fresh one lands, and a failed download leaves the clock alone so the next visit
+tries again.
 
 The one action that writes the disk index is the button on the Updates page:
 `pkexec /usr/bin/xbps-install -S` under the install action's authorization. After
@@ -84,9 +85,14 @@ second process, and a wildcard search still gets xbps' own answer.
 six-field table and change nothing. KXbps shows that table as the plan; it does
 not compute the steps, order them, or add a package xbps did not print.
 
-The real transaction is always `pkexec /usr/bin/xbps-install -y <pkgvers>` or
-`pkexec /usr/bin/xbps-remove -y <pkgvers>`, built as an argument list and never
-as a shell string. The mirror helper rewrites the main repository and every sub-repository
+A plan runs as `pkexec /usr/libexec/kxbps-transaction-apply <plan-json>` under
+the `transaction` action. The helper accepts only absolute `xbps-install` and
+`xbps-remove` paths, one argument list per command, no shell and no embedded
+NUL. It runs the commands in order and exits with the first failure, so a plan
+that installs and removes asks for the password once. A standalone index sync
+uses the install action, and a cache clean uses the remove action.
+
+The mirror helper rewrites the main repository and every sub-repository
 (`multilib`, `multilib/nonfree`, `nonfree`, `debug`, `musl`, `musl/nonfree`)
 whose base is in the packaged `/usr/share/kxbps/mirrors.txt`. Matching is
 exact: a host or path that only looks like a catalogue entry is left alone.
@@ -106,6 +112,14 @@ rewrites the host and keeps the tail, read from the file it replaces or from
 is not a plain path is refused before any write. The read side follows the
 same merge rule: `/etc/xbps.d` wins over `/usr/share/xbps.d`, and the packaged
 file answers when the local one is absent.
+
+The Repositories page probes a URL before it starts `kxbps-repo-apply add`. The
+probe fetches `<base>/<arch>-repodata`, refuses plain HTTP, a timeout, a non-200
+answer and a body that is not a repository, and leaves `/etc/xbps.d` untouched
+when it fails. The helper then writes the file, syncs the indexes and removes
+the file again if the sync fails, so a repository that cannot be read is not
+kept. Disabling an official extra that has both an `/etc` override and its
+`void-repo-*` package runs one `disable-extra` helper call.
 
 One dry-run line is not what it looks like. xbps names a package it has already
 taken as a dependency of an earlier argument with ``Package `x' already
@@ -138,7 +152,29 @@ Package transaction, as the job dialog reads it:
 | `127` | not authorized |
 | `-1` | `pkexec` is missing or not executable |
 | `19` | on a removal dry run: the transaction is blocked; the stderr lines name the packages that would break |
-| `2` | on a dry run: the package is unknown, or (removal) not installed |
+| `2` | on a dry run: the package is unknown, or (removal) not installed; xbps may print the notice on stdout |
+
+Repository helper (`/usr/libexec/kxbps-repo-apply`):
+
+| Code | Meaning |
+| --- | --- |
+| `0` | written and synced |
+| `2` | URL refused before any write |
+| `3` | a file for this URL already exists with different content |
+| `4` | the file is not one repository file, or is a symlink |
+| `5` | the write or the removal failed |
+| `6` | written, but the index sync failed; the file was removed again |
+| `7` | removing it would leave xbps with no repository |
+| `8` | the sync failed and removing the file failed too |
+
+Transaction helper (`/usr/libexec/kxbps-transaction-apply`):
+
+| Code | Meaning |
+| --- | --- |
+| `0` | every command exited 0 |
+| `1` | a command could not be started |
+| `2` | the plan was refused before anything ran |
+| other | the exit code of the first command that failed |
 
 Mirror helper (`/usr/libexec/kxbps-mirror-apply`):
 
@@ -165,9 +201,8 @@ the owner. KXbps' own single-transaction slot is a separate concern: it stops
 this application from starting two of its own transactions, and it cannot see
 anybody else's.
 
-`kxbps_core::plan::lock_waited_on` recognises both phrasings. The Qt layer does
-not consume it yet, so today a lock shows up as a job that appears stuck; see
-the gap list in the Task 22 report.
+`kxbps_core::plan::lock_waited_on` recognises both phrasings. The job dialog
+tracks the state and shows a lock as waiting, not as a failure.
 
 ## When xbps is not there
 
