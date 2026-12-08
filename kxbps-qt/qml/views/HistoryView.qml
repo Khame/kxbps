@@ -16,13 +16,32 @@ Item {
 
     property var installedBackend
 
+    property string searchText: ""
+    property string appliedSearch: ""
+
     // The store keeps the oldest first; the page reads like a log, newest on top.
-    readonly property var rows: installedBackend === null
-                                ? [] : installedBackend.historyEntries.slice().reverse()
+    readonly property var rows: {
+        const all = installedBackend === null
+                    ? [] : installedBackend.historyEntries.slice().reverse()
+        const needle = appliedSearch.toLowerCase()
+        if (needle.length === 0) {
+            return all
+        }
+        return all.filter(row => view.matches(row, needle))
+    }
     readonly property bool broken: installedBackend !== null && installedBackend.historyBroken
     property int currentIndex: -1
     readonly property var current: currentIndex >= 0 && currentIndex < rows.length
                                    ? rows[currentIndex] : null
+
+    // A row matches on what the user can name it by: a package or a command.
+    function matches(row, needle) {
+        if (row.commands.some(line => line.toLowerCase().indexOf(needle) >= 0)) {
+            return true
+        }
+        return JSON.parse(row.itemsJson).some(item =>
+            item.name.toLowerCase().indexOf(needle) >= 0)
+    }
 
     function resultText(key) {
         switch (key) {
@@ -69,9 +88,22 @@ Item {
 
     readonly property var packages: current === null ? [] : JSON.parse(current.itemsJson)
 
+    onAppliedSearchChanged: currentIndex = -1
+    onSearchTextChanged: searchDebounce.restart()
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
+
+        QQC2.TextField {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.largeSpacing
+            Layout.rightMargin: Kirigami.Units.largeSpacing
+            Layout.topMargin: Kirigami.Units.smallSpacing
+            placeholderText: i18nd("kxbps", "Search packages or commands…")
+            text: view.searchText
+            onTextChanged: view.searchText = text
+        }
 
         // The column titles carry the meaning of the three numbers; a header
         // word per column beats a legend under the table.
@@ -143,7 +175,8 @@ Item {
             Layout.fillHeight: true
             Layout.margins: Kirigami.Units.largeSpacing
             visible: view.rows.length === 0 && !view.broken
-            text: i18nd("kxbps", "No transactions yet.")
+            text: view.appliedSearch.length === 0 ? i18nd("kxbps", "No transactions yet.")
+                                                  : i18nd("kxbps", "Nothing matches.")
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             color: Kirigami.Theme.disabledTextColor
@@ -268,5 +301,12 @@ Item {
                 }
             }
         }
+    }
+
+    // Typing narrows the list once the pattern settles, like the package list.
+    Timer {
+        id: searchDebounce
+        interval: 200
+        onTriggered: view.appliedSearch = view.searchText
     }
 }
