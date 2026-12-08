@@ -45,7 +45,7 @@ files of the release and nothing from a working tree. The digest comes from the
 URL, never from a local copy:
 
 ```sh
-curl -fsSL https://github.com/Khame/kxbps/archive/refs/tags/v0.13.0.tar.gz |
+curl -fsSL https://github.com/Khame/kxbps/archive/refs/tags/v0.14.0.tar.gz |
     sha256sum
 ```
 
@@ -303,9 +303,10 @@ The version has to agree in five places at the same time:
 Pre-tag (`--pre-tag`, the default) checks metadata consistency, the source URL
 tag against the declared version, the installer helper list, and the release
 template helpers. It does not require the tag to exist. The historical v0.13.0
-template passes with a printed prerequisite: add `kxbps-transaction-apply` and
-a new distfile/checksum before the next tag.
-`--require-transaction-helper` turns that prerequisite into a failure.
+template needed `kxbps-transaction-apply` added before the next tag; the
+0.14.0 template carries it, and a new distfile and checksum are still
+required after the tag.
+`--require-transaction-helper` turns a missing helper into a failure.
 
 Post-tag (`--post-tag`) runs the same checks and additionally requires the
 local tag to exist. A local tag is not proof that the tag was pushed or

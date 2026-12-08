@@ -35,6 +35,7 @@ The release collects the work on `testing` since 0.13.0.
 - The log drawer shows kxbps' own errors, timestamps and a larger body.
 - Content text uses the body font; hints stay smaller.
 - The Settings page is three cards: General, Updates, Cache.
+- About moved from Settings to Help.
 
 ### Fixed
 
