@@ -230,6 +230,14 @@ void kxbps_installed_history_landed(QObject *owner)
     static_cast<InstalledBackend *>(owner)->historyLanded();
 }
 
+void kxbps_installed_cache_stale(QObject *owner)
+{
+    if (!owner) {
+        return;
+    }
+    static_cast<InstalledBackend *>(owner)->markCacheStale();
+}
+
 bool kxbps_job_begin(QObject *job)
 {
     return static_cast<JobBackend *>(job)->beginTransaction();

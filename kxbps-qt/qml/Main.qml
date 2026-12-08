@@ -1531,7 +1531,6 @@ Kirigami.ApplicationWindow {
                     SettingsView {
                         prefsBackend: prefsBackend
                         installedBackend: installedBackend
-                        onAboutRequested: aboutDialog.open()
                         onCacheStarted: (started) => root.startJob(started, "busy")
                     }
 
@@ -1542,6 +1541,7 @@ Kirigami.ApplicationWindow {
 
                     HelpView {
                         shortcutTable: root.shortcutTable
+                        onAboutRequested: aboutDialog.open()
                     }
 
                     HistoryView {

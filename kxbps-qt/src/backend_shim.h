@@ -85,6 +85,9 @@ void kxbps_installed_repo_extra_landed(QObject *owner);
 void kxbps_installed_sync_landed(QObject *owner);
 void kxbps_installed_history_landed(QObject *owner);
 
+// Marks cache numbers stale.
+void kxbps_installed_cache_stale(QObject *owner);
+
 // Transaction started; take the job slot.
 bool kxbps_job_begin(QObject *job);
 

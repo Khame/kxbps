@@ -2000,3 +2000,54 @@ msgstr "xbps le lit, mais aucun paquet void-repo ne l'installe."
 #: kxbps-qt/qml/views/HelpView.qml:102
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps lit sa configuration dans /etc/xbps.d."
+
+
+#: kxbps-qt/qml/components/CacheSection.qml:193
+msgid "Check the cache"
+msgstr "Vérifier le cache"
+
+#: kxbps-qt/qml/components/CacheSection.qml:212
+#: kxbps-qt/qml/components/CacheSection.qml:231
+msgid "Clean"
+msgstr "Nettoyer"
+
+#: kxbps-qt/qml/components/CacheSection.qml:213
+msgid "Clean outdated packages"
+msgstr "Nettoyer les paquets obsolètes"
+
+#: kxbps-qt/qml/components/CacheSection.qml:232
+msgid "Clean packages not installed"
+msgstr "Nettoyer les paquets non installés"
+
+#: kxbps-qt/qml/components/CacheSection.qml:247
+msgid "Cleaning does not uninstall any packages."
+msgstr "Le nettoyage ne désinstalle aucun paquet."
+
+#: kxbps-qt/qml/components/CacheSection.qml:159
+msgid "Downloaded package archives in %1."
+msgstr "Archives de paquets téléchargées dans %1."
+
+#: kxbps-qt/qml/components/CacheSection.qml:161
+msgid "Downloaded package archives in the xbps cache."
+msgstr "Archives de paquets téléchargées dans le cache xbps."
+
+#: kxbps-qt/qml/views/SettingsView.qml:72
+msgid "General"
+msgstr "Général"
+
+#: kxbps-qt/qml/components/CacheSection.qml:201
+msgid "No repository offers them any more, or the cached file is damaged."
+msgstr "Aucun dépôt ne les propose plus, ou le fichier en cache est endommagé."
+
+#: kxbps-qt/qml/components/CacheSection.qml:220
+msgid "Their exact version is not installed, or the cached file is damaged."
+msgstr "Leur version exacte n'est pas installée, ou le fichier en cache est endommagé."
+
+#: kxbps-qt/qml/components/CacheSection.qml:241
+msgid "checked %1"
+msgstr "vérifié %1"
+
+
+#: kxbps-qt/qml/components/CacheSection.qml:265
+msgid "These figures may be out of date. Check again."
+msgstr "Ces chiffres peuvent être obsolètes. Vérifiez à nouveau."

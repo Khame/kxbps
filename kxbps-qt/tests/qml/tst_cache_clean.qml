@@ -1,16 +1,20 @@
 import QtQuick
 import QtTest
+import QtQuick.Controls as QQC2
 import org.kde.ki18n 1.0
 import "../../qml/components"
 
 Item {
     id: window
-    width: 900
-    height: 700
+    width: 1000
+    height: 900
 
     QtObject {
         id: jobObject
         property bool done: false
+        property bool cancelled: false
+        property bool failed: false
+
         function finish() {
             done = true
         }
@@ -22,9 +26,14 @@ Item {
         property string cacheTotal: "8.5 GiB"
         property string cacheOutdated: "1.2 GiB"
         property string cacheUninstalled: "2.3 GiB"
+        property real cacheTotalBytes: 9126805504
+        property real cacheOutdatedBytes: 1288490189
+        property real cacheUninstalledBytes: 2469606195
+        property real cacheCheckedAt: new Date(2026, 11, 6, 13, 5).getTime()
         property string cacheState: "ready"
         property string cacheErrorKey: ""
         property var cacheErrorArgs: []
+        property bool cacheStale: false
         property int scans: 0
         property var lastDeep: null
 
@@ -40,18 +49,33 @@ Item {
 
     CacheSection {
         id: section
-        width: 640
+        width: 800
         installedBackend: backend
     }
 
-    function findControl(item, predicate) {
+    function childItems(item) {
+        const list = []
         const children = item.children
+        let contentListed = false
         for (let i = 0; i < children.length; i++) {
-            const child = children[i]
-            if (predicate(child)) {
-                return child
+            list.push(children[i])
+            if (children[i] === item.contentItem) {
+                contentListed = true
             }
-            const found = window.findControl(child, predicate)
+        }
+        if (item.contentItem && !contentListed) {
+            list.push(item.contentItem)
+        }
+        return list
+    }
+
+    function findControl(item, predicate) {
+        if (item && predicate(item)) {
+            return item
+        }
+        const children = window.childItems(item)
+        for (let i = 0; i < children.length; i++) {
+            const found = window.findControl(children[i], predicate)
             if (found) {
                 return found
             }
@@ -59,122 +83,347 @@ Item {
         return null
     }
 
-    function button(caption) {
-        return window.findControl(section, (c) => c.caption === i18nd("kxbps", caption))
+    function countControls(item, predicate, seen) {
+        if (!item) {
+            return 0
+        }
+        if (!seen) {
+            seen = []
+        }
+        const key = item.toString()
+        if (seen.indexOf(key) >= 0) {
+            return 0
+        }
+        seen.push(key)
+        let count = predicate(item) ? 1 : 0
+        const children = window.childItems(item)
+        for (let i = 0; i < children.length; i++) {
+            count += window.countControls(children[i], predicate, seen)
+        }
+        return count
     }
 
-    function labelWith(text) {
+    function button(text) {
+        return window.findControl(section,
+            (c) => c.text === text && c.enabled !== undefined)
+    }
+
+    function namedButton(name) {
+        return window.findControl(section,
+            (c) => c.Accessible.name === name && c.enabled !== undefined)
+    }
+
+    function label(text) {
         return window.findControl(section, (c) => c.text === text)
     }
 
-    function confirmLabelWith(text) {
+    function heading(text) {
+        return window.findControl(section,
+            (c) => c.text === text && c.level !== undefined)
+    }
+
+    function inline(text) {
+        return window.findControl(section,
+            (c) => c.text === text && c.type !== undefined)
+    }
+
+    function confirmLabel(text) {
         return window.findControl(section.confirmDialog.contentItem,
             (c) => c.text === text)
     }
 
+    function spinner() {
+        return window.findControl(section, (c) => c.running !== undefined)
+    }
+
     TestCase {
-        name: "CacheClean"
+        name: "CacheLifecycle"
         when: windowShown
 
         function init() {
-            backend.cacheState = "ready"
             backend.cachePath = "/var/cache/xbps"
             backend.cacheTotal = "8.5 GiB"
             backend.cacheOutdated = "1.2 GiB"
             backend.cacheUninstalled = "2.3 GiB"
+            backend.cacheTotalBytes = 9126805504
+            backend.cacheOutdatedBytes = 1288490189
+            backend.cacheUninstalledBytes = 2469606195
+            backend.cacheCheckedAt = new Date(2026, 11, 6, 13, 5).getTime()
+            backend.cacheState = "ready"
             backend.cacheErrorKey = ""
             backend.cacheErrorArgs = []
+            backend.cacheStale = false
             backend.scans = 0
             backend.lastDeep = null
             jobObject.done = false
+            jobObject.cancelled = false
+            jobObject.failed = false
+            section.cleaning = false
+            section.cleanGeneration += 1
             wait(0)
         }
 
-        function test_the_section_explains_the_cache() {
-            const text = i18nd("kxbps", "Downloaded package archives in %1. Removing them does not uninstall any package.",
-                               "/var/cache/xbps")
-            verify(labelWith(text) !== null)
+        function test_initial_state_is_unknown() {
+            backend.cacheTotal = ""
+            backend.cacheOutdated = ""
+            backend.cacheUninstalled = ""
+            backend.cacheTotalBytes = 0
+            backend.cacheOutdatedBytes = 0
+            backend.cacheUninstalledBytes = 0
+            backend.cacheCheckedAt = 0
+            backend.cacheState = "idle"
+            wait(0)
+
+            verify(heading(i18nd("kxbps", "Cache")) !== null)
+            compare(window.countControls(section, (c) => c.text === "—"), 3)
+            verify(button(i18nd("kxbps", "Check")).enabled)
+            verify(!namedButton(i18nd("kxbps", "Clean outdated packages")).enabled)
+            verify(!namedButton(i18nd("kxbps", "Clean packages not installed")).enabled)
+            compare(backend.scans, 0)
         }
 
-        function test_each_button_shows_its_size() {
-            verify(labelWith(i18nd("kxbps", "No repository offers them any more, or the cached file is damaged. About %1 will be freed.",
-                                   "1.2 GiB")) !== null)
-            verify(labelWith(i18nd("kxbps", "Their exact version is not installed, or the cached file is damaged. About %1 will be freed.",
-                                   "2.3 GiB")) !== null)
-            verify(labelWith(i18nd("kxbps", "Cache size: %1", "8.5 GiB")) !== null)
+        function test_opening_and_reentry_do_not_scan() {
+            section.visible = false
+            section.visible = true
+            section.visible = false
+            section.visible = true
+            compare(backend.scans, 0)
         }
 
-        function test_the_confirmation_repeats_set_and_size() {
-            button("Outdated packages").clicked()
-            const text = i18nd("kxbps", "Remove the outdated archives no repository offers any more, and any damaged ones? About %1 will be freed. Installed packages stay installed.",
-                               "1.2 GiB")
-            verify(confirmLabelWith(text) !== null)
-            section.confirmDialog.reject()
+        function test_check_starts_one_calculation() {
+            button(i18nd("kxbps", "Check")).clicked()
+            compare(backend.scans, 1)
+
+            backend.cacheState = "scanning"
+            wait(0)
+            verify(!button(i18nd("kxbps", "Check")).enabled)
+            verify(spinner() !== null && spinner().running)
+
+            button(i18nd("kxbps", "Check")).clicked()
+            compare(backend.scans, 1)
         }
 
-        function test_the_deep_confirmation_names_its_set() {
-            button("Packages not installed").clicked()
-            const text = i18nd("kxbps", "Remove the archives of packages that are not installed, and any damaged ones? About %1 will be freed. Installed packages stay installed.",
-                               "2.3 GiB")
-            verify(confirmLabelWith(text) !== null)
-            section.confirmDialog.reject()
+        function test_navigation_during_a_scan_keeps_the_spinner() {
+            backend.cacheState = "scanning"
+            wait(0)
+            section.visible = false
+            section.visible = true
+            compare(backend.scans, 0)
+            verify(spinner() !== null && spinner().running)
+            verify(!button(i18nd("kxbps", "Check")).enabled)
         }
 
-        function test_unknown_size_is_not_zero() {
+        function test_result_survives_reopening() {
+            section.visible = false
+            section.visible = true
+            wait(0)
+            compare(backend.scans, 0)
+            verify(label("8.5 GiB") !== null)
+            verify(label("1.2 GiB") !== null)
+            verify(label("2.3 GiB") !== null)
+        }
+
+        function test_successful_result_and_timestamp() {
+            const checked = i18nd("kxbps", "checked %1", "13:05")
+            verify(label(checked) !== null)
+            verify(label("8.5 GiB") !== null)
+            verify(label("1.2 GiB") !== null)
+            verify(label("2.3 GiB") !== null)
+            verify(namedButton(i18nd("kxbps", "Clean outdated packages")).enabled)
+            verify(namedButton(i18nd("kxbps", "Clean packages not installed")).enabled)
+        }
+
+        function test_category_clean_availability() {
+            backend.cacheOutdatedBytes = 0
+            wait(0)
+            verify(!namedButton(i18nd("kxbps", "Clean outdated packages")).enabled)
+            verify(namedButton(i18nd("kxbps", "Clean packages not installed")).enabled)
+
+            backend.cacheOutdatedBytes = 1288490189
+            backend.cacheUninstalledBytes = 0
+            wait(0)
+            verify(namedButton(i18nd("kxbps", "Clean outdated packages")).enabled)
+            verify(!namedButton(i18nd("kxbps", "Clean packages not installed")).enabled)
+        }
+
+        function test_stale_notice_does_not_recalculate() {
+            backend.cacheStale = true
+            wait(0)
+            const notice = i18nd("kxbps", "These figures may be out of date. Check again.")
+            verify(inline(notice) !== null && inline(notice).visible)
+            compare(backend.scans, 0)
+
+            button(i18nd("kxbps", "Check")).clicked()
+            compare(backend.scans, 1)
+            backend.cacheStale = false
+            wait(0)
+            verify(!inline(notice).visible)
+        }
+
+        function test_failed_first_scan_disables_clean() {
+            backend.cacheTotal = ""
+            backend.cacheOutdated = ""
+            backend.cacheUninstalled = ""
+            backend.cacheTotalBytes = 0
+            backend.cacheOutdatedBytes = 0
+            backend.cacheUninstalledBytes = 0
+            backend.cacheCheckedAt = 0
             backend.cacheState = "error"
             backend.cacheErrorKey = "errorCacheRead"
             backend.cacheErrorArgs = ["/var/cache/xbps", "Permission denied"]
             wait(0)
-            verify(labelWith(i18nd("kxbps", "Cache size: —")) !== null)
-            verify(labelWith(i18nd("kxbps", "Could not read %1: %2",
-                                   "/var/cache/xbps", "Permission denied")) !== null)
-            button("Outdated packages").clicked()
-            const text = i18nd("kxbps", "Remove the outdated archives no repository offers any more, and any damaged ones? The size could not be measured. Installed packages stay installed.")
-            verify(confirmLabelWith(text) !== null)
-            section.confirmDialog.reject()
+
+            const error = i18nd("kxbps", "Could not read %1: %2",
+                                "/var/cache/xbps", "Permission denied")
+            verify(inline(error) !== null && inline(error).visible)
+            compare(window.countControls(section, (c) => c.text === "—"), 3)
+            verify(!namedButton(i18nd("kxbps", "Clean outdated packages")).enabled)
+            verify(!namedButton(i18nd("kxbps", "Clean packages not installed")).enabled)
         }
 
-        function test_a_config_error_names_the_file() {
+        function test_failed_refresh_preserves_values() {
             backend.cacheState = "error"
-            backend.cachePath = ""
-            backend.cacheErrorKey = "errorCacheConfig"
-            backend.cacheErrorArgs = ["/etc/xbps.d/10-cache.conf", "Permission denied"]
+            backend.cacheErrorKey = "errorCacheRead"
+            backend.cacheErrorArgs = ["/var/cache/xbps", "Permission denied"]
+            backend.cacheStale = true
             wait(0)
-            verify(labelWith(i18nd("kxbps", "Could not read the xbps configuration %1: %2",
-                                   "/etc/xbps.d/10-cache.conf", "Permission denied")) !== null)
-            verify(labelWith(i18nd("kxbps", "Downloaded package archives in the xbps cache. Removing them does not uninstall any package.")) !== null)
-            verify(labelWith(i18nd("kxbps", "Downloaded package archives in %1. Removing them does not uninstall any package.",
-                                   "/var/cache/xbps")) === null)
+
+            const error = i18nd("kxbps", "Could not read %1: %2",
+                                "/var/cache/xbps", "Permission denied")
+            const notice = i18nd("kxbps", "These figures may be out of date. Check again.")
+            verify(inline(error) !== null && inline(error).visible)
+            verify(inline(notice) !== null && inline(notice).visible)
+            verify(label("8.5 GiB") !== null)
+            verify(label("1.2 GiB") !== null)
+            verify(label("2.3 GiB") !== null)
+            verify(label(i18nd("kxbps", "checked %1", "13:05")) !== null)
+            verify(namedButton(i18nd("kxbps", "Clean outdated packages")).enabled)
+            verify(namedButton(i18nd("kxbps", "Clean packages not installed")).enabled)
         }
 
-        function test_scanning_disables_the_buttons() {
-            backend.cacheState = "scanning"
+        function test_error_cache_changed_keeps_numbers_and_marks_stale() {
+            backend.cacheState = "error"
+            backend.cacheErrorKey = "errorCacheChanged"
+            backend.cacheErrorArgs = ["a.xbps"]
+            backend.cacheStale = true
             wait(0)
-            verify(!button("Outdated packages").enabled)
-            verify(!button("Packages not installed").enabled)
-            verify(labelWith(i18nd("kxbps", "Measuring the cache…")) !== null)
+
+            const error = i18nd("kxbps", "The cache changed while measuring %1; try again.",
+                                "a.xbps")
+            const notice = i18nd("kxbps", "These figures may be out of date. Check again.")
+            verify(inline(error) !== null && inline(error).visible)
+            verify(inline(notice) !== null && inline(notice).visible)
+            verify(label("8.5 GiB") !== null)
+            verify(label("1.2 GiB") !== null)
+            verify(label("2.3 GiB") !== null)
+            verify(label(i18nd("kxbps", "checked %1", "13:05")) !== null)
+            verify(namedButton(i18nd("kxbps", "Clean outdated packages")).enabled)
         }
 
-        function test_showing_the_section_scans() {
-            backend.scans = 0
+        function test_failed_first_scan_has_no_stale_notice() {
+            backend.cacheTotal = ""
+            backend.cacheOutdated = ""
+            backend.cacheUninstalled = ""
+            backend.cacheTotalBytes = 0
+            backend.cacheOutdatedBytes = 0
+            backend.cacheUninstalledBytes = 0
+            backend.cacheCheckedAt = 0
+            backend.cacheState = "error"
+            backend.cacheErrorKey = "errorCacheChanged"
+            backend.cacheErrorArgs = ["a.xbps"]
+            backend.cacheStale = false
+            wait(0)
+
+            const error = i18nd("kxbps", "The cache changed while measuring %1; try again.",
+                                "a.xbps")
+            const notice = i18nd("kxbps", "These figures may be out of date. Check again.")
+            verify(inline(error) !== null && inline(error).visible)
+            verify(inline(notice) === null || !inline(notice).visible)
+            compare(window.countControls(section, (c) => c.text === "—"), 3)
+            verify(!namedButton(i18nd("kxbps", "Clean outdated packages")).enabled)
+            verify(!namedButton(i18nd("kxbps", "Clean packages not installed")).enabled)
+        }
+
+        function test_successful_recovery_clears_messages() {
+            backend.cacheState = "error"
+            backend.cacheErrorKey = "errorCacheChanged"
+            backend.cacheErrorArgs = ["a.xbps"]
+            backend.cacheStale = true
+            wait(0)
+
+            backend.cacheTotal = "9.0 GiB"
+            backend.cacheOutdated = "0 B"
+            backend.cacheUninstalled = "1.0 GiB"
+            backend.cacheTotalBytes = 9663676416
+            backend.cacheOutdatedBytes = 0
+            backend.cacheUninstalledBytes = 1073741824
+            backend.cacheCheckedAt = new Date(2026, 11, 6, 14, 30).getTime()
+            backend.cacheState = "ready"
+            backend.cacheErrorKey = ""
+            backend.cacheErrorArgs = []
+            backend.cacheStale = false
+            wait(0)
+
+            const error = i18nd("kxbps", "The cache changed while measuring %1; try again.",
+                                "a.xbps")
+            const notice = i18nd("kxbps", "These figures may be out of date. Check again.")
+            verify(inline(error) === null || !inline(error).visible)
+            verify(inline(notice) === null || !inline(notice).visible)
+            verify(label("9.0 GiB") !== null)
+            verify(label("0 B") !== null)
+            verify(label("1.0 GiB") !== null)
+            verify(label(i18nd("kxbps", "checked %1", "14:30")) !== null)
+            verify(namedButton(i18nd("kxbps", "Clean outdated packages")).enabled === false)
+            verify(namedButton(i18nd("kxbps", "Clean packages not installed")).enabled)
+        }
+
+        function test_cleanup_confirmation_and_refresh() {
+            namedButton(i18nd("kxbps", "Clean outdated packages")).clicked()
+            const text = i18nd("kxbps", "Remove the outdated archives no repository offers any more, and any damaged ones? About %1 will be freed. Installed packages stay installed.",
+                               "1.2 GiB")
+            verify(confirmLabel(text) !== null)
+            section.confirmDialog.accept()
+
+            compare(backend.lastDeep, false)
+            verify(section.cleaning)
+            verify(!button(i18nd("kxbps", "Check")).enabled)
+            verify(!namedButton(i18nd("kxbps", "Clean outdated packages")).enabled)
+
+            jobObject.finish()
+            compare(backend.scans, 1)
+            verify(!section.cleaning)
+            verify(button(i18nd("kxbps", "Check")).enabled)
+        }
+
+        function test_cancelled_cleanup_does_not_refresh() {
+            namedButton(i18nd("kxbps", "Clean packages not installed")).clicked()
+            section.confirmDialog.accept()
+            compare(backend.lastDeep, true)
+            jobObject.cancelled = true
+            jobObject.finish()
+            compare(backend.scans, 0)
+            verify(!section.cleaning)
+        }
+
+        function test_visibility_after_cleanup_does_not_refresh() {
+            namedButton(i18nd("kxbps", "Clean outdated packages")).clicked()
+            section.confirmDialog.accept()
+            jobObject.finish()
+            compare(backend.scans, 1)
             section.visible = false
             section.visible = true
             compare(backend.scans, 1)
         }
 
-        function test_the_job_depth_matches_the_button() {
-            button("Outdated packages").clicked()
-            section.confirmDialog.accept()
-            compare(backend.lastDeep, false)
-        }
-
-        function test_a_finished_job_rescans() {
-            button("Packages not installed").clicked()
-            section.confirmDialog.accept()
-            compare(backend.lastDeep, true)
-            const before = backend.scans
-            jobObject.finish()
-            compare(backend.scans, before + 1)
+        function test_tooltips_describe_categories() {
+            const outdated = label(i18nd("kxbps", "Outdated packages"))
+            const uninstalled = label(i18nd("kxbps", "Packages not installed"))
+            verify(outdated !== null)
+            verify(uninstalled !== null)
+            compare(outdated.QQC2.ToolTip.text,
+                    i18nd("kxbps", "No repository offers them any more, or the cached file is damaged."))
+            compare(uninstalled.QQC2.ToolTip.text,
+                    i18nd("kxbps", "Their exact version is not installed, or the cached file is damaged."))
         }
     }
 }

@@ -491,6 +491,10 @@ msgstr "Sprawdź aktualizacje"
 msgid "Check for updates:"
 msgstr "Sprawdzanie aktualizacji:"
 
+#: kxbps-qt/qml/components/CacheSection.qml:195
+msgid "Check the cache"
+msgstr "Sprawdź pamięć podręczną"
+
 #: kxbps-qt/qml/Main.qml:1448
 msgid "Check the listed mirrors"
 msgstr "Sprawdź serwery z listy"
@@ -503,9 +507,26 @@ msgstr "Sprawdź serwer lustrzany przed zastosowaniem."
 msgid "Checking for updates…"
 msgstr "Sprawdzanie aktualizacji…"
 
+#: kxbps-qt/qml/components/CacheSection.qml:214
+#: kxbps-qt/qml/components/CacheSection.qml:233
+msgid "Clean"
+msgstr "Wyczyść"
+
+#: kxbps-qt/qml/components/CacheSection.qml:215
+msgid "Clean outdated packages"
+msgstr "Wyczyść nieaktualne pakiety"
+
+#: kxbps-qt/qml/components/CacheSection.qml:234
+msgid "Clean packages not installed"
+msgstr "Wyczyść niezainstalowane pakiety"
+
 #: kxbps-qt/qml/components/CacheSection.qml:271
 msgid "Clean the cache"
 msgstr "Wyczyść pamięć podręczną"
+
+#: kxbps-qt/qml/components/CacheSection.qml:249
+msgid "Cleaning does not uninstall any packages."
+msgstr "Czyszczenie nie odinstalowuje żadnych pakietów."
 
 #: kxbps-qt/qml/Main.qml:907
 msgid "Clear the search, then the selection"
@@ -713,6 +734,14 @@ msgstr "Do pobrania"
 msgid "Download: %1"
 msgstr "Do pobrania: %1"
 
+#: kxbps-qt/qml/components/CacheSection.qml:161
+msgid "Downloaded package archives in %1."
+msgstr "Pobrane archiwa pakietów w %1."
+
+#: kxbps-qt/qml/components/CacheSection.qml:163
+msgid "Downloaded package archives in the xbps cache."
+msgstr "Pobrane archiwa pakietów w pamięci podręcznej xbps."
+
 #: kxbps-qt/qml/Main.qml:86
 msgid "Downloading %1…"
 msgstr "Pobieranie %1…"
@@ -797,6 +826,10 @@ msgstr "Zakończono."
 #: kxbps-qt/qml/Main.qml:871
 msgid "Focus the package search"
 msgstr "Przejdź do wyszukiwania pakietów"
+
+#: kxbps-qt/qml/views/SettingsView.qml:72
+msgid "General"
+msgstr "Ogólne"
 
 #: kxbps-qt/qml/Main.qml:422 kxbps-qt/qml/Main.qml:865
 msgid "Held"
@@ -1094,6 +1127,10 @@ msgstr "Żadna ścieżka nie pasuje do filtra."
 #: kxbps-qt/qml/views/RepositoriesView.qml:298
 msgid "No repository is configured."
 msgstr "Brak skonfigurowanych repozytoriów."
+
+#: kxbps-qt/qml/components/CacheSection.qml:203
+msgid "No repository offers them any more, or the cached file is damaged."
+msgstr "Żadne repozytorium już ich nie oferuje albo plik w pamięci podręcznej jest uszkodzony."
 
 #: kxbps-qt/qml/components/MirrorDelegate.qml:99
 msgid "No response"
@@ -1826,6 +1863,14 @@ msgstr "Nie udało się przetworzyć konfiguracji xbps."
 msgid "The xbps log"
 msgstr "Dziennik xbps"
 
+#: kxbps-qt/qml/components/CacheSection.qml:222
+msgid "Their exact version is not installed, or the cached file is damaged."
+msgstr "Ich dokładna wersja nie jest zainstalowana albo plik w pamięci podręcznej jest uszkodzony."
+
+#: kxbps-qt/qml/components/CacheSection.qml:265
+msgid "These figures may be out of date. Check again."
+msgstr "Te liczby mogą być nieaktualne. Sprawdź ponownie."
+
 #: kxbps-qt/qml/components/MirrorDelegate.qml:97
 #: kxbps-qt/qml/views/HistoryView.qml:54
 msgid "Timed out"
@@ -1958,6 +2003,10 @@ msgstr "Cały świat"
 #: kxbps-qt/qml/components/LogDrawer.qml:48
 msgid "cancelled"
 msgstr "anulowano"
+
+#: kxbps-qt/qml/components/CacheSection.qml:243
+msgid "checked %1"
+msgstr "sprawdzono %1"
 
 #: kxbps-qt/qml/components/LogDrawer.qml:46
 msgid "failed"

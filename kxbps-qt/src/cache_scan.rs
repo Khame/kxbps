@@ -29,6 +29,71 @@ pub struct CacheSizes {
     pub uninstalled: u64,
 }
 
+/// Last published cache numbers.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CacheNumbers {
+    pub path: Option<PathBuf>,
+    pub total: u64,
+    pub outdated: u64,
+    pub uninstalled: u64,
+    pub checked_at: i64,
+}
+
+/// Ready result or failed scan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CachePhase {
+    Ready,
+    Error,
+}
+
+/// One scan's published state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScanOutcome {
+    pub numbers: CacheNumbers,
+    pub state: CachePhase,
+    pub error: Option<CacheError>,
+    pub stale: bool,
+}
+
+/// Keeps numbers on failed refresh.
+pub fn apply_scan_result(
+    previous: &CacheNumbers,
+    result: Result<CacheSizes, CacheError>,
+    now: i64,
+    raced: bool,
+) -> ScanOutcome {
+    match result {
+        Ok(sizes) => ScanOutcome {
+            numbers: CacheNumbers {
+                path: Some(sizes.path),
+                total: sizes.total,
+                outdated: sizes.outdated,
+                uninstalled: sizes.uninstalled,
+                checked_at: now,
+            },
+            state: CachePhase::Ready,
+            error: None,
+            stale: raced,
+        },
+        Err(error) => {
+            let numbers = if previous.checked_at > 0 {
+                previous.clone()
+            } else {
+                CacheNumbers {
+                    path: previous.path.clone(),
+                    ..CacheNumbers::default()
+                }
+            };
+            ScanOutcome {
+                numbers,
+                state: CachePhase::Error,
+                error: Some(error),
+                stale: raced || previous.checked_at > 0,
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigError {
     pub path: PathBuf,
@@ -353,6 +418,8 @@ pub struct ScanQueue {
     generation: u64,
     running: bool,
     pending: bool,
+    invalidation: u64,
+    started_invalidation: u64,
 }
 
 impl ScanQueue {
@@ -364,6 +431,7 @@ impl ScanQueue {
         }
         self.running = true;
         self.generation += 1;
+        self.started_invalidation = self.invalidation;
         Some(self.generation)
     }
 
@@ -374,10 +442,21 @@ impl ScanQueue {
         if self.pending {
             self.pending = false;
             self.generation += 1;
+            self.started_invalidation = self.invalidation;
             return ScanStep::Restart(self.generation);
         }
         self.running = false;
         ScanStep::Publish
+    }
+
+    /// Records a package change.
+    pub fn invalidate(&mut self) {
+        self.invalidation += 1;
+    }
+
+    /// Whether the finished scan predates a change.
+    pub fn result_is_stale(&self) -> bool {
+        self.invalidation != self.started_invalidation
     }
 }
 
@@ -726,6 +805,144 @@ mod tests {
         queue.request();
         assert_eq!(queue.finish(first), ScanStep::Restart(2));
         assert_eq!(queue.finish(2), ScanStep::Publish);
+    }
+
+    #[test]
+    fn an_invalidation_during_a_scan_marks_its_result_stale() {
+        let mut queue = ScanQueue::default();
+        let first = queue.request().expect("starts");
+        queue.invalidate();
+        assert_eq!(queue.finish(first), ScanStep::Publish);
+        assert!(queue.result_is_stale());
+    }
+
+    #[test]
+    fn an_invalidation_before_a_scan_leaves_it_fresh() {
+        let mut queue = ScanQueue::default();
+        queue.invalidate();
+        let first = queue.request().expect("starts");
+        assert_eq!(queue.finish(first), ScanStep::Publish);
+        assert!(!queue.result_is_stale());
+    }
+
+    #[test]
+    fn an_invalidation_before_a_pending_restart_leaves_it_fresh() {
+        let mut queue = ScanQueue::default();
+        let first = queue.request().expect("starts");
+        assert_eq!(queue.request(), None);
+        queue.invalidate();
+        assert_eq!(queue.finish(first), ScanStep::Restart(2));
+        assert_eq!(queue.finish(2), ScanStep::Publish);
+        assert!(!queue.result_is_stale());
+    }
+
+    #[test]
+    fn an_invalidation_during_a_restart_marks_it_stale() {
+        let mut queue = ScanQueue::default();
+        let first = queue.request().expect("starts");
+        assert_eq!(queue.request(), None);
+        assert_eq!(queue.finish(first), ScanStep::Restart(2));
+        queue.invalidate();
+        assert_eq!(queue.finish(2), ScanStep::Publish);
+        assert!(queue.result_is_stale());
+    }
+
+    fn cache_numbers() -> CacheNumbers {
+        CacheNumbers {
+            path: Some(PathBuf::from("/var/cache/xbps")),
+            total: 10,
+            outdated: 3,
+            uninstalled: 4,
+            checked_at: 100,
+        }
+    }
+
+    fn cache_sizes() -> CacheSizes {
+        CacheSizes {
+            path: PathBuf::from("/var/cache/xbps"),
+            total: 20,
+            outdated: 5,
+            uninstalled: 6,
+        }
+    }
+
+    #[test]
+    fn a_successful_scan_publishes_numbers_and_time() {
+        let out = apply_scan_result(&CacheNumbers::default(), Ok(cache_sizes()), 200, false);
+        assert_eq!(out.numbers.total, 20);
+        assert_eq!(out.numbers.outdated, 5);
+        assert_eq!(out.numbers.uninstalled, 6);
+        assert_eq!(out.numbers.checked_at, 200);
+        assert_eq!(out.state, CachePhase::Ready);
+        assert!(out.error.is_none());
+        assert!(!out.stale);
+    }
+
+    #[test]
+    fn a_raced_success_is_stale() {
+        let out = apply_scan_result(&CacheNumbers::default(), Ok(cache_sizes()), 200, true);
+        assert!(out.stale);
+    }
+
+    #[test]
+    fn a_failed_first_scan_keeps_no_result() {
+        let error = CacheError::Missing(PathBuf::from("/var/cache/xbps"));
+        let out = apply_scan_result(&CacheNumbers::default(), Err(error.clone()), 200, false);
+        assert_eq!(out.numbers.total, 0);
+        assert_eq!(out.numbers.checked_at, 0);
+        assert_eq!(out.state, CachePhase::Error);
+        assert_eq!(out.error, Some(error));
+        assert!(!out.stale);
+    }
+
+    #[test]
+    fn a_failed_refresh_marks_the_last_result_stale() {
+        let previous = cache_numbers();
+        let error = CacheError::Read {
+            path: PathBuf::from("/var/cache/xbps/a.xbps"),
+            reason: String::from("denied"),
+        };
+        let out = apply_scan_result(&previous, Err(error.clone()), 200, false);
+        assert_eq!(out.numbers, previous);
+        assert_eq!(out.state, CachePhase::Error);
+        assert_eq!(out.error, Some(error));
+        assert!(out.stale);
+    }
+
+    #[test]
+    fn an_error_cache_changed_marks_the_last_result_stale() {
+        let previous = cache_numbers();
+        let error = CacheError::Changed(String::from("a.xbps"));
+        assert_eq!(error.key(), "errorCacheChanged");
+        let out = apply_scan_result(&previous, Err(error), 200, false);
+        assert_eq!(out.numbers, previous);
+        assert!(out.stale);
+        assert_eq!(
+            out.error.expect("the error stays").key(),
+            "errorCacheChanged"
+        );
+    }
+
+    #[test]
+    fn a_raced_failure_stays_stale() {
+        let out = apply_scan_result(
+            &CacheNumbers::default(),
+            Err(CacheError::Changed(String::from("a.xbps"))),
+            200,
+            true,
+        );
+        assert!(out.stale);
+    }
+
+    #[test]
+    fn a_successful_recovery_clears_stale_and_error() {
+        let previous = cache_numbers();
+        let out = apply_scan_result(&previous, Ok(cache_sizes()), 300, false);
+        assert_eq!(out.numbers.checked_at, 300);
+        assert_eq!(out.numbers.total, 20);
+        assert_eq!(out.state, CachePhase::Ready);
+        assert!(out.error.is_none());
+        assert!(!out.stale);
     }
 
     #[test]

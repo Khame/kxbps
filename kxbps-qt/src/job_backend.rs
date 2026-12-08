@@ -207,6 +207,8 @@ pub mod qobject {
         #[cxx_name = "kxbps_installed_history_landed"]
         fn installed_history_landed(owner: QObjectMutPtr);
 
+        #[cxx_name = "kxbps_installed_cache_stale"]
+        fn installed_cache_stale(owner: QObjectMutPtr);
     }
 
     #[auto_cxx_name]
@@ -780,6 +782,14 @@ enum Reload {
 /// Whether a failed job re-reads installed state.
 fn reloads_after_failure(kind: JobKind) -> bool {
     matches!(kind, JobKind::RepoDisableExtra)
+}
+
+/// Whether this job may change cache.
+fn marks_cache_stale(kind: JobKind) -> bool {
+    matches!(
+        kind,
+        JobKind::Plan | JobKind::CacheClean { .. } | JobKind::RepoDisableExtra
+    )
 }
 
 /// Reload a successful job needs.
@@ -1640,6 +1650,9 @@ impl qobject::JobBackend {
         let subject = self.mirror.as_deref().unwrap_or("");
         for line in success_log_lines(self.kind, subject, self.item_count(), &verdict) {
             append_line(self.as_ref(), &line);
+        }
+        if marks_cache_stale(self.kind) && !owner.as_ptr().is_null() {
+            qobject::installed_cache_stale(owner);
         }
         settle(self.as_mut(), &verdict);
         if verdict.applied() {
@@ -2915,6 +2928,17 @@ mod landing_tests {
         assert_eq!(reload_for(JobKind::HoldApply { held: true }), Reload::Hold);
         assert_eq!(reload_for(JobKind::Plan), Reload::Plan);
         assert_eq!(reload_for(JobKind::Sync), Reload::Sync);
+    }
+
+    #[test]
+    fn only_package_and_cache_jobs_mark_cache_stale() {
+        assert!(marks_cache_stale(JobKind::Plan));
+        assert!(marks_cache_stale(JobKind::CacheClean { deep: false }));
+        assert!(marks_cache_stale(JobKind::RepoDisableExtra));
+        assert!(!marks_cache_stale(JobKind::HoldApply { held: true }));
+        assert!(!marks_cache_stale(JobKind::Sync));
+        assert!(!marks_cache_stale(JobKind::MirrorApply));
+        assert!(!marks_cache_stale(JobKind::RepoApply { remove: false }));
     }
 
     #[test]

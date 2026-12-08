@@ -8,6 +8,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
+import "../components"
 
 Item {
     id: view
@@ -15,6 +16,8 @@ Item {
     // The window's shortcut table, rendered below: one list, so the keys the
     // window binds and the keys the help prints cannot disagree.
     property var shortcutTable: []
+
+    signal aboutRequested()
 
     readonly property var sections: [
         {
@@ -281,6 +284,29 @@ Item {
                             sequences: [modelData.keys]
                         }
                     }
+                }
+            }
+
+            Kirigami.Separator {
+                Layout.fillWidth: true
+                Layout.topMargin: Kirigami.Units.gridUnit
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.largeSpacing
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: i18nd("kxbps", "KXbps is a native KDE package manager for Void Linux. It reads and changes the system through xbps.")
+                    color: Kirigami.Theme.disabledTextColor
+                    wrapMode: Text.WordWrap
+                }
+
+                ActionButton {
+                    caption: i18nd("kxbps", "About KXbps")
+                    icon.name: "help-about"
+                    onClicked: view.aboutRequested()
                 }
             }
 
