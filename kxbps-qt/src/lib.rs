@@ -651,6 +651,21 @@ mod packaging_guard {
     }
 
     #[test]
+    fn release_verification_contract() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let script = root.join("packaging/void/test_verify_release.py");
+        let output = std::process::Command::new("python3")
+            .arg(script)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    #[test]
     fn the_testing_template_requires_the_transaction_helper() {
         use std::fs;
         use std::process::Command;

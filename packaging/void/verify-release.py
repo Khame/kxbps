@@ -9,14 +9,20 @@ manifest, the manual page, the AppStream metadata, the changelog, the
 `xbps-src` template, and a release `void-packages` checkout. It exits nonzero
 on the first mismatch.
 
+`--pre-tag` (default) checks metadata and source tag/version agreement without
+requiring a tag. `--post-tag` also checks that the local tag exists; a local
+tag is not proof of remote publication.
+
 Testing mode checks a testing template without comparing its revision or
 checksum to the release template.
 
-usage: verify-release.py [--void-packages DIR] [--tarball FILE]
+usage: verify-release.py [--pre-tag | --post-tag] [--void-packages DIR]
+                         [--tarball FILE]
        verify-release.py --testing-template FILE [--testing-archive FILE]
 
 Without `--tarball` or `--testing-archive` the checksum check is skipped: the
 file is not in the repository, only the template's copy of its digest is.
+`--tarball` requires `--post-tag`.
 """
 
 import argparse
@@ -102,18 +108,25 @@ def expanded_distfiles(path: Path, version: str) -> str:
     return template_distfiles(path).replace("${version}", version)
 
 
-def release_tag(distfiles: str) -> str | None:
+def source_tag(distfiles: str) -> str:
     match = re.search(r"/tags/(v[^/]+)\.tar\.gz$", distfiles)
-    return match.group(1) if match else None
+    if not match:
+        fail(f"release distfiles has no source tag: {distfiles}")
+    return match.group(1)
 
 
-def check_release_tag(distfiles: str) -> None:
-    tag = release_tag(distfiles)
-    if tag is None:
-        return
+def check_source_tag(distfiles: str, version: str) -> str:
+    tag = source_tag(distfiles)
+    expected = f"v{version}"
+    if tag != expected:
+        fail(f"source URL tag {tag} does not match version {version}")
+    print(f"ok   source URL tag: {tag}")
+    return tag
+
+
+def check_tag_exists(tag: str) -> None:
     if not (ROOT / ".git").exists():
-        print(f"skip release tag check: no git metadata for {tag}")
-        return
+        fail(f"post-tag verification needs git metadata for {tag}")
     result = subprocess.run(
         ["git", "-C", str(ROOT), "tag", "--list", tag],
         capture_output=True,
@@ -123,8 +136,9 @@ def check_release_tag(distfiles: str) -> None:
     if result.returncode != 0:
         fail(f"git tag check failed: {result.stderr.strip()}")
     if not result.stdout.strip():
-        fail(f"release template points at missing tag {tag}")
-    print(f"ok   release template tag: {tag}")
+        fail(f"missing local tag {tag}")
+    print(f"ok   local tag exists: {tag}")
+    print("note local tag is not proof of remote publication")
 
 
 def undocumented(depends: list[str]) -> list[str]:
@@ -221,6 +235,17 @@ def main() -> int:
     parser.add_argument("--tarball", help="the release source tarball to hash")
     parser.add_argument("--testing-template", help="the testing template to verify")
     parser.add_argument("--testing-archive", help="the testing source archive to hash")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--pre-tag",
+        action="store_true",
+        help="check metadata before tagging; no tag required",
+    )
+    mode.add_argument(
+        "--post-tag",
+        action="store_true",
+        help="check the local tag after tagging",
+    )
     parser.add_argument(
         "--require-transaction-helper",
         action="store_true",
@@ -230,15 +255,23 @@ def main() -> int:
 
     if args.testing_archive and not args.testing_template:
         parser.error("--testing-archive requires --testing-template")
+    if args.tarball and not args.post_tag:
+        parser.error("--tarball requires --post-tag")
     if args.testing_template:
-        if args.void_packages or args.tarball or args.require_transaction_helper:
+        if (
+            args.void_packages
+            or args.tarball
+            or args.pre_tag
+            or args.post_tag
+            or args.require_transaction_helper
+        ):
             parser.error("--testing-template cannot be combined with release options")
         return check_testing_template(
             Path(args.testing_template),
             Path(args.testing_archive) if args.testing_archive else None,
         )
 
-    print("mode: release")
+    print(f"mode: release ({'post-tag' if args.post_tag else 'pre-tag'})")
     version = workspace_version()
     print(f"version {version}")
 
@@ -264,9 +297,13 @@ def main() -> int:
     check_helpers("install.sh helpers", installer_helpers(), helpers)
 
     distfiles = expanded_distfiles(template, values["version"])
-    check_release_tag(distfiles)
+    tag = check_source_tag(distfiles, values["version"])
+    if args.post_tag:
+        check_tag_exists(tag)
+    else:
+        print("pre-tag check: tag existence not required")
     release_expected = set(helpers)
-    historical = values["version"] == "0.13.0" and release_tag(distfiles) == "v0.13.0"
+    historical = values["version"] == "0.13.0" and tag == "v0.13.0"
     if historical:
         print(
             "prerequisite release template: v0.13.0 predates "
@@ -284,8 +321,7 @@ def main() -> int:
             fail(f"{tarball} does not exist")
         digest = hashlib.sha256(tarball.read_bytes()).hexdigest()
         check("tarball checksum", digest, values["checksum"])
-        expected = f"kxbps-{version}.tar.gz"
-        check("tarball name", tarball.name, expected)
+        check("tarball name", tarball.name, Path(distfiles).name)
     else:
         print("skip tarball checksum: no --tarball given")
 

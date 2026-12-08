@@ -292,21 +292,26 @@ The version has to agree in five places at the same time:
 | `CHANGELOG.md` | by hand |
 | `packaging/void/template` (`version`, `checksum`) | by hand, against the tag archive |
 
-`./packaging/void/verify-release.py --tarball v<version>.tar.gz
---void-packages <void-packages>` checks all of them and exits nonzero on the
-first mismatch; the tarball is the fetched tag archive, not the local build.
-Run it before tagging and again after the checksum update.
+`verify-release.py` has two release stages and a separate testing mode.
 
-`verify-release.py` has two modes.
+Pre-tag (`--pre-tag`, the default) checks metadata consistency, the source URL
+tag against the declared version, the installer helper list, and the release
+template helpers. It does not require the tag to exist. The historical v0.13.0
+template passes with a printed prerequisite: add `kxbps-transaction-apply` and
+a new distfile/checksum before the next tag.
+`--require-transaction-helper` turns that prerequisite into a failure.
 
-Release mode is the default. It checks the version, the strict revision and
-checksum agreement between `packaging/void/template` and a release
-`--void-packages` checkout, the `install.sh` helper list, and the tag named by
-the template. The historical v0.13.0 template predates
-`kxbps-transaction-apply`, so it passes with a printed prerequisite: add the
-helper and a new distfile/checksum before the next tag.
-`--require-transaction-helper` turns that prerequisite into a failure; use it
-for the next release.
+Post-tag (`--post-tag`) runs the same checks and additionally requires the
+local tag to exist. A local tag is not proof that the tag was pushed or
+published.
+
+Archive verification is part of post-tag. `--post-tag --tarball
+v<version>.tar.gz` checks the fetched tag archive's name and checksum against
+the template. `--tarball` requires `--post-tag`.
+
+External-template verification compares `packaging/void/template` with a
+release `void-packages` checkout: `--post-tag --void-packages <checkout>`. It
+keeps the strict version, revision and checksum agreement.
 
 Testing mode checks the external testing template without comparing its
 revision or checksum to the release template:
@@ -344,21 +349,34 @@ To publish a new revision:
 
 1. For a new version, set it in `Cargo.toml`, `man/kxbps.1`, the metainfo and
    `CHANGELOG.md`, and set `revision=1` in the template. Run
-   `cargo test --workspace`: the guard tests fail on a mismatch. For a rebuild,
+   `cargo test --workspace` and
+   `./packaging/void/verify-release.py --pre-tag`. For the next release also
+   pass `--require-transaction-helper`; the historical v0.13.0 template fails
+   that gate until the helper is added. Pre-tag needs no tag. For a rebuild,
    bump `revision` only.
 2. Commit, tag `v<version>`, and push the tag. The template downloads the tag
    archive, so a tree that is only local cannot be built by anyone else.
 3. Take the checksum from that archive, put it in `packaging/void/template`,
-   add the `kxbps-transaction-apply` vinstall, run
-   `./packaging/void/verify-release.py --require-transaction-helper --void-packages <void-packages>`
-   and commit the result:
+   add the `kxbps-transaction-apply` vinstall, and run the archive check:
 
    ```sh
-   curl -fsSL https://github.com/Khame/kxbps/archive/refs/tags/v<version>.tar.gz |
-       sha256sum
+   curl -fsSL -o v<version>.tar.gz \
+       https://github.com/Khame/kxbps/archive/refs/tags/v<version>.tar.gz
+   sha256sum v<version>.tar.gz
+   ./packaging/void/verify-release.py --post-tag \
+       --tarball v<version>.tar.gz
    ```
 
-4. Copy the template into `srcpkgs/kxbps/template` in `Khame/void-packages`.
+   Commit the template change after the check passes.
+
+4. Copy the template into `srcpkgs/kxbps/template` in `Khame/void-packages` and
+   check the external copy:
+
+   ```sh
+   ./packaging/void/verify-release.py --post-tag \
+       --tarball v<version>.tar.gz \
+       --void-packages <void-packages>
+   ```
 5. Build and test both architectures. Each has its own masterdir, so the musl
    build cannot reuse a glibc object:
 
