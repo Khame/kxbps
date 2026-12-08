@@ -760,17 +760,16 @@ pub fn repository_tail(config_path: &Path, default_path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// The production path of an xbps command.
+/// The absolute xbps path; tests may override.
 pub fn command_path(name: &str) -> String {
-    match std::env::var_os("KXBPS_XBPS_BIN_DIR") {
-        Some(dir) => {
-            let file = Path::new(name)
-                .file_name()
-                .unwrap_or_else(|| std::ffi::OsStr::new(name));
-            Path::new(&dir).join(file).to_string_lossy().into_owned()
-        }
-        None => name.to_owned(),
+    #[cfg(test)]
+    if let Some(dir) = std::env::var_os("KXBPS_XBPS_BIN_DIR") {
+        let file = Path::new(name)
+            .file_name()
+            .unwrap_or_else(|| std::ffi::OsStr::new(name));
+        return Path::new(&dir).join(file).to_string_lossy().into_owned();
     }
+    name.to_owned()
 }
 
 #[cfg(test)]
