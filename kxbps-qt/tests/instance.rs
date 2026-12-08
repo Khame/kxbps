@@ -530,18 +530,17 @@ fn the_protocol_accepts_only_supported_navigation() {
 }
 
 #[test]
-fn invalid_client_values_still_show_the_window() {
+fn invalid_client_values_are_refused() {
     let dir = Isolated::new("invalid-client");
     let mut owner = navigation_owner(&dir);
     assert!(wait_ready(&dir, READY), "owner never listened");
 
     let mut second = second_launch(&dir, &["--filter", "bogus", "--section", "../../etc"]);
     let status = wait_exit(second.child(), EXIT).expect("second did not exit");
-    assert_eq!(status.code(), Some(0));
-    let lines = wait_navigation(&dir, 1);
-    assert_eq!(
-        lines.last().map(String::as_str),
-        Some("packages\tinstalled\t1")
+    assert_eq!(status.code(), Some(2));
+    assert!(
+        read_navigation(&dir).is_empty(),
+        "an invalid request reached the owner"
     );
     assert!(owner.alive(), "the owner exited");
 }

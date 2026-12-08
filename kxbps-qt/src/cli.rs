@@ -3,8 +3,10 @@
 
 //! The command line, and the help it prints.
 
+use crate::instance::{FILTERS, SECTIONS};
+
 /// What the command line asked for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cli {
     /// Start the window, which reads its own flags from `Qt.application.arguments`.
     Run,
@@ -12,15 +14,47 @@ pub enum Cli {
     Help,
     /// Print [`version_line`] and exit without a display.
     Version,
+    /// Print the message to stderr and exit with status 2.
+    Invalid(String),
 }
 
-/// Reads the two flags this module answers.
+/// Reads the flags this module answers and refuses the ones it does not know.
 pub fn parse(args: &[String]) -> Cli {
-    for arg in args.iter().skip(1) {
+    let rest = args.get(1..).unwrap_or(&[]);
+    if rest.iter().any(|arg| arg == "--help" || arg == "-h") {
+        return Cli::Help;
+    }
+    if rest.iter().any(|arg| arg == "--version" || arg == "-V") {
+        return Cli::Version;
+    }
+    let mut index = 0;
+    while let Some(arg) = rest.get(index) {
         match arg.as_str() {
-            "--help" | "-h" => return Cli::Help,
-            "--version" | "-V" => return Cli::Version,
-            _ => {}
+            "--tray" => index += 1,
+            "--filter" => match rest.get(index + 1) {
+                None => return Cli::Invalid("option '--filter' requires a value".into()),
+                Some(value) if FILTERS.contains(&value.as_str()) => index += 2,
+                Some(value) => {
+                    return Cli::Invalid(format!(
+                        "invalid filter '{value}' (choose from {})",
+                        FILTERS.join(", ")
+                    ));
+                }
+            },
+            "--section" => match rest.get(index + 1) {
+                None => return Cli::Invalid("option '--section' requires a value".into()),
+                Some(value) if SECTIONS.contains(&value.as_str()) => index += 2,
+                Some(value) => {
+                    return Cli::Invalid(format!(
+                        "invalid section '{value}' (choose from {})",
+                        SECTIONS.join(", ")
+                    ));
+                }
+            },
+            other if other.starts_with('-') => {
+                return Cli::Invalid(format!("unknown option '{other}'"));
+            }
+            other => return Cli::Invalid(format!("unexpected argument '{other}'")),
         }
     }
     Cli::Run
@@ -57,6 +91,7 @@ pub fn version_line() -> String {
 #[cfg(test)]
 mod tests {
     use super::{Cli, parse, usage, version_line};
+    use crate::instance::{FILTERS, SECTIONS};
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|item| (*item).to_string()).collect()
@@ -121,5 +156,67 @@ mod tests {
     #[test]
     fn the_version_line_carries_the_package_version() {
         assert_eq!(version_line(), format!("kxbps {}", crate::VERSION));
+    }
+
+    #[test]
+    fn an_unknown_option_is_refused() {
+        assert_eq!(
+            parse(&args(&["kxbps", "--bogus-flag"])),
+            Cli::Invalid("unknown option '--bogus-flag'".to_string())
+        );
+        assert_eq!(
+            parse(&args(&["kxbps", "-x"])),
+            Cli::Invalid("unknown option '-x'".to_string())
+        );
+    }
+
+    #[test]
+    fn an_unexpected_argument_is_refused() {
+        assert_eq!(
+            parse(&args(&["kxbps", "packages"])),
+            Cli::Invalid("unexpected argument 'packages'".to_string())
+        );
+    }
+
+    #[test]
+    fn a_filter_needs_a_known_value() {
+        assert_eq!(
+            parse(&args(&["kxbps", "--filter"])),
+            Cli::Invalid("option '--filter' requires a value".to_string())
+        );
+        assert_eq!(
+            parse(&args(&["kxbps", "--filter", "bogus"])),
+            Cli::Invalid(format!(
+                "invalid filter 'bogus' (choose from {})",
+                FILTERS.join(", ")
+            ))
+        );
+    }
+
+    #[test]
+    fn a_section_needs_a_known_value() {
+        assert_eq!(
+            parse(&args(&["kxbps", "--section"])),
+            Cli::Invalid("option '--section' requires a value".to_string())
+        );
+        assert_eq!(
+            parse(&args(&["kxbps", "--section", "bogus"])),
+            Cli::Invalid(format!(
+                "invalid section 'bogus' (choose from {})",
+                SECTIONS.join(", ")
+            ))
+        );
+    }
+
+    #[test]
+    fn help_and_version_win_over_an_invalid_option() {
+        assert_eq!(
+            parse(&args(&["kxbps", "--bogus-flag", "--help"])),
+            Cli::Help
+        );
+        assert_eq!(
+            parse(&args(&["kxbps", "--bogus-flag", "--version"])),
+            Cli::Version
+        );
     }
 }

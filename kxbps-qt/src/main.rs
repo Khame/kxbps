@@ -18,6 +18,11 @@ fn main() {
             println!("{}", kxbps_qt::cli::version_line());
             return;
         }
+        kxbps_qt::cli::Cli::Invalid(message) => {
+            eprintln!("kxbps: {message}");
+            eprintln!("Try 'kxbps --help' for more information.");
+            std::process::exit(2);
+        }
         kxbps_qt::cli::Cli::Run => {}
     }
 
