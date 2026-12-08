@@ -3,14 +3,6 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses semantic versioning.
 
-## [Unreleased]
-
-### Fixed
-
-- "Restart now" closed the window and started nothing: the new process now
-  waits for the old one to release the instance lock, also when the old
-  process predates the change.
-
 ## [0.14.0] - 2026-12-06
 
 The release collects the work on `testing` since 0.13.0.
@@ -42,6 +34,7 @@ The release collects the work on `testing` since 0.13.0.
 - Content text uses the body font; hints stay smaller.
 - The Settings page is three cards: General, Updates, Cache.
 - About moved from Settings to Help.
+- The daily check no longer reloads the whole package list every minute.
 
 ### Fixed
 
@@ -62,6 +55,21 @@ The release collects the work on `testing` since 0.13.0.
 - The log drawer keeps the user's scroll position and selection.
 - An unsigned local repository no longer breaks the repository list.
 - A dead mirror is not written to `/etc/xbps.d`.
+- "Restart now" closed the window and started nothing: the new process now
+  waits for the old one to release the instance lock, also when the old
+  process predates the change.
+- A repository URL with control characters is refused before anything is
+  written.
+- Unknown command-line options and values print a message and exit with
+  status 2 instead of starting the window.
+- The mirror headers (`Tier`, `Ping`) follow the UI language.
+- A failed cleanup after a transaction is reported.
+- The i686 source archive carries the cxx-qt patch.
+
+### Security
+
+- The instance lock is owner-only.
+- `serde_json` 1.0.157 clears RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
 
 ## [0.13.0] - 2026-11-21
 
