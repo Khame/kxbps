@@ -191,10 +191,10 @@ Item {
             verify(window.logArea.text.length > 0)
         }
 
-        function test_body_font_is_fixed_and_larger() {
+        function test_body_font_is_fixed_and_body_sized() {
             compare(window.logArea.font.family, fixedFontFamily)
             compare(window.logArea.font.pointSize,
-                    Kirigami.Theme.defaultFont.pointSize + 1)
+                    Kirigami.Theme.defaultFont.pointSize)
         }
 
         function test_mouse_selection_spans_rows() {

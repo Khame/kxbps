@@ -860,6 +860,19 @@ mod history_navigation_guard {
             "the shortcut table must honour a row's enabled flag"
         );
     }
+
+    #[test]
+    fn the_history_detail_scrolls() {
+        assert!(VIEW.contains("id: detailScroll"));
+        assert!(VIEW.contains("contentHeight: detailContent.implicitHeight"));
+        assert!(VIEW.contains("QQC2.ScrollBar.vertical"));
+        assert!(VIEW.contains("Keys.onPressed"));
+        assert!(VIEW.contains("Qt.Key_Down"));
+        assert!(VIEW.contains("sequence: \"End\""));
+        assert!(VIEW.contains("onActivated: detailScroll.scrollBy"));
+        assert!(VIEW.contains("wrapMode: Text.WrapAnywhere"));
+        assert!(!VIEW.contains("elide: Text.ElideMiddle"));
+    }
 }
 
 /// Probe keys and write gate.
@@ -1481,7 +1494,8 @@ mod log_drawer_guard {
         assert!(VIEW.contains("selectByMouse: true"));
         assert!(VIEW.contains("persistentSelection: true"));
         assert!(VIEW.contains("font.family: fixedFontFamily"));
-        assert!(VIEW.contains("Kirigami.Theme.defaultFont.pointSize + 1"));
+        assert!(VIEW.contains("font.pointSize: Kirigami.Theme.defaultFont.pointSize"));
+        assert!(!VIEW.contains("pointSize + 1"), "the log is body-sized");
         assert!(DRAWER.contains("LogView {"), "the drawer uses one body");
         assert!(!VIEW.contains("ListView"));
         assert!(!VIEW.contains("delegate:"));

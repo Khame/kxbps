@@ -120,7 +120,7 @@ Flickable {
         wrapMode: TextEdit.Wrap
         textFormat: TextEdit.PlainText
         font.family: fixedFontFamily
-        font.pointSize: Kirigami.Theme.defaultFont.pointSize + 1
+        font.pointSize: Kirigami.Theme.defaultFont.pointSize
         color: Kirigami.Theme.textColor
         selectionColor: Kirigami.Theme.highlightColor
         selectedTextColor: Kirigami.Theme.highlightedTextColor

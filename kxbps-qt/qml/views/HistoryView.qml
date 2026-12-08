@@ -102,6 +102,17 @@ Item {
             view.currentIndex = -1
         })
     }
+    onCurrentChanged: {
+        if (current === null) {
+            return
+        }
+        detailScroll.contentY = 0
+        Qt.callLater(function() {
+            if (view.current !== null) {
+                detailScroll.forceActiveFocus()
+            }
+        })
+    }
 
     function back() {
         currentIndex = -1
@@ -114,6 +125,43 @@ Item {
         onActivated: view.back()
     }
 
+    Shortcut {
+        sequence: "Up"
+        enabled: view.active && view.current !== null
+        onActivated: detailScroll.scrollBy(-Kirigami.Units.gridUnit * 2)
+    }
+
+    Shortcut {
+        sequence: "Down"
+        enabled: view.active && view.current !== null
+        onActivated: detailScroll.scrollBy(Kirigami.Units.gridUnit * 2)
+    }
+
+    Shortcut {
+        sequence: "PgUp"
+        enabled: view.active && view.current !== null
+        onActivated: detailScroll.scrollBy(-detailScroll.height)
+    }
+
+    Shortcut {
+        sequence: "PgDown"
+        enabled: view.active && view.current !== null
+        onActivated: detailScroll.scrollBy(detailScroll.height)
+    }
+
+    Shortcut {
+        sequence: "Home"
+        enabled: view.active && view.current !== null
+        onActivated: detailScroll.contentY = 0
+    }
+
+    Shortcut {
+        sequence: "End"
+        enabled: view.active && view.current !== null
+        onActivated: detailScroll.contentY = Math.max(0, detailScroll.contentHeight
+                                                      - detailScroll.height)
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -123,6 +171,7 @@ Item {
             Layout.leftMargin: Kirigami.Units.largeSpacing
             Layout.rightMargin: Kirigami.Units.largeSpacing
             Layout.topMargin: Kirigami.Units.smallSpacing
+            visible: view.current === null
             placeholderText: i18nd("kxbps", "Search packages or commands…")
             text: view.searchText
             onTextChanged: view.searchText = text
@@ -137,6 +186,7 @@ Item {
             Layout.topMargin: Kirigami.Units.smallSpacing
             Layout.bottomMargin: Kirigami.Units.smallSpacing
             spacing: Kirigami.Units.largeSpacing
+            visible: view.current === null
 
             QQC2.Label {
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 9
@@ -182,12 +232,13 @@ Item {
 
         Kirigami.Separator {
             Layout.fillWidth: true
+            visible: view.current === null
         }
 
         QQC2.Label {
             Layout.fillWidth: true
             Layout.margins: Kirigami.Units.largeSpacing
-            visible: view.broken
+            visible: view.broken && view.current === null
             text: i18nd("kxbps", "The history file could not be read; the list starts empty.")
             color: Kirigami.Theme.negativeTextColor
             wrapMode: Text.WordWrap
@@ -197,7 +248,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: Kirigami.Units.largeSpacing
-            visible: view.rows.length === 0 && !view.broken
+            visible: view.current === null && view.rows.length === 0 && !view.broken
             text: view.appliedSearch.length === 0 ? i18nd("kxbps", "No transactions yet.")
                                                   : i18nd("kxbps", "Nothing matches.")
             horizontalAlignment: Text.AlignHCenter
@@ -210,7 +261,7 @@ Item {
 
             Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: view.rows.length > 0
+            visible: view.current === null && view.rows.length > 0
             clip: true
             activeFocusOnTab: true
             model: view.rows
@@ -271,64 +322,157 @@ Item {
             }
         }
 
-        Kirigami.Separator {
-            Layout.fillWidth: true
-            visible: view.current !== null
-        }
-
-        // The selected entry: the commands that ran and the packages they moved.
+        // The detail replaces the list.
         ColumnLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: Kirigami.Units.largeSpacing
-            Layout.rightMargin: Kirigami.Units.largeSpacing
-            Layout.topMargin: Kirigami.Units.smallSpacing
-            Layout.bottomMargin: Kirigami.Units.smallSpacing
-            spacing: Kirigami.Units.smallSpacing
+            Layout.fillHeight: true
             visible: view.current !== null
+            spacing: 0
 
-            ActionButton {
-                Layout.alignment: Qt.AlignLeft
-                caption: i18nd("kxbps", "Back")
-                icon.name: "go-previous"
-                onClicked: view.back()
-            }
-
-            QQC2.Label {
-                text: i18nd("kxbps", "Commands")
-                font: Kirigami.Theme.smallFont
-                color: Kirigami.Theme.disabledTextColor
-            }
-
-            Repeater {
-                model: view.current === null ? [] : view.current.commands
-
-                QQC2.Label {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    text: modelData
-                    font.family: fixedFontFamily
-                    elide: Text.ElideMiddle
+            onVisibleChanged: {
+                if (visible) {
+                    Qt.callLater(function() {
+                        if (view.current !== null) {
+                            detailScroll.forceActiveFocus()
+                        }
+                    })
                 }
             }
 
-            QQC2.Label {
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.largeSpacing
+                Layout.rightMargin: Kirigami.Units.largeSpacing
                 Layout.topMargin: Kirigami.Units.smallSpacing
-                visible: view.packages.length > 0
-                text: i18nd("kxbps", "Packages")
-                font: Kirigami.Theme.smallFont
-                color: Kirigami.Theme.disabledTextColor
+                Layout.bottomMargin: Kirigami.Units.smallSpacing
+
+                ActionButton {
+                    caption: i18nd("kxbps", "Back")
+                    icon.name: "go-previous"
+                    onClicked: view.back()
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
             }
 
-            Repeater {
-                model: view.packages
+            Kirigami.Separator {
+                Layout.fillWidth: true
+            }
 
-                QQC2.Label {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    text: modelData.name + " · " + view.actionText(modelData.action)
-                          + (modelData.from ? "  " + modelData.from : "")
-                          + (modelData.to ? " → " + modelData.to : "")
-                    elide: Text.ElideRight
+            Flickable {
+                id: detailScroll
+
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                contentWidth: width
+                contentHeight: detailContent.implicitHeight
+                              + Kirigami.Units.largeSpacing * 2
+                flickableDirection: Flickable.VerticalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                activeFocusOnTab: true
+                focus: view.current !== null
+
+                function scrollBy(dy) {
+                    contentY = Math.max(0, Math.min(contentHeight - height,
+                                                    contentY + dy))
+                }
+
+                Keys.onPressed: (event) => {
+                    switch (event.key) {
+                    case Qt.Key_Up:
+                        scrollBy(-Kirigami.Units.gridUnit * 2)
+                        break
+                    case Qt.Key_Down:
+                        scrollBy(Kirigami.Units.gridUnit * 2)
+                        break
+                    case Qt.Key_PageUp:
+                        scrollBy(-height)
+                        break
+                    case Qt.Key_PageDown:
+                        scrollBy(height)
+                        break
+                    case Qt.Key_Home:
+                        contentY = 0
+                        break
+                    case Qt.Key_End:
+                        contentY = Math.max(0, contentHeight - height)
+                        break
+                    default:
+                        return
+                    }
+                    event.accepted = true
+                }
+
+                QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                }
+
+                TapHandler {
+                    onTapped: detailScroll.forceActiveFocus()
+                }
+
+                ColumnLayout {
+                    id: detailContent
+
+                    x: Kirigami.Units.largeSpacing
+                    y: Kirigami.Units.largeSpacing
+                    width: detailScroll.width - Kirigami.Units.largeSpacing * 2
+                    spacing: Kirigami.Units.smallSpacing
+
+                    WheelHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onWheel: (event) => {
+                            const step = event.angleDelta.y !== 0
+                                         ? event.angleDelta.y / 2 : event.pixelDelta.y
+                            if (step === 0) {
+                                return
+                            }
+                            detailScroll.scrollBy(-step)
+                            event.accepted = true
+                        }
+                    }
+
+                    QQC2.Label {
+                        visible: view.current !== null && view.current.commands.length > 0
+                        text: i18nd("kxbps", "Commands")
+                        font: Kirigami.Theme.smallFont
+                        color: Kirigami.Theme.disabledTextColor
+                    }
+
+                    Repeater {
+                        model: view.current === null ? [] : view.current.commands
+
+                        QQC2.Label {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            text: modelData
+                            font.family: fixedFontFamily
+                            wrapMode: Text.WrapAnywhere
+                        }
+                    }
+
+                    QQC2.Label {
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        visible: view.current !== null && view.packages.length > 0
+                        text: i18nd("kxbps", "Packages")
+                        font: Kirigami.Theme.smallFont
+                        color: Kirigami.Theme.disabledTextColor
+                    }
+
+                    Repeater {
+                        model: view.packages
+
+                        QQC2.Label {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            text: modelData.name + " · " + view.actionText(modelData.action)
+                                  + (modelData.from ? "  " + modelData.from : "")
+                                  + (modelData.to ? " → " + modelData.to : "")
+                            wrapMode: Text.Wrap
+                        }
+                    }
                 }
             }
         }
