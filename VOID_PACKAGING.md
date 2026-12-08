@@ -328,6 +328,11 @@ against the template's `vinstall` lines (including
 mode's `--void-packages` check is not a substitute: the testing checkout's
 revision and checksum are expected to differ from the release template.
 
+A binary-only dependency run uses `./xbps-src -1 pkg kxbps`. The `-1` flag
+sets `XBPS_BUILD_ONLY_ONE_PKG`, which exits before a missing dependency is
+built from source. Align the checkout's dependency templates with the binary
+mirror before using it.
+
 ## Publishing
 
 Two repositories live in `Khame/void-packages`, both under `docs/` and both
