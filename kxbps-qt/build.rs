@@ -144,7 +144,10 @@ fn main() {
     // The tray: StatusNotifierItem with a D-Bus menu, no widget popup, so
     // Wayland has nothing to grab.
     .cpp_file("src/tray_item.h")
-    .cpp_file("src/tray_shim.cpp");
+    .cpp_file("src/tray_shim.cpp")
+    // One lock and socket.
+    .cpp_file("src/instance_item.h")
+    .cpp_file("src/instance_shim.cpp");
 
     // cxx-qt-build has no include helper, so the paths go through `cc::Build`.
     let src_dir = format!("{manifest_dir}/src");

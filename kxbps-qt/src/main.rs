@@ -20,15 +20,30 @@ fn main() {
         kxbps_qt::cli::Cli::Run => {}
     }
 
+    // `QApplication`, not `QGuiApplication`: `Qt.labs.platform`'s `SystemTrayIcon` is
+    // backed by `QSystemTrayIcon` from Qt Widgets.
+    let mut app = QApplication::new();
+
+    match kxbps_qt::acquire_instance() {
+        (kxbps_qt::Ownership::Acquired, _) => {}
+        (kxbps_qt::Ownership::Held, _) => {
+            let show = !std::env::args().any(|arg| arg == "--tray");
+            if let Err(message) = kxbps_qt::request_activation(show, 2000) {
+                eprintln!("kxbps: another instance is running but did not answer: {message}");
+            }
+            return;
+        }
+        (kxbps_qt::Ownership::Failed, message) => {
+            eprintln!("kxbps: cannot take the instance lock: {message}");
+            std::process::exit(1);
+        }
+    }
+
     // A rebuild that only ran `clippy` or `test` leaves the previous QML in the
     // binary; say it instead of letting the old layout look like the new one.
     if let Some(hint) = kxbps_qt::stale_qml_hint() {
         eprintln!("{hint}");
     }
-
-    // `QApplication`, not `QGuiApplication`: `Qt.labs.platform`'s `SystemTrayIcon` is
-    // backed by `QSystemTrayIcon` from Qt Widgets.
-    let mut app = QApplication::new();
     // Before the engine loads: Kirigami derives `gridUnit` from the font once,
     // and every row, icon and padding in the window follows it.
     kxbps_qt::set_compact_font();
@@ -47,10 +62,15 @@ fn main() {
         // Root context must carry KI18n's `KLocalizedContext` before the QML file
         // is compiled, or every `i18nd()` call is a `ReferenceError`.
         kxbps_qt::setup_i18n(engine.as_mut());
+        // The activation object is `instanceBackend`.
+        kxbps_qt::install_instance(engine.as_mut());
         // The tray is a StatusNotifierItem owned by C++; the window binds its
         // count and its two requests to the `trayBackend` context property.
         kxbps_qt::install_tray(engine.as_mut());
         engine.load(&QUrl::from("qrc:/qt/qml/org/kde/kxbps/qml/Main.qml"));
+        kxbps_qt::start_instance();
+        #[cfg(debug_assertions)]
+        kxbps_qt::test_quit_after_start();
     }
     if let Some(app) = app.as_mut() {
         app.exec();

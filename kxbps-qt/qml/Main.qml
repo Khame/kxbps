@@ -293,10 +293,9 @@ Kirigami.ApplicationWindow {
     // the way the user left it instead of plain windowed.
     property bool maximizedBeforeTray: false
 
-    // One entry point for the tray icon and the notification: restore, raise, land
-    // on what the user was told about. The filter switches first so focus follows.
-    function showUpdates() {
-        // A window the tray took comes back in the state the user left it in.
+    // Tray, notification, second launch.
+    function showWindow() {
+        // Restore the tray state.
         if (!root.visible) {
             if (root.maximizedBeforeTray) {
                 root.showMaximized()
@@ -305,9 +304,14 @@ Kirigami.ApplicationWindow {
             }
         }
         visible = true
-        selectFilter("updates")
         raise()
         requestActivate()
+    }
+
+    // Filter first, then focus.
+    function showUpdates() {
+        selectFilter("updates")
+        showWindow()
     }
 
     // The backend writes the bookkeeping in the same call that offers the
@@ -621,6 +625,14 @@ Kirigami.ApplicationWindow {
                     onActivated: modelData.run()
                 }
             }
+        }
+    }
+
+    // Second launch asks.
+    Connections {
+        target: instanceBackend
+        function onShowRequested() {
+            root.showWindow()
         }
     }
 

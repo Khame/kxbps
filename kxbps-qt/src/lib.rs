@@ -11,6 +11,7 @@ use cxx_qt_lib_extras as _;
 use std::pin::Pin;
 
 use cxx_qt::CxxQtType;
+use cxx_qt_lib::QString;
 
 pub mod autostart;
 pub mod cli;
@@ -111,6 +112,24 @@ pub mod qobject {
 
         #[cxx_name = "kxbps_install_tray"]
         fn install_tray(engine: Pin<&mut QQmlEngine>);
+
+        // One instance per user.
+        include!("instance_shim.h");
+
+        #[cxx_name = "kxbps_acquire_instance"]
+        fn acquire_instance(error: Pin<&mut QString>) -> i32;
+
+        #[cxx_name = "kxbps_install_instance"]
+        fn install_instance(engine: Pin<&mut QQmlEngine>);
+
+        #[cxx_name = "kxbps_start_instance"]
+        fn start_instance();
+
+        #[cxx_name = "kxbps_request_activation"]
+        fn request_activation(show: bool, timeout_ms: i32, error: Pin<&mut QString>) -> i32;
+
+        #[cxx_name = "kxbps_test_quit_after"]
+        fn test_quit_after(delay_ms: i32);
 
         // Implemented in `src/backend_shim.cpp`; Qt Widgets owns the native
         // tray, so QML asks before it creates a `SystemTrayIcon`.
@@ -369,6 +388,61 @@ pub fn install_tray(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
     use cxx_qt::casting::Upcast;
 
     qobject::install_tray(Upcast::<cxx_qt_lib::QQmlEngine>::upcast_pin(engine));
+}
+
+/// Who owns the state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ownership {
+    /// This process owns it.
+    Acquired,
+    /// Another process owns it.
+    Held,
+    /// The lock is unusable.
+    Failed,
+}
+
+/// Takes the one-instance lock.
+pub fn acquire_instance() -> (Ownership, String) {
+    let mut error = QString::default();
+    let ownership = match qobject::acquire_instance(Pin::new(&mut error)) {
+        0 => Ownership::Acquired,
+        1 => Ownership::Held,
+        _ => Ownership::Failed,
+    };
+    (ownership, error.to_string())
+}
+
+/// Installs `instanceBackend`.
+pub fn install_instance(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
+    use cxx_qt::casting::Upcast;
+
+    qobject::install_instance(Upcast::<cxx_qt_lib::QQmlEngine>::upcast_pin(engine));
+}
+
+/// Starts the activation socket.
+pub fn start_instance() {
+    qobject::start_instance();
+}
+
+/// Asks the owner.
+pub fn request_activation(show: bool, timeout_ms: i32) -> Result<(), String> {
+    let mut error = QString::default();
+    match qobject::request_activation(show, timeout_ms, Pin::new(&mut error)) {
+        0 => Ok(()),
+        _ => Err(error.to_string()),
+    }
+}
+
+/// Test builds only.
+#[cfg(debug_assertions)]
+pub fn test_quit_after_start() {
+    let Some(delay) = std::env::var("KXBPS_TEST_QUIT_AFTER_MS")
+        .ok()
+        .and_then(|value| value.parse::<i32>().ok())
+    else {
+        return;
+    };
+    qobject::test_quit_after(delay);
 }
 
 /// The module URI is spelled out in four independent literals that no compiler check
