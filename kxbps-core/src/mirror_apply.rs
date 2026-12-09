@@ -2210,29 +2210,26 @@ Frankfurt|https://repo-de.voidlinux.org/|EU|Germany|1
             return;
         }
         let dir = tempdir("real-index-check");
-        let build = dir.join("build");
-        fs::create_dir_all(&build).expect("build");
-        fs::write(build.join("index.plist"), "").expect("index");
-        fs::write(build.join("index-meta.plist"), "").expect("meta");
-        let tar = Command::new("tar")
-            .current_dir(&build)
-            .args(["cf", "index.tar", "index.plist", "index-meta.plist"])
-            .output()
-            .expect("tar");
-        assert!(tar.status.success());
-        let tar = fs::read(build.join("index.tar")).expect("tar bytes");
-        let mut gzip = Command::new("gzip")
-            .args(["-9", "-c"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .expect("gzip");
-        gzip.stdin
-            .take()
-            .expect("stdin")
-            .write_all(&tar)
-            .expect("write");
-        let repodata = gzip.wait_with_output().expect("gzip output").stdout;
+        let repodata = {
+            let mut tar = Vec::new();
+            {
+                let mut builder = tar::Builder::new(&mut tar);
+                for name in ["index.plist", "index-meta.plist"] {
+                    let mut header = tar::Header::new_gnu();
+                    header.set_size(0);
+                    header.set_mode(0o644);
+                    header.set_cksum();
+                    builder
+                        .append_data(&mut header, name, &b""[..])
+                        .expect("tar entry");
+                }
+                builder.finish().expect("tar finish");
+            }
+            let mut encoder =
+                flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+            encoder.write_all(&tar).expect("gzip");
+            encoder.finish().expect("gzip finish")
+        };
 
         let server = IndexServer::start(repodata);
         let url = format!("http://127.0.0.1:{}/current/musl", server.port);
