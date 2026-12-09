@@ -63,7 +63,7 @@ pub fn parse(args: &[String]) -> Cli {
 /// The text `--help` prints.
 pub fn usage() -> String {
     [
-        "KXbps — a native KDE package manager for Void Linux.",
+        "KXbps: a native KDE package manager for Void Linux.",
         "",
         "Usage: kxbps [OPTION]…",
         "",

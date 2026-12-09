@@ -23,18 +23,41 @@ The update check follows the schedule set in the Settings page: a fixed
 interval, once a day at a set local time, or only when the user asks. It
 announces a set of available updates once, reminds after three hours, and
 afterwards reports through the tray icon and the dock badge alone. It fetches
-the repository indexes into memory and writes nothing, and the same read
+the repository indexes into memory and writes nothing. The same read
 refreshes the list of installable packages.
 .PP
 The History page keeps the last 200 finished transactions with their commands,
-packages and result. Settings also measures and clears the downloaded package
-archives in
+packages and result. Settings sets the appearance (System, Light or Dark,
+applied at once) and shows the size of the downloaded package archives in
 .I /var/cache/xbps
-with
+and clears them with
 .BR xbps\-remove " \-O"
 or
 .BR \-OO ;
 neither uninstalls a package.
+.PP
+The details pane shows the facts of the selected package and the files it
+installs. A file can be opened, shown in its folder, opened in a terminal there
+or copied as a path; an installed package also has a Reinstall action.
+.PP
+The queue page installs a local
+.I .xbps
+file through
+.BR "Install from file" :
+the file picker chooses it, and the plan copies it into a private repository
+under
+.I ~/.local/share/kxbps/local-repo
+and indexes it with
+.BR xbps\-rindex .
+The transaction passes that directory with
+.BR \-\-repository .
+Dependencies still come from the configured repositories. A successful
+transaction deletes the copy; the file the user picked stays where it is.
+.PP
+Only one KXbps runs per user. A second launch brings the first window forward
+and forwards the requested page and filter. When a transaction updates KXbps
+itself, the window offers a restart, and the new process waits for the old one
+to release the instance lock.
 .PP
 The button on the Updates page is the one read that writes: it runs
 .B xbps-install \-S
@@ -48,7 +71,7 @@ in the packaged
 .IR /usr/share/kxbps/mirrors.txt ,
 and keeps each path after
 .BR /current .
-A third-party repository, or a host or path that only looks like a catalogue
+A third-party repository, or a host or path that only looks like a list
 entry, is left alone. A repository that exists only in
 .I /usr/share/xbps.d
 gets a file of the same name in
@@ -130,6 +153,12 @@ Show the orphans list.
 .B Ctrl+7
 Show the held list.
 .TP
+.B Ctrl+,
+Open the Settings page.
+.TP
+.B F1
+Open the help page.
+.TP
 .B Ctrl+Q
 Quit
 .B KXbps .
@@ -137,9 +166,10 @@ Quit
 The
 .B KXbps
 window keeps one shortcut table, and the help page prints it, so the printed
-keys cannot drift from the bound ones. The keys that change state yield while a
-transaction runs; the keys that read or move through the UI stay live. The
-keys a text field edits keep their own behaviour while the field has focus.
+keys cannot drift from the bound ones. The Help page also carries the About
+box. The keys that change state yield while a transaction runs; the keys that
+read or move through the UI stay live. The keys a text field edits keep their
+own behaviour while the field has focus.
 .SH FILES
 .TP
 .I ~/.local/share/kxbps/queue.json
@@ -161,9 +191,9 @@ only when the user confirms a change.
 .SH ENVIRONMENT
 .TP
 .B LANGUAGE ", " LC_ALL ", " LC_MESSAGES
-Choose the interface language, in the usual gettext way. The catalogs ship in
-the Czech, German, Spanish, French, Italian, Dutch, Polish and Brazilian
-Portuguese translations.
+Choose the interface language, in the usual gettext way. The catalogs cover
+Czech, German, Spanish, French, Italian, Dutch, Polish and Brazilian
+Portuguese.
 .PP
 The polkit password dialog follows the same locale: the action descriptions in
 the policy file carry one element per language, because polkit reads no gettext

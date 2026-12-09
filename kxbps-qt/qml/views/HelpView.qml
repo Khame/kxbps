@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Podręcznik w języku użytkownika.
+// The manual in the user's language.
 
 import QtQuick
 import QtQuick.Controls as QQC2
@@ -24,7 +24,8 @@ Item {
             heading: i18nd("kxbps", "What KXbps does"),
             paragraphs: [
                 i18nd("kxbps", "KXbps is a window onto xbps, the Void Linux package manager. Every package, version, size and error comes from an xbps command."),
-                i18nd("kxbps", "It installs, updates and removes packages, switches the mirror and adds repositories. It asks for authorisation through polkit before it changes anything.")
+                i18nd("kxbps", "It installs, updates and removes packages, switches the mirror and adds repositories. It asks for authorisation through polkit before it changes anything."),
+                i18nd("kxbps", "Only one KXbps runs per user. A second launch brings the first window forward and forwards the requested page and filter. When an update replaces KXbps itself, the window offers a restart.")
             ]
         },
         {
@@ -33,7 +34,7 @@ Item {
                 i18nd("kxbps", "The sidebar chooses the set the table shows. The search field narrows that set.")
             ],
             bullets: [
-                i18nd("kxbps", "Installed: packages in the system."),
+                i18nd("kxbps", "Installed: packages installed on the system."),
                 i18nd("kxbps", "Upgradable: installed packages with a newer version in the repository."),
                 i18nd("kxbps", "Available: repository packages, read fresh when the window starts. Typing filters them in place; a pattern with regex syntax is sent to xbps."),
                 i18nd("kxbps", "Marked: packages in the queue."),
@@ -45,7 +46,7 @@ Item {
         {
             heading: i18nd("kxbps", "The details pane"),
             paragraphs: [
-                i18nd("kxbps", "Selecting a row opens the pane under the table. It describes one package and holds the actions that need a selection.")
+                i18nd("kxbps", "Selecting a row opens the pane on the right. It describes one package and holds the actions that need a selection.")
             ],
             bullets: [
                 i18nd("kxbps", "Package: version, state, hold and the repository it comes from. The version reads installed → available."),
@@ -61,6 +62,14 @@ Item {
                 i18nd("kxbps", "A click on a row adds the package to the queue; the same click removes it. Apply runs the queue."),
                 i18nd("kxbps", "Before anything is written, xbps runs a dry run. The plan shows the packages, the actions and the exact bytes to download and install."),
                 i18nd("kxbps", "If xbps refuses the plan, the reason appears and nothing runs. The status strip keeps the result until the queue changes.")
+            ]
+        },
+        {
+            heading: i18nd("kxbps", "Installing from a file"),
+            paragraphs: [
+                i18nd("kxbps", "The queue page has an Install from file… action. It opens a file picker."),
+                i18nd("kxbps", "The chosen .xbps file joins the queue like a package from a repository. Nothing is written until you apply the plan."),
+                i18nd("kxbps", "On apply, KXbps copies the file into ~/.local/share/kxbps/local-repo/, indexes it with xbps-rindex -a and passes that directory to the transaction with --repository. Dependencies still resolve from the system. A successful transaction deletes the copy; the file you picked stays where it is.")
             ]
         },
         {
@@ -83,26 +92,33 @@ Item {
             paragraphs: [
                 i18nd("kxbps", "KXbps checks for updates on the schedule set in Settings: at a fixed interval, once a day at a set time, or only when you ask."),
                 i18nd("kxbps", "A check that is not due starts no process. The timer runs while KXbps runs; with the window closed nothing checks unless the autostart entry starts KXbps in the tray."),
-                i18nd("kxbps", "The check fetches the repository indexes into memory, so it needs no password and writes nothing. The Available list is refreshed the same way on the same clock, which is how a package added to a repository shows up without a sync."),
+                i18nd("kxbps", "The check fetches the repository indexes into memory. It needs no password and writes nothing. The Available list is refreshed the same way on the same clock, which is how a package added to a repository shows up without a sync."),
                 i18nd("kxbps", "When updates are waiting, the tray icon shows an arrow and the KXbps button on the taskbar shows how many there are."),
                 i18nd("kxbps", "The button on this page is the real sync: it runs xbps-install -S through polkit, writes the indexes to disk and asks for the password. Every later read then sees the new packages, in this window and in a terminal."),
                 i18nd("kxbps", "Notifications are optional. Settings can turn them off, and then only the tray icon reports.")
             ]
         },
         {
+            heading: i18nd("kxbps", "Mirrors and repositories"),
+            paragraphs: [
+                i18nd("kxbps", "The Mirrors page lists the mirrors and shows the one the system uses. Switching rewrites the main repository and every sub-repository (multilib, nonfree, debug, musl) whose base is in the packaged mirror list. A third-party repository is left alone, and the path after /current is kept."),
+                i18nd("kxbps", "The Repositories page lists the files in /etc/xbps.d. Adding a repository tests its URL first; a failed sync removes the file again. Disabling an official extra that has both an /etc override and its void-repo-* package asks for the password once.")
+            ]
+        },
+        {
             heading: i18nd("kxbps", "Authorisation"),
             paragraphs: [
                 i18nd("kxbps", "Reading package lists needs no root."),
-                i18nd("kxbps", "Syncing the repository indexes writes the index files, so it asks for the password as well."),
+                i18nd("kxbps", "Syncing the repository indexes writes the index files. It asks for the password as well."),
                 i18nd("kxbps", "Installing, removing, changing the mirror and adding a repository need authorisation through polkit. The password prompt belongs to the system."),
-                i18nd("kxbps", "A whole plan runs under one authorisation through a privileged helper, so a mixed plan asks for the password once."),
+                i18nd("kxbps", "A whole plan runs under one authorisation through a privileged helper. A mixed plan asks for the password once."),
                 i18nd("kxbps", "If the prompt is dismissed or refused, the status strip says so and nothing changes.")
             ]
         },
         {
             heading: i18nd("kxbps", "Settings"),
             paragraphs: [
-                i18nd("kxbps", "Settings set when KXbps checks for updates, whether it starts with the session and which notifications it shows."),
+                i18nd("kxbps", "The Settings page has three cards: General, Updates and Cache. It sets when KXbps checks for updates, whether it starts with the session and which notifications it shows."),
                 i18nd("kxbps", "Appearance chooses System, Light or Dark; System follows the desktop. The log timestamps can be shown or hidden."),
                 i18nd("kxbps", "Start with the session writes an autostart entry. The other settings and the chosen mirror are saved in the data directory.")
             ]
@@ -110,7 +126,7 @@ Item {
         {
             heading: i18nd("kxbps", "Cache"),
             paragraphs: [
-                i18nd("kxbps", "The cache card measures the downloaded package archives in /var/cache/xbps."),
+                i18nd("kxbps", "The cache card shows how much space the downloaded package archives in /var/cache/xbps take."),
                 i18nd("kxbps", "Clean outdated packages drops archives no repository offers any more. Clean packages not installed drops the cached archives of packages that are not installed. Neither uninstalls anything.")
             ]
         },
@@ -125,7 +141,8 @@ Item {
         {
             heading: i18nd("kxbps", "More"),
             paragraphs: [
-                i18nd("kxbps", "The manual page, man kxbps, covers the command line.")
+                i18nd("kxbps", "The manual page, man kxbps, covers the command line."),
+                i18nd("kxbps", "The About box sits at the bottom of this page.")
             ]
         }
     ]
@@ -154,7 +171,7 @@ Item {
         anchors.fill: parent
         clip: true
         // A column of text.
-        // No horizontal srolll bar.
+        // No horizontal scroll bar.
         contentWidth: availableWidth
         QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
 
@@ -177,7 +194,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 0
 
-                    // The rule seperates sections.
+                    // The rule separates sections.
                     // No box, no colour.
                     Kirigami.Separator {
                         Layout.fillWidth: true
