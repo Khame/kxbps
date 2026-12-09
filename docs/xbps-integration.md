@@ -33,13 +33,13 @@ None of these needs root, and none of them changes a file.
 
 The two property takes describe the same package from two places, and they do
 not always agree: the plain take reads the installed record, the `-R` take reads
-the repository index. Every field is taken from the installed record first and
-from the index only where that record is silent, because the installed record is
-what is on the system. The download size is read from both, so a package the
-index does not know at that version — a local build, a removed repository — still
-shows it; the repository field follows the same rule and therefore names where
-the package came from, not where it would come from today. A version the index
-knows only newer does not replace the installed one.
+the repository index. Every field is taken from the installed record first,
+because that record is what is on the system, and from the index only where it
+is silent. The download size is read from both. A package the index does not
+know at that version (a local build, a removed repository) still shows it. The
+repository field follows the same rule and names where the package came from,
+not where it would come from today. A version the index knows only newer does
+not replace the installed one.
 
 The bulk size takes are the one place where a failed command does not fail the
 screen: an index that was never synced leaves the size columns empty and the
@@ -88,14 +88,14 @@ not compute the steps, order them, or add a package xbps did not print.
 A plan runs as `pkexec /usr/libexec/kxbps-transaction-apply <plan-json>` under
 the `transaction` action. The helper accepts only absolute `xbps-install` and
 `xbps-remove` paths, one argument list per command, no shell and no embedded
-NUL. It runs the commands in order and exits with the first failure, so a plan
+NUL. It runs the commands in order and exits with the first failure. A plan
 that installs and removes asks for the password once. A standalone index sync
 uses the install action, and a cache clean uses the remove action.
 
 The mirror helper rewrites the main repository and every sub-repository
 (`multilib`, `multilib/nonfree`, `nonfree`, `debug`, `musl`, `musl/nonfree`)
 whose base is in the packaged `/usr/share/kxbps/mirrors.txt`. Matching is
-exact: a host or path that only looks like a catalogue entry is left alone.
+exact: a host or path that only looks like a list entry is left alone.
 A third-party repository is never rewritten, even when it ends in `/current`.
 Each tail is kept. A repository that exists only in `/usr/share/xbps.d` gets a
 file of the same name in `/etc/xbps.d`, which shadows the packaged one; the
@@ -117,7 +117,7 @@ The Repositories page probes a URL before it starts `kxbps-repo-apply add`. The
 probe fetches `<base>/<arch>-repodata`, refuses plain HTTP, a timeout, a non-200
 answer and a body that is not a repository, and leaves `/etc/xbps.d` untouched
 when it fails. The helper then writes the file, syncs the indexes and removes
-the file again if the sync fails, so a repository that cannot be read is not
+the file again if the sync fails. A repository that cannot be read is not
 kept. Disabling an official extra that has both an `/etc` override and its
 `void-repo-*` package runs one `disable-extra` helper call.
 
@@ -125,10 +125,29 @@ One dry-run line is not what it looks like. xbps names a package it has already
 taken as a dependency of an earlier argument with ``Package `x' already
 installed.`` on stderr, and prints the same package as an `update` row at the
 same time. KXbps treats that sentence as satisfied only for the names the table
-does not carry, so the entry stays in the queue. A non-zero exit counts as a
+does not carry. The entry stays in the queue. A non-zero exit counts as a
 notice only when every line on stderr is that sentence; an aborted transaction
 carries the same sentence, and reading it as "nothing to do" would hide the
 failure and drop the entry it named.
+
+## Local package files
+
+`xbps-install` installs by name from a repository, never from a file path. The
+queue stores the path of a picked `.xbps` file, and the install step turns it
+into a repository:
+
+1. KXbps copies the file into `~/.local/share/kxbps/local-repo/` (mode 0700).
+2. It indexes the directory with `xbps-rindex -a`.
+3. The transaction passes `--repository` with that directory. Dependencies
+   still resolve from the configured repositories.
+4. A successful transaction deletes the copy. Removing the row from the queue
+   does the same; the file the user picked stays where it is.
+
+The dry run behind the plan dialog needs an index as well. It reads the
+packages through links in a private temporary directory and removes the
+directory before the dialog opens. Cancelling the plan leaves the state
+directory untouched. The log drawer shows each step: the copy, the
+`xbps-rindex` call, the transaction and the removal.
 
 ## Exit codes
 

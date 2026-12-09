@@ -31,8 +31,8 @@ Users should read [README.md](README.md) and [INSTALL.md](INSTALL.md) instead.
 embeds them and the window reads them from `qrc:`. Only the app and tray icons
 are files on disk, because Plasma's icon theme looks them up by name.
 
-`packaging/void/` and this file carry `export-ignore` in `.gitattributes`, so
-neither reaches the source tarball.
+`packaging/void/` and this file carry `export-ignore` in `.gitattributes`.
+Neither reaches the source tarball.
 
 ## The source tarball
 
@@ -42,7 +42,7 @@ The template downloads the tag archive from the repository:
 distfiles="${homepage}/archive/refs/tags/v${version}.tar.gz"
 ```
 
-GitHub builds that file from the tagged commit, so it holds exactly the tracked
+GitHub builds that file from the tagged commit. It holds exactly the tracked
 files of the release and nothing from a working tree. The digest comes from the
 URL, never from a local copy:
 
@@ -52,16 +52,16 @@ curl -fsSL https://github.com/Khame/kxbps/archive/refs/tags/v0.14.0.tar.gz |
 ```
 
 Two consequences. The checksum cannot be written before the tag exists on
-GitHub, so it is the one line that changes in the commit after the push. And
-GitHub's own tar metadata differs from a locally built archive, so a digest from
-`prepare-local.py` never matches: that script is for local builds and for
-checking what the archive contains.
+GitHub. It is the one line that changes in the commit after the push. GitHub's
+own tar metadata also differs from a locally built archive. A digest from
+`prepare-local.py` therefore never matches. That script is for local builds and
+for checking what the archive contains.
 
 `prepare-local.py` writes `kxbps-<version>.tar.gz` from the current commit, and
 refuses a dirty working tree. The file has one top-level directory,
 `kxbps-<version>`, holding the two crates, `Cargo.toml`, `Cargo.lock`,
 `.cargo/config.toml`, `.gitattributes`, `man/`, `po/`, `packaging/` (without
-`void/`), `scripts/`, the docs and the license. It is what a local build seeds
+`void/`), `scripts/`, the docs and the license. A local build seeds it
 into `hostdir/sources/kxbps-<version>/` when the tag is not there yet:
 
 ```sh
@@ -100,10 +100,10 @@ tarball, and the build reads it from there.
 modules and the tray, `kf6-qqc2-desktop-style` for the style Kirigami asks for,
 `kf6-sonnet` for the spell-check module the text fields load, and `qt6-svg`. The
 last one is easy to miss: the icons are SVG, the shlib scan sees no dependency,
-and `QT_DEBUG_PLUGINS=1` is what shows the window loading `libqsvgicon.so`.
+and `QT_DEBUG_PLUGINS=1` shows the window loading `libqsvgicon.so`.
 Without the package every icon the window draws comes out blank. The two KF6
 QML modules fail the same quiet way: the window starts and a binding logs a
-missing import instead of the package being reported. `qt6-plugin-tls-openssl`
+missing import instead of reporting the missing package. `qt6-plugin-tls-openssl`
 is the same kind of miss: Qt loads the TLS backend at runtime, and without it
 the mirror probe fails with `qt.network.ssl: No functional TLS backend was
 found`.
@@ -145,11 +145,11 @@ mkdir -p srcpkgs/kxbps
 cp <kxbps-checkout>/packaging/void/template srcpkgs/kxbps/
 ```
 
-The build downloads the tag archive, so a pushed tag is all it needs. When the
+The build downloads the tag archive. A pushed tag is all it needs. When the
 tag is not on GitHub yet, seed the source cache with a local tarball. `xbps-src`
-names a cached distfile after the basename of its URL, so the file has to be
-`v<version>.tar.gz`; a copy called `kxbps-<version>.tar.gz` sits in the cache
-unused and the build goes to the network instead:
+names a cached distfile after the basename of its URL. The file has to be
+`v<version>.tar.gz`. A copy called `kxbps-<version>.tar.gz` sits in the cache
+unused, and the build goes to the network instead:
 
 ```sh
 cd <kxbps-checkout>
@@ -190,7 +190,7 @@ target copies in `qt6-declarative-tools` cannot execute there.
 
 `kxbps-qt/build.rs` adds the KF6 and Qt integration include directories itself.
 It asks `qmake -query QT_INSTALL_HEADERS` for Qt's directory and takes the KF6
-root from its parent, so the wrapper above is all a cross build needs and
+root from its parent. The wrapper above is all a cross build needs, and
 nothing patches the source.
 
 ```sh
@@ -225,7 +225,7 @@ one, apart from the ELF build-id and the table order.
 
 `ERROR: Package 'qt6-base-devel-…' already installed` in the log does not mean
 the masterdir is dirty: `qt6-base-devel` sits in both `hostmakedepends` and
-`makedepends`, so the second install attempt reports it and the build goes on.
+`makedepends`. The second install attempt reports it, and the build goes on.
 
 Sign it, and remove the old signature first:
 
@@ -251,8 +251,8 @@ sudo xbps-install -R /tmp/kxbps-local-repo \
     -R https://repo-default.voidlinux.org/current kxbps
 ```
 
-`xbps-install` refuses a package that is already installed at the same version,
-so a rebuild needs `revision` bumped. `-f` forces it and leaves the installed
+`xbps-install` refuses a package that is already installed at the same version.
+A rebuild needs a `revision` bump. `-f` forces it and leaves the installed
 metadata stale in every place you would check later.
 
 ## Pitfalls
@@ -262,7 +262,7 @@ metadata stale in every place you would check later.
   first, then check the result against the public keys in `/var/db/xbps/keys/`.
 - A tarball in `hostdir/sources` that does not match the tag archive makes a
   clean build fail somewhere else. The checksum in the template is the only
-  thing tying the two together, so regenerate both in the same step.
+  thing tying the two together. Regenerate both in the same step.
 - `xbps-rindex -a` refuses a musl package on a glibc host with `index: ignoring
   …, unmatched arch`. It picks the architecture from `uname`; export
   `XBPS_ARCH=x86_64-musl` for the musl directory, for `-a` and for `-s` alike.
@@ -271,7 +271,7 @@ metadata stale in every place you would check later.
   next install dies with `the RSA signature is not valid`. Answer the prompt.
 - `git archive` is not reproducible: the commit id travels in a pax global
   header and the commit time sits in every member header. Dropping
-  `pax_global_header` by name is not enough — `tarfile` reads the global records
+  `pax_global_header` by name is not enough. `tarfile` reads the global records
   and hands them to each member, and its writer puts a shared record back into a
   global header. The record has to be removed from the members.
 - The window renders SVG through Qt's icon-engine plugin. The shlib scan cannot
@@ -283,7 +283,7 @@ metadata stale in every place you would check later.
   operation. `xbps-query -M` works without a cache for the same reason.
 - `xbps-query --repository=… -p pkgver` answers from a cached index unless `-M`
   is passed, and a stale answer looks like a failed publication.
-- The version is read from the workspace manifest, so a crate that sets its own
+- The version is read from the workspace manifest. A crate that sets its own
   `version` would drift silently. `version_guard` in `kxbps-qt/src/lib.rs` and
   `cli::tests::the_version_line_carries_the_package_version` exist for that.
 - Bumping `revision` is not a version bump. 0.11.0 was first built as a
@@ -354,9 +354,9 @@ served from `https://khame.github.io/void-packages/`:
 | `docs/` | `x86_64` (glibc) | `https://khame.github.io/void-packages/` |
 | `docs/musl/` | `x86_64-musl` | `https://khame.github.io/void-packages/musl` |
 
-xbps reads `<repository>/<arch>-repodata`, so the two indexes never mix and a
-musl host cannot be offered a glibc package. Each directory carries its own
-packages, its own `.sig2` files and its own index.
+xbps reads `<repository>/<arch>-repodata` inside each repository. The two
+indexes never mix, and a musl host cannot be offered a glibc package. Each
+directory carries its own packages, its own `.sig2` files and its own index.
 
 `<Khame/void-packages>` below is your clone of that fork; `<void-packages>` is
 the checkout the packages were built in.
@@ -370,18 +370,18 @@ To publish a new revision:
    - for a packaging-only rebuild, keep the version and bump `revision` only;
    - `do_install` must match the archive: every helper the policy names and
      the archive carries needs its `vinstall`. The next release archive carries
-     `kxbps-transaction-apply`, so add that line before tagging it;
+     `kxbps-transaction-apply`. Add that line before tagging it;
    - keep `checkdepends="git python3 reuse"` for the contract tests.
 
    Run `cargo test --workspace` and
    `./packaging/void/verify-release.py --pre-tag`. Add
    `--require-transaction-helper` for a release whose archive carries the
    helper. Pre-tag needs no tag, and it cannot check the checksum: the archive
-   of a new version does not exist until the tag is pushed, so the previous
+   of a new version does not exist until the tag is pushed. The previous
    checksum stays in the template until step 3.
 
 2. For a new version, commit, tag `v<version>`, and push the tag. The template
-   downloads the tag archive, so a tree that is only local cannot be built by
+   downloads the tag archive. A tree that is only local cannot be built by
    anyone else. A packaging-only rebuild skips this step: its tag already
    exists and is never recreated.
 
@@ -408,7 +408,7 @@ To publish a new revision:
        --tarball v<version>.tar.gz \
        --void-packages <void-packages>
    ```
-5. Build and test both architectures. Each has its own masterdir, so the musl
+5. Build and test both architectures. Each has its own masterdir. The musl
    build cannot reuse a glibc object:
 
    ```sh
@@ -420,7 +420,7 @@ To publish a new revision:
    ```
 
 6. Sign both packages. `xbps-rindex -S` leaves an existing `.sig2` alone and
-   exits 0, so remove it first:
+   exits 0. Remove it first:
 
    ```sh
    for pkg in hostdir/binpkgs/kxbps-<version>_<revision>.x86_64*.xbps; do
@@ -431,8 +431,8 @@ To publish a new revision:
    ```
 
 7. Replace the previous package in each directory and rebuild both indexes.
-   `xbps-rindex -a` adds to an index, it does not remove what left the tree, so
-   the old `.xbps` and `.sig2` have to go first:
+   `xbps-rindex -a` adds to an index. It does not remove what left the tree.
+   The old `.xbps` and `.sig2` have to go first:
 
    ```sh
    cd <Khame/void-packages>
@@ -452,7 +452,7 @@ To publish a new revision:
    carry the architecture, and the repository stays the install path.
    The key is the `.plist` file from `/var/db/xbps/keys/`, not
    `Khame-void-repo.pub`, which is the PEM copy served by the site. GitHub
-   replaces the colons in the asset name with dots, so the `install` step in
+   replaces the colons in the asset name with dots. The `install` step in
    `INSTALL.md` renames the file back to the fingerprint.
 9. Verify both indexes, and remember `-M`: without it a query answers from a
    cached index and looks stale.

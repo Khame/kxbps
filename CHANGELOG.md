@@ -11,13 +11,13 @@ The release collects the work on `testing` since 0.13.0.
 
 - History page: the last 200 transactions with their commands, packages and
   result, kept across restarts.
-- Install a local `.xbps` file, also by dropping it on the window.
+- Install a local `.xbps` file from the queue page.
 - Package file list: open, show in folder, terminal here, copy path.
 - Reinstall from the details pane.
 - Update checks on an interval, once a day at a set time, or only when asked.
 - One authorisation for a whole plan; a mixed install and removal asks once.
-- The mirror catalogue ships as data, and a switch rewrites the multilib,
-  nonfree, debug and musl repositories too.
+- The mirror list ships as data. A switch also rewrites the multilib, nonfree,
+  debug and musl repositories.
 - Adding a repository tests the URL first; a failed sync removes the file again.
 - Cache card: measures `/var/cache/xbps`, cleans outdated archives or those of
   packages that are not installed.
@@ -44,8 +44,8 @@ The release collects the work on `testing` since 0.13.0.
 - Editing the daily time reset the schedule to 30 minutes.
 - Removing a package that was not installed ended in an error instead of an
   empty plan.
-- A mixed plan repeated a removal that `xbps-install` had already done, so a
-  successful update ended with exit code 2.
+- A mixed plan repeated a removal that `xbps-install` had already done. A
+  successful update then ended with exit code 2.
 - A failed mirror sync was reported as success; the sync check now covers every
   repository.
 - Disabling an official extra with both an `/etc` override and its package
@@ -114,8 +114,8 @@ The 0.13.0_3 package revision backports two fixes; the source stays the
 ### Removed
 
 - The "Minimize to the tray" switch. KWin on Wayland does not report a
-  compositor minimize, so it did nothing there. Closing the window still hides
-  it to the tray.
+  compositor minimize. The switch did nothing there. Closing the window still
+  hides it to the tray.
 
 ### Notes
 
@@ -146,11 +146,11 @@ The 0.13.0_3 package revision backports two fixes; the source stays the
   as an update; the plan read that as "nothing to do" and dropped the entry.
 - The details pane kept describing a package the list no longer showed after a
   filter or search change.
-- The log drawer set a fixed height inside a column, so a short window pushed
-  the bar past the bottom edge.
+- The log drawer set a fixed height inside a column. A short window pushed the
+  bar past the bottom edge.
 - The polkit dialog showed English in a Polish session. Each action now carries
   the seven languages `po/` ships.
-- `build.rs` watches `qml/`, so a QML edit reaches the binary.
+- `build.rs` watches `qml/`. A QML edit reaches the binary.
 
 ### Changed
 
@@ -166,11 +166,11 @@ The 0.13.0_3 package revision backports two fixes; the source stays the
 
 ### Fixed
 
-- The Available list read the index from disk, so a new package stayed
-  invisible until a sync. It now refreshes against the repositories on the same
-  clock as the update check.
-- A typed name filters the listing in memory, so the fresh listing and the
-  search no longer disagree.
+- The Available list read the index from disk. A new package stayed invisible
+  until a sync. It now refreshes against the repositories on the same clock as
+  the update check.
+- A typed name filters the listing in memory. The fresh listing and the search
+  no longer disagree.
 - The details pane stayed empty for packages whose facts were cached; it now
   follows every selection.
 - Download size is read from the repository first, then from the installed
@@ -196,7 +196,7 @@ The 0.13.0_3 package revision backports two fixes; the source stays the
 
 - A mirror row without a country no longer pushes its cells left.
 - The sort arrow and the accessible name follow the sort direction.
-- Hold runs `xbps-pkgdb`, so the system and the store agree.
+- Hold runs `xbps-pkgdb`. The system and the store agree.
 - The probe covers the rows the filter leaves visible; Apply stays usable.
 - The log button and the mirror badge stay readable on the dark strip.
 
@@ -230,7 +230,7 @@ line can still change.
 - Queue with the dry-run plan, applied through `pkexec` and polkit, commands
   shown in the log.
 - Details pane: versions, sizes, dependencies and what requires the package.
-- Mirrors page: catalogue, system mirror, switching, backup of the old file.
+- Mirrors page: mirror list, system mirror, switching, backup of the old file.
 - Repositories page: files under `/etc/xbps.d`, adding and removing the
   `20-kxbps-*.conf` files.
 - Search across the configured repositories.

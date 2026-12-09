@@ -23,8 +23,9 @@ sudo xbps-install -S      # answer Y to import the repository key
 sudo xbps-install kxbps
 ```
 
-xbps reads `<repository>/<arch>-repodata`, so the glibc tree is never used on
-musl and the two indexes never mix. `kxbps` is the only package published there.
+xbps reads `<repository>/<arch>-repodata` inside each repository. A musl system
+never touches the glibc tree. The two indexes never mix. `kxbps` is the only
+package published there.
 
 On the first sync xbps asks whether to import the signing key. Compare the
 fingerprint before answering:
@@ -84,7 +85,7 @@ It installs these files, plus one catalog per language under
 
 `PREFIX` and `DESTDIR` move `bin/` and `share/`. The three helpers always land
 in `/usr/libexec`, because the policy names that path and polkit resolves it as
-root. The QML is compiled into the binary, so there is no module directory to
+root. The QML is compiled into the binary. There is no module directory to
 install.
 
 ### Runtime dependencies
@@ -109,7 +110,7 @@ QT_QPA_PLATFORM=offscreen timeout 5 kxbps
 ```
 
 The `grep` prints `6`. The last command should end on exit status 124 with
-nothing on stderr; the timeout is what stops it.
+nothing on stderr. The timeout stops it.
 
 ## Removing a checkout install
 
@@ -134,21 +135,21 @@ sudo rm -f /usr/bin/kxbps \
 ## Troubleshooting
 
 The package lists come from `xbps-query`, which skips a repository that has no
-local index and says nothing about it. After a mirror switch the indexes are
-fetched by the helper itself. If a list still looks short, compare `xbps-query
+local index and says nothing about it. After a mirror switch the helper fetches
+the indexes itself. If a list still looks short, compare `xbps-query
 -L` with `xbps-query -Rs '' | wc -l`: a `-1` in the first column means that
 repository has no index, and `sudo xbps-install -S` fetches it.
 
 The Repositories page disables its buttons and prints a sentence when it cannot
-find a helper or the policy file. Both are installed by the package; a missing
-one means the installation did not finish.
+find a helper or the policy file. The package installs both. A missing one means
+the installation did not finish.
 
 Polkit asks for the password of an administrative user. If `pkexec` is not
 installed, no privileged action can start, and the job reports that instead of
 running anything.
 
 A checkout install with `PREFIX=~/.local` leaves a catalog and the icons in
-`~/.local/share`, and both shadow the package: `~/.local/share/locale` is read
-before `/usr/share/locale`, so an older `kxbps.mo` keeps a string added later in
-English while the rest of the window is translated. Remove the copies, or
+`~/.local/share`. Both shadow the package. `~/.local/share/locale` is read
+before `/usr/share/locale`. An older `kxbps.mo` then keeps a string added later
+in English while the rest of the window is translated. Remove the copies, or
 install the checkout with `PREFIX=/usr`, before comparing the two.
