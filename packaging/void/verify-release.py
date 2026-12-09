@@ -5,8 +5,8 @@
 """Check release metadata or a testing template.
 
 Release mode checks the version and source checksum across the workspace
-manifest, the manual page, the AppStream metadata, the changelog, the
-`xbps-src` template, and a release `void-packages` checkout. It exits nonzero
+manifest, the manual page, the AppStream metadata, the changelog, and the
+`xbps-src` template in a release `void-packages` checkout. It exits nonzero
 on the first mismatch.
 
 `--pre-tag` (default) checks metadata and source tag/version agreement without
@@ -16,7 +16,7 @@ tag is not proof of remote publication.
 Testing mode checks a testing template without comparing its revision or
 checksum to the release template.
 
-usage: verify-release.py [--pre-tag | --post-tag] [--void-packages DIR]
+usage: verify-release.py --void-packages DIR [--pre-tag | --post-tag]
                          [--tarball FILE]
        verify-release.py --testing-template FILE [--testing-archive FILE]
 
@@ -95,6 +95,16 @@ def template_depends(path: Path) -> list[str]:
     if not match:
         fail(f"{path} has no depends")
     return match.group(1).split()
+
+
+def check_checkdepends(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    match = re.search(r'^checkdepends="([^"]+)"', text, re.MULTILINE)
+    value = match.group(1) if match else ""
+    missing = [tool for tool in ("git", "python3", "reuse") if tool not in value.split()]
+    if missing:
+        fail(f"checkdepends does not name: {', '.join(missing)}")
+    print("ok   checkdepends: git python3 reuse")
 
 
 def template_distfiles(path: Path) -> str:
@@ -250,7 +260,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Verify release metadata or a testing template."
     )
-    parser.add_argument("--void-packages", help="a release void-packages checkout")
+    parser.add_argument(
+        "--void-packages",
+        help="a release void-packages checkout (required for release checks)",
+    )
     parser.add_argument("--tarball", help="the release source tarball to hash")
     parser.add_argument("--testing-template", help="the testing template to verify")
     parser.add_argument("--testing-archive", help="the testing source archive to hash")
@@ -300,9 +313,14 @@ def main() -> int:
     check("CHANGELOG.md", changelog_has(version), version)
     check_reuse()
 
-    template = ROOT / "packaging/void/template"
+    if not args.void_packages:
+        parser.error("--void-packages is required for release checks")
+    template = Path(args.void_packages) / "srcpkgs/kxbps/template"
+    if not template.is_file():
+        fail(f"{template} does not exist")
     values = template_values(template)
     check("template version", values["version"], version)
+    check_checkdepends(template)
 
     depends = template_depends(template)
     missing = undocumented(depends)
@@ -344,18 +362,6 @@ def main() -> int:
         check("tarball name", tarball.name, Path(distfiles).name)
     else:
         print("skip tarball checksum: no --tarball given")
-
-    if args.void_packages:
-        copy = Path(args.void_packages) / "srcpkgs/kxbps/template"
-        if not copy.is_file():
-            fail(f"{copy} does not exist")
-        other = template_values(copy)
-        check("void-packages version", other["version"], values["version"])
-        check("void-packages revision", other["revision"], values["revision"])
-        check("void-packages checksum", other["checksum"], values["checksum"])
-        check_helpers("void-packages helpers", template_helpers(copy), release_expected)
-    else:
-        print("skip void-packages copy: no --void-packages given")
 
     print("all checks passed")
     return 0

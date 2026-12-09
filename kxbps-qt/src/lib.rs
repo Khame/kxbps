@@ -1195,25 +1195,6 @@ mod packaging_guard {
     }
 
     #[test]
-    fn the_release_template_declares_the_check_tools() {
-        const TEMPLATE: &str = include_str!("../../packaging/void/template");
-        let line = TEMPLATE
-            .lines()
-            .find(|line| line.starts_with("checkdepends="))
-            .expect("template has no checkdepends");
-        let value = line
-            .split('"')
-            .nth(1)
-            .expect("checkdepends value is not quoted");
-        for tool in ["git", "python3", "reuse"] {
-            assert!(
-                value.split_whitespace().any(|item| item == tool),
-                "checkdepends does not name {tool}"
-            );
-        }
-    }
-
-    #[test]
     fn release_verification_contract() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let script = root.join("packaging/void/test_verify_release.py");

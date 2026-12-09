@@ -81,7 +81,7 @@ def main() -> int:
     out = Path(args.output) / name
 
     # Stały znacznik czasu.
-    # Notes and packaging/void stay out.
+    # Notes and this script stay out.
     # Its tar records commit id and time.
     # That changes the digest every commit.
     # Archive rewrittten with a fixed time.

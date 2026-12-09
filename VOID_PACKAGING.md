@@ -1,9 +1,10 @@
 # Void Linux packaging: kxbps maintainer notes
 
 This repository holds the application, the files the package installs, and the
-Void template. The package directory in a void-packages tree is copied from
-`packaging/void/`, and the template downloads the source tarball from a GitHub
-release.
+release tooling. The Void template lives only in `Khame/void-packages`, under
+`srcpkgs/kxbps/`, and it downloads the source tarball from a GitHub release.
+The split is the same one Void uses: upstream source on one side, packaging on
+the other.
 
 Users should read [README.md](README.md) and [INSTALL.md](INSTALL.md) instead.
 
@@ -11,9 +12,9 @@ Users should read [README.md](README.md) and [INSTALL.md](INSTALL.md) instead.
 
 | Path | What it is |
 |---|---|
-| `packaging/void/template` | the `xbps-src` template: version, revision, dependencies, `distfiles`, `checksum`, `do_install` |
 | `packaging/void/prepare-local.py` | creates the source tarball for a release and prints its SHA-256 |
-| `packaging/void/verify-release.py` | checks release metadata across `Cargo.toml`, the man page, the metainfo, `CHANGELOG.md`, the template, the tarball and a void-packages checkout, checks REUSE compliance, and checks a testing template |
+| `packaging/void/verify-release.py` | checks release metadata across `Cargo.toml`, the man page, the metainfo, `CHANGELOG.md`, the external template, the tarball and the licensing metadata; also checks a testing template |
+| `Khame/void-packages/srcpkgs/kxbps/` | the only Void recipe: `template`, `files/` patches and `patches/` |
 | `packaging/install.sh` | installs a checkout into `/usr`: binaries, icons, entries, policy, man page, catalogs |
 | `packaging/io.github.khame.kxbps.desktop` | launcher entry, `Icon=kxbps` |
 | `packaging/io.github.khame.kxbps.metainfo.xml` | AppStream data; carries one `<release>` per version |
@@ -23,7 +24,7 @@ Users should read [README.md](README.md) and [INSTALL.md](INSTALL.md) instead.
 | `packaging/icons/actions/` | the sixteen symbolic glyphs the window draws |
 | `man/kxbps.1` | the manual page |
 | `po/` | gettext catalogs: `kxbps.pot` and eight translations |
-| `LICENSES/` | the full license texts: GPL-3.0-or-later and BSD-2-Clause |
+| `LICENSES/` | the full license text: GPL-3.0-or-later |
 | `REUSE.toml` | licensing metadata for files without their own SPDX tags |
 | `kxbps-core/`, `kxbps-qt/` | the crates; the QML is compiled into the binary |
 
@@ -33,7 +34,8 @@ are files on disk, because Plasma's icon theme looks them up by name.
 
 `VOID_PACKAGING.md` and `packaging/void/prepare-local.py` carry `export-ignore`
 in `.gitattributes`, so neither reaches the source tarball. The template and
-the patch files under `packaging/void/` do travel inside it.
+the patch files are not in this repository at all; they live in
+`Khame/void-packages`.
 
 ## The source tarball
 
@@ -61,8 +63,8 @@ for checking what the archive contains.
 `prepare-local.py` writes `kxbps-<version>.tar.gz` from the current commit, and
 refuses a dirty working tree. The file has one top-level directory,
 `kxbps-<version>`, holding the two crates, `Cargo.toml`, `Cargo.lock`,
-`.cargo/config.toml`, `.gitattributes`, `man/`, `po/`, `packaging/` (without
-`void/`), `scripts/`, the docs and the license. A local build seeds it
+`.cargo/config.toml`, `.gitattributes`, `man/`, `po/`, `packaging/` (the
+release scripts), `scripts/`, the docs and the license. A local build seeds it
 into `hostdir/sources/kxbps-<version>/` when the tag is not there yet:
 
 ```sh
@@ -80,21 +82,24 @@ tar tzf kxbps-<version>.tar.gz | grep -v '/$' | sed 's|^kxbps-<version>/||' |
 
 An empty answer is what a clean release looks like.
 
-`files/` carries the i686 QVariant patch; `pre_patch` applies it only when
-`XBPS_TARGET_MACHINE` is `i686`.
+The i686 QVariant patch lives in `Khame/void-packages/srcpkgs/kxbps/files/`;
+`pre_patch` applies it only when `XBPS_TARGET_MACHINE` is `i686`.
 
 ## About the template
 
-`build_style=cargo`, with `do_install` instead of the default one: the default
-runs `cargo install` for every binary in the workspace, and the two helpers have
-to land in `/usr/libexec`, the path the polkit policy names. `vbin`,
-`vinstall` and `vman` place the rest; `msgfmt` writes one `.mo` per catalog.
+The template in `Khame/void-packages` uses `build_style=cargo`, with
+`do_install` instead of the default one: the default runs `cargo install` for
+every binary in the workspace, and the two helpers have to land in
+`/usr/libexec`, the path the polkit policy names. `vbin`, `vinstall` and `vman`
+place the rest; `msgfmt` writes one `.mo` per catalog.
 
-`hostmakedepends="gettext lld qt6-base-devel"`: `msgfmt` for the catalogs, `lld`
-because GNU ld drops the initializers the generated C++ needs, and the Qt tools
-`cxx-qt-build` runs. `QMAKE` is not exported in the template: the tree carries
-`.cargo/config.toml` with `QMAKE=/usr/lib/qt6/bin/qmake6`, it travels inside the
-tarball, and the build reads it from there.
+`hostmakedepends="gettext lld qt6-base qt6-declarative-host-tools"`: `msgfmt`
+for the catalogs, `lld` because GNU ld drops the initializers the generated C++
+needs, `qt6-base` for `qmake6`, and `qt6-declarative-host-tools` because `moc`
+and `qmlcachegen` run on the build host. `QMAKE` is not exported in the
+template: the tree carries `.cargo/config.toml` with
+`QMAKE=/usr/lib/qt6/bin/qmake6`, it travels inside the tarball, and the build
+reads it from there.
 
 `depends` carries what the automatic scan cannot see: `xbps` for the tools,
 `polkit` for `pkexec`, `kf6-kirigami` and `kf6-kstatusnotifieritem` for the QML
@@ -109,10 +114,13 @@ is the same kind of miss: Qt loads the TLS backend at runtime, and without it
 the mirror probe fails with `qt.network.ssl: No functional TLS backend was
 found`.
 
-`checkdepends="git python3 reuse"`: `cargo test` runs
-`packaging/void/test_verify_release.py` through `release_verification_contract`,
-and that suite creates throwaway git repositories and runs `reuse lint` over
-them. `xbps-src` installs check
+`checkdepends="git python3 reuse kf6-qqc2-desktop-style qt6-svg"`: `cargo test`
+runs `packaging/void/test_verify_release.py` through
+`release_verification_contract`, and that suite creates throwaway git
+repositories and runs `reuse lint` over them. The smoke test starts the app's
+QML, which needs the desktop style and the SVG icon plugin. The 0.14.0 template
+also listed `tar zstd`; the 0.14.1 tests build the repodata fixture in Rust, so
+those two are gone. `xbps-src` installs check
 dependencies whenever the check stage runs: `./xbps-src check`, `-Q`/`-K`, or
 `XBPS_CHECK_PKGS` set. A plain `./xbps-src pkg` does not run the tests.
 
@@ -138,12 +146,12 @@ cd void-packages
 `xlint` is not in the tree either: `sudo xbps-install xtools` provides it.
 
 The package directory is a copy, not a link. In the commands below,
-`<kxbps-checkout>` is this repository and `<void-packages>` is your
-void-packages checkout:
+`<khame-void-packages>` is your clone of `Khame/void-packages` and
+`<void-packages>` is your build checkout:
 
 ```sh
 mkdir -p srcpkgs/kxbps
-cp <kxbps-checkout>/packaging/void/template srcpkgs/kxbps/
+cp -r <khame-void-packages>/srcpkgs/kxbps/. srcpkgs/kxbps/
 ```
 
 The build downloads the tag archive. A pushed tag is all it needs. When the
@@ -300,14 +308,16 @@ The version has to agree in five places at the same time:
 | `man/kxbps.1` (`.TH` line) | `version_guard::the_manual_page_header_carries_the_version` |
 | `packaging/io.github.khame.kxbps.metainfo.xml` | `version_guard::the_metainfo_lists_the_version` |
 | `CHANGELOG.md` | by hand |
-| `packaging/void/template` (`version`, `checksum`) | by hand, against the tag archive |
+| `Khame/void-packages/srcpkgs/kxbps/template` (`version`, `revision`, `checksum`) | by hand, against the tag archive |
 
 `verify-release.py` has two release stages and a separate testing mode.
+Both release stages require `--void-packages <checkout>`; the template is read
+from `srcpkgs/kxbps/template` there, never from this repository.
 
 Pre-tag (`--pre-tag`, the default) checks metadata consistency, the source URL
-tag against the declared version, the installer helper list, the release
-template helpers, and runs `reuse lint` over the licensing metadata. It does
-not require the tag to exist. The historical v0.13.0
+tag against the declared version, the installer helper list, the external
+template helpers and `checkdepends`, and runs `reuse lint` over the licensing
+metadata. It does not require the tag to exist. The historical v0.13.0
 template needed `kxbps-transaction-apply` added before the next tag; the
 0.14.0 template carries it, and a new distfile and checksum are still
 required after the tag.
@@ -319,11 +329,10 @@ published.
 
 Archive verification is part of post-tag. `--post-tag --tarball
 v<version>.tar.gz` checks the fetched tag archive's name and checksum against
-the template. `--tarball` requires `--post-tag`.
+the external template. `--tarball` requires `--post-tag`.
 
-External-template verification compares `packaging/void/template` with a
-release `void-packages` checkout: `--post-tag --void-packages <checkout>`. It
-keeps the strict version, revision and checksum agreement.
+The template is the external one from `--void-packages`; there is no second
+copy to compare against.
 
 Testing mode checks the external testing template without comparing its
 revision or checksum to the release template:
@@ -337,8 +346,8 @@ revision or checksum to the release template:
 It checks the template version, a positive revision, the policy helper paths
 against the template's `vinstall` lines (including
 `kxbps-transaction-apply`), and the archive name and checksum. The release
-mode's `--void-packages` check is not a substitute: the testing checkout's
-revision and checksum are expected to differ from the release template.
+mode's external template is not a substitute: the testing checkout's revision
+and checksum are expected to differ.
 
 A binary-only dependency run uses `./xbps-src -1 pkg kxbps`. The `-1` flag
 sets `XBPS_BUILD_ONLY_ONE_PKG`, which exits before a missing dependency is
@@ -364,22 +373,23 @@ the checkout the packages were built in.
 
 To publish a new revision:
 
-1. Before tagging, update every version and packaging file:
-   - for a new version, set it in `Cargo.toml`, `man/kxbps.1`, the metainfo,
-     `CHANGELOG.md`, and `packaging/void/template` (`version=`); set
-     `revision=1`;
+1. Before tagging, update every version in this repository (`Cargo.toml`,
+   `man/kxbps.1`, the metainfo, `CHANGELOG.md`) and the external template in
+   `Khame/void-packages/srcpkgs/kxbps/template`:
+   - for a new version, set it there and set `revision=1`;
    - for a packaging-only rebuild, keep the version and bump `revision` only;
    - `do_install` must match the archive: every helper the policy names and
      the archive carries needs its `vinstall`. The next release archive carries
      `kxbps-transaction-apply`. Add that line before tagging it;
-   - keep `checkdepends="git python3 reuse"` for the contract tests.
+   - keep `checkdepends="git python3 reuse kf6-qqc2-desktop-style qt6-svg"` for
+     the contract tests and the QML smoke test.
 
    Run `cargo test --workspace` and
-   `./packaging/void/verify-release.py --pre-tag`. Add
-   `--require-transaction-helper` for a release whose archive carries the
-   helper. Pre-tag needs no tag, and it cannot check the checksum: the archive
-   of a new version does not exist until the tag is pushed. The previous
-   checksum stays in the template until step 3.
+   `./packaging/void/verify-release.py --pre-tag --void-packages
+   <Khame/void-packages>`. Add `--require-transaction-helper` for a release
+   whose archive carries the helper. Pre-tag needs no tag, and it cannot check
+   the checksum: the archive of a new version does not exist until the tag is
+   pushed. The previous checksum stays in the template until step 3.
 
 2. For a new version, commit, tag `v<version>`, and push the tag. The template
    downloads the tag archive. A tree that is only local cannot be built by
@@ -387,22 +397,23 @@ To publish a new revision:
    exists and is never recreated.
 
 3. After tagging, take the checksum from the published archive, put it in
-   `packaging/void/template`, and run the archive check:
+   `Khame/void-packages/srcpkgs/kxbps/template`, and run the archive check:
 
    ```sh
    curl -fsSL -o v<version>.tar.gz \
        https://github.com/Khame/kxbps/archive/refs/tags/v<version>.tar.gz
    sha256sum v<version>.tar.gz
    ./packaging/void/verify-release.py --post-tag \
+       --void-packages <Khame/void-packages> \
        --tarball v<version>.tar.gz
    ```
 
-   Commit the template change after the check passes. A packaging-only rebuild
-   reuses the existing archive and checksum; if this clone has no tag, run
-   `git fetch --tags` and check the fetched tag, do not create it again.
+   Commit the template change in `Khame/void-packages` after the check passes.
+   A packaging-only rebuild reuses the existing archive and checksum; if this
+   clone has no tag, run `git fetch --tags` and check the fetched tag, do not
+   create it again.
 
-4. Copy the template into `srcpkgs/kxbps/template` in `Khame/void-packages` and
-   check the external copy:
+4. Check the external template in the build checkout as well:
 
    ```sh
    ./packaging/void/verify-release.py --post-tag \

@@ -41,6 +41,7 @@ class Fixture:
     def write(self):
         d = self.dir
         (d / "packaging/void").mkdir(parents=True)
+        (d / "void-packages/srcpkgs/kxbps").mkdir(parents=True)
         (d / "man").mkdir()
         (d / "Cargo.toml").write_text(
             f'[workspace.package]\nversion = "{self.version}"\n', encoding="utf-8"
@@ -75,7 +76,9 @@ class Fixture:
             + "\n",
             encoding="utf-8",
         )
-        (d / "packaging/void/template").write_text(self.template(), encoding="utf-8")
+        (d / "void-packages/srcpkgs/kxbps/template").write_text(
+            self.template(), encoding="utf-8"
+        )
         (d / "LICENSES").mkdir()
         shutil.copy2(
             HERE.parents[1] / "LICENSES/GPL-3.0-or-later.txt",
@@ -115,6 +118,7 @@ class Fixture:
             f"version={self.version}\n"
             "revision=2\n"
             'depends="xbps"\n'
+            'checkdepends="git python3 reuse"\n'
             "distfiles=\"https://github.com/Khame/kxbps/archive/refs/tags/"
             f'{self.url_tag}.tar.gz"\n'
             f'checksum={"0" * 64}\n'
@@ -132,13 +136,20 @@ class Fixture:
             text=True,
         )
 
-    def run(self, *args):
+    def run(self, *args, with_void_packages=True):
+        command = [
+            sys.executable,
+            str(self.dir / "packaging/void/verify-release.py"),
+            *args,
+        ]
+        if (
+            with_void_packages
+            and "--testing-template" not in args
+            and ("--pre-tag" in args or "--post-tag" in args)
+        ):
+            command.extend(["--void-packages", str(self.dir / "void-packages")])
         return subprocess.run(
-            [
-                sys.executable,
-                str(self.dir / "packaging/void/verify-release.py"),
-                *args,
-            ],
+            command,
             cwd=self.dir,
             capture_output=True,
             text=True,
@@ -172,6 +183,11 @@ class VerifyReleaseTests(unittest.TestCase):
         self.assertIn("mode: release (pre-tag)", result.stdout)
         self.assertIn("pre-tag check: tag existence not required", result.stdout)
         self.assertIn("source URL tag: v0.14.0", result.stdout)
+
+    def test_release_requires_void_packages(self):
+        fixture = self.fixture(git=False)
+        result = fixture.run("--pre-tag", with_void_packages=False)
+        self.assert_fail(result, "--void-packages is required")
 
     def test_post_tag_missing_tag(self):
         fixture = self.fixture(git=True)
@@ -225,7 +241,7 @@ class VerifyReleaseTests(unittest.TestCase):
         archive = fixture.dir / "v0.14.0.tar.gz"
         archive.write_bytes(b"kxbps archive\n")
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-        template = fixture.dir / "packaging/void/template"
+        template = fixture.dir / "void-packages/srcpkgs/kxbps/template"
         template.write_text(
             template.read_text(encoding="utf-8").replace("0" * 64, digest),
             encoding="utf-8",
