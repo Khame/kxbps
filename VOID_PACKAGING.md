@@ -210,9 +210,15 @@ The build needs no emulator; `-Q` does. Install `qemu-user-aarch64` first if
 you want `./xbps-src -Q -a aarch64 pkg kxbps`. The package lands in
 `hostdir/binpkgs/kxbps-<version>_<revision>.aarch64.xbps`.
 
-When the tarball changes but the version does not, run `./xbps-src clean kxbps`
-first: `masterdir/builddir/kxbps-<version>` is reused when it exists, and with an
-unchanged version number it is indistinguishable from a fresh one.
+Before **every** build — release or not — run `./xbps-src clean kxbps`
+(`./xbps-src -A x86_64-musl clean kxbps` for the musl masterdir). It removes
+`masterdir/builddir/kxbps-<version>`, `masterdir/destdir/…` and the state
+markers under `masterdir/builddir/.xbps-kxbps/` (`extract_done`, `fetch_done`,
+…). Deleting only the builddir is not enough: the `extract_done` marker
+survives, extraction is skipped, and the build dies with `cannot access wrksrc
+directory`. When the tag archive changed, delete
+`hostdir/sources/kxbps-<version>/` too, so the distfile is fetched and its
+checksum verified again.
 
 The shared `masterdir/` is not proof that the declared dependencies are enough:
 it keeps packages from earlier builds, and a missing `makedepends` still
@@ -272,6 +278,28 @@ metadata stale in every place you would check later.
 - A tarball in `hostdir/sources` that does not match the tag archive makes a
   clean build fail somewhere else. The checksum in the template is the only
   thing tying the two together. Regenerate both in the same step.
+- `xbps-src` reuses `masterdir/builddir/kxbps-<version>` and the
+  `masterdir/builddir/.xbps-kxbps/` state markers. `rm -rf` on the builddir
+  alone leaves `extract_done`; the extract step is skipped and the build fails
+  at `ch_wrksrc`. Use `./xbps-src clean kxbps` (and
+  `-A x86_64-musl clean kxbps`).
+- Old packages left in `hostdir/binpkgs` shadow the repository: the resolver
+  takes the local version, `xbps-checkvers` compares it with the template
+  version in the checkout, and a mismatch prints `dep … not found` even though
+  the repository has a newer one. Keep the local binpkgs empty for release
+  builds, or use a throwaway `XBPS_HOSTDIR`.
+- The checkout's template versions must match the binary mirror:
+  `xbps-checkvers` compares `srcpkgs/` templates with repository versions. An
+  old checkout, or a lagging mirror such as `repo-fi`, fails with `not found`
+  for packages the mirror has not caught up with. Rebase the checkout onto
+  current `origin/master` and use `repo-default.voidlinux.org`.
+- `common/build-helper/rust.sh` exports `ZSTD_SYS_USE_PKG_CONFIG=1`, so a
+  `zstd` dev-dependency links the system library in the check stage. List
+  `pkgconf` and `libzstd-devel` in `checkdepends`; never vendor the library.
+  Tests must build their fixtures with the `tar`, `flate2` and `zstd` Rust
+  crates, not with the `tar`/`gzip`/`zstd` binaries — a clean chroot has none.
+- A pushed tag is immutable once an artifact exists. Re-create it only before
+  the first GitHub release or published package; after that, bump the version.
 - `xbps-rindex -a` refuses a musl package on a glibc host with `index: ignoring
   …, unmatched arch`. It picks the architecture from `uname`; export
   `XBPS_ARCH=x86_64-musl` for the musl directory, for `-a` and for `-s` alike.
@@ -353,6 +381,19 @@ A binary-only dependency run uses `./xbps-src -1 pkg kxbps`. The `-1` flag
 sets `XBPS_BUILD_ONLY_ONE_PKG`, which exits before a missing dependency is
 built from source. Align the checkout's dependency templates with the binary
 mirror before using it.
+
+The release build runs from the pushed tag archive, in a clean masterdir, on
+both arches, with the tests:
+
+```sh
+./xbps-src clean kxbps && ./xbps-src -1 -Q pkg kxbps
+./xbps-src -A x86_64-musl clean kxbps
+./xbps-src -1 -Q -A x86_64-musl pkg kxbps
+```
+
+A tag whose check stage fails this gate is not a release: fix the source and
+bump the version, or re-create the tag only if nothing has been published from
+it yet.
 
 ## Publishing
 
