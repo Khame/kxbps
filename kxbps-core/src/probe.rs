@@ -321,42 +321,36 @@ mod tests {
 
     /// Writes repodata fixture.
     fn write_index(dir: &Path, arch: &str, compression: &str) -> PathBuf {
-        fs::write(dir.join("index.plist"), EMPTY_INDEX).expect("index.plist");
-        fs::write(dir.join("index-meta.plist"), EMPTY_INDEX).expect("index-meta.plist");
-        let status = Command::new("tar")
-            .current_dir(dir)
-            .args(["cf", "index.tar", "index.plist", "index-meta.plist"])
-            .status()
-            .expect("tar");
-        assert!(status.success());
-        let tar = fs::read(dir.join("index.tar")).expect("index.tar");
-        let target = dir.join(format!("{arch}-repodata"));
+        use std::io::Write as _;
+
+        let mut tar = Vec::new();
+        {
+            let mut builder = tar::Builder::new(&mut tar);
+            for name in ["index.plist", "index-meta.plist"] {
+                let mut header = tar::Header::new_gnu();
+                header.set_size(EMPTY_INDEX.len() as u64);
+                header.set_mode(0o644);
+                header.set_cksum();
+                builder
+                    .append_data(&mut header, name, EMPTY_INDEX.as_bytes())
+                    .expect("tar entry");
+            }
+            builder.finish().expect("tar finish");
+        }
         let bytes = match compression {
             "none" => tar,
-            "gzip" => pipe("gzip", &["-9", "-c"], &tar),
-            "zstd" => pipe("zstd", &["-q", "-19", "-c"], &tar),
+            "gzip" => {
+                let mut encoder =
+                    flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+                encoder.write_all(&tar).expect("gzip");
+                encoder.finish().expect("gzip finish")
+            }
+            "zstd" => zstd::stream::encode_all(&tar[..], 19).expect("zstd"),
             other => panic!("unknown compression {other}"),
         };
+        let target = dir.join(format!("{arch}-repodata"));
         fs::write(&target, bytes).expect("repodata");
         target
-    }
-
-    fn pipe(program: &str, args: &[&str], input: &[u8]) -> Vec<u8> {
-        use std::io::Write;
-
-        let mut child = Command::new(program)
-            .args(args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap_or_else(|error| panic!("{program}: {error}"));
-        child
-            .stdin
-            .take()
-            .expect("stdin")
-            .write_all(input)
-            .expect("write");
-        child.wait_with_output().expect("output").stdout
     }
 
     #[test]

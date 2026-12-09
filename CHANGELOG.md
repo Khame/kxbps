@@ -3,6 +3,14 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses semantic versioning.
 
+## [0.14.1] - 2026-12-09
+
+### Fixed
+
+- The repodata fixture builds its tar, gzip and zstd archives in Rust, so the
+  test suite no longer needs the `tar`, `gzip` or `zstd` binaries. The tests
+  now pass in a clean build chroot.
+
 ## [0.14.0] - 2026-12-06
 
 The release collects the work on `testing` since 0.13.0.
