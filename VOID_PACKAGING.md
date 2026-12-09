@@ -31,8 +31,9 @@ Users should read [README.md](README.md) and [INSTALL.md](INSTALL.md) instead.
 embeds them and the window reads them from `qrc:`. Only the app and tray icons
 are files on disk, because Plasma's icon theme looks them up by name.
 
-`packaging/void/` and this file carry `export-ignore` in `.gitattributes`.
-Neither reaches the source tarball.
+`VOID_PACKAGING.md` and `packaging/void/prepare-local.py` carry `export-ignore`
+in `.gitattributes`, so neither reaches the source tarball. The template and
+the patch files under `packaging/void/` do travel inside it.
 
 ## The source tarball
 
