@@ -7,9 +7,7 @@ the project uses semantic versioning.
 
 ### Fixed
 
-- The repodata fixture builds its tar, gzip and zstd archives in Rust, so the
-  test suite no longer needs the `tar`, `gzip` or `zstd` binaries. The tests
-  now pass in a clean build chroot.
+- Repodata fixture built in Rust; no tar, gzip or zstd.
 
 ## [0.14.0] - 2026-12-06
 
