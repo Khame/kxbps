@@ -30,67 +30,15 @@ jobs:
             image: ghcr.io/void-linux/void-glibc-full:latest
           - name: x86_64 musl
             image: ghcr.io/void-linux/void-musl-full:latest
-    container:
-      image: ${{ matrix.image }}
-      options: --privileged
     steps:
-      - name: Install build dependencies
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Run the gate in Void
         run: |
-          xbps-install -Syu -y \
-            git python3 reuse gettext pkgconf libzstd-devel lld \
-            rust cargo gcc \
-            qt6-base qt6-declarative-host-tools \
-            qt6-base-devel qt6-declarative-devel \
-            kf6-kirigami-devel kf6-ki18n-devel kf6-kstatusnotifieritem-devel \
-            kf6-qqc2-desktop-style qt6-svg kf6-sonnet
-
-      - name: Check out the repository
-        run: |
-          git init -q .
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch -q --depth 1 origin "$GITHUB_REF"
-          git checkout -q FETCH_HEAD
-
-      - name: Build
-        run: cargo build --locked
-
-      - name: Test
-        run: cargo test --workspace --locked
-
-      - name: Test (release)
-        run: cargo test --workspace --release --locked
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-
-      - name: Format
-        run: cargo fmt --all --check
-
-      - name: QML tests
-        run: kxbps-qt/tests/qml/run.sh
-
-      - name: Translation catalogs
-        run: scripts/extract-i18n.sh
-
-      - name: Release script tests
-        run: python3 packaging/void/test_verify_release.py
-
-      - name: Offscreen start
-        run: |
-          set -eu
-          tmp=$(mktemp -d)
-          mkdir -p "$tmp/data" "$tmp/config" "$tmp/cache" "$tmp/runtime"
-          chmod 700 "$tmp/runtime"
-          set +e
-          XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/config" \
-            XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/runtime" \
-            DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent \
-            QT_QPA_PLATFORM=offscreen timeout 5 ./target/debug/kxbps 2>"$tmp/err"
-          rc=$?
-          set -e
-          test "$rc" -eq 124
-          if grep -v 'kf.statusnotifieritem: KDE platform plugin is loaded but SNI unavailable' "$tmp/err" | grep -q .; then
-            cat "$tmp/err"
-            exit 1
-          fi
-          rm -rf "$tmp"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            "${{ matrix.image }}" \
+            sh .github/scripts/gate-in-container.sh
