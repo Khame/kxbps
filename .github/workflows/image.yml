@@ -53,7 +53,7 @@ jobs:
           IMAGE: ghcr.io/khame/kxbps-builder-${{ matrix.libc }}
         run: |
           docker run --rm "$IMAGE:latest" sh -ec '
-            qmake6 -query QT_VERSION
+            /usr/lib/qt6/bin/qmake6 -query QT_VERSION
             pkg-config --modversion Qt6Core
             test -f /usr/lib/qt6/qml/org/kde/kirigami/libKirigamiplugin.so
             rustc --version
