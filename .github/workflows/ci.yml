@@ -66,7 +66,7 @@ jobs:
         run: |
           mb=$(du -sm target | cut -f1)
           echo "target is ${mb} MB"
-          test "$mb" -lt 3072 && echo "ok=true" >>"$GITHUB_OUTPUT" || true
+          test "$mb" -lt 5000 && echo "ok=true" >>"$GITHUB_OUTPUT" || true
 
       - name: Save the cargo cache
         if: github.ref == 'refs/heads/main' && steps.size.outputs.ok == 'true'
