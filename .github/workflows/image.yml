@@ -44,7 +44,9 @@ jobs:
           IMAGE: ghcr.io/khame/kxbps-builder-${{ matrix.libc }}
         run: |
           tag=$(date -u +%Y%m%d)
-          docker build -f packaging/ci/Dockerfile.${{ matrix.libc }} \
+          docker buildx build --load \
+            --provenance=false --sbom=false \
+            -f packaging/ci/Dockerfile.${{ matrix.libc }} \
             -t "$IMAGE:latest" -t "$IMAGE:$tag" .
           echo "TAG=$tag" >>"$GITHUB_ENV"
 
