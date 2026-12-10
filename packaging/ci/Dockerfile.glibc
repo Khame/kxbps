@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Gate image. The package list mirrors .github/scripts/gate-in-container.sh;
+# keep the two in sync.
+
+FROM ghcr.io/void-linux/void-glibc-full:latest
+
+RUN xbps-install -Syu -y \
+	git python3 reuse gettext pkgconf libzstd-devel lld \
+	rust cargo gcc shadow util-linux \
+	qt6-base qt6-declarative-host-tools \
+	qt6-base-devel qt6-declarative-devel \
+	kf6-kirigami-devel kf6-ki18n-devel kf6-kstatusnotifieritem-devel \
+	kf6-qqc2-desktop-style qt6-svg kf6-sonnet \
+	&& rm -rf /var/cache/xbps

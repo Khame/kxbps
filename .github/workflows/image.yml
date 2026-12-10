@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Builder images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - packaging/ci/**
+      - .github/workflows/image.yml
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: ${{ matrix.libc }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        libc: [glibc, musl]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build
+        env:
+          IMAGE: ghcr.io/khame/kxbps-builder-${{ matrix.libc }}
+        run: |
+          tag=$(date -u +%Y%m%d)
+          docker build -f packaging/ci/Dockerfile.${{ matrix.libc }} \
+            -t "$IMAGE:latest" -t "$IMAGE:$tag" .
+          echo "TAG=$tag" >>"$GITHUB_ENV"
+
+      - name: Smoke test
+        env:
+          IMAGE: ghcr.io/khame/kxbps-builder-${{ matrix.libc }}
+        run: |
+          docker run --rm "$IMAGE:latest" sh -ec '
+            qmake6 -query QT_VERSION
+            pkg-config --modversion Qt6Core
+            test -f /usr/lib/qt6/qml/org/kde/kirigami/libKirigamiplugin.so
+            rustc --version
+            cargo --version
+            reuse --version
+            msgfmt --version
+            python3 -c "import json"
+          '
+
+      - name: Push
+        env:
+          IMAGE: ghcr.io/khame/kxbps-builder-${{ matrix.libc }}
+        run: |
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:$TAG"
+
+      - name: Prune old versions
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: kxbps-builder-${{ matrix.libc }}
+          package-type: container
+          min-versions-to-keep: 2
