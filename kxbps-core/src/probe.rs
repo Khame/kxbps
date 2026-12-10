@@ -319,6 +319,39 @@ mod tests {
 <plist version="1.0"><dict></dict></plist>
 "#;
 
+    /// Writes a zstd frame of raw blocks. The fixture needs a frame the
+    /// decoder accepts, not compression.
+    fn zstd_raw_frame(data: &[u8]) -> Vec<u8> {
+        let size = data.len() as u64;
+        let (flag, len) = if size < 256 {
+            (0u8, 1)
+        } else if size < 65792 {
+            (1, 2)
+        } else if size <= u64::from(u32::MAX) {
+            (2, 4)
+        } else {
+            (3, 8)
+        };
+        let mut out = vec![0x28, 0xB5, 0x2F, 0xFD, (flag << 6) | 0b0010_0000];
+        match len {
+            1 => out.push(size as u8),
+            2 => out.extend_from_slice(&((size - 256) as u16).to_le_bytes()),
+            4 => out.extend_from_slice(&(size as u32).to_le_bytes()),
+            _ => out.extend_from_slice(&size.to_le_bytes()),
+        }
+        let mut chunks = data.chunks(128 * 1024).peekable();
+        if chunks.peek().is_none() {
+            out.extend_from_slice(&[1, 0, 0]);
+        }
+        while let Some(chunk) = chunks.next() {
+            let last = u32::from(chunks.peek().is_none());
+            let header = ((chunk.len() as u32) << 3) | last;
+            out.extend_from_slice(&header.to_le_bytes()[..3]);
+            out.extend_from_slice(chunk);
+        }
+        out
+    }
+
     /// Writes repodata fixture.
     fn write_index(dir: &Path, arch: &str, compression: &str) -> PathBuf {
         use std::io::Write as _;
@@ -345,7 +378,7 @@ mod tests {
                 encoder.write_all(&tar).expect("gzip");
                 encoder.finish().expect("gzip finish")
             }
-            "zstd" => zstd::stream::encode_all(&tar[..], 19).expect("zstd"),
+            "zstd" => zstd_raw_frame(&tar),
             other => panic!("unknown compression {other}"),
         };
         let target = dir.join(format!("{arch}-repodata"));
