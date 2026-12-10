@@ -3,17 +3,28 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Runs the gate inside a Void image. The workspace is mounted at /work.
+# Root installs the packages and drops to the runner's uid; the checks
+# never run as root, because permission tests must see ordinary access.
 
 set -eu
 
-echo "==> installing build dependencies"
-xbps-install -Syu -y \
-	git python3 reuse gettext pkgconf libzstd-devel lld \
-	rust cargo gcc \
-	qt6-base qt6-declarative-host-tools \
-	qt6-base-devel qt6-declarative-devel \
-	kf6-kirigami-devel kf6-ki18n-devel kf6-kstatusnotifieritem-devel \
-	kf6-qqc2-desktop-style qt6-svg kf6-sonnet
+if [ "$(id -u)" -eq 0 ]; then
+	: "${HOST_UID:?HOST_UID is required}"
+	: "${HOST_GID:?HOST_GID is required}"
+
+	echo "==> installing build dependencies"
+	xbps-install -Syu -y \
+		git python3 reuse gettext pkgconf libzstd-devel lld \
+		rust cargo gcc shadow util-linux \
+		qt6-base qt6-declarative-host-tools \
+		qt6-base-devel qt6-declarative-devel \
+		kf6-kirigami-devel kf6-ki18n-devel kf6-kstatusnotifieritem-devel \
+		kf6-qqc2-desktop-style qt6-svg kf6-sonnet
+
+	groupadd -g "$HOST_GID" builder 2>/dev/null || true
+	useradd -u "$HOST_UID" -g "$HOST_GID" -m -s /bin/sh builder 2>/dev/null || true
+	exec su builder -c 'cd /work && sh .github/scripts/gate-in-container.sh'
+fi
 
 echo "==> build"
 cargo build --locked
