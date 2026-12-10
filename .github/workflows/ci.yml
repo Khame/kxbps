@@ -49,12 +49,12 @@ jobs:
 
       - name: Run the gate in Void
         run: |
-          mkdir -p "$HOME/.cargo"
+          mkdir -p "$HOME/.cargo/registry"
           docker run --rm \
             -e HOST_UID="$(id -u)" \
             -e HOST_GID="$(id -g)" \
             -e CARGO_HOME=/cargo \
-            -v "$HOME/.cargo:/cargo" \
+            -v "$HOME/.cargo/registry:/cargo/registry" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             "${{ matrix.image }}" \

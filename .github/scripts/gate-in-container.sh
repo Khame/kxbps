@@ -15,6 +15,8 @@ if [ "$(id -u)" -eq 0 ]; then
 
 	groupadd -g "$HOST_GID" builder 2>/dev/null || true
 	useradd -u "$HOST_UID" -g "$HOST_GID" -m -s /bin/sh builder 2>/dev/null || true
+	mkdir -p /cargo
+	chown "$HOST_UID:$HOST_GID" /cargo
 	exec su builder -c 'cd /work && sh .github/scripts/gate-in-container.sh'
 fi
 
