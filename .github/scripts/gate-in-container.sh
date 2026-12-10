@@ -58,6 +58,7 @@ set +e
 XDG_DATA_HOME="$tmp/data" XDG_CONFIG_HOME="$tmp/config" \
 	XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/runtime" \
 	DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent \
+	XDG_CURRENT_DESKTOP=KDE \
 	QT_QPA_PLATFORM=offscreen timeout 5 ./target/debug/kxbps 2>"$tmp/err"
 rc=$?
 set -e
