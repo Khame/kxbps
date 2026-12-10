@@ -36,7 +36,7 @@ jobs:
             kf6-kirigami-devel kf6-ki18n-devel kf6-kstatusnotifieritem-devel \
             kf6-qqc2-desktop-style qt6-svg kf6-sonnet
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
