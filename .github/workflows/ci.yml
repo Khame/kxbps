@@ -27,20 +27,52 @@ jobs:
       matrix:
         include:
           - name: x86_64 glibc
+            cache: glibc
             image: ghcr.io/khame/kxbps-builder-glibc:latest
           - name: x86_64 musl
+            cache: musl
             image: ghcr.io/khame/kxbps-builder-musl:latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      - name: Restore the cargo cache
+        id: cargo
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ matrix.cache }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ matrix.cache }}-
+
       - name: Run the gate in Void
         run: |
+          mkdir -p "$HOME/.cargo"
           docker run --rm \
             -e HOST_UID="$(id -u)" \
             -e HOST_GID="$(id -g)" \
+            -e CARGO_HOME=/cargo \
+            -v "$HOME/.cargo:/cargo" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             "${{ matrix.image }}" \
             sh .github/scripts/gate-in-container.sh
+
+      - name: Check the cache size
+        id: size
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mb=$(du -sm target | cut -f1)
+          echo "target is ${mb} MB"
+          test "$mb" -lt 3072 && echo "ok=true" >>"$GITHUB_OUTPUT" || true
+
+      - name: Save the cargo cache
+        if: github.ref == 'refs/heads/main' && steps.size.outputs.ok == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
