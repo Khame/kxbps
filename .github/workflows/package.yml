@@ -22,16 +22,18 @@ concurrency:
 
 jobs:
   package:
-    name: package (${{ matrix.arch }})
+    name: package (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
-          - arch: x86_64
+          - name: x86_64 glibc
+            arch: x86_64
             image: ghcr.io/void-linux/void-glibc-full:latest
-          - arch: x86_64-musl
+          - name: x86_64 musl
+            arch: x86_64-musl
             image: ghcr.io/void-linux/void-musl-full:latest
     steps:
       - uses: actions/checkout@v7

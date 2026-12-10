@@ -19,11 +19,21 @@ concurrency:
 
 jobs:
   gate:
-    name: gate (Void glibc)
+    name: gate (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86_64 glibc
+            image: ghcr.io/void-linux/void-glibc-full:latest
+            compat: ''
+          - name: x86_64 musl
+            image: ghcr.io/void-linux/void-musl-full:latest
+            compat: gcompat
     container:
-      image: ghcr.io/void-linux/void-glibc-full:latest
+      image: ${{ matrix.image }}
       options: --privileged
     steps:
       - name: Install build dependencies
@@ -34,7 +44,8 @@ jobs:
             qt6-base qt6-declarative-host-tools \
             qt6-base-devel qt6-declarative-devel \
             kf6-kirigami-devel kf6-ki18n-devel kf6-kstatusnotifieritem-devel \
-            kf6-qqc2-desktop-style qt6-svg kf6-sonnet
+            kf6-qqc2-desktop-style qt6-svg kf6-sonnet \
+            ${{ matrix.compat }}
 
       - uses: actions/checkout@v7
         with:
