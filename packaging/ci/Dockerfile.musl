@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Gate image. The package list mirrors .github/scripts/gate-in-container.sh;
-# keep the two in sync.
+# Gate image: every package the gate needs is installed here.
 
 FROM ghcr.io/void-linux/void-musl-full:latest
 

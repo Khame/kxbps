@@ -27,9 +27,9 @@ jobs:
       matrix:
         include:
           - name: x86_64 glibc
-            image: ghcr.io/void-linux/void-glibc-full:latest
+            image: ghcr.io/khame/kxbps-builder-glibc:latest
           - name: x86_64 musl
-            image: ghcr.io/void-linux/void-musl-full:latest
+            image: ghcr.io/khame/kxbps-builder-musl:latest
     steps:
       - uses: actions/checkout@v7
         with:
