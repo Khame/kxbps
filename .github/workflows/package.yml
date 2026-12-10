@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: 2026 Łukasz "Khame" Linhard <kxbps@khame.dev>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Package
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag to build (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: package (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            image: ghcr.io/void-linux/void-glibc-full:latest
+          - arch: x86_64-musl
+            image: ghcr.io/void-linux/void-musl-full:latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build the package in Void
+        env:
+          REF: ${{ inputs.ref || github.ref_name }}
+        run: |
+          docker run --rm --privileged \
+            -e REF \
+            -e HOST_UID="$(id -u)" \
+            -e HOST_GID="$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/work" \
+            "${{ matrix.image }}" \
+            sh /work/.github/scripts/package-in-container.sh
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: kxbps-${{ matrix.arch }}
+          path: |
+            out/*.xbps
+            out/build.log
+          if-no-files-found: error
+          retention-days: 14
