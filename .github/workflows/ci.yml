@@ -28,10 +28,8 @@ jobs:
         include:
           - name: x86_64 glibc
             image: ghcr.io/void-linux/void-glibc-full:latest
-            compat: ''
           - name: x86_64 musl
             image: ghcr.io/void-linux/void-musl-full:latest
-            compat: gcompat
     container:
       image: ${{ matrix.image }}
       options: --privileged
@@ -44,12 +42,14 @@ jobs:
             qt6-base qt6-declarative-host-tools \
             qt6-base-devel qt6-declarative-devel \
             kf6-kirigami-devel kf6-ki18n-devel kf6-kstatusnotifieritem-devel \
-            kf6-qqc2-desktop-style qt6-svg kf6-sonnet \
-            ${{ matrix.compat }}
+            kf6-qqc2-desktop-style qt6-svg kf6-sonnet
 
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
+      - name: Check out the repository
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
 
       - name: Build
         run: cargo build --locked
