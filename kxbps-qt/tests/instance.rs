@@ -89,7 +89,9 @@ fn command(dir: &Isolated) -> Command {
         .env("XDG_CACHE_HOME", dir.cache())
         .env("XDG_RUNTIME_DIR", dir.runtime())
         .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
+        .env("KXBPS_TEST_HOOKS", "1")
         .env_remove("KXBPS_TEST_QUIT_AFTER_MS")
+        .env_remove("KXBPS_TEST_RESTART_AFTER_MS")
         .env_remove("KXBPS_TEST_NAVIGATION");
     cmd
 }

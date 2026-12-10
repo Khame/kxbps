@@ -50,6 +50,7 @@ fn start(root: &std::path::Path) -> Child {
         .env("XDG_CONFIG_HOME", root.join("config"))
         .env("XDG_CACHE_HOME", root.join("cache"))
         .env("XDG_RUNTIME_DIR", root.join("runtime"))
+        .env_remove("KXBPS_TEST_HOOKS")
         .env_remove("KXBPS_TEST_QUIT_AFTER_MS")
         .env_remove("KXBPS_TEST_NAVIGATION")
         .stdout(Stdio::piped())

@@ -95,11 +95,8 @@ fn main() {
         kxbps_qt::install_fonts(engine.as_mut());
         engine.load(&QUrl::from("qrc:/qt/qml/org/kde/kxbps/qml/Main.qml"));
         kxbps_qt::start_instance();
-        #[cfg(debug_assertions)]
-        {
-            kxbps_qt::test_quit_after_start();
-            kxbps_qt::test_restart_after_start();
-        }
+        kxbps_qt::test_quit_after_start();
+        kxbps_qt::test_restart_after_start();
     }
     if let Some(app) = app.as_mut() {
         app.exec();

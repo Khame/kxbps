@@ -397,19 +397,42 @@ pub enum Ownership {
     Failed,
 }
 
+/// Test hooks stay compiled in; they act in debug builds and when
+/// `KXBPS_TEST_HOOKS` is set, so the release check stage can run them.
+fn hooks_enabled(debug: bool, flag: Option<&std::ffi::OsStr>) -> bool {
+    debug || flag.is_some()
+}
+
+fn test_hooks() -> bool {
+    hooks_enabled(
+        cfg!(debug_assertions),
+        std::env::var_os("KXBPS_TEST_HOOKS").as_deref(),
+    )
+}
+
+#[cfg(test)]
+mod hook_gate {
+    use super::hooks_enabled;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn release_hooks_need_the_flag() {
+        assert!(hooks_enabled(true, None));
+        assert!(!hooks_enabled(false, None));
+        assert!(hooks_enabled(false, Some(OsStr::new("1"))));
+    }
+}
+
 /// Takes the one-instance lock.
 pub fn acquire_instance(base: &str) -> (Ownership, String) {
     let mut error = QString::default();
-    let ownership = match qobject::acquire_instance(
-        &QString::from(base),
-        cfg!(debug_assertions),
-        Pin::new(&mut error),
-    ) {
-        0 => Ownership::Acquired,
-        1 => Ownership::Held,
-        3 => Ownership::HeldByParent,
-        _ => Ownership::Failed,
-    };
+    let ownership =
+        match qobject::acquire_instance(&QString::from(base), test_hooks(), Pin::new(&mut error)) {
+            0 => Ownership::Acquired,
+            1 => Ownership::Held,
+            3 => Ownership::HeldByParent,
+            _ => Ownership::Failed,
+        };
     (ownership, error.to_string())
 }
 
@@ -439,9 +462,10 @@ pub fn request_activation(base: &str, request: &str, timeout_ms: i32) -> Result<
     }
 }
 
-/// Test builds only.
-#[cfg(debug_assertions)]
 pub fn test_quit_after_start() {
+    if !test_hooks() {
+        return;
+    }
     let Some(delay) = std::env::var("KXBPS_TEST_QUIT_AFTER_MS")
         .ok()
         .and_then(|value| value.parse::<i32>().ok())
@@ -451,9 +475,10 @@ pub fn test_quit_after_start() {
     qobject::test_quit_after(delay);
 }
 
-/// Test builds only.
-#[cfg(debug_assertions)]
 pub fn test_restart_after_start() {
+    if !test_hooks() {
+        return;
+    }
     let Some(delay) = std::env::var("KXBPS_TEST_RESTART_AFTER_MS")
         .ok()
         .and_then(|value| value.parse::<u64>().ok())
@@ -469,6 +494,7 @@ pub fn test_restart_after_start() {
             .env_remove("KXBPS_TEST_RESTART_AFTER_MS")
             .env_remove("KXBPS_TEST_QUIT_AFTER_MS")
             .env_remove("KXBPS_TEST_NAVIGATION")
+            .env_remove("KXBPS_TEST_HOOKS")
             .spawn();
     });
 }
