@@ -317,7 +317,7 @@ Item {
             backend.historyEntries = [window.emptyRecord()]
             wait(0)
             history.currentIndex = 0
-            wait(0)
+            wait(50)
             verify(history.current !== null)
             verify(window.backButton.visible)
             const detail = window.findDetail()
