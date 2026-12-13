@@ -70,7 +70,7 @@ jobs:
           test "$mb" -lt 5000 && echo "ok=true" >>"$GITHUB_OUTPUT" || true
 
       - name: Save the cargo cache
-        if: github.ref == 'refs/heads/main' && steps.size.outputs.ok == 'true'
+        if: github.ref == 'refs/heads/main' && steps.size.outputs.ok == 'true' && steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
