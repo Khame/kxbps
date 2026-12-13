@@ -58,7 +58,7 @@ Build once as your user, then install the result:
 
 ```sh
 cargo build --release
-sudo DESTDIR= PREFIX=/usr sh packaging/install.sh
+sudo DESTDIR= PREFIX=/usr CARGO=true sh packaging/install.sh
 ```
 
 The script builds the release binaries itself. `CARGO` points it at another
@@ -128,8 +128,11 @@ sudo rm -f /usr/bin/kxbps \
     /usr/share/icons/hicolor/scalable/status/kxbps-tray-updates-symbolic.svg \
     /usr/share/metainfo/io.github.khame.kxbps.metainfo.xml \
     /usr/share/polkit-1/actions/io.github.khame.kxbps.policy \
-    /usr/share/man/man1/kxbps.1 \
-    /usr/share/locale/pl/LC_MESSAGES/kxbps.mo
+    /usr/share/man/man1/kxbps.1
+
+for lang in cs de es fr it nl pl pt_BR; do
+    sudo rm -f "/usr/share/locale/$lang/LC_MESSAGES/kxbps.mo"
+done
 ```
 
 ## Troubleshooting

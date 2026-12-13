@@ -66,7 +66,7 @@ Two reads close that gap without root and without writing:
 Both run on the same clock (`AUTO_GAP_MS`, five minutes, plus the schedule in
 Settings: an interval, a daily time or a manual check), and neither is doubled
 while one is in flight. The listing keeps the disk answer on screen until the
-fresh one lands, and a failed download leaves the clock alone so the next visit
+fresh one lands, and a failed download leaves the clock alone. The next visit
 tries again.
 
 The one action that writes the disk index is the button on the Updates page:
@@ -203,7 +203,7 @@ Mirror helper (`/usr/libexec/kxbps-mirror-apply`):
 | `2` | URL refused before any write (plain HTTP, malformed, not a base URL) |
 | `3` | the configuration was refused or could not be written |
 | `4` | `xbps-query -L` does not list the new URL; the previous file was restored |
-| `5` | the verification failed and so did the revert |
+| `5` | the verification failed and the revert failed too |
 
 `126`, `127` and `-1` keep their `pkexec` meaning for the helper as well.
 

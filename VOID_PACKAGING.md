@@ -33,7 +33,7 @@ embeds them and the window reads them from `qrc:`. Only the app and tray icons
 are files on disk, because Plasma's icon theme looks them up by name.
 
 `VOID_PACKAGING.md` and `packaging/void/prepare-local.py` carry `export-ignore`
-in `.gitattributes`, so neither reaches the source tarball. The template and
+in `.gitattributes`. Neither reaches the source tarball. The template and
 the patch files are not in this repository at all; they live in
 `Khame/void-packages`.
 
@@ -119,8 +119,8 @@ runs `packaging/void/test_verify_release.py` through
 `release_verification_contract`, and that suite creates throwaway git
 repositories and runs `reuse lint` over them. The smoke test starts the app's
 QML, which needs the desktop style and the SVG icon plugin. The 0.14.0 template
-also listed `tar zstd`; the 0.14.1 tests build the repodata fixture in Rust, so
-those two are gone. `xbps-src` installs check
+also listed `tar zstd`; the 0.14.1 tests build the repodata fixture in Rust.
+Those two are gone. `xbps-src` installs check
 dependencies whenever the check stage runs: `./xbps-src check`, `-Q`/`-K`, or
 `XBPS_CHECK_PKGS` set. A plain `./xbps-src pkg` does not run the tests.
 
@@ -210,15 +210,15 @@ The build needs no emulator; `-Q` does. Install `qemu-user-aarch64` first if
 you want `./xbps-src -Q -a aarch64 pkg kxbps`. The package lands in
 `hostdir/binpkgs/kxbps-<version>_<revision>.aarch64.xbps`.
 
-Before **every** build — release or not — run `./xbps-src clean kxbps`
+Before every build, release or not, run `./xbps-src clean kxbps`
 (`./xbps-src -A x86_64-musl clean kxbps` for the musl masterdir). It removes
 `masterdir/builddir/kxbps-<version>`, `masterdir/destdir/…` and the state
 markers under `masterdir/builddir/.xbps-kxbps/` (`extract_done`, `fetch_done`,
 …). Deleting only the builddir is not enough: the `extract_done` marker
 survives, extraction is skipped, and the build dies with `cannot access wrksrc
 directory`. When the tag archive changed, delete
-`hostdir/sources/kxbps-<version>/` too, so the distfile is fetched and its
-checksum verified again.
+`hostdir/sources/kxbps-<version>/` too. The distfile is fetched again and its
+checksum verified.
 
 The shared `masterdir/` is not proof that the declared dependencies are enough:
 it keeps packages from earlier builds, and a missing `makedepends` still
@@ -241,34 +241,6 @@ one, apart from the ELF build-id and the table order.
 `ERROR: Package 'qt6-base-devel-…' already installed` in the log does not mean
 the masterdir is dirty: `qt6-base-devel` sits in both `hostmakedepends` and
 `makedepends`. The second install attempt reports it, and the build goes on.
-
-Sign it, and remove the old signature first:
-
-```sh
-pkg=$(ls -t hostdir/binpkgs/kxbps-*.x86_64.xbps | head -1)
-rm -f "$pkg.sig2"
-xbps-rindex -S --privkey="$HOME/.config/Khame-void-repo-private.pem" \
-    --signedby="Khame <kxbps@khame.dev>" "$pkg"
-```
-
-Install it from a local repository, with the default repository alongside it so
-the dependencies resolve:
-
-```sh
-mkdir -p /tmp/kxbps-local-repo
-cp hostdir/binpkgs/kxbps-*.x86_64.xbps* /tmp/kxbps-local-repo/
-cd /tmp/kxbps-local-repo
-xbps-rindex -c . && xbps-rindex -a kxbps-*.x86_64.xbps
-xbps-rindex -s --privkey="$HOME/.config/Khame-void-repo-private.pem" \
-    --signedby="Khame <kxbps@khame.dev>" .
-
-sudo xbps-install -R /tmp/kxbps-local-repo \
-    -R https://repo-default.voidlinux.org/current kxbps
-```
-
-`xbps-install` refuses a package that is already installed at the same version.
-A rebuild needs a `revision` bump. `-f` forces it and leaves the installed
-metadata stale in every place you would check later.
 
 ## Pitfalls
 
@@ -293,11 +265,11 @@ metadata stale in every place you would check later.
   old checkout, or a lagging mirror such as `repo-fi`, fails with `not found`
   for packages the mirror has not caught up with. Rebase the checkout onto
   current `origin/master` and use `repo-default.voidlinux.org`.
-- `common/build-helper/rust.sh` exports `ZSTD_SYS_USE_PKG_CONFIG=1`, so a
+- `common/build-helper/rust.sh` exports `ZSTD_SYS_USE_PKG_CONFIG=1`. A
   `zstd` dev-dependency links the system library in the check stage. List
   `pkgconf` and `libzstd-devel` in `checkdepends`; never vendor the library.
   Tests must build their fixtures with the `tar`, `flate2` and `zstd` Rust
-  crates, not with the `tar`/`gzip`/`zstd` binaries — a clean chroot has none.
+  crates, not with the `tar`/`gzip`/`zstd` binaries. A clean chroot has none.
 - A pushed tag is immutable once an artifact exists. Re-create it only before
   the first GitHub release or published package; after that, bump the version.
 - `xbps-rindex -a` refuses a musl package on a glibc host with `index: ignoring
@@ -394,139 +366,6 @@ both arches, with the tests:
 A tag whose check stage fails this gate is not a release: fix the source and
 bump the version, or re-create the tag only if nothing has been published from
 it yet.
-
-## Publishing
-
-Two repositories live in `Khame/void-packages`, both under `docs/` and both
-served from `https://khame.github.io/void-packages/`:
-
-| Path | Architecture | Repository line |
-|---|---|---|
-| `docs/` | `x86_64` (glibc) | `https://khame.github.io/void-packages/` |
-| `docs/musl/` | `x86_64-musl` | `https://khame.github.io/void-packages/musl` |
-
-xbps reads `<repository>/<arch>-repodata` inside each repository. The two
-indexes never mix, and a musl host cannot be offered a glibc package. Each
-directory carries its own packages, its own `.sig2` files and its own index.
-
-`<Khame/void-packages>` below is your clone of that fork; `<void-packages>` is
-the checkout the packages were built in.
-
-To publish a new revision:
-
-1. Before tagging, update every version in this repository (`Cargo.toml`,
-   `man/kxbps.1`, the metainfo, `CHANGELOG.md`) and the external template in
-   `Khame/void-packages/srcpkgs/kxbps/template`:
-   - for a new version, set it there and set `revision=1`;
-   - for a packaging-only rebuild, keep the version and bump `revision` only;
-   - `do_install` must match the archive: every helper the policy names and
-     the archive carries needs its `vinstall`. The next release archive carries
-     `kxbps-transaction-apply`. Add that line before tagging it;
-   - keep `checkdepends="git python3 reuse kf6-qqc2-desktop-style qt6-svg"` for
-     the contract tests and the QML smoke test.
-
-   Run `cargo test --workspace` and
-   `./packaging/void/verify-release.py --pre-tag --void-packages
-   <Khame/void-packages>`. Add `--require-transaction-helper` for a release
-   whose archive carries the helper. Pre-tag needs no tag, and it cannot check
-   the checksum: the archive of a new version does not exist until the tag is
-   pushed. The previous checksum stays in the template until step 3.
-
-2. For a new version, commit, tag `v<version>`, and push the tag. The template
-   downloads the tag archive. A tree that is only local cannot be built by
-   anyone else. A packaging-only rebuild skips this step: its tag already
-   exists and is never recreated.
-
-3. After tagging, take the checksum from the published archive, put it in
-   `Khame/void-packages/srcpkgs/kxbps/template`, and run the archive check:
-
-   ```sh
-   curl -fsSL -o v<version>.tar.gz \
-       https://github.com/Khame/kxbps/archive/refs/tags/v<version>.tar.gz
-   sha256sum v<version>.tar.gz
-   ./packaging/void/verify-release.py --post-tag \
-       --void-packages <Khame/void-packages> \
-       --tarball v<version>.tar.gz
-   ```
-
-   Commit the template change in `Khame/void-packages` after the check passes.
-   A packaging-only rebuild reuses the existing archive and checksum; if this
-   clone has no tag, run `git fetch --tags` and check the fetched tag, do not
-   create it again.
-
-4. Check the external template in the build checkout as well:
-
-   ```sh
-   ./packaging/void/verify-release.py --post-tag \
-       --tarball v<version>.tar.gz \
-       --void-packages <void-packages>
-   ```
-5. Build and test both architectures. Each has its own masterdir. The musl
-   build cannot reuse a glibc object:
-
-   ```sh
-   ./xbps-src -A x86_64-musl binary-bootstrap     # once per checkout
-   ./xbps-src pkg kxbps
-   ./xbps-src -Q pkg kxbps
-   ./xbps-src -A x86_64-musl pkg kxbps
-   ./xbps-src -Q -A x86_64-musl pkg kxbps
-   ```
-
-6. Sign both packages. `xbps-rindex -S` leaves an existing `.sig2` alone and
-   exits 0. Remove it first:
-
-   ```sh
-   for pkg in hostdir/binpkgs/kxbps-<version>_<revision>.x86_64*.xbps; do
-       rm -f "$pkg.sig2"
-       xbps-rindex -S --privkey="$HOME/.config/Khame-void-repo-private.pem" \
-           --signedby="Khame <kxbps@khame.dev>" "$pkg"
-   done
-   ```
-
-7. Replace the previous package in each directory and rebuild both indexes.
-   `xbps-rindex -a` adds to an index. It does not remove what left the tree.
-   The old `.xbps` and `.sig2` have to go first:
-
-   ```sh
-   cd <Khame/void-packages>
-   rm -f docs/kxbps-*.x86_64.xbps* docs/musl/kxbps-*.x86_64-musl.xbps*
-   cp <void-packages>/hostdir/binpkgs/kxbps-<version>_<revision>.x86_64.xbps* docs/
-   cp <void-packages>/hostdir/binpkgs/kxbps-<version>_<revision>.x86_64-musl.xbps* docs/musl/
-   for dir in docs docs/musl; do
-       xbps-rindex -c "$dir"
-       xbps-rindex -a "$dir"/*.xbps
-       xbps-rindex -s --privkey="$HOME/.config/Khame-void-repo-private.pem" \
-           --signedby="Khame <kxbps@khame.dev>" "$dir"
-   done
-   ```
-
-8. Commit and push `Khame/void-packages`. Attach both `.xbps` files with their
-   `.sig2` and the public key to the release in `Khame/kxbps`; the file names
-   carry the architecture, and the repository stays the install path.
-   The key is the `.plist` file from `/var/db/xbps/keys/`, not
-   `Khame-void-repo.pub`, which is the PEM copy served by the site. GitHub
-   replaces the colons in the asset name with dots. The `install` step in
-   `INSTALL.md` renames the file back to the fingerprint.
-9. Verify both indexes, and remember `-M`: without it a query answers from a
-   cached index and looks stale.
-
-   ```sh
-   xbps-query -M --repository=https://khame.github.io/void-packages/ -p pkgver kxbps
-   XBPS_ARCH=x86_64-musl \
-       xbps-query -M --repository=https://khame.github.io/void-packages/musl -p pkgver kxbps
-   ```
-
-   The second line needs `XBPS_ARCH` on a glibc host: xbps asks for
-   `<arch>-repodata` of the machine it runs on, and without the override it
-   looks for a file the musl tree does not have.
-
-   The Pages build for the pushed commit has to report `built` in
-   `gh api repos/Khame/void-packages/pages/builds/latest`. On a musl host,
-   `xbps-install -Su` has to offer the new version.
-
-Both architectures or no release: a version that exists for one of them leaves
-the other one stale while `xbps-install -Su` reports nothing to do. Never push
-to `void-linux/void-packages` or to an upstream project.
 
 ## Author and license
 

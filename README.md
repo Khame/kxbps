@@ -106,7 +106,7 @@ the window.
 A check that cannot read a repository leaves the list as it was and says why. It
 also shows the age of the last successful check. It never claims the system is
 current on stale data. With no network connection the automatic check does not
-start, and the status bar says so.
+start, and the status bar reports it.
 
 ## Tray and notifications
 
@@ -268,7 +268,7 @@ line.
 [docs/xbps-integration.md](docs/xbps-integration.md) lists which xbps command
 feeds which screen and what is parsed from its output.
 [VOID_PACKAGING.md](VOID_PACKAGING.md) is the maintainer's note: the template, the
-version invariants, the source tarball and the steps of a release.
+version invariants and the source tarball.
 
 `scripts/release-notes.py` prints the body of a GitHub release from
 `CHANGELOG.md`. The release page and the tree show the same text.

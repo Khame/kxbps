@@ -245,7 +245,8 @@ line can still change.
   bar names a failed check and the age of the last good list.
 - Desktop notification for available updates, one per set and one reminder
   after three hours.
-- Tray icon in two states, drawn from the theme so the panel recolours it.
+- Tray icon in two states, drawn from the theme, which lets the panel recolour
+  it.
 - Dock badge with the update count through the Unity `LauncherEntry`.
 - Help page in the window.
 - `--help` and `--version` before Qt starts, plus a `kxbps(1)` page.
