@@ -58,12 +58,11 @@ Build once as your user, then install the result:
 
 ```sh
 cargo build --release
-sudo DESTDIR= PREFIX=/usr CARGO=true sh packaging/install.sh
+sudo DESTDIR= PREFIX=/usr sh packaging/install.sh --no-build
 ```
 
-The script builds the release binaries itself. `CARGO` points it at another
-cargo, and `CARGO=true` skips the build when `target/release` is already
-current.
+The script builds the release binaries itself; `--no-build` installs the ones
+already in `target/release`. `CARGO` points it at another cargo.
 
 It installs these files, plus one catalog per language under
 `/usr/share/locale`:

@@ -8,6 +8,7 @@
 #   ./packaging/install.sh                      # into /usr
 #   PREFIX=/usr/local ./packaging/install.sh    # into /usr/local
 #   DESTDIR=/tmp/stage ./packaging/install.sh   # staged package tree
+#   ./packaging/install.sh --no-build           # use target/release as is
 #
 # Instalacja bez roota.
 # No sudo; run as the PREFIX owner.
@@ -53,6 +54,14 @@ PREFIX=${PREFIX:-/usr}
 DESTDIR=${DESTDIR:-}
 PO_DIR=${PO_DIR:-$repo/po}
 CARGO=${CARGO:-cargo}
+no_build=0
+
+for arg in "$@"; do
+    case $arg in
+    --no-build) no_build=1 ;;
+    *) die "unknown argument: $arg" ;;
+    esac
+done
 
 installed=
 installed_count=0
@@ -62,14 +71,18 @@ LIBEXECDIR=/usr/libexec
 
 # --- tools ----------------------------------------------------------------
 
-command -v "$CARGO" >/dev/null 2>&1 || die "cargo not found (set CARGO=/path/to/cargo)"
+if [ "$no_build" -eq 0 ]; then
+    command -v "$CARGO" >/dev/null 2>&1 || die "cargo not found (set CARGO=/path/to/cargo)"
+fi
 command -v msgfmt >/dev/null 2>&1 ||
     die "msgfmt not found: install the gettext package, otherwise the translations would be skipped"
 
 # --- build ----------------------------------------------------------------
 
-printf 'Building release binaries in %s\n' "$repo"
-(cd "$repo" && "$CARGO" build --release --workspace)
+if [ "$no_build" -eq 0 ]; then
+    printf 'Building release binaries in %s\n' "$repo"
+    (cd "$repo" && "$CARGO" build --release --workspace)
+fi
 
 app_bin=$repo/target/release/kxbps
 helper_bin=$repo/target/release/kxbps-mirror-apply
