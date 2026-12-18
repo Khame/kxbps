@@ -12,6 +12,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -570,8 +571,23 @@ fn run_verify(url: &str) -> Result<(), String> {
 
 /// Syncs all indexes, checks one.
 pub fn sync_and_check(url: &str) -> Result<(), String> {
-    sync_indexes()?;
+    sync_indexes_answering_key()?;
     check_repository(url)
+}
+
+/// Runs xbps-install -S with the key import prompt answered yes.
+fn sync_indexes_answering_key() -> Result<(), String> {
+    let mut child = Command::new(command_path(XBPS_INSTALL))
+        .arg("-S")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all("y\n".repeat(64).as_bytes());
+    }
+    finish_sync(child.wait_with_output())
 }
 
 /// Confirms the URL's fresh index.
@@ -721,6 +737,11 @@ pub fn sync_indexes() -> Result<(), String> {
         .arg("-S")
         .stdin(Stdio::null())
         .output();
+    finish_sync(output)
+}
+
+/// Turns an xbps-install -S run into one line.
+fn finish_sync(output: std::io::Result<Output>) -> Result<(), String> {
     match output {
         Ok(output) if output.status.success() => Ok(()),
         Ok(output) => Err(format!(
@@ -1120,6 +1141,33 @@ Frankfurt|https://repo-de.voidlinux.org/|EU|Germany|1
     #[test]
     fn the_sync_argv_is_xbps_install_dash_s() {
         assert_eq!(sync_argv(), ["/usr/bin/xbps-install", "-S"]);
+    }
+
+    /// xbps-install -S that imports a key only when answered `y`.
+    fn key_import_script(url: &str) -> String {
+        format!(
+            "#!/bin/sh\ncase \"$1\" in\n  -S) printf 'Do you want to import this public key? [Y/n] ' >&2; read answer; if [ \"$answer\" = y ]; then exit 0; fi; echo 'ERROR: Failed to import pubkey from {url}: Resource temporarily unavailable' >&2; exit 1 ;;\n  -M) echo '7 {url} (RSA signed)' ;;\n  -i) echo '7 {url} (RSA signed)' ;;\n  *) exit 9 ;;\nesac\n"
+        )
+    }
+
+    #[test]
+    fn the_add_sync_answers_the_key_import_prompt() {
+        let dir = tempdir("key-import-add");
+        let url = "https://review.example/current";
+        let bin = write_fake_xbps(&dir, &key_import_script(url));
+        with_fake_xbps(&bin, || sync_and_check(url)).expect("the add sync answers the prompt");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_mirror_sync_does_not_answer_the_key_import_prompt() {
+        let dir = tempdir("key-import-mirror");
+        let url = "https://review.example/current";
+        let bin = write_fake_xbps(&dir, &key_import_script(url));
+        let detail =
+            with_fake_xbps(&bin, sync_indexes).expect_err("the mirror sync keeps stdin closed");
+        assert!(detail.contains("Failed to import pubkey"), "{detail}");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
