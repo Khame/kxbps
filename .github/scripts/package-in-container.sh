@@ -30,6 +30,9 @@ echo 'builder ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/builder
 
 echo "==> cloning void-packages"
 git clone --depth 1 https://github.com/void-linux/void-packages /void-packages
+# uunshare cannot create a user namespace on the runner; uchroot is setuid
+# root and only needs the xbuilder group, as upstream CI uses it.
+echo XBPS_CHROOT_CMD=uchroot >>/void-packages/etc/conf
 
 echo "==> fetching the kxbps template"
 git clone --depth 1 --filter=blob:none --sparse https://github.com/Khame/void-packages /template
