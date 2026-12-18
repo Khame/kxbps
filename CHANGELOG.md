@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses semantic versioning.
 
-## [0.14.1_2] - 2026-12-18
+## [0.14.2] - 2026-12-18
 
 ### Fixed
 
