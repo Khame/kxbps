@@ -31,16 +31,10 @@ useradd -u "$HOST_UID" -g "$HOST_GID" -G xbuilder -m -s /bin/sh builder 2>/dev/n
 echo 'builder ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/builder
 
 echo "==> cloning void-packages"
-# /void-packages/hostdir/.cache is the mounted build cache; clone beside it.
-git clone --depth 1 https://github.com/void-linux/void-packages /void-packages.tmp
-for entry in /void-packages.tmp/* /void-packages.tmp/.[!.]*; do
-	[ -e "$entry" ] || continue
-	mv "$entry" /void-packages/
-done
-rmdir /void-packages.tmp
-mkdir -p /void-packages/hostdir/.cache/cargo /void-packages/hostdir/.cache/repocache
-ln -sfn .cache/cargo /void-packages/hostdir/cargo
-ln -sfn .cache/repocache "/void-packages/hostdir/repocache-$ARCH"
+git clone --depth 1 https://github.com/void-linux/void-packages /void-packages
+mkdir -p /void-packages/hostdir /cache/cargo /cache/repocache
+ln -sfn /cache/cargo /void-packages/hostdir/cargo
+ln -sfn /cache/repocache "/void-packages/hostdir/repocache-$ARCH"
 # uunshare cannot create a user namespace on the runner; uchroot is setuid
 # root and only needs the xbuilder group, as upstream CI uses it.
 echo XBPS_CHROOT_CMD=uchroot >>/void-packages/etc/conf
@@ -63,6 +57,10 @@ chown -R builder:builder /void-packages
 
 echo "==> bootstrapping the masterdir"
 sudo -u builder -H sh -c 'cd /void-packages && ./xbps-src binary-bootstrap'
+# The chroot bind-mounts hostdir without submounts; /cache has to exist
+# inside the masterdir for the hostdir symlinks to resolve there.
+mkdir -p "/void-packages/masterdir-$ARCH/cache"
+mount --bind /cache "/void-packages/masterdir-$ARCH/cache"
 
 echo "==> building and checking kxbps"
 mkdir -p /work/out

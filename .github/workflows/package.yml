@@ -61,7 +61,7 @@ jobs:
             -e HOST_UID="$(id -u)" \
             -e HOST_GID="$(id -g)" \
             -v "$GITHUB_WORKSPACE:/work" \
-            -v "$HOME/.cache/kxbps-package/${{ matrix.cache }}:/void-packages/hostdir/.cache" \
+            -v "$HOME/.cache/kxbps-package/${{ matrix.cache }}:/cache" \
             "${{ matrix.image }}" \
             sh /work/.github/scripts/package-in-container.sh
 
