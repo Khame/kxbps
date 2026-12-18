@@ -7,8 +7,14 @@ run-name: KXbps CI (glibc + musl)
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - .github/workflows/package.yml
+      - .github/scripts/package-in-container.sh
   pull_request:
     branches: [main]
+    paths-ignore:
+      - .github/workflows/package.yml
+      - .github/scripts/package-in-container.sh
   workflow_dispatch:
 
 permissions:
