@@ -3,6 +3,13 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses semantic versioning.
 
+## [0.14.1_2] - 2026-12-18
+
+### Fixed
+
+- Adding a repository signed by an unknown key failed with EAGAIN; the add
+  sync answers the key import prompt now.
+
 ## [0.14.1] - 2026-12-09
 
 ### Fixed
