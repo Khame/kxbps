@@ -31,26 +31,53 @@ jobs:
         include:
           - name: x86_64 glibc
             arch: x86_64
+            cache: glibc
             image: ghcr.io/void-linux/void-glibc-full:latest
           - name: x86_64 musl
             arch: x86_64-musl
+            cache: musl
             image: ghcr.io/void-linux/void-musl-full:latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
+      - name: Restore the build cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/kxbps-package/${{ matrix.cache }}
+          key: package-${{ matrix.cache }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: package-${{ matrix.cache }}-
+
       - name: Build the package in Void
         env:
           REF: ${{ inputs.ref || github.ref_name }}
         run: |
+          mkdir -p "$HOME/.cache/kxbps-package/${{ matrix.cache }}"
           docker run --rm --privileged \
             -e REF \
+            -e ARCH="${{ matrix.arch }}" \
             -e HOST_UID="$(id -u)" \
             -e HOST_GID="$(id -g)" \
             -v "$GITHUB_WORKSPACE:/work" \
+            -v "$HOME/.cache/kxbps-package/${{ matrix.cache }}:/void-packages/hostdir/.cache" \
             "${{ matrix.image }}" \
             sh /work/.github/scripts/package-in-container.sh
+
+      - name: Check the cache size
+        id: size
+        run: |
+          mb=$(du -sm "$HOME/.cache/kxbps-package/${{ matrix.cache }}" | cut -f1)
+          echo "cache is ${mb} MB"
+          test "$mb" -lt 2000 && echo "ok=true" >>"$GITHUB_OUTPUT" || true
+
+      - name: Save the build cache
+        if: steps.size.outputs.ok == 'true' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/kxbps-package/${{ matrix.cache }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
       - name: Upload the packages
         uses: actions/upload-artifact@v7
