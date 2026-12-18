@@ -33,6 +33,7 @@ echo 'builder ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/builder
 echo "==> cloning void-packages"
 git clone --depth 1 https://github.com/void-linux/void-packages /void-packages
 mkdir -p /void-packages/hostdir /cache/cargo /cache/repocache
+chown -R builder:builder /cache
 ln -sfn /cache/cargo /void-packages/hostdir/cargo
 ln -sfn /cache/repocache "/void-packages/hostdir/repocache-$ARCH"
 # uunshare cannot create a user namespace on the runner; uchroot is setuid
