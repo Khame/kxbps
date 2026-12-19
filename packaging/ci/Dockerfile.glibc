@@ -6,7 +6,7 @@
 FROM ghcr.io/void-linux/void-glibc-full:latest
 
 RUN xbps-install -Syu -y \
-	git python3 reuse gettext pkgconf libzstd-devel lld \
+	git python3 reuse gettext pkgconf lld \
 	rust cargo gcc shadow util-linux \
 	qt6-base qt6-declarative-host-tools \
 	qt6-base-devel qt6-declarative-devel \
