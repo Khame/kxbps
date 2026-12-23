@@ -34,6 +34,7 @@ const QML_FILES: &[&str] = &[
     "qml/components/AboutDialog.qml",
     "qml/components/AboutDialogHost.qml",
     "qml/components/RestartDialog.qml",
+    "qml/components/RestartDialogHost.qml",
     // The optional notification module import.
     "qml/components/Notifier.qml",
     // Sharred failure sentence for xbps reads.
