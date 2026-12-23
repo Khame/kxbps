@@ -18,6 +18,7 @@ const QML_FILES: &[&str] = &[
     "qml/components/AboutActionRow.qml",
     "qml/components/KxbpsIcon.qml",
     "qml/components/NavItem.qml",
+    "qml/components/NavSidebar.qml",
     "qml/components/PackageDelegate.qml",
     "qml/components/QueueDelegate.qml",
     "qml/components/MirrorDelegate.qml",
