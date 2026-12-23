@@ -22,6 +22,7 @@ const QML_FILES: &[&str] = &[
     "qml/components/MainToolBar.qml",
     "qml/components/ColumnGrip.qml",
     "qml/components/PackagesList.qml",
+    "qml/components/PackagesFooter.qml",
     "qml/components/PackageDelegate.qml",
     "qml/components/QueueDelegate.qml",
     "qml/components/MirrorDelegate.qml",
