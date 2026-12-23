@@ -63,7 +63,7 @@ trap 'rm -rf "$WORK"' EXIT INT TERM
 # Rust files whose `key()` returns i18n keys.
 TRUSTED_FILES="
 kxbps-core/src/probe.rs
-kxbps-core/src/mirror_config.rs
+kxbps-core/src/mirror_config/mod.rs
 kxbps-core/src/mirror_apply/mod.rs
 kxbps-core/src/store/mod.rs
 kxbps-core/src/transaction/mod.rs
