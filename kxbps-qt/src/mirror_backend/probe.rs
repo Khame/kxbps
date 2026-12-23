@@ -197,3 +197,35 @@ pub fn helper_state(helper: &Path, policy: &Path) -> HelperState {
     }
     HelperState::Ready
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse_arch;
+
+    #[test]
+    fn repo_arch_accepts_safe_names() {
+        for arch in ["x86_64", "x86_64-musl", "aarch64", "armv7l-musl"] {
+            assert_eq!(parse_arch(arch).as_deref(), Some(arch));
+            assert_eq!(parse_arch(&format!("{arch}\n")).as_deref(), Some(arch));
+        }
+    }
+
+    #[test]
+    fn repo_arch_rejects_unsafe_names() {
+        for raw in [
+            "",
+            "\n",
+            "x86_64\n\n",
+            "../evil",
+            "../evil\n",
+            "x86/../tmp",
+            "a b",
+            "a\tb",
+            "a\nb",
+            "a\x1bb",
+            "a\x7fb",
+        ] {
+            assert_eq!(parse_arch(raw), None, "{raw:?}");
+        }
+    }
+}
