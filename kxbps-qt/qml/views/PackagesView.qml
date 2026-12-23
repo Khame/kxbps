@@ -37,7 +37,7 @@ Item {
     }
 
     // Form follows the real width.
-    readonly property real tableWidth: Math.max(0, list.width - view.listScrollBarSpace)
+    readonly property real tableWidth: Math.max(0, packagesList.listView.width - view.listScrollBarSpace)
     // The queue is changes, not packages.
     readonly property bool queueMode: view.packages !== null
                                       && view.packages.filter === "queued"
@@ -129,7 +129,7 @@ Item {
                    view.tableWidth - view.rowWidth(view.sizedColumns("name")) - view.gutter)
 
     // Room for the visible scrollbar.
-    readonly property real listScrollBarSpace: listBar.visible ? listBar.width : 0
+    readonly property real listScrollBarSpace: packagesList.scrollBar.visible ? packagesList.scrollBar.width : 0
 
     // Pane beside the table.
     readonly property real detailsWidth: Math.max(Kirigami.Units.gridUnit * 24,
@@ -176,12 +176,12 @@ Item {
         target: view.packages
 
         function onFilterChanged() {
-            list.currentIndex = -1
+            packagesList.listView.currentIndex = -1
             view.clearSelection()
         }
 
         function onSearchChanged() {
-            list.currentIndex = -1
+            packagesList.listView.currentIndex = -1
             view.clearSelection()
         }
     }
@@ -514,263 +514,9 @@ Item {
             }
         }
 
-        // One box, full-height bars.
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.minimumHeight: 0
-            visible: !view.queueMode
-
-            ColumnLayout {
-                anchors.fill: parent
-                spacing: 0
-
-                // The header is a fixed sibling.
-                Item {
-                    id: headerRow
-                    Layout.fillWidth: true
-                    Layout.rightMargin: view.listScrollBarSpace
-                    Layout.preferredHeight: view.headerHeight
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: Kirigami.Theme.alternateBackgroundColor
-                    }
-
-                    Kirigami.Separator {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        // Must match the delegate's insets.
-                        anchors.leftMargin: Kirigami.Units.mediumSpacing
-                        anchors.rightMargin: Kirigami.Units.mediumSpacing
-                        spacing: view.gutter
-
-                        // The header needs the checkbox width.
-                        Item {
-                            Layout.preferredWidth: view.checkWidth
-                            Layout.minimumWidth: view.checkWidth
-                            Layout.maximumWidth: view.checkWidth
-                        }
-
-                        QQC2.Label {
-                            Layout.preferredWidth: view.effectiveNameWidth
-                            Layout.minimumWidth: view.effectiveNameWidth
-                            Layout.maximumWidth: view.effectiveNameWidth
-                            rightPadding: Kirigami.Units.smallSpacing
-                            text: i18nd("kxbps", "Package")
-                            font.bold: true
-                            color: Kirigami.Theme.disabledTextColor
-                            elide: Text.ElideRight
-
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: {
-                                    const already = view.packages.sort === "name"
-                                    view.packages.sort = "name"
-                                    view.packages.sortDescending = already
-                                                                   ? !view.packages.sortDescending : false
-                                }
-                            }
-                        }
-
-                        QQC2.Label {
-                            visible: view.rowLayout === PackageDelegate.Wide
-                            Layout.preferredWidth: view.descriptionWidth
-                            Layout.minimumWidth: view.descriptionWidth
-                            Layout.maximumWidth: view.descriptionWidth
-                            rightPadding: Kirigami.Units.smallSpacing
-                            text: i18nd("kxbps", "Description")
-                            font.bold: true
-                            color: Kirigami.Theme.disabledTextColor
-                            elide: Text.ElideRight
-                        }
-
-                        QQC2.Label {
-                            visible: view.rowLayout !== PackageDelegate.Narrow
-                            Layout.preferredWidth: view.installedWidth
-                            Layout.minimumWidth: view.installedWidth
-                            Layout.maximumWidth: view.installedWidth
-                            horizontalAlignment: Text.AlignRight
-                            text: i18nd("kxbps", "Installed")
-                            font.bold: true
-                            color: Kirigami.Theme.disabledTextColor
-                            rightPadding: Kirigami.Units.smallSpacing
-                        }
-
-                        QQC2.Label {
-                            visible: view.showAvailable
-                            Layout.preferredWidth: view.availableColumnWidth
-                            Layout.minimumWidth: view.availableColumnWidth
-                            Layout.maximumWidth: view.availableColumnWidth
-                            horizontalAlignment: Text.AlignRight
-                            text: i18nd("kxbps", "Available")
-                            font.bold: true
-                            color: Kirigami.Theme.disabledTextColor
-                            rightPadding: Kirigami.Units.smallSpacing
-                        }
-
-                        QQC2.Label {
-                            visible: view.rowLayout !== PackageDelegate.Narrow
-                            Layout.preferredWidth: view.sizeWidth
-                            Layout.minimumWidth: view.sizeWidth
-                            Layout.maximumWidth: view.sizeWidth
-                            horizontalAlignment: Text.AlignRight
-                            text: i18nd("kxbps", "Size")
-                            font.bold: true
-                            color: Kirigami.Theme.disabledTextColor
-                            // A word needs a small inset.
-                            rightPadding: Kirigami.Units.smallSpacing
-
-                            // The model sorts every candidate.
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: {
-                                    const already = view.packages.sort === "size"
-                                    view.packages.sort = "size"
-                                    view.packages.sortDescending = already
-                                                                   ? !view.packages.sortDescending : true
-                                }
-                            }
-                        }
-
-                        QQC2.Label {
-                            visible: view.rowLayout === PackageDelegate.Wide
-                            Layout.preferredWidth: view.downloadWidth
-                            Layout.minimumWidth: view.downloadWidth
-                            Layout.maximumWidth: view.downloadWidth
-                            horizontalAlignment: Text.AlignRight
-                            text: i18nd("kxbps", "Download")
-                            font.bold: true
-                            color: Kirigami.Theme.disabledTextColor
-                            rightPadding: Kirigami.Units.smallSpacing
-                        }
-
-                    }
-                }
-
-                // One grid for header and list.
-                ListView {
-                    id: list
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 0
-                    clip: true
-                    model: view.packages
-                    currentIndex: -1
-                    // Arrow keys move the selection.
-                    onCurrentItemChanged: view.select(currentItem)
-                    Keys.onDeletePressed: view.removeSelectedFromQueue()
-                    // A reset drops the current row.
-                    onCountChanged: {
-                        if (currentIndex >= count) {
-                            currentIndex = -1
-                        }
-                    }
-                    QQC2.ScrollBar.vertical: QQC2.ScrollBar {
-                        id: listBar
-                        policy: QQC2.ScrollBar.AsNeeded
-                    }
-
-
-                    delegate: PackageDelegate {
-                        width: list.width - view.listScrollBarSpace
-                        installedBackend: view.installedBackend
-                        layout: view.rowLayout
-                        checkWidth: view.checkWidth
-                        gutter: view.gutter
-                        nameWidth: view.effectiveNameWidth
-                        descriptionWidth: view.descriptionWidth
-                        installedWidth: view.installedWidth
-                        availableColumnWidth: view.availableColumnWidth
-                        showAvailable: view.showAvailable
-                        sizeWidth: view.sizeWidth
-                        downloadWidth: view.downloadWidth
-                        selected: view.selectedName === packageName
-                                  && view.selectedPkgver === packagePkgver
-                        onClicked: {
-                            view.select(this)
-                            list.currentIndex = index
-                        }
-                    }
-
-                    // The empty state stays centred.
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        width: parent.width - Kirigami.Units.largeSpacing * 2
-                        visible: view.packages.count === 0
-                        spacing: Kirigami.Units.smallSpacing
-
-                        Kirigami.Icon {
-                            source: "settings"
-                            isMask: true
-                            color: Kirigami.Theme.disabledTextColor
-                            implicitWidth: Kirigami.Units.iconSizes.medium
-                            implicitHeight: Kirigami.Units.iconSizes.medium
-                            Layout.alignment: Qt.AlignHCenter
-                            visible: view.listLoading
-                            Accessible.ignored: true
-
-                            RotationAnimator on rotation {
-                                running: parent.visible
-                                from: 0
-                                to: 360
-                                duration: 2500
-                                loops: Animation.Infinite
-                            }
-                        }
-
-                        QQC2.Label {
-                            Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.WordWrap
-                            color: Kirigami.Theme.disabledTextColor
-                            text: view.listLoading
-                                  ? (view.packages.search.length > 0
-                                     ? i18nd("kxbps", "Searching the repositories…")
-                                     : i18nd("kxbps", "Loading the package list…"))
-                                  : view.emptyText()
-                        }
-                    }
-                }
-
-            }
-
-            // One bar per column edge.
-            Item {
-                id: gripLayer
-                anchors.top: parent.top
-                anchors.left: parent.left
-                width: view.tableWidth
-                height: view.headerHeight
-                z: 10
-
-                Repeater {
-                    // A fixed list, so bars persist.
-                    model: ["name", "description", "installed", "available", "size"]
-
-                    ColumnGrip {
-                        packagesView: view
-                        readonly property var self: view.columnInfo(modelData)
-                        readonly property var neighbour: view.nextColumnInfo(modelData)
-
-                        visible: self !== null
-                        x: view.columnEdge(modelData) - width / 2
-                        column: modelData
-                        value: self === null ? 0 : self.width
-                        minimum: self === null ? 0 : self.minimum
-                        maximum: self === null ? 0 : self.maximum
-                        nextColumn: neighbour === null ? "" : neighbour.key
-                        nextValue: neighbour === null ? 0 : neighbour.width
-                        nextMinimum: neighbour === null ? 0 : neighbour.minimum
-                        nextMaximum: neighbour === null ? 0 : neighbour.maximum
-                    }
-                }
-            }
+        PackagesList {
+            id: packagesList
+            packagesView: view
         }
 
         // Footer: what the list shows.
