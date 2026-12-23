@@ -70,6 +70,9 @@ kxbps-core/src/transaction/mod.rs
 kxbps-qt/src/plan_backend.rs
 kxbps-qt/src/job_backend.rs
 kxbps-qt/src/mirror_backend.rs
+kxbps-qt/src/mirror_backend/probe.rs
+kxbps-qt/src/mirror_backend/system.rs
+kxbps-qt/src/mirror_backend/repo.rs
 kxbps-qt/src/xbps_snapshot.rs
 kxbps-qt/src/xbps_plan.rs
 "
