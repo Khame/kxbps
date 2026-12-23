@@ -8,16 +8,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 
+#[cfg(test)]
+use crate::xbps_bridge::StreamEnd;
 use cxx_qt::casting::Upcast;
 use cxx_qt::{CxxQtType, QObject, Threading};
 use cxx_qt_lib::{QList, QObjectMutPtr, QString};
-use kxbps_core::history::HistoryEntry;
 use kxbps_core::transaction::Outcome;
 #[cfg(test)]
 use kxbps_core::{PlanItem, TransactionPlan};
 use serde::{Deserialize, Serialize};
-
-use crate::xbps_bridge::StreamEnd;
 
 /// C++ alias name for `pendingLines`.
 #[allow(non_camel_case_types)]
@@ -50,6 +49,11 @@ use verdict::{
     Reload, busy_verdict, logged_commands, marks_cache_stale, plan_repo_verdict, reload_for,
     reloads_after_failure, success_log_lines, tells_the_page,
 };
+
+#[path = "job_backend/history.rs"]
+mod history;
+use history::record_history;
+pub use history::{history_entry, pump, run_sequence};
 
 #[cxx_qt::bridge]
 pub mod qobject {
@@ -402,117 +406,6 @@ impl Job {
             job.finish(&QString::from(json.as_str()));
         }));
     }
-}
-
-/// One settled history entry.
-pub fn history_entry(
-    started_at: i64,
-    ended_at: i64,
-    commands: &[Vec<String>],
-    items_json: &str,
-    verdict: &Verdict,
-) -> HistoryEntry {
-    HistoryEntry {
-        started_at,
-        duration_ms: ended_at.saturating_sub(started_at),
-        commands: commands.to_vec(),
-        items: serde_json::from_str(items_json).unwrap_or_default(),
-        exit_code: verdict.exit_code,
-        failed: verdict.failed,
-        cancelled: verdict.cancelled,
-        timed_out: verdict.key == keys::TIMED_OUT,
-    }
-}
-
-/// Writes the settled job to history.
-fn record_history(job: &JobBackendRust, verdict: &Verdict) {
-    if job.started_at == 0 {
-        // Nothing ran; nothing to remember.
-        return;
-    }
-    let Ok(dir) = kxbps_core::store::data_dir() else {
-        return;
-    };
-    let entry = history_entry(
-        job.started_at,
-        crate::installed_backend::now_ms(),
-        &job.commands,
-        &job.items_json,
-        verdict,
-    );
-    let _ = kxbps_core::history::record_at(&dir, entry);
-}
-
-/// End of the command sequence.
-pub fn run_sequence<F>(commands: &[Vec<String>], mut run: F) -> End
-where
-    F: FnMut(&[String]) -> StreamEnd,
-{
-    let mut end = End::Exit { code: 0 };
-    for argv in commands {
-        let result = run(argv);
-        // Timeout always ends.
-        let keep_going = matches!(&result, StreamEnd::Exited { code: 0 });
-        end = match result {
-            StreamEnd::StartFailed { program } => End::StartFailed {
-                missing_pkexec: program.ends_with("pkexec"),
-            },
-            StreamEnd::TimedOut { code } => End::TimedOut { code },
-            StreamEnd::Signalled { code } => End::Signalled { code },
-            StreamEnd::Exited { code } => End::Exit { code },
-        };
-        if !keep_going {
-            break;
-        }
-    }
-    end
-}
-
-/// Worker thread; runs commands in order.
-pub fn pump<F>(job: Arc<Job>, commands: &[Vec<String>], mut run: F)
-where
-    F: FnMut(
-        &[String],
-        Box<dyn Fn() -> bool>,
-        Box<dyn Fn() + Send>,
-        Box<dyn Fn() + Send>,
-        Box<dyn Fn(&str) + Send>,
-    ) -> StreamEnd,
-{
-    // A pre-spawn cancel stops before polkit asks.
-    if job.cancelled() {
-        job.finish(End::Cancelled);
-        return;
-    }
-
-    let end = run_sequence(commands, |argv| {
-        // `cancellable` is true only before spawn.
-        let may_start: Box<dyn Fn() -> bool> = {
-            let job = Arc::clone(&job);
-            Box::new(move || !job.cancelled())
-        };
-        let spawned: Box<dyn Fn() + Send> = {
-            let job = Arc::clone(&job);
-            Box::new(move || job.note_spawned())
-        };
-        let timed_out: Box<dyn Fn() + Send> = {
-            let job = Arc::clone(&job);
-            Box::new(move || job.note_timed_out())
-        };
-        let line: Box<dyn Fn(&str) + Send> = {
-            let job = Arc::clone(&job);
-            Box::new(move |line: &str| job.line(line))
-        };
-        run(argv, may_start, spawned, timed_out, line)
-    });
-    // A pre-spawn cancel reports -1.
-    let end = if job.cancelled() && !job.spawned.load(Ordering::SeqCst) {
-        End::Cancelled
-    } else {
-        end
-    };
-    // A slow GUI must not drop the finish.
-    job.finish(end);
 }
 
 impl cxx_qt::Constructor<(QString, QObjectMutPtr)> for qobject::JobBackend {
