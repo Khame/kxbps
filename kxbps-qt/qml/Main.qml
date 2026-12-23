@@ -1544,8 +1544,10 @@ Kirigami.ApplicationWindow {
                     }
                 }
 
-                StatusStrip {
+                StatusStripHost {
                     Layout.fillWidth: true
+                    root: root
+                    logDrawer: logDrawer
                     job: root.job
                     jobLabel: root.jobLabel
                     jobLabelIsDiagnostic: root.jobLabelIsDiagnostic
@@ -1557,12 +1559,6 @@ Kirigami.ApplicationWindow {
                     checkIsError: !installedBackend.checking
                                   && installedBackend.checkErrorKey.length > 0
                     logOpen: logDrawer.expanded
-                    onCancelRequested: {
-                        if (root.job !== null) {
-                            root.job.cancel()
-                        }
-                    }
-                    onLogToggleRequested: logDrawer.toggleExpanded()
                 }
 
                 LogDrawer {
