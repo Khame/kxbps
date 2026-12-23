@@ -3,6 +3,28 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses semantic versioning.
 
+## [0.14.3] - 2026-12-23
+
+### Fixed
+
+- Adding a repository signed by an unknown key asks for confirmation before
+  the key is imported.
+- Update check reports offline when no repository can be opened and keeps
+  the last list.
+- A transaction refused because the `xbps` package must be updated first
+  shows the xbps message; extra `repository=` lines in a config survive a
+  mirror switch.
+- Search keeps one hit per package name, the newest version.
+- Error messages use a readable red in light and dark themes.
+- Row action buttons fit inside their rows.
+
+### Security
+
+- Control characters in repository URLs are refused and the helper
+  architecture is validated; probe directories are private, repository
+  files use O_EXCL and config backups are written without following
+  symlinks.
+
 ## [0.14.2] - 2026-12-18
 
 ### Fixed
