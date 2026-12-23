@@ -1,4 +1,8 @@
-const MAIN: &str = include_str!("../../qml/Main.qml");
+const MAIN: &str = concat!(
+    include_str!("../../qml/Main.qml"),
+    "\n",
+    include_str!("../../qml/components/MainToolBar.qml")
+);
 const PLAN: &str = include_str!("../../qml/components/PlanDialog.qml");
 const STRIP: &str = include_str!("../../qml/components/StatusStrip.qml");
 const PACKAGES: &str = include_str!("../../qml/views/PackagesView.qml");
