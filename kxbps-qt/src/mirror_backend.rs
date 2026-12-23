@@ -1139,9 +1139,21 @@ fn repo_arch() -> String {
         .arg("arch")
         .output()
         .ok()
-        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
-        .filter(|arch| !arch.is_empty());
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .and_then(|stdout| parse_arch(&stdout));
     arch.unwrap_or_else(|| std::env::consts::ARCH.to_owned())
+}
+
+fn parse_arch(stdout: &str) -> Option<String> {
+    let arch = stdout.strip_suffix('\n').unwrap_or(stdout);
+    if arch.is_empty()
+        || !arch
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
+    {
+        return None;
+    }
+    Some(arch.to_owned())
 }
 
 /// One repo probe.
@@ -1555,5 +1567,37 @@ Epsilon|https://epsilon.example/voidlinux/|EU|Epsilonland|2
         assert!(apply.finish());
         assert!(apply.start(true), "the next apply is accepted");
         assert!(apply.is_busy());
+    }
+}
+
+#[cfg(test)]
+mod arch_tests {
+    use super::parse_arch;
+
+    #[test]
+    fn repo_arch_accepts_safe_names() {
+        for arch in ["x86_64", "x86_64-musl", "aarch64", "armv7l-musl"] {
+            assert_eq!(parse_arch(arch).as_deref(), Some(arch));
+            assert_eq!(parse_arch(&format!("{arch}\n")).as_deref(), Some(arch));
+        }
+    }
+
+    #[test]
+    fn repo_arch_rejects_unsafe_names() {
+        for raw in [
+            "",
+            "\n",
+            "x86_64\n\n",
+            "../evil",
+            "../evil\n",
+            "x86/../tmp",
+            "a b",
+            "a\tb",
+            "a\nb",
+            "a\x1bb",
+            "a\x7fb",
+        ] {
+            assert_eq!(parse_arch(raw), None, "{raw:?}");
+        }
     }
 }
