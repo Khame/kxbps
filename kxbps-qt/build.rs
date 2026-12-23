@@ -31,6 +31,7 @@ const QML_FILES: &[&str] = &[
     "qml/components/CacheSection.qml",
     "qml/components/PlanDialog.qml",
     "qml/components/BlockedDialog.qml",
+    "qml/components/BlockedDialogHost.qml",
     "qml/components/AboutDialog.qml",
     "qml/components/AboutDialogHost.qml",
     "qml/components/RestartDialog.qml",
