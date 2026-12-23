@@ -1481,6 +1481,84 @@ fn a_failed_check_keeps_the_list_and_reports_the_error() {
 }
 
 #[test]
+fn an_unreachable_check_reports_offline_and_keeps_the_list() {
+    let remote = concat!(
+        r#"{"exitCode":0,"stdout":"","stderr":"#,
+        r#""ERROR: failed to open repository: https://a/current: Input/output error\nERROR: failed to open repository: https://b/current: Input/output error\n","timedOut":false}"#
+    );
+    let (invoke, _, _) = check_transport(remote.to_owned());
+    let installed = installed_set();
+    let before = update_entry("vim", "9.2.1500_1");
+    let mut store = store_with(&installed, Vec::new());
+    store.replace_updates(vec![before.clone()]);
+    store.set_pref_last_check_at(1_699_999_999_000);
+    let mut backend = InstalledBackendRust {
+        store,
+        snapshot: Some(Snapshot {
+            updates: vec![before.clone()],
+            ..store_snapshot(&installed)
+        }),
+        invoke,
+        ..Default::default()
+    };
+
+    let status = backend.run_check(true, 1_700_000_000_000);
+
+    assert_eq!(
+        backend.store.pending_updates(),
+        [before],
+        "an unreachable check must not touch the list"
+    );
+    assert_eq!(status.key, "checkOffline");
+    assert_eq!(status.args, vec![String::from("1000")]);
+    assert_eq!(
+        backend.store.prefs.last_check_at, 1_699_999_999_000,
+        "a failed check does not move the last successful check"
+    );
+    assert_eq!(
+        backend.check_error_key.to_string(),
+        "checkOffline",
+        "the strip uses the offline sentence"
+    );
+    assert!(!backend.checking);
+}
+
+#[test]
+fn an_unreachable_check_retries_once() {
+    let calls = Arc::new(Mutex::new(0usize));
+    let seen = calls.clone();
+    let invoke: SharedInvoke = Arc::new(move |request: &str, _timeout: u32| {
+        if request.contains("\"-L\"") {
+            return ok_reply("  10 https://a/current (RSA signed)\n");
+        }
+        let mut count = seen.lock().expect("lock");
+        *count += 1;
+        if *count == 1 {
+            exit_reply(
+                0,
+                "",
+                "ERROR: failed to open repository: https://a/current: Input/output error\n",
+            )
+        } else {
+            ok_reply("vim-9.2.2000_1 update x86_64 https://r/current 10 20\n")
+        }
+    });
+    let installed = installed_set();
+    let mut backend = InstalledBackendRust {
+        store: store_with(&installed, Vec::new()),
+        snapshot: Some(store_snapshot(&installed)),
+        invoke,
+        ..Default::default()
+    };
+
+    let status = backend.run_check(true, 1_700_000_000_000);
+
+    assert_eq!(*calls.lock().expect("lock"), 2, "one retry, no more");
+    assert_eq!(status.key, "checkUpdatesFound");
+    assert_eq!(backend.store.pending_updates().len(), 1);
+}
+
+#[test]
 fn a_successful_check_replaces_the_list_and_stamps_the_time() {
     let remote = r#"{"exitCode":0,"stdout":"vim-9.2.2000_1 update x86_64 https://r/current 10 20\n","stderr":"","timedOut":false}"#;
     let (invoke, calls, seen) = check_transport(remote.to_owned());

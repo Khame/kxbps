@@ -613,7 +613,7 @@ impl InstalledBackendRust {
         }
         self.checking = true;
         let invoke = self.invoke.clone();
-        let (result, lines) = check_remote(&*invoke);
+        let (result, lines) = check_remote(&*invoke, std::time::Duration::ZERO);
         self.checking = false;
         self.append_check_lines(&lines);
         let age = self.check_age(now);
@@ -633,6 +633,10 @@ impl InstalledBackendRust {
                     CheckOutcome::Updates { count }
                 };
                 check_status(&outcome, &age)
+            }
+            Err(SnapshotError::Unreachable { .. }) => {
+                self.finish_check_error("checkOffline");
+                check_status(&CheckOutcome::Offline, &age)
             }
             Err(SnapshotError::Repositories {
                 failed,

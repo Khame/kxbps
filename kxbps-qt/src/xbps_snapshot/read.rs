@@ -116,18 +116,35 @@ fn judge_remote(
             reason: output.stderr.trim().to_owned(),
         });
     }
-    let errors: Vec<&str> = output
+    let mut errors: Vec<&str> = Vec::new();
+    for line in output
         .stderr
         .lines()
         .map(str::trim)
         .filter(|line| line.starts_with("ERROR"))
-        .collect();
+    {
+        if !errors.contains(&line) {
+            errors.push(line);
+        }
+    }
     if let Some(first) = errors.first() {
         eprintln!("kxbps: {program} -M: {first}");
         // Jeden błąd na repozytorium.
         // `total` came from `-L`; clamp failures.
         let failed = errors.len();
+        let known_total = total;
         let total = total.max(failed);
+        let all_open = errors
+            .iter()
+            .all(|line| line.contains("failed to open repository"));
+        if all_open && failed >= known_total {
+            return Err(SnapshotError::Unreachable {
+                program,
+                failed,
+                total,
+                detail: (*first).to_owned(),
+            });
+        }
         return Err(SnapshotError::Repositories {
             program,
             failed,

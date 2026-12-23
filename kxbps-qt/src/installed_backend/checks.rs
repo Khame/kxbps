@@ -6,6 +6,7 @@
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use cxx_qt::CxxQtType;
 use cxx_qt::Threading;
@@ -76,7 +77,7 @@ impl qobject::InstalledBackend {
         let current = self.check_generation.clone();
         let invoke = self.invoke.clone();
         std::thread::spawn(move || {
-            let (result, lines) = check_remote(&*invoke);
+            let (result, lines) = check_remote(&*invoke, RETRY_DELAY);
             thread
                 .queue(move |backend| {
                     backend.finish_check(generation, &current, now, result, lines)
@@ -120,6 +121,10 @@ impl qobject::InstalledBackend {
                         CheckOutcome::Updates { count }
                     };
                     check_status(&outcome, &age)
+                }
+                Err(SnapshotError::Unreachable { .. }) => {
+                    data.check_error_key = QString::from("checkOffline");
+                    check_status(&CheckOutcome::Offline, &age)
                 }
                 Err(SnapshotError::Repositories {
                     failed,
@@ -181,8 +186,14 @@ impl qobject::InstalledBackend {
     }
 }
 
+/// Delay before one retry.
+const RETRY_DELAY: Duration = Duration::from_secs(2);
+
 /// Reads repository count then updates.
-pub(super) fn check_remote(invoke: &crate::xbps_snapshot::Invoke) -> CheckAnswer {
+pub(super) fn check_remote(
+    invoke: &crate::xbps_snapshot::Invoke,
+    retry_delay: Duration,
+) -> CheckAnswer {
     // Two commands: count then update list.
     let mut lines = Vec::new();
     let repos = repos_argv();
@@ -201,7 +212,16 @@ pub(super) fn check_remote(invoke: &crate::xbps_snapshot::Invoke) -> CheckAnswer
     };
     let updates = read_remote_updates_logged(invoke, total);
     lines.extend(updates.lines);
-    (updates.result, lines)
+    let result = match updates.result {
+        Err(SnapshotError::Unreachable { .. }) => {
+            std::thread::sleep(retry_delay);
+            let retry = read_remote_updates_logged(invoke, total);
+            lines.extend(retry.lines);
+            retry.result
+        }
+        result => result,
+    };
+    (result, lines)
 }
 
 /// One check answer: list or failure.

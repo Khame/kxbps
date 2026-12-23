@@ -96,6 +96,13 @@ pub enum SnapshotError {
         line: usize,
         text: String,
     },
+    /// All repositories failed to open.
+    Unreachable {
+        program: String,
+        failed: usize,
+        total: usize,
+        detail: String,
+    },
     /// Fresh check: a repository failed.
     Repositories {
         program: String,
@@ -117,6 +124,7 @@ impl SnapshotError {
             Self::Timeout { .. } => "errorXbpsTimeout",
             Self::Exit { .. } => "errorXbpsExit",
             Self::Output { .. } => "errorXbpsOutput",
+            Self::Unreachable { .. } => kxbps_core::offline_key(),
             Self::Repositories { .. } => "checkRepositoriesFailed",
             Self::Empty { .. } => "errorXbpsEmpty",
             Self::Reply { .. } => "errorXbpsReply",
@@ -141,6 +149,7 @@ impl SnapshotError {
                 line,
                 text,
             } => vec![program.clone(), line.to_string(), text.clone()],
+            Self::Unreachable { .. } => Vec::new(),
             Self::Repositories {
                 failed,
                 total,
@@ -168,6 +177,15 @@ impl std::fmt::Display for SnapshotError {
                 line,
                 text,
             } => write!(f, "{program} printed an unparsable line {line}: {text:?}"),
+            Self::Unreachable {
+                program,
+                failed,
+                total,
+                detail,
+            } => write!(
+                f,
+                "{program} could not open {failed} of {total} repositories: {detail}"
+            ),
             Self::Repositories {
                 program,
                 failed,

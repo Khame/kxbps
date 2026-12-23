@@ -130,7 +130,7 @@ fn a_failing_repository_fails_the_check_even_with_exit_zero() {
 }
 
 #[test]
-fn every_repository_failing_reports_the_count() {
+fn every_repository_failing_to_open_is_unreachable() {
     let reply = reply_of(
         0,
         "",
@@ -139,11 +139,116 @@ fn every_repository_failing_reports_the_count() {
         false,
     );
     let error = read_remote_updates(&fixed(reply), 2).expect_err("both repos failed");
+    match &error {
+        SnapshotError::Unreachable {
+            failed,
+            total,
+            detail,
+            ..
+        } => {
+            assert_eq!((*failed, *total), (2, 2));
+            assert_eq!(
+                detail,
+                "ERROR: failed to open repository: https://a/current: Input/output error"
+            );
+        }
+        other => panic!("expected unreachable, got {other:?}"),
+    }
+    assert_eq!(error.key(), "checkOffline");
+}
+
+#[test]
+fn one_open_failure_among_six_stays_a_repository_error() {
+    let reply = reply_of(
+        0,
+        "",
+        "ERROR: failed to open repository: https://a/current: Input/output error\n",
+        false,
+    );
+    let error = read_remote_updates(&fixed(reply), 6).expect_err("one of six failed");
+    match error {
+        SnapshotError::Repositories { failed, total, .. } => {
+            assert_eq!((failed, total), (1, 6));
+        }
+        other => panic!("expected the repository error, got {other:?}"),
+    }
+}
+
+#[test]
+fn duplicate_open_failure_lines_count_once() {
+    let reply = reply_of(
+        0,
+        "",
+        "ERROR: failed to open repository: https://a/current: Input/output error\n\
+         ERROR: failed to open repository: https://a/current: Input/output error\n",
+        false,
+    );
+    let error = read_remote_updates(&fixed(reply), 2).expect_err("one of two failed");
+    match error {
+        SnapshotError::Repositories { failed, total, .. } => {
+            assert_eq!((failed, total), (1, 2));
+        }
+        other => panic!("expected the repository error, got {other:?}"),
+    }
+}
+
+#[test]
+fn an_open_failure_next_to_another_error_stays_a_repository_error() {
+    let reply = reply_of(
+        0,
+        "",
+        "ERROR: failed to open repository: https://a/current: Input/output error\n\
+         ERROR: signature verification failed: https://b/current\n",
+        false,
+    );
+    let error = read_remote_updates(&fixed(reply), 2).expect_err("both failed");
     match error {
         SnapshotError::Repositories { failed, total, .. } => {
             assert_eq!((failed, total), (2, 2));
         }
         other => panic!("expected the repository error, got {other:?}"),
+    }
+}
+
+#[test]
+fn signature_errors_on_every_repository_stay_a_repository_error() {
+    let reply = reply_of(
+        0,
+        "",
+        "ERROR: signature verification failed: https://a/current\n\
+         ERROR: signature verification failed: https://b/current\n",
+        false,
+    );
+    let error = read_remote_updates(&fixed(reply), 2).expect_err("both failed");
+    assert!(matches!(error, SnapshotError::Repositories { .. }));
+}
+
+#[test]
+fn a_localized_open_failure_is_still_unreachable() {
+    let reply = reply_of(
+        0,
+        "",
+        "ERROR: failed to open repository: https://a/current: Błąd wejścia/wyjścia\n",
+        false,
+    );
+    let error = read_remote_updates(&fixed(reply), 1).expect_err("the only repo failed");
+    assert!(matches!(error, SnapshotError::Unreachable { .. }));
+}
+
+#[test]
+fn an_unknown_repository_count_still_reaches_unreachable() {
+    let reply = reply_of(
+        0,
+        "",
+        "ERROR: failed to open repository: https://a/current: Input/output error\n",
+        false,
+    );
+    let error = read_remote_updates(&fixed(reply), 0).expect_err("the repo failed");
+    match error {
+        SnapshotError::Unreachable { failed, total, .. } => {
+            assert_eq!((failed, total), (1, 1));
+        }
+        other => panic!("expected unreachable, got {other:?}"),
     }
 }
 
