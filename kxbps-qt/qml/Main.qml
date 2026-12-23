@@ -824,14 +824,10 @@ Kirigami.ApplicationWindow {
         appBackend: appBackend
     }
 
-    RestartDialog {
+    RestartDialogHost {
         id: restartDialog
         installedBackend: installedBackend
-        onRestartRequested: {
-            // Flag first, or closing hides it.
-            root.quitting = true
-            Qt.quit()
-        }
+        windowRoot: root
     }
 
     Connections {
