@@ -546,4 +546,5 @@ impl qobject::MirrorBackend {
 }
 
 #[cfg(test)]
+#[path = "mirror_backend/tests.rs"]
 mod tests;

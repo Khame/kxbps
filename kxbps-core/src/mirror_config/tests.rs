@@ -578,7 +578,7 @@ fn open_backup_refuses_a_symlink() {
     let backup = dir.join("backup.kxbps-bak");
     symlink(&target, &backup).expect("symlink");
 
-    assert!(open_backup(&backup).is_err());
+    assert!(super::io::open_backup(&backup).is_err());
     assert_eq!(fs::read(&target).expect("target read"), b"untouched");
     let _ = fs::remove_dir_all(&dir);
 }
@@ -589,7 +589,7 @@ fn open_backup_truncates_and_rewrites_an_existing_file() {
     let backup = dir.join("backup.kxbps-bak");
     fs::write(&backup, b"old bytes longer").expect("old backup");
 
-    let mut file = open_backup(&backup).expect("open backup");
+    let mut file = super::io::open_backup(&backup).expect("open backup");
     file.write_all(b"new").expect("write backup");
     drop(file);
 
@@ -602,7 +602,7 @@ fn open_backup_creates_a_missing_file() {
     let dir = tempdir("open-backup-new");
     let backup = dir.join("backup.kxbps-bak");
 
-    let mut file = open_backup(&backup).expect("open backup");
+    let mut file = super::io::open_backup(&backup).expect("open backup");
     file.write_all(b"created").expect("write backup");
     drop(file);
 

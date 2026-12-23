@@ -193,6 +193,7 @@ fn display(path: &Path) -> String {
     path.display().to_string()
 }
 
+mod io;
 mod parse;
 
 pub use io::{

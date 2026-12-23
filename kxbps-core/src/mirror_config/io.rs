@@ -295,7 +295,7 @@ fn backup_bytes(backup: &Path, bytes: &[u8]) -> Result<(), ConfigError> {
     Ok(())
 }
 
-fn open_backup(path: &Path) -> io::Result<File> {
+pub(super) fn open_backup(path: &Path) -> io::Result<File> {
     OpenOptions::new()
         .write(true)
         .create(true)

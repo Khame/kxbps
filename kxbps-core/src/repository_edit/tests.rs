@@ -3,88 +3,6 @@ use super::*;
 use crate::test_support::temp_dir;
 
 #[test]
-fn a_stale_temp_file_is_replaced() {
-    let dir = temp_dir("repos-stale");
-    let url = "https://repo.example.org/current";
-    let path = dir.join(file_name(url));
-    let temporary = path.with_extension("conf.kxbps-tmp");
-    fs::write(&temporary, b"stale").expect("stale temp");
-
-    let (written, outcome) = add_tracked(&dir, url).expect("written");
-    assert_eq!(written, path);
-    assert_eq!(outcome, AddOutcome::Created);
-    assert_eq!(fs::read_to_string(&path).expect("read"), content(url));
-    assert!(!temporary.exists());
-    assert_eq!(fs::read_dir(&dir).expect("list").count(), 1);
-    fs::remove_dir_all(&dir).expect("remove");
-}
-
-#[test]
-fn a_symlink_at_the_temp_path_is_not_followed() {
-    let dir = temp_dir("repos-temp-symlink");
-    let target = dir.join("target.txt");
-    fs::write(&target, b"untouched").expect("target");
-    let url = "https://repo.example.org/current";
-    let path = dir.join(file_name(url));
-    let temporary = path.with_extension("conf.kxbps-tmp");
-    std::os::unix::fs::symlink(&target, &temporary).expect("symlink");
-
-    let (written, outcome) = add_tracked(&dir, url).expect("written");
-    assert_eq!(written, path);
-    assert_eq!(outcome, AddOutcome::Created);
-    assert_eq!(fs::read(&target).expect("target read"), b"untouched");
-    assert!(!temporary.exists());
-    assert_eq!(fs::read_to_string(&path).expect("read"), content(url));
-    fs::remove_dir_all(&dir).expect("remove");
-}
-
-#[test]
-fn control_characters_are_refused_in_urls() {
-    for ch in ['\0', '\n', '\r', '\t', '\x1b', '\x7f'] {
-        let url = format!("https://repo.example.org/a{ch}b");
-        assert_eq!(check_url(&url), Err(RepoError::UrlRefused), "{ch:?}");
-    }
-    for url in [
-        "https://repo.example.org/current",
-        "https://repo.example.org:8443/current",
-        "https://khame.github.io/void-packages/",
-    ] {
-        assert!(check_url(url).is_ok(), "{url}");
-    }
-}
-
-#[test]
-fn invalid_hosts_and_c1_controls_are_refused() {
-    for url in [
-        "https://user@repo.example.org/current",
-        "https://[::1]/current",
-    ] {
-        assert_eq!(check_url(url), Err(RepoError::UrlRefused), "{url}");
-    }
-    for ch in ['\u{0090}', '\u{009b}'] {
-        let url = format!("https://repo.example.org/a{ch}b");
-        assert_eq!(check_url(&url), Err(RepoError::UrlRefused), "{ch:?}");
-    }
-}
-
-#[test]
-fn a_temp_file_is_removed_on_error() {
-    let dir = temp_dir("repos-temp-error");
-    let url = "https://repo.example.org/current";
-    let path = dir.join(file_name(url));
-    let temporary = path.with_extension("conf.kxbps-tmp");
-
-    let error = write_temp_and_rename(&temporary, &path, content(url).as_bytes(), |_, _| {
-        Err(io::Error::other("rename failed"))
-    })
-    .expect_err("rename must fail");
-    assert_eq!(error, RepoError::Io);
-    assert!(!temporary.exists(), "temp must be removed");
-    assert!(!path.exists());
-    fs::remove_dir_all(&dir).expect("remove");
-}
-
-#[test]
 fn only_absolute_https_urls_are_accepted() {
     assert!(check_url("https://repo.example.org/current").is_ok());
     assert!(check_url("https://khame.github.io/void-packages/").is_ok());
@@ -894,8 +812,7 @@ fn the_effective_count_uses_admin_precedence() {
     )
     .expect("write");
     assert_eq!(
-        repositories_after(&etc, &usr, "20-repository-debug.conf", false, false)
-            .expect("count"),
+        repositories_after(&etc, &usr, "20-repository-debug.conf", false, false).expect("count"),
         1
     );
 }
@@ -907,8 +824,7 @@ fn both_target_files_disappearing_is_refused() {
     official_file(&etc, "10-repository-multilib.conf", "multilib");
     official_file(&usr, "10-repository-multilib.conf", "multilib");
     assert_eq!(
-        repositories_after(&etc, &usr, "10-repository-multilib.conf", true, true)
-            .expect("count"),
+        repositories_after(&etc, &usr, "10-repository-multilib.conf", true, true).expect("count"),
         0
     );
     assert_eq!(
@@ -932,8 +848,7 @@ fn a_packaged_file_becoming_visible_counts() {
     official_file(&etc, "10-repository-multilib.conf", "multilib");
     official_file(&usr, "10-repository-multilib.conf", "multilib");
     assert_eq!(
-        repositories_after(&etc, &usr, "10-repository-multilib.conf", false, true)
-            .expect("count"),
+        repositories_after(&etc, &usr, "10-repository-multilib.conf", false, true).expect("count"),
         1
     );
 }

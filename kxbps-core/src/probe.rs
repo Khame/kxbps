@@ -275,13 +275,6 @@ fn create_probe_dir(path: &Path) -> io::Result<()> {
         .create(path)
 }
 
-fn create_probe_dir(path: &Path) -> io::Result<()> {
-    fs::DirBuilder::new()
-        .recursive(false)
-        .mode(0o700)
-        .create(path)
-}
-
 /// One-use write approval.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RepoApproval {
