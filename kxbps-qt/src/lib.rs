@@ -411,17 +411,8 @@ fn test_hooks() -> bool {
 }
 
 #[cfg(test)]
-mod hook_gate {
-    use super::hooks_enabled;
-    use std::ffi::OsStr;
-
-    #[test]
-    fn release_hooks_need_the_flag() {
-        assert!(hooks_enabled(true, None));
-        assert!(!hooks_enabled(false, None));
-        assert!(hooks_enabled(false, Some(OsStr::new("1"))));
-    }
-}
+#[path = "guards/hook_gate.rs"]
+mod hook_gate;
 
 /// Takes the one-instance lock.
 pub fn acquire_instance(base: &str) -> (Ownership, String) {
@@ -501,95 +492,18 @@ pub fn test_restart_after_start() {
 
 /// The URI lives in four places.
 #[cfg(test)]
-mod uri_guard {
-    /// The literal after `marker`.
-    fn quoted_after(source: &str, marker: &str) -> String {
-        let start = source
-            .find(marker)
-            .unwrap_or_else(|| panic!("`{marker}` not found"))
-            + marker.len();
-        let end = start
-            + source[start..]
-                .find('"')
-                .unwrap_or_else(|| panic!("unterminated literal after `{marker}`"));
-        source[start..end].to_string()
-    }
-
-    #[test]
-    fn module_uri_is_the_same_in_every_literal() {
-        let build_rs = include_str!("../build.rs");
-        let lib_rs = include_str!("lib.rs");
-        let main_rs = include_str!("main.rs");
-        let main_qml = include_str!("../qml/Main.qml");
-
-        let declared = quoted_after(build_rs, "QmlModule::new(\"");
-        let registered = quoted_after(lib_rs, "init_qml_module!(\"");
-        assert_eq!(declared, "org.kde.kxbps");
-        assert_eq!(
-            registered, declared,
-            "the URI `init()` registers differs from the one `build.rs` declares"
-        );
-
-        // Resources sit beolw the dotted URI.
-        let uri_path = declared.replace('.', "/");
-        assert_eq!(
-            quoted_after(main_rs, "QUrl::from(\""),
-            format!("qrc:/qt/qml/{uri_path}/qml/Main.qml"),
-            "the URL `main.rs` loads is not inside the registered module"
-        );
-
-        let import = main_qml
-            .lines()
-            .find(|line| line.trim_start().starts_with(&format!("import {declared}")))
-            .unwrap_or_else(|| panic!("Main.qml does not import {declared}"));
-        assert_eq!(
-            import.trim(),
-            format!("import {declared}"),
-            "Main.qml imports a different module than the one `init()` registers"
-        );
-    }
-}
+#[path = "guards/uri_guard.rs"]
+mod uri_guard;
 
 /// A job changes the installed set.
 #[cfg(test)]
-mod settled_job_guard {
-    #[test]
-    fn a_settled_job_reloads_the_installed_set() {
-        let main_qml = include_str!("../qml/Main.qml");
-        let marker = "function onDoneChanged()";
-        let start = main_qml
-            .find(marker)
-            .unwrap_or_else(|| panic!("Main.qml has no `{marker}`"))
-            + marker.len();
-        let body = &main_qml[start..];
-        let end = body.find("\n    }").expect("the handler never closes");
-        assert!(
-            body[..end].contains("installedBackend.reload()"),
-            "a finished job leaves the update list stale: reload the installed set"
-        );
-    }
-}
+#[path = "guards/settled_job_guard.rs"]
+mod settled_job_guard;
 
 /// The schedule must not reload the snapshot.
 #[cfg(test)]
-mod scheduled_check_guard {
-    const MAIN: &str = include_str!("../qml/Main.qml");
-
-    #[test]
-    fn the_scheduled_check_leaves_the_snapshot_alone() {
-        let marker = "function runScheduledCheck()";
-        let start = MAIN
-            .find(marker)
-            .unwrap_or_else(|| panic!("Main.qml has no `{marker}`"))
-            + marker.len();
-        let body = &MAIN[start..];
-        let end = body.find("\n    }").expect("the function never closes");
-        assert!(
-            !body[..end].contains("installedBackend.reload()"),
-            "the minute timer reloads the whole snapshot"
-        );
-    }
-}
+#[path = "guards/scheduled_check_guard.rs"]
+mod scheduled_check_guard;
 
 /// One operation at a time while applying.
 #[cfg(test)]
