@@ -1,7 +1,11 @@
 const SOURCE: &str = concat!(
     include_str!("../job_backend.rs"),
     "\n",
-    include_str!("../job_backend/tests.rs")
+    include_str!("../job_backend/tests.rs"),
+    "\n",
+    include_str!("../job_backend/landing_tests.rs"),
+    "\n",
+    include_str!("../job_backend/slot_tests.rs")
 );
 
 const TOUCHES: [&str; 7] = [
