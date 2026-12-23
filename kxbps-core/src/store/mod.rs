@@ -10,11 +10,15 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::engine::{Plan, apply_installed};
-use crate::types::{Inst, InstalledMap, Prefs, QueueAction, QueueItem};
+use crate::types::{Inst, InstalledMap, Prefs, QueueItem};
 use crate::xbps::{InstalledPackage, UpdateEntry};
+
+#[cfg(test)]
+use crate::types::QueueAction;
 
 mod io;
 mod prefs;
+mod queue;
 
 use prefs::default_prefs;
 
@@ -290,46 +294,6 @@ impl Store {
     /// Whether unsavved changes are waiting.
     pub fn is_dirty(&self) -> bool {
         self.dirty
-    }
-
-    /// Queues `action`, or removes the same one.
-    pub fn toggle_queue(&mut self, name: &str, action: QueueAction) {
-        let already = self
-            .queue
-            .iter()
-            .any(|item| item.name == name && item.action == action);
-        self.queue.retain(|item| item.name != name);
-        if !already {
-            self.queue.push(QueueItem {
-                name: name.to_string(),
-                action,
-                source: None,
-            });
-        }
-        self.dirty = true;
-    }
-
-    /// Queues a local file; copied on apply.
-    pub fn queue_local_install(&mut self, name: &str, source: PathBuf) {
-        self.queue.retain(|item| item.name != name);
-        self.queue.push(QueueItem {
-            name: name.to_owned(),
-            action: QueueAction::Install,
-            source: Some(source),
-        });
-        self.dirty = true;
-    }
-
-    /// Drops every queued operation.
-    pub fn clear_queue(&mut self) {
-        self.queue.clear();
-        self.dirty = true;
-    }
-
-    /// Droops whatever is queued for `name`.
-    pub fn remove_queued(&mut self, name: &str) {
-        self.queue.retain(|item| item.name != name);
-        self.dirty = true;
     }
 
     /// Selects the mirror for the next run.
