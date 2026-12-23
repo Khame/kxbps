@@ -1561,12 +1561,12 @@ Kirigami.ApplicationWindow {
                     logOpen: logDrawer.expanded
                 }
 
-                LogDrawer {
+                LogDrawerHost {
                     id: logDrawer
                     Layout.fillWidth: true
-                    job: root.job
-                    lines: installedBackend.checkLog
-                    timestamps: prefsBackend.logTimestamps
+                    root: root
+                    installedBackend: installedBackend
+                    prefsBackend: prefsBackend
                 }
             }
         }

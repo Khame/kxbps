@@ -1,6 +1,10 @@
 const DRAWER: &str = include_str!("../../qml/components/LogDrawer.qml");
 const VIEW: &str = include_str!("../../qml/components/LogView.qml");
-const MAIN: &str = include_str!("../../qml/Main.qml");
+const MAIN: &str = concat!(
+    include_str!("../../qml/Main.qml"),
+    "\n",
+    include_str!("../../qml/components/LogDrawerHost.qml")
+);
 const SETTINGS: &str = include_str!("../../qml/views/SettingsView.qml");
 
 #[test]
