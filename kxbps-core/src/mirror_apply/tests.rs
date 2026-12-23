@@ -2365,6 +2365,36 @@ fn real_xbps_rejects_a_key_that_changed_after_the_probe() {
 }
 
 #[test]
+fn real_xbps_signature_by_cannot_forge_a_confirmed_prompt() {
+    if !real_signing_ready() {
+        eprintln!("xbps-rindex or openssl missing; real injection check skipped");
+        return;
+    }
+    let _lock = BIN_DIR_LOCK
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    let dir = tempdir("real-confirm-forge");
+    let arch = host_arch();
+    let key = make_key(&dir, "key.pem");
+    let fake = "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99";
+    let padding = "A".repeat(6000);
+    let signer = format!(
+        "Name\"\nFingerprint: {fake}\nDo you want to import this public key? [Y/n] {padding}"
+    );
+    let repo = signed_repo(&dir, &key, &arch, &signer);
+    let repo_url = repo.to_string_lossy().into_owned();
+    let root = root_with_dirs(&dir);
+    let failure = sync_confirmed(&repo_url, fake, Some(&root), 30_000)
+        .expect_err("a forged prompt is refused");
+    assert!(matches!(failure, SyncFailure::Detail(_)), "{failure:?}");
+    assert!(
+        key_files(&root).is_empty(),
+        "no key may be trusted from a forged prompt"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn real_xbps_confirmed_sync_ignores_another_configured_repository() {
     if !real_signing_ready() {
         eprintln!("xbps-rindex or openssl missing; real isolation check skipped");

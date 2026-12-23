@@ -8,10 +8,9 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
-use std::os::unix::io::FromRawFd;
+use std::os::unix::io::{AsRawFd, FromRawFd};
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use crate::repository_edit::{KeyImport, SyncFailure, valid_fingerprint};
@@ -160,10 +159,7 @@ pub(super) fn sync_confirmed(
     if !valid_fingerprint(fingerprint) {
         return Err(SyncFailure::Detail(String::from("invalid key fingerprint")));
     }
-    let (master, slave) = open_pty().map_err(|error| SyncFailure::Detail(error.to_string()))?;
-    let error_slave = slave
-        .try_clone()
-        .map_err(|error| SyncFailure::Detail(error.to_string()))?;
+    let (mut master, slave) = open_pty().map_err(|error| SyncFailure::Detail(error.to_string()))?;
     let mut command = Command::new(command_path(XBPS_INSTALL));
     command.args(["-S", "-i", "-R", url]);
     if let Some(root) = root {
@@ -172,20 +168,24 @@ pub(super) fn sync_confirmed(
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::from(slave))
-        .stderr(Stdio::from(error_slave))
+        .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| SyncFailure::Detail(error.to_string()))?;
     drop(command);
-    let chunks = spawn_reader(master);
+    let mut stderr = child.stderr.take().expect("stderr pipe");
+    set_nonblocking(master.as_raw_fd()).map_err(|error| SyncFailure::Detail(error.to_string()))?;
+    set_nonblocking(stderr.as_raw_fd()).map_err(|error| SyncFailure::Detail(error.to_string()))?;
     let deadline = Instant::now() + Duration::from_millis(timeout_ms);
     let mut guard = PromptGuard::new(url, fingerprint);
     let mut stdin = child.stdin.take();
-    let mut buffer = Vec::new();
+    let mut stdout_buf = Vec::new();
+    let mut stderr_buf = Vec::new();
     let mut output = Vec::new();
     let mut responded = false;
-    let mut open = true;
+    let mut stdout_open = true;
+    let mut stderr_open = true;
     let mut timed_out = false;
-    while open {
+    while stdout_open || stderr_open {
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             if matches!(child.try_wait(), Ok(Some(_))) {
@@ -194,41 +194,84 @@ pub(super) fn sync_confirmed(
             timed_out = true;
             break;
         }
-        match chunks.recv_timeout(remaining) {
-            Ok(chunk) => {
-                output.extend_from_slice(&chunk);
-                buffer.extend_from_slice(&chunk);
-                drain_lines(&mut buffer, &mut guard);
-                if let Some(question) = question(&buffer) {
-                    if responded {
-                        guard.fail("unexpected additional key prompt");
-                    } else {
-                        let answer = decide(&mut guard, question);
-                        if let Some(mut pipe) = stdin.take() {
-                            let response = if answer == Answer::Approve {
-                                b"y\n".as_slice()
-                            } else {
-                                b"n\n".as_slice()
-                            };
-                            let _ = pipe.write_all(response);
-                        }
-                        responded = true;
-                    }
-                    buffer.clear();
-                }
+        let mut fds = [
+            libc::pollfd {
+                fd: if stdout_open { master.as_raw_fd() } else { -1 },
+                events: libc::POLLIN,
+                revents: 0,
+            },
+            libc::pollfd {
+                fd: if stderr_open { stderr.as_raw_fd() } else { -1 },
+                events: libc::POLLIN,
+                revents: 0,
+            },
+        ];
+        let timeout = i32::try_from(remaining.as_millis()).unwrap_or(i32::MAX);
+        let ready = unsafe { libc::poll(fds.as_mut_ptr(), 2, timeout) };
+        if ready < 0 {
+            let error = std::io::Error::last_os_error();
+            if error.kind() == std::io::ErrorKind::Interrupted {
+                continue;
             }
-            Err(RecvTimeoutError::Timeout) => {
-                if matches!(child.try_wait(), Ok(Some(_))) {
-                    break;
-                }
-                timed_out = true;
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(SyncFailure::Detail(format!("poll: {error}")));
+        }
+        if ready == 0 {
+            if matches!(child.try_wait(), Ok(Some(_))) {
                 break;
             }
-            Err(RecvTimeoutError::Disconnected) => open = false,
+            timed_out = true;
+            break;
+        }
+        if stdout_open && fds[0].revents != 0 {
+            stdout_open = drain_stdout(&mut master, &mut stdout_buf, &mut output, &mut guard);
+        }
+        if stderr_open && fds[1].revents != 0 {
+            let mut chunk = [0u8; 4096];
+            loop {
+                match stderr.read(&mut chunk) {
+                    Ok(0) => {
+                        stderr_open = false;
+                        break;
+                    }
+                    Ok(count) => {
+                        output.extend_from_slice(&chunk[..count]);
+                        stderr_buf.extend_from_slice(&chunk[..count]);
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => break,
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(_) => {
+                        stderr_open = false;
+                        break;
+                    }
+                }
+            }
+            while let Some((position, length, question)) = question(&stderr_buf) {
+                if stdout_open {
+                    stdout_open =
+                        drain_stdout(&mut master, &mut stdout_buf, &mut output, &mut guard);
+                }
+                if responded {
+                    guard.fail("unexpected additional key prompt");
+                } else {
+                    let answer = decide(&mut guard, question);
+                    if let Some(mut pipe) = stdin.take() {
+                        let response = if answer == Answer::Approve {
+                            b"y\n".as_slice()
+                        } else {
+                            b"n\n".as_slice()
+                        };
+                        let _ = pipe.write_all(response);
+                    }
+                    responded = true;
+                }
+                stderr_buf.drain(..position + length);
+            }
         }
     }
-    if !buffer.is_empty() && !responded {
-        guard.line(&String::from_utf8_lossy(&buffer));
+    if !stdout_buf.is_empty() && !responded {
+        guard.line(&String::from_utf8_lossy(&stdout_buf));
     }
     drop(stdin);
     let status = if timed_out {
@@ -261,6 +304,29 @@ pub(super) fn sync_confirmed(
     check_repository(url).map_err(SyncFailure::Detail)
 }
 
+/// Drains available stdout bytes into lines; false when closed.
+fn drain_stdout(
+    master: &mut File,
+    buffer: &mut Vec<u8>,
+    output: &mut Vec<u8>,
+    guard: &mut PromptGuard,
+) -> bool {
+    let mut chunk = [0u8; 4096];
+    loop {
+        match master.read(&mut chunk) {
+            Ok(0) => return false,
+            Ok(count) => {
+                output.extend_from_slice(&chunk[..count]);
+                buffer.extend_from_slice(&chunk[..count]);
+                drain_lines(buffer, guard);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => return true,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return false,
+        }
+    }
+}
+
 /// Feeds complete lines from the buffer to the guard.
 fn drain_lines(buffer: &mut Vec<u8>, guard: &mut PromptGuard) {
     while let Some(pos) = buffer.iter().position(|byte| *byte == b'\n') {
@@ -270,22 +336,26 @@ fn drain_lines(buffer: &mut Vec<u8>, guard: &mut PromptGuard) {
     }
 }
 
-/// Finds the confirmation question suffix in the pending line.
-fn question(buffer: &[u8]) -> Option<Question> {
+/// Finds a confirmation question in stderr only.
+fn question(buffer: &[u8]) -> Option<(usize, usize, Question)> {
     let text = String::from_utf8_lossy(buffer);
-    let mut found: Option<usize> = None;
+    let mut found: Option<(usize, usize)> = None;
     for marker in ["[Y/n]", "[y/N]"] {
-        if let Some(pos) = text.rfind(marker) {
-            found = Some(found.map_or(pos, |old: usize| old.max(pos)));
+        if let Some(pos) = text.rfind(marker)
+            && found.is_none_or(|(old, _)| pos > old)
+        {
+            found = Some((pos, marker.len()));
         }
     }
-    let pos = found?;
-    let prefix = text[..pos].trim_end();
-    if prefix.ends_with(KEY_QUESTION) {
-        Some(Question::Key)
+    let (pos, length) = found?;
+    let start = text[..pos].rfind('\n').map(|index| index + 1).unwrap_or(0);
+    let prefix = text[start..pos].trim_end();
+    let kind = if prefix.ends_with(KEY_QUESTION) {
+        Question::Key
     } else {
-        Some(Question::Other)
-    }
+        Question::Other
+    };
+    Some((pos, length, kind))
 }
 
 /// Decides the answer for a completed question.
@@ -323,7 +393,7 @@ fn wait_until(
     }
 }
 
-/// Opens a pty pair; master is read, slave is the child's output.
+/// Opens a pty pair; master is read, slave is the child's stdout.
 fn open_pty() -> std::io::Result<(File, File)> {
     unsafe {
         let fd = libc::posix_openpt(libc::O_RDWR | libc::O_NOCTTY);
@@ -348,24 +418,16 @@ fn open_pty() -> std::io::Result<(File, File)> {
     }
 }
 
-/// Reads raw output chunks from the pty master on a thread.
-fn spawn_reader(master: File) -> Receiver<Vec<u8>> {
-    let (sender, receiver) = mpsc::channel();
-    std::thread::spawn(move || {
-        let mut master = master;
-        let mut chunk = [0u8; 4096];
-        loop {
-            match master.read(&mut chunk) {
-                Ok(0) => break,
-                Ok(count) => {
-                    if sender.send(chunk[..count].to_vec()).is_err() {
-                        return;
-                    }
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
-                Err(_) => break,
-            }
+/// Makes one descriptor non-blocking.
+fn set_nonblocking(fd: i32) -> std::io::Result<()> {
+    unsafe {
+        let flags = libc::fcntl(fd, libc::F_GETFL);
+        if flags < 0 {
+            return Err(std::io::Error::last_os_error());
         }
-    });
-    receiver
+        if libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+    }
+    Ok(())
 }
