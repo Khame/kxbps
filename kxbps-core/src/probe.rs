@@ -5,6 +5,7 @@
 
 use std::fs;
 use std::io;
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -244,17 +245,34 @@ pub fn validate_repodata(dir: &Path, arch: &str) -> bool {
 /// Frsh temp directory.
 pub fn probe_dir() -> io::Result<PathBuf> {
     static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_nanos())
-        .unwrap_or(0);
-    let path = std::env::temp_dir().join(format!(
-        "kxbps-probe-{}-{nanos}-{}",
-        std::process::id(),
-        SEQUENCE.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::create_dir_all(&path)?;
-    Ok(path)
+    probe_dir_in(&std::env::temp_dir(), || {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_nanos())
+            .unwrap_or(0);
+        let seq = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        format!("{nanos}-{seq}")
+    })
+}
+
+fn probe_dir_in(parent: &Path, mut next: impl FnMut() -> String) -> io::Result<PathBuf> {
+    let mut last = None;
+    for _ in 0..16 {
+        let path = parent.join(format!("kxbps-probe-{}-{}", std::process::id(), next()));
+        match create_probe_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => last = Some(error),
+            Err(error) => return Err(error),
+        }
+    }
+    Err(last.expect("at least one attempt"))
+}
+
+fn create_probe_dir(path: &Path) -> io::Result<()> {
+    fs::DirBuilder::new()
+        .recursive(false)
+        .mode(0o700)
+        .create(path)
 }
 
 /// One-use write approval.
@@ -558,6 +576,58 @@ mod tests {
         assert!(first.is_dir() && second.is_dir());
         fs::remove_dir_all(&first).expect("remove");
         fs::remove_dir_all(&second).expect("remove");
+    }
+
+    #[test]
+    fn a_probe_dir_is_private() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = probe_dir().expect("dir");
+        let mode = fs::metadata(&dir).expect("metadata").permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
+        fs::remove_dir_all(&dir).expect("remove");
+    }
+
+    #[test]
+    fn a_second_probe_dir_creation_fails() {
+        let dir = temp_dir("probe-reuse");
+        fs::remove_dir_all(&dir).expect("clear");
+        create_probe_dir(&dir).expect("first create");
+        let error = create_probe_dir(&dir).expect_err("second create must fail");
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        fs::remove_dir_all(&dir).expect("remove");
+    }
+
+    #[test]
+    fn probe_dir_in_retries_only_after_a_collision() {
+        let parent = temp_dir("probe-retry");
+        let first = probe_dir_in(&parent, || "7".to_string()).expect("first dir");
+        let values = ["7", "8"];
+        let mut index = 0;
+        let second = probe_dir_in(&parent, || {
+            let value = values[index].to_string();
+            index += 1;
+            value
+        })
+        .expect("second dir");
+        assert_ne!(first, second);
+        assert_eq!(index, 2);
+        fs::remove_dir_all(&parent).expect("remove");
+    }
+
+    #[test]
+    fn probe_dir_in_gives_up_after_sixteen_collisions() {
+        let parent = temp_dir("probe-collisions");
+        probe_dir_in(&parent, || "7".to_string()).expect("existing dir");
+        let mut calls = 0;
+        let error = probe_dir_in(&parent, || {
+            calls += 1;
+            "7".to_string()
+        })
+        .expect_err("collision must fail");
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(calls, 16);
+        fs::remove_dir_all(&parent).expect("remove");
     }
 
     #[test]
