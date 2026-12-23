@@ -42,7 +42,7 @@ QQC2.ItemDelegate {
     readonly property string sign: row.removal ? "−" : "+"
     readonly property string dash: "—"
 
-    implicitHeight: Kirigami.Units.gridUnit * 2
+    implicitHeight: Kirigami.Units.gridUnit * 2.4
     height: implicitHeight
     leftPadding: Kirigami.Units.mediumSpacing
     rightPadding: Kirigami.Units.mediumSpacing

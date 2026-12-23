@@ -323,6 +323,8 @@ Item {
 
                 width: repoList.width - (repoBar.visible ? repoBar.width : 0)
                 height: Kirigami.Units.gridUnit * 2.6
+                topPadding: 0
+                bottomPadding: 0
                 highlighted: false
 
                 Accessible.name: view.title(modelData)
