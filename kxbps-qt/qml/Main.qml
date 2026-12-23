@@ -819,13 +819,9 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    AboutDialog {
+    AboutDialogHost {
         id: aboutDialog
-        version: appBackend.version()
-        qtVersion: appBackend.qtVersion()
-        kfVersion: appBackend.kfVersion()
-        platformName: appBackend.platformName()
-        librariesText: appBackend.librariesText()
+        appBackend: appBackend
     }
 
     RestartDialog {
