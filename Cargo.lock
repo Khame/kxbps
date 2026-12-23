@@ -381,6 +381,7 @@ name = "kxbps-core"
 version = "0.14.2"
 dependencies = [
  "flate2",
+ "libc",
  "serde",
  "serde_json",
  "tar",

@@ -29,6 +29,7 @@ path = "src/bin/kxbps-transaction-apply.rs"
 test-support = []
 
 [dependencies]
+libc = "0.2"
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

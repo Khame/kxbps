@@ -604,20 +604,29 @@ fn backup_bytes(backup: &Path, bytes: &[u8]) -> Result<(), ConfigError> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(write_error(backup, &error)),
     }
-    fs::write(backup, bytes).map_err(|error| write_error(backup, &error))?;
-    let _ = fs::set_permissions(backup, fs::Permissions::from_mode(0o644));
-    if let Ok(handle) = File::open(backup) {
-        let _ = handle.sync_all();
-    }
+    let mut file = open_backup(backup).map_err(|error| write_error(backup, &error))?;
+    file.write_all(bytes)
+        .map_err(|error| write_error(backup, &error))?;
+    let _ = file.set_permissions(fs::Permissions::from_mode(0o644));
+    let _ = file.sync_all();
+    drop(file);
     Ok(())
 }
 
-/// O_NOFOLLOW without libc; Linux value only.
+fn open_backup(path: &Path) -> io::Result<File> {
+    OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .custom_flags(libc_no_follow())
+        .open(path)
+}
+
+/// O_NOFOLLOW from libc on Linux; zero elsewhere.
 fn libc_no_follow() -> i32 {
     #[cfg(target_os = "linux")]
     {
-        // `/usr/include/asm-generic/fcntl.h`: `#define O_NOFOLLOW 0400000`.
-        0o400000
+        libc::O_NOFOLLOW
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -629,6 +638,7 @@ fn libc_no_follow() -> i32 {
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+    use std::io::Write;
     use std::os::unix::fs::symlink;
 
     use crate::test_support::temp_dir as tempdir;
@@ -941,6 +951,12 @@ mod tests {
         );
         let mode = fs::metadata(&path).expect("meta").permissions().mode() & 0o7777;
         assert_eq!(mode, 0o644);
+        let backup_mode = fs::metadata(Backup::path_for(&path))
+            .expect("backup meta")
+            .permissions()
+            .mode()
+            & 0o7777;
+        assert_eq!(backup_mode, 0o644);
         assert!(
             !dir.join(".00-repository-main.conf.kxbps-tmp").exists(),
             "the temp file is renamed away, not left behind"
@@ -1172,5 +1188,45 @@ mod tests {
         ] {
             assert!(official_repository(url, &official).is_none(), "{url}");
         }
+    }
+
+    #[test]
+    fn open_backup_refuses_a_symlink() {
+        let dir = tempdir("open-backup-symlink");
+        let target = dir.join("target");
+        fs::write(&target, b"untouched").expect("target");
+        let backup = dir.join("backup.kxbps-bak");
+        symlink(&target, &backup).expect("symlink");
+
+        assert!(open_backup(&backup).is_err());
+        assert_eq!(fs::read(&target).expect("target read"), b"untouched");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn open_backup_truncates_and_rewrites_an_existing_file() {
+        let dir = tempdir("open-backup-existing");
+        let backup = dir.join("backup.kxbps-bak");
+        fs::write(&backup, b"old bytes longer").expect("old backup");
+
+        let mut file = open_backup(&backup).expect("open backup");
+        file.write_all(b"new").expect("write backup");
+        drop(file);
+
+        assert_eq!(fs::read(&backup).expect("read backup"), b"new");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn open_backup_creates_a_missing_file() {
+        let dir = tempdir("open-backup-new");
+        let backup = dir.join("backup.kxbps-bak");
+
+        let mut file = open_backup(&backup).expect("open backup");
+        file.write_all(b"created").expect("write backup");
+        drop(file);
+
+        assert_eq!(fs::read(&backup).expect("read backup"), b"created");
+        let _ = fs::remove_dir_all(&dir);
     }
 }
