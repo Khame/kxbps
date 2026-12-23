@@ -211,6 +211,12 @@ impl qobject::MirrorBackend {
     /// Starts privileged mirror apply.
     pub(super) fn apply_system_mirror(mut self: Pin<&mut Self>) -> QObjectMutPtr {
         set_apply_refusal(self.as_mut(), "");
+        if self.system.switch_blocked {
+            let data = Pin::get_mut(self.as_mut().rust_mut());
+            data.current_mirror_error = QString::from("errorMirrorExtraRepositories");
+            self.as_mut().current_mirror_error_changed();
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        }
         let selected = self.current_mirror.to_string();
         if selected.is_empty()
             || !is_selectable_mirror(&self.mirrors, &selected)

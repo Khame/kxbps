@@ -2093,9 +2093,17 @@ msgstr "La comprobación de actualizaciones falló. Consulta el registro."
 msgid "The xbps configuration could not be parsed."
 msgstr "No se pudo analizar la configuración de xbps."
 
+#: kxbps-qt/qml/views/MirrorsView.qml:370
+msgid "The xbps configuration has more than one repository= line, so the mirror switch is disabled."
+msgstr "La configuración de xbps tiene más de una línea repository=, así que el cambio de espejo está desactivado."
+
 #: kxbps-qt/qml/views/HelpView.qml:83
 msgid "The xbps log"
 msgstr "El registro de xbps"
+
+#: kxbps-qt/qml/Main.qml:117 kxbps-qt/qml/components/PlanDialog.qml:274
+msgid "The xbps package must be updated first. Run %1, then try again."
+msgstr "Primero hay que actualizar el paquete xbps. Ejecuta %1 y vuelve a intentarlo."
 
 #: kxbps-qt/qml/components/CacheSection.qml:222
 msgid "Their exact version is not installed, or the cached file is damaged."

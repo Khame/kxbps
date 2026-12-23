@@ -192,6 +192,8 @@ pub mod keys {
     pub const PKEXEC_MISSING: &str = "jobPkexecMissing";
     /// xbps failed (`%1` = its exit code).
     pub const XPBS_FAILED: &str = "jobXbpsFailed";
+    /// xbps refused; the `xbps` package must update first (`%1` = the command).
+    pub const XPBS_OUTDATED: &str = "jobXbpsOutdated";
 
     /// Index sync failed before any package.
     pub const SYNC_FAILED: &str = "syncFailed";

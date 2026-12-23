@@ -102,8 +102,6 @@ pub enum ParseReason {
     NotAUrl,
     /// Tail is not a plain repository name.
     BadTail,
-    /// Two active repository lines.
-    TooManyValues,
 }
 
 impl ParseReason {
@@ -116,7 +114,6 @@ impl ParseReason {
             Self::PlainHttp => "the value uses plain http",
             Self::NotAUrl => "the value is not a https://host/ URL",
             Self::BadTail => "the path after /current is not a repository name",
-            Self::TooManyValues => "more than one repository= line",
         }
     }
 }
@@ -127,6 +124,8 @@ pub struct SystemConfig {
     pub base: String,
     pub tail: String,
     pub already_adapted: bool,
+    /// Further `repository=` values, in file order.
+    pub extra: Vec<String>,
 }
 
 impl SystemConfig {

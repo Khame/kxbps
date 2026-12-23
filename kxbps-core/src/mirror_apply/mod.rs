@@ -36,8 +36,8 @@ pub use apply::apply;
 use cli::run_query;
 pub use cli::{
     Cli, HELPER_PATH, SYSTEM_DEFAULT_CONFIG_PATH, XBPS_INSTALL, XBPS_QUERY, command_path,
-    config_path, index_check_argv, index_count, index_disk_argv, last_line, repository_tail,
-    sync_and_check, sync_indexes,
+    config_path, index_check_argv, index_count, index_disk_argv, last_line, repository_config,
+    repository_tail, sync_and_check, sync_indexes,
 };
 pub(crate) use config::effective_config_files;
 pub use config::packaged_official_bases;

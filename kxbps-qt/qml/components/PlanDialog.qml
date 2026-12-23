@@ -258,6 +258,7 @@ Kirigami.Dialog {
     function diagnosticError(value) {
         return value !== null && value.errorKey.length > 0
                 && value.errorKey.indexOf("errorXbps") === 0
+                && value.errorKey !== "errorXbpsOutdated"
     }
 
     function errorTextFor(value) {
@@ -269,6 +270,9 @@ Kirigami.Dialog {
             return i18nd("kxbps", "xbps does not know %1.", value.errorArgs[0] || "")
         case "errorNotInstalled":
             return i18nd("kxbps", "Not installed: %1", value.errorArgs[0] || "")
+        case "errorXbpsOutdated":
+            return i18nd("kxbps", "The xbps package must be updated first. Run %1, then try again.",
+                         value.errorArgs[0] || "")
         case "errorXbpsStart":
             return i18nd("kxbps", "%1 could not be started: %2", value.errorArgs[0] || "",
                          value.errorArgs[1] || "")

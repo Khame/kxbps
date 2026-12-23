@@ -366,6 +366,8 @@ Item {
             return i18nd("kxbps", "The helper refused the URL.")
         case "errorMirrorNotProbed":
             return i18nd("kxbps", "Check the mirror before applying it.")
+        case "errorMirrorExtraRepositories":
+            return i18nd("kxbps", "The xbps configuration has more than one repository= line, so the mirror switch is disabled.")
         }
         return key
     }

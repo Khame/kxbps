@@ -113,6 +113,9 @@ Kirigami.ApplicationWindow {
         case "jobXbpsFailed":
             return job.labelArg.length > 0 ? i18nd("kxbps", "xbps failed with exit code %1", job.labelArg)
                                            : i18nd("kxbps", "xbps failed")
+        case "jobXbpsOutdated":
+            return i18nd("kxbps", "The xbps package must be updated first. Run %1, then try again.",
+                         job.labelArg)
         case "jobBusy":
             return i18nd("kxbps", "Another transaction is running")
         case "jobFailed":

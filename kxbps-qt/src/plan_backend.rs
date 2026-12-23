@@ -96,6 +96,8 @@ pub mod keys {
     pub const ERROR_UNKNOWN_PACKAGE: &str = "errorUnknownPackage";
     /// Update targets are not installed.
     pub const ERROR_NOT_INSTALLED: &str = "errorNotInstalled";
+    /// xbps must be updated before this transaction.
+    pub const ERROR_XBPS_OUTDATED: &str = "errorXbpsOutdated";
 }
 
 /// Dialog payload, built in Rust as JSON.
@@ -470,6 +472,10 @@ mod tests {
             PlanPayload::from_error(&PlanError::NotInstalled(vec!["a".into(), "b".into()]));
         assert_eq!(payload.error_key, "errorNotInstalled");
         assert_eq!(payload.error_args, vec!["a, b".to_string()]);
+
+        let payload = PlanPayload::from_error(&PlanError::XbpsOutdated);
+        assert_eq!(payload.error_key, "errorXbpsOutdated");
+        assert_eq!(payload.error_args, vec!["xbps-install -u xbps".to_string()]);
     }
 
     #[test]

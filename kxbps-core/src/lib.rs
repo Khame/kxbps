@@ -51,9 +51,9 @@ pub use mirrors::{
     load_catalog_from,
 };
 pub use plan::{
-    Breaker, DryRunOutcome, EXIT_NOT_INSTALLED, EXIT_UNRESOLVED, already_installed_names,
-    is_already_installed, is_not_installed, is_only_already_installed, items_from, lock_waited_on,
-    missing_package, parse_breakers, read_dry_run,
+    Breaker, DryRunOutcome, EXIT_BUSY, EXIT_NOT_INSTALLED, EXIT_UNRESOLVED,
+    already_installed_names, is_already_installed, is_not_installed, is_only_already_installed,
+    items_from, lock_waited_on, missing_package, parse_breakers, read_dry_run, xbps_outdated,
 };
 pub use probe::{
     FetchOutcome, FetchSignals, PROBE_TIMEOUT, PROBE_TIMEOUT_MS, ProbeError, REPO_MAX_BYTES,

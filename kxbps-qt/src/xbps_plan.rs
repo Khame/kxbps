@@ -20,6 +20,8 @@ pub enum PlanError {
     UnknownPackage(String),
     /// Update requested for a missing package.
     NotInstalled(Vec<String>),
+    /// xbps refused; the `xbps` package must update first.
+    XbpsOutdated,
     /// Command failed, timed out, or exited oddly.
     Xbps(SnapshotError),
 }
@@ -30,6 +32,7 @@ impl PlanError {
         match self {
             Self::UnknownPackage(_) => plan_keys::ERROR_UNKNOWN_PACKAGE,
             Self::NotInstalled(_) => plan_keys::ERROR_NOT_INSTALLED,
+            Self::XbpsOutdated => plan_keys::ERROR_XBPS_OUTDATED,
             Self::Xbps(err) => err.key(),
         }
     }
@@ -39,6 +42,7 @@ impl PlanError {
         match self {
             Self::UnknownPackage(name) => vec![name.clone()],
             Self::NotInstalled(names) => vec![names.join(", ")],
+            Self::XbpsOutdated => vec!["xbps-install -u xbps".to_owned()],
             Self::Xbps(err) => err.args(),
         }
     }
@@ -450,6 +454,35 @@ mod tests {
         .expect_err("an unrelated failure");
         assert_eq!(error.key(), "errorXbpsExit");
         assert_eq!(error.args()[1], "2");
+    }
+
+    #[test]
+    fn an_outdated_xbps_names_the_update_command() {
+        let (invoke, _) = one_answer(&reply(16, "", ""));
+        let error = dry_run(&PlanRequest::system(), &installed(&[]), &*invoke)
+            .expect_err("EBUSY with empty stderr");
+        assert_eq!(error.key(), "errorXbpsOutdated");
+        assert_eq!(error.args(), vec!["xbps-install -u xbps".to_owned()]);
+    }
+
+    #[test]
+    fn the_outdated_sentence_is_recognised_without_code_16() {
+        let (invoke, _) = one_answer(&reply(
+            1,
+            "",
+            "The 'xbps' package must be updated, please run `xbps-install -u xbps`\n",
+        ));
+        let error = dry_run(&PlanRequest::system(), &installed(&[]), &*invoke)
+            .expect_err("the sentence alone");
+        assert_eq!(error.key(), "errorXbpsOutdated");
+    }
+
+    #[test]
+    fn another_code_with_other_stderr_stays_a_failure() {
+        let (invoke, _) = one_answer(&reply(1, "", "ERROR: Transaction failed."));
+        let error =
+            dry_run(&PlanRequest::system(), &installed(&[]), &*invoke).expect_err("not EBUSY");
+        assert_eq!(error.key(), "errorXbpsExit");
     }
 
     #[test]

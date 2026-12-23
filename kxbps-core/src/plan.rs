@@ -15,6 +15,16 @@ pub const EXIT_UNRESOLVED: i32 = 19;
 /// `xbps-remove -n` code: package not installed.
 pub const EXIT_NOT_INSTALLED: i32 = 2;
 
+/// xbps exit code: the `xbps` package must be updated first.
+pub const EXIT_BUSY: i32 = 16;
+
+/// stderr carries xbps' "update xbps first" refusal.
+pub fn xbps_outdated(stderr: &str) -> bool {
+    stderr.lines().any(|line| {
+        line.contains("The 'xbps' package must be updated, please run `xbps-install -u xbps`")
+    })
+}
+
 /// One package xbps refused to break.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Breaker {
@@ -566,5 +576,25 @@ ERROR: Package 'nosuchpkg-zzz' not found in repository pool.
             parse_breakers("ERROR: Transaction aborted\nnot a breaker\n"),
             []
         );
+    }
+
+    #[test]
+    fn the_xbps_outdated_sentence_is_recognised() {
+        assert!(xbps_outdated(
+            "The 'xbps' package must be updated, please run `xbps-install -u xbps`\n"
+        ));
+    }
+
+    #[test]
+    fn other_stderr_is_not_xbps_outdated() {
+        assert!(!xbps_outdated(""));
+        assert!(!xbps_outdated(
+            "ERROR: Transaction aborted due to unresolved shlibs."
+        ));
+    }
+
+    #[test]
+    fn exit_busy_is_16() {
+        assert_eq!(EXIT_BUSY, 16);
     }
 }

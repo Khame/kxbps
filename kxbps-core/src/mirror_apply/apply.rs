@@ -7,7 +7,7 @@ use std::path::Path;
 
 use super::config::{Target, official_bases, revert_after};
 use super::{
-    ApplyRequest, ApplyResult, Exit, check_url, describe, effective_config_files, repository_tail,
+    ApplyRequest, ApplyResult, Exit, check_url, describe, effective_config_files, repository_config,
 };
 use crate::mirror_config::{
     Backup, ConfigError, current_url, render_config, rewrite_adapted_repositories,
@@ -29,7 +29,15 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
             };
         }
     };
-    let tail = repository_tail(&request.config_path, &request.system_default_path);
+    let config = repository_config(&request.config_path, &request.system_default_path);
+    let tail = config
+        .as_ref()
+        .map(|config| config.tail.clone())
+        .unwrap_or_default();
+    let extra = config
+        .as_ref()
+        .map(|config| config.extra.clone())
+        .unwrap_or_default();
     let current = current_url(&base, &tail);
     let official = match official_bases(&request.catalog_path) {
         Ok(official) => official,
@@ -47,11 +55,23 @@ pub fn apply(mut request: ApplyRequest<'_>, url: &str) -> ApplyResult {
         .config_path
         .parent()
         .unwrap_or_else(|| Path::new("/etc/xbps.d"));
+    let rendered = render_config(&base, &tail, &extra);
+    let mut urls = vec![current.clone()];
+    let main_text = match rewrite_adapted_repositories(&rendered, &base, &official) {
+        Some(rewrite) => {
+            for url in rewrite.urls {
+                if !urls.contains(&url) {
+                    urls.push(url);
+                }
+            }
+            rewrite.text
+        }
+        None => rendered,
+    };
     let mut targets = vec![Target {
         path: request.config_path.clone(),
-        content: render_config(&base, &tail),
+        content: main_text,
     }];
-    let mut urls = vec![current.clone()];
     let files = match effective_config_files(
         admin_dir,
         &request.packaged_dir,

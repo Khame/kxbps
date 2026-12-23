@@ -395,7 +395,7 @@ fn a_good_url_is_written_synced_and_verified() {
     );
     assert_eq!(
         fs::read_to_string(&path).expect("read"),
-        render_config(GOOD, "")
+        render_config(GOOD, "", &[])
     );
     let _ = fs::remove_dir_all(&dir);
 }
@@ -451,7 +451,7 @@ fn a_mirror_apply_rewrites_every_void_repository_in_the_config_dir() {
     assert_eq!(result.exit, Exit::Ok, "{}", result.detail);
     assert_eq!(
         fs::read_to_string(&main).expect("main"),
-        render_config("https://void.sakamoto.pl/", "")
+        render_config("https://void.sakamoto.pl/", "", &[])
     );
     assert_eq!(
         fs::read_to_string(&multilib).expect("multilib"),
@@ -729,7 +729,7 @@ fn a_missing_packaged_directory_is_not_a_discovery_failure() {
     assert_eq!(result.exit, Exit::Ok, "{}", result.detail);
     assert_eq!(
         fs::read_to_string(&main).expect("main"),
-        render_config("https://void.sakamoto.pl/", "")
+        render_config("https://void.sakamoto.pl/", "", &[])
     );
     let _ = fs::remove_dir_all(&dir);
 }
@@ -776,7 +776,7 @@ fn applying_to_a_musl_config_keeps_the_musl_tail() {
     );
     assert_eq!(
         fs::read_to_string(&path).expect("read"),
-        render_config(GOOD, "musl")
+        render_config(GOOD, "musl", &[])
     );
     let _ = fs::remove_dir_all(&dir);
 }
@@ -803,7 +803,7 @@ fn a_missing_config_takes_the_tail_from_the_packaged_default() {
     assert_eq!(result.exit, Exit::Ok, "{}", result.detail);
     assert_eq!(
         fs::read_to_string(&path).expect("read"),
-        render_config(GOOD, "musl")
+        render_config(GOOD, "musl", &[])
     );
     let _ = fs::remove_dir_all(&dir);
 }
@@ -831,7 +831,7 @@ fn an_unreadable_config_falls_back_to_the_packaged_tail() {
     assert_eq!(result.exit, Exit::Ok, "{}", result.detail);
     assert_eq!(
         fs::read_to_string(&path).expect("read"),
-        render_config(GOOD, "musl")
+        render_config(GOOD, "musl", &[])
     );
     let _ = fs::remove_dir_all(&dir);
 }
@@ -848,8 +848,74 @@ fn without_any_tail_source_the_written_url_is_glibc() {
     assert_eq!(result.url, "https://repo-default.voidlinux.org/current");
     assert_eq!(
         fs::read_to_string(&path).expect("read"),
-        render_config(GOOD, "")
+        render_config(GOOD, "", &[])
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_mirror_apply_keeps_extra_repository_lines() {
+    let dir = tempdir("extra-lines");
+    let path = dir.join("00-repository-main.conf");
+    let original = "repository=https://repo-de.voidlinux.org/current\n\
+                    repository=https://khame.github.io/void-packages/\n";
+    fs::write(&path, original).expect("fixture");
+    let result = apply(request(&path), GOOD);
+    assert_eq!(result.exit, Exit::Ok, "{}", result.detail);
+    assert_eq!(
+        fs::read_to_string(&path).expect("read"),
+        render_config(
+            GOOD,
+            "",
+            &[String::from("https://khame.github.io/void-packages/")]
+        )
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_mirror_apply_rewrites_an_official_extra_line() {
+    let dir = tempdir("extra-official");
+    let path = dir.join("00-repository-main.conf");
+    let original = "repository=https://repo-de.voidlinux.org/current\n\
+                    repository=https://repo-de.voidlinux.org/current/nonfree\n";
+    fs::write(&path, original).expect("fixture");
+    let mut request = request(&path);
+    request.verify = Box::new(|url| {
+        if url.starts_with("https://repo-default.voidlinux.org/current") {
+            Ok(())
+        } else {
+            Err(format!("{url} is not listed by xbps-query -L"))
+        }
+    });
+    let result = apply(request, GOOD);
+    assert_eq!(result.exit, Exit::Ok, "{}", result.detail);
+    assert_eq!(
+        fs::read_to_string(&path).expect("read"),
+        render_config(
+            GOOD,
+            "",
+            &[String::from(
+                "https://repo-default.voidlinux.org/current/nonfree"
+            )]
+        )
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_failed_apply_with_extra_lines_restores_the_whole_file() {
+    let dir = tempdir("extra-lines-revert");
+    let path = dir.join("00-repository-main.conf");
+    let original = "repository=https://repo-de.voidlinux.org/current\n\
+                    repository=https://khame.github.io/void-packages/\n";
+    fs::write(&path, original).expect("fixture");
+    let mut request = request(&path);
+    request.verify = Box::new(|_| Err(String::from("repo-default unreachable")));
+
+    let result = apply(request, GOOD);
+    assert_eq!(result.exit, Exit::VerifyFailed, "{}", result.detail);
+    assert_eq!(fs::read_to_string(&path).expect("read"), original);
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1107,7 +1173,7 @@ fn the_cli_writes_and_verifies_with_the_fake_commands() {
     assert_eq!(result.base, GOOD);
     assert_eq!(
         fs::read_to_string(&path).expect("written"),
-        render_config(GOOD, "")
+        render_config(GOOD, "", &[])
     );
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1294,7 +1360,7 @@ fn a_base_from_the_mirror_catalog_is_accepted_and_renders_the_same_current() {
         }
         let base = check_url(&info.url).unwrap_or_else(|error| panic!("{}: {error}", info.url));
         assert_eq!(base, info.url, "{} keeps its exact spelling", info.url);
-        let text = render_config(&base, "");
+        let text = render_config(&base, "", &[]);
         assert!(
             text.ends_with(&format!("repository={}current\n", info.url)),
             "{text}"

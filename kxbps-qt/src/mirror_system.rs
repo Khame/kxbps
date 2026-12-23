@@ -4,7 +4,7 @@
 // Lustra czytane z systemu.
 // System half of the mirror view.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use kxbps_core::mirror_config::{
     ConfigError, SYSTEM_DEFAULT_PATH, SystemConfig, read_config_with_default,
@@ -209,12 +209,14 @@ pub struct SystemState {
     pub repo_count: usize,
     /// Full URL xbps resolves: `<base>current`.
     pub current_url: String,
+    /// The main file has extra repository lines; no mirror switch.
+    pub switch_blocked: bool,
 }
 
 impl SystemState {
     /// `pending` when the saved selection is unused.
     pub fn pending(&self, selected: &str) -> bool {
-        if selected.is_empty() {
+        if selected.is_empty() || self.switch_blocked {
             return false;
         }
         if self.system_mirror.is_empty() && self.current_url.is_empty() {
@@ -236,11 +238,24 @@ pub fn system_state(
     listing: &str,
     files: &[(String, String)],
 ) -> SystemState {
-    let (system_mirror, error_key, error_args, current_url) = match config {
-        Ok(config) => (config.base.clone(), "", Vec::new(), config.current_url()),
+    let (system_mirror, error_key, error_args, current_url, switch_blocked) = match config {
+        Ok(config) if config.extra.is_empty() => (
+            config.base.clone(),
+            "",
+            Vec::new(),
+            config.current_url(),
+            false,
+        ),
+        Ok(config) => (
+            config.base.clone(),
+            "errorMirrorExtraRepositories",
+            Vec::new(),
+            config.current_url(),
+            true,
+        ),
         Err(error) => {
             let (key, args) = config_error(&error);
-            (String::new(), key, args, String::new())
+            (String::new(), key, args, String::new(), false)
         }
     };
     let extras = crate::repo_extras::extras_from(listing, files);
@@ -273,12 +288,15 @@ pub fn system_state(
         repo_rows_json,
         repo_count,
         current_url,
+        switch_blocked,
     }
 }
 
-/// Every `.conf` under `dirs`, sorted by path.
+/// Every `.conf` under `dirs`, sorted by path; admin masks packaged.
 pub fn read_config_files(dirs: &[&str]) -> Vec<(String, String)> {
     let mut files = Vec::new();
+    let mut seen_paths: Vec<PathBuf> = Vec::new();
+    let mut seen_names: Vec<std::ffi::OsString> = Vec::new();
     for dir in dirs {
         let Ok(entries) = std::fs::read_dir(dir) else {
             continue;
@@ -290,13 +308,57 @@ pub fn read_config_files(dirs: &[&str]) -> Vec<(String, String)> {
             .collect();
         paths.sort();
         for path in paths {
-            match std::fs::read_to_string(&path) {
-                Ok(content) => files.push((path.display().to_string(), content)),
-                Err(error) => eprintln!("kxbps: {} unreadable: {error}", path.display()),
+            let Some(name) = path.file_name().map(std::ffi::OsStr::to_os_string) else {
+                continue;
+            };
+            if seen_names.contains(&name) {
+                continue;
             }
+            seen_names.push(name);
+            push_config_file(&path, false, &mut files, &mut seen_paths);
         }
     }
     files
+}
+
+fn push_config_file(
+    path: &Path,
+    nested: bool,
+    files: &mut Vec<(String, String)>,
+    seen_paths: &mut Vec<PathBuf>,
+) {
+    if seen_paths.iter().any(|seen| seen == path) {
+        return;
+    }
+    let content = match std::fs::read_to_string(path) {
+        Ok(content) => content,
+        Err(error) => {
+            eprintln!("kxbps: {} unreadable: {error}", path.display());
+            return;
+        }
+    };
+    seen_paths.push(path.to_path_buf());
+    files.push((path.display().to_string(), content.clone()));
+    if nested {
+        return;
+    }
+    for line in content.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim() != "include" {
+            continue;
+        }
+        let pattern =
+            crate::cache_scan::config::include_pattern(Path::new("/"), path, value.trim());
+        for included in crate::cache_scan::config::include_files(&pattern).unwrap_or_default() {
+            push_config_file(&included, true, files, seen_paths);
+        }
+    }
 }
 
 /// Run `-L` through the read transport.
@@ -415,6 +477,31 @@ mod tests {
     }
 
     #[test]
+    fn extra_repository_lines_disable_the_mirror_switch_with_a_reason() {
+        let config = kxbps_core::mirror_config::parse_repository_conf(
+            "repository=https://repo-de.voidlinux.org/current\n\
+             repository=https://khame.github.io/void-packages/\n",
+        )
+        .expect("valid configuration");
+        let state = system_state(Ok(config), "", &[]);
+        assert_eq!(state.system_mirror, "https://repo-de.voidlinux.org/");
+        assert_eq!(state.error_key, "errorMirrorExtraRepositories");
+        assert_eq!(state.error_args, Vec::<String>::new());
+        assert!(state.switch_blocked);
+        assert!(
+            !state.pending("https://repo-default.voidlinux.org/"),
+            "extra repository lines disable the mirror switch"
+        );
+    }
+
+    #[test]
+    fn a_single_repository_line_keeps_the_mirror_switch() {
+        let state = system_state(Ok(parse(MAIN_URL)), "", &[]);
+        assert_eq!(state.error_key, "");
+        assert!(!state.switch_blocked);
+    }
+
+    #[test]
     fn a_missing_local_config_falls_back_to_the_packaged_default() {
         let dir = tempdir("fallback");
         let path = dir.join("00-repository-main.conf");
@@ -504,6 +591,7 @@ mod tests {
             repo_rows_json: String::from("[]"),
             repo_count: 0,
             current_url: String::from("https://a.example/current"),
+            switch_blocked: false,
         };
         assert!(
             !state.pending("https://a.example/"),
@@ -542,6 +630,65 @@ mod tests {
             repos[0].system,
             "a file under /usr/share belongs to a package"
         );
+    }
+
+    #[test]
+    fn an_admin_file_masks_the_packaged_file_with_the_same_name() {
+        let admin = tempdir("mask-admin");
+        let packaged = tempdir("mask-packaged");
+        std::fs::write(
+            admin.join("00-repository-main.conf"),
+            "repository=https://a.example/\n",
+        )
+        .expect("admin");
+        std::fs::write(
+            packaged.join("00-repository-main.conf"),
+            "repository=https://b.example/\n",
+        )
+        .expect("packaged");
+        std::fs::write(
+            packaged.join("10-extra.conf"),
+            "repository=https://c.example/\n",
+        )
+        .expect("extra");
+        let admin_text = admin.display().to_string();
+        let packaged_text = packaged.display().to_string();
+        let files = read_config_files(&[&admin_text, &packaged_text]);
+        let contents: Vec<&str> = files.iter().map(|(_, text)| text.as_str()).collect();
+        assert_eq!(
+            contents,
+            [
+                "repository=https://a.example/\n",
+                "repository=https://c.example/\n"
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&admin);
+        let _ = std::fs::remove_dir_all(&packaged);
+    }
+
+    #[test]
+    fn an_include_line_brings_the_included_file_in() {
+        let dir = tempdir("include");
+        std::fs::create_dir(dir.join("extra")).expect("subdir");
+        std::fs::write(dir.join("10-a.conf"), "include=extra/20-b.conf\n").expect("a");
+        std::fs::write(
+            dir.join("extra/20-b.conf"),
+            "repository=https://b.example/\n",
+        )
+        .expect("b");
+        let dir_text = dir.display().to_string();
+        let files = read_config_files(&[&dir_text]);
+        let names: Vec<&str> = files
+            .iter()
+            .map(|(path, _)| {
+                Path::new(path)
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or(path.as_str())
+            })
+            .collect();
+        assert_eq!(names, ["10-a.conf", "20-b.conf"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

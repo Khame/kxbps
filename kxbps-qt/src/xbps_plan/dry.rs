@@ -133,7 +133,11 @@ pub fn dry_run(
                 stderr: output.stderr.trim().to_owned(),
             }))
         }
+        kxbps_core::EXIT_BUSY => Err(PlanError::XbpsOutdated),
         code => {
+            if kxbps_core::xbps_outdated(&output.stderr) {
+                return Err(PlanError::XbpsOutdated);
+            }
             // An abort carries the same sentence.
             // Only a stderr with nothing else counts.
             if kxbps_core::is_only_already_installed(&output.stderr) {

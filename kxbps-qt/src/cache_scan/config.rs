@@ -174,7 +174,7 @@ fn split_option(line: &str) -> Option<(&str, &str)> {
     Some((key, value))
 }
 
-fn include_pattern(rootdir: &Path, including: &Path, value: &str) -> String {
+pub(crate) fn include_pattern(rootdir: &Path, including: &Path, value: &str) -> String {
     if value.starts_with('/') {
         join(&rootdir.to_string_lossy(), value)
     } else {
@@ -184,7 +184,7 @@ fn include_pattern(rootdir: &Path, including: &Path, value: &str) -> String {
 }
 
 /// Include matches; unsupported refused.
-fn include_files(pattern: &str) -> Result<Vec<PathBuf>, ConfigError> {
+pub(crate) fn include_files(pattern: &str) -> Result<Vec<PathBuf>, ConfigError> {
     let (dir, name) = match pattern.rsplit_once('/') {
         Some((dir, name)) => (dir, name),
         None => (".", pattern),

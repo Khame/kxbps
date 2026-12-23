@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use super::apply::apply;
 use super::{ApplyRequest, ApplyResult, Exit, INDEX_CHECK_TIMEOUT_MS, verify_repos};
-use crate::mirror_config::{Backup, SYSTEM_DEFAULT_DIR, read_config};
+use crate::mirror_config::{Backup, SYSTEM_DEFAULT_DIR, SystemConfig, read_config};
 use crate::mirrors::PACKAGED_CATALOG_PATH;
 use crate::xbps::parse_repos;
 
@@ -282,10 +282,16 @@ pub fn config_path() -> &'static Path {
 /// Packaged default, read for the tail.
 pub use crate::mirror_config::SYSTEM_DEFAULT_PATH as SYSTEM_DEFAULT_CONFIG_PATH;
 
-/// The repository tail this system uses.
-pub fn repository_tail(config_path: &Path, default_path: &Path) -> String {
+/// The parsed main config, admin or packaged default.
+pub fn repository_config(config_path: &Path, default_path: &Path) -> Option<SystemConfig> {
     read_config(config_path)
         .or_else(|_| read_config(default_path))
+        .ok()
+}
+
+/// The repository tail this system uses.
+pub fn repository_tail(config_path: &Path, default_path: &Path) -> String {
+    repository_config(config_path, default_path)
         .map(|config| config.tail)
         .unwrap_or_default()
 }

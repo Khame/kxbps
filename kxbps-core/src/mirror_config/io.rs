@@ -13,8 +13,14 @@ use super::{
 };
 
 /// Exact bytes; base normalised by check_base_url.
-pub fn render_config(base: &str, tail: &str) -> String {
-    format!("{HEADER}\nrepository={}\n", repository_path(base, tail))
+pub fn render_config(base: &str, tail: &str, extra: &[String]) -> String {
+    let mut text = format!("{HEADER}\nrepository={}\n", repository_path(base, tail));
+    for value in extra {
+        text.push_str("repository=");
+        text.push_str(value);
+        text.push('\n');
+    }
+    text
 }
 
 /// Rewriten text and its URLs.

@@ -109,10 +109,8 @@ fn a_nested_tail_is_kept_and_rendered_back() {
     let config = parse("repository=https://repo-de.voidlinux.org/current/multilib/nonfree\n");
     assert_eq!(config.tail, "multilib/nonfree");
     assert_eq!(
-        render_config(&config.base, &config.tail),
-        format!(
-            "{HEADER}\nrepository=https://repo-de.voidlinux.org/current/multilib/nonfree\n"
-        )
+        render_config(&config.base, &config.tail, &config.extra),
+        format!("{HEADER}\nrepository=https://repo-de.voidlinux.org/current/multilib/nonfree\n")
     );
 }
 
@@ -130,12 +128,24 @@ fn a_tail_with_an_empty_or_dot_segment_is_refused() {
 #[test]
 fn render_config_writes_the_tail_after_current() {
     assert_eq!(
-        render_config("https://repo-default.voidlinux.org/", "musl"),
+        render_config("https://repo-default.voidlinux.org/", "musl", &[]),
         format!("{HEADER}\nrepository=https://repo-default.voidlinux.org/current/musl\n")
     );
     assert_eq!(
-        render_config("https://repo-default.voidlinux.org/", ""),
+        render_config("https://repo-default.voidlinux.org/", "", &[]),
         format!("{HEADER}\nrepository=https://repo-default.voidlinux.org/current\n")
+    );
+}
+
+#[test]
+fn render_config_keeps_extra_repository_lines() {
+    let extra = vec![String::from("https://khame.github.io/void-packages/")];
+    assert_eq!(
+        render_config("https://repo-default.voidlinux.org/", "musl", &extra),
+        format!(
+            "{HEADER}\nrepository=https://repo-default.voidlinux.org/current/musl\n\
+             repository=https://khame.github.io/void-packages/\n"
+        )
     );
 }
 
@@ -178,17 +188,25 @@ fn a_value_on_a_non_https_scheme_or_without_a_host_is_rejected() {
 }
 
 #[test]
-fn two_repository_lines_are_an_error() {
-    let text = "repository=https://a.example/\nrepository=https://b.example/\n";
-    assert_eq!(reason(text), ParseReason::TooManyValues);
+fn extra_repository_lines_keep_their_order() {
+    let text = "repository=https://a.example/\n\
+                repository=https://b.example/\n\
+                repository=https://c.example/current/musl\n";
+    let config = parse(text);
+    assert_eq!(config.base, "https://a.example/");
     assert_eq!(
-        ConfigError::Parse {
-            line: String::from("repository=https://b.example/"),
-            reason: ParseReason::TooManyValues,
-        }
-        .key(),
-        "errorMirrorConfigParse"
+        config.extra,
+        vec![
+            String::from("https://b.example/"),
+            String::from("https://c.example/current/musl"),
+        ]
     );
+}
+
+#[test]
+fn an_empty_extra_repository_line_is_an_error() {
+    let text = "repository=https://a.example/\nrepository=\n";
+    assert_eq!(reason(text), ParseReason::EmptyValue);
 }
 
 #[test]
@@ -240,7 +258,7 @@ fn check_base_url_accepts_a_mirror_and_refuses_current() {
 
 #[test]
 fn the_rendered_file_names_kxbps_and_one_current_repository() {
-    let text = render_config("https://repo-default.voidlinux.org/", "");
+    let text = render_config("https://repo-default.voidlinux.org/", "", &[]);
     assert_eq!(
         text,
         "# Written by kxbps; the backup of the previous file is next to this one.\n\
@@ -295,7 +313,7 @@ fn writing_backs_up_the_existing_bytes_and_leaves_a_0644_file() {
     fs::write(&path, MAIN).expect("write fixture");
     let old = fs::read(&path).expect("read fixture");
 
-    let new = render_config("https://repo-default.voidlinux.org/", "");
+    let new = render_config("https://repo-default.voidlinux.org/", "", &[]);
     write_config_atomic(&path, new.as_bytes(), Backup::Keep).expect("writes");
 
     assert_eq!(fs::read(&path).expect("read"), new.as_bytes());
@@ -335,7 +353,7 @@ fn writing_never_touches_the_hand_made_old_backup() {
     fs::write(&old, "repository=https://old.example/current\n").expect("write old");
     write_config_atomic(
         &path,
-        render_config("https://repo-default.voidlinux.org/", "").as_bytes(),
+        render_config("https://repo-default.voidlinux.org/", "", &[]).as_bytes(),
         Backup::Keep,
     )
     .expect("writes");
@@ -354,7 +372,7 @@ fn a_write_without_an_existing_file_creates_one_and_a_revert_removes_it() {
     assert_eq!(previous, Previous::Absent { path: path.clone() });
     write_config_atomic(
         &path,
-        render_config("https://repo-default.voidlinux.org/", "").as_bytes(),
+        render_config("https://repo-default.voidlinux.org/", "", &[]).as_bytes(),
         Backup::Keep,
     )
     .expect("writes");
@@ -381,7 +399,7 @@ fn a_revert_puts_the_previous_bytes_back() {
     let previous = snapshot_previous(&path).expect("snapshot");
     write_config_atomic(
         &path,
-        render_config("https://repo-default.voidlinux.org/", "").as_bytes(),
+        render_config("https://repo-default.voidlinux.org/", "", &[]).as_bytes(),
         Backup::Keep,
     )
     .expect("writes");
@@ -401,7 +419,7 @@ fn a_symlinked_config_is_refused_and_the_link_survives() {
 
     let error = write_config_atomic(
         &link,
-        render_config("https://repo-default.voidlinux.org/", "").as_bytes(),
+        render_config("https://repo-default.voidlinux.org/", "", &[]).as_bytes(),
         Backup::Keep,
     )
     .expect_err("a symlink is refused");

@@ -131,7 +131,20 @@ impl JobKind {
     /// Verdict for one exit code.
     pub fn verdict(self, code: i32, detail: &str, url: &str) -> Verdict {
         match self {
-            Self::Plan => Verdict::of(End::of(code)),
+            Self::Plan => {
+                if code == kxbps_core::EXIT_BUSY || kxbps_core::xbps_outdated(detail) {
+                    Verdict {
+                        done: true,
+                        failed: true,
+                        cancelled: false,
+                        exit_code: code,
+                        key: keys::XPBS_OUTDATED,
+                        args: vec!["xbps-install -u xbps".to_owned()],
+                    }
+                } else {
+                    Verdict::of(End::of(code))
+                }
+            }
             Self::MirrorApply => mirror_verdict(code, detail, url),
             Self::RepoApply { remove } => repo_verdict(code, url, remove),
             Self::RepoDisableExtra => repo_disable_verdict(code, url),

@@ -28,7 +28,7 @@ use super::{CURRENT, ConfigError, ParseReason, SystemConfig};
 /// );
 /// ```
 pub fn parse_repository_conf(input: &str) -> Result<SystemConfig, ConfigError> {
-    let mut found: Option<String> = None;
+    let mut values: Vec<String> = Vec::new();
     for raw in input.lines() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -40,17 +40,19 @@ pub fn parse_repository_conf(input: &str) -> Result<SystemConfig, ConfigError> {
         if key.trim() != "repository" {
             continue;
         }
-        if found.is_some() {
-            return Err(parse_error(line, ParseReason::TooManyValues));
-        }
         let value = value.trim();
         if value.is_empty() {
             return Err(parse_error(line, ParseReason::EmptyValue));
         }
-        found = Some(value.to_owned());
+        values.push(value.to_owned());
     }
-    let value = found.ok_or_else(|| parse_error("", ParseReason::NotFound))?;
-    check_repository_value(&value)
+    if values.is_empty() {
+        return Err(parse_error("", ParseReason::NotFound));
+    }
+    let first = values.remove(0);
+    let mut config = check_repository_value(&first)?;
+    config.extra = values;
+    Ok(config)
 }
 
 /// Whether host is a plain host name or host:port.
@@ -97,6 +99,7 @@ pub fn check_repository_value(value: &str) -> Result<SystemConfig, ConfigError> 
         base: format!("{trimmed}/"),
         tail,
         already_adapted: current.is_some(),
+        extra: Vec::new(),
     })
 }
 

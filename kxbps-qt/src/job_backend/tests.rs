@@ -61,6 +61,24 @@ fn a_toggle_off_is_one_privileged_launch() {
 }
 
 #[test]
+fn an_outdated_xbps_after_apply_shows_the_update_command() {
+    let verdict = JobKind::Plan.verdict(16, "", "");
+    assert_eq!(verdict.key, keys::XPBS_OUTDATED);
+    assert!(verdict.failed);
+    assert_eq!(verdict.args, vec!["xbps-install -u xbps".to_owned()]);
+
+    let sentence = "The 'xbps' package must be updated, please run `xbps-install -u xbps`";
+    let verdict = JobKind::Plan.verdict(1, sentence, "");
+    assert_eq!(verdict.key, keys::XPBS_OUTDATED);
+}
+
+#[test]
+fn another_plan_failure_keeps_the_generic_key() {
+    let verdict = JobKind::Plan.verdict(1, "ERROR: Transaction failed.", "");
+    assert_eq!(verdict.key, keys::XPBS_FAILED);
+}
+
+#[test]
 fn a_cache_payload_is_one_remove_command() {
     let payload: JobPayload =
         serde_json::from_str(&cache_payload_json(true)).expect("the payload decodes");

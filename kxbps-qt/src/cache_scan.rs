@@ -93,7 +93,7 @@ pub fn apply_scan_result(
     }
 }
 
-mod config;
+pub(crate) mod config;
 mod scan;
 
 pub use config::{CacheError, ConfigError, cache_dir, cache_dir_from};
