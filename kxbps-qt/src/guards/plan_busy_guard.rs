@@ -30,7 +30,11 @@ fn preparation_and_a_job_share_one_busy_state() {
 
 #[test]
 fn the_worker_starts_only_after_admission() {
-    const BACKEND: &str = include_str!("../installed_backend.rs");
+    const BACKEND: &str = concat!(
+        include_str!("../installed_backend.rs"),
+        "\n",
+        include_str!("../installed_backend/plan_invokables.rs")
+    );
     assert!(
         BACKEND.contains(
             "let Some(request) = begin_plan(Pin::get_mut(self.as_mut().rust_mut())) else {\n            return 0;\n        };"
