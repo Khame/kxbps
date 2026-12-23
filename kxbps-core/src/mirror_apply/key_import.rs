@@ -72,7 +72,7 @@ pub fn parse_key_imports(stdout: &str) -> Vec<KeyImport> {
 }
 
 /// URL and signer from the prompt line.
-fn parse_signed_line(line: &str) -> Option<(String, String)> {
+pub(super) fn parse_signed_line(line: &str) -> Option<(String, String)> {
     let rest = line.strip_prefix('`')?;
     let (url, rest) = rest.split_once("' repository has been RSA signed by \"")?;
     let signed_by = rest.strip_suffix('"')?;
@@ -80,14 +80,4 @@ fn parse_signed_line(line: &str) -> Option<(String, String)> {
         return None;
     }
     Some((url.to_owned(), signed_by.to_owned()))
-}
-
-/// Removes one imported key file.
-pub fn remove_key_in(dir: &Path, fingerprint: &str) -> Result<(), String> {
-    let path = dir.join(format!("{fingerprint}.plist"));
-    match std::fs::remove_file(&path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!("{}: {error}", path.display())),
-    }
 }

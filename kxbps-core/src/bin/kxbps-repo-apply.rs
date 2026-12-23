@@ -32,7 +32,10 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Request, ()> {
         return Err(());
     }
     match (verb.as_str(), extra) {
-        (ADD_KEY_VERB, Some(Ok(fingerprint))) if !fingerprint.is_empty() => {
+        (ADD_KEY_VERB, Some(Ok(fingerprint)))
+            if kxbps_core::repository_edit::valid_fingerprint(&fingerprint)
+                && kxbps_core::repository_edit::check_url(&value).is_ok() =>
+        {
             Ok(Request::AddKey(value, fingerprint))
         }
         (ADD_KEY_VERB, _) => Err(()),
@@ -233,6 +236,12 @@ mod tests {
         for values in [
             args(&["add-key", "https://repo.example.org/current"]),
             args(&["add-key", "https://repo.example.org/current", ""]),
+            args(&[
+                "add-key",
+                "https://repo.example.org/current",
+                "not-a-fingerprint",
+            ]),
+            args(&["add-key", "http://repo.example.org/current", "df:ec:10:ef"]),
             args(&["add-key", "https://a/", "df:ec:10:ef", "extra"]),
         ] {
             assert_eq!(parse_args(values), Err(()));

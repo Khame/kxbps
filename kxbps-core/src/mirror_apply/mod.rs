@@ -30,6 +30,7 @@ use crate::xbps::parse_repos;
 mod apply;
 mod cli;
 mod config;
+mod confirm;
 mod key_import;
 
 pub use apply::apply;
@@ -42,9 +43,7 @@ pub use cli::{
 };
 pub(crate) use config::effective_config_files;
 pub use config::packaged_official_bases;
-pub use key_import::{
-    KEYS_DIR, key_from_repodata, key_known, key_known_in, parse_key_imports, remove_key_in,
-};
+pub use key_import::{KEYS_DIR, key_from_repodata, key_known, key_known_in, parse_key_imports};
 
 /// Helper exit code: documented contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

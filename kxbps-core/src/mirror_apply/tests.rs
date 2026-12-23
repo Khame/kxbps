@@ -1656,33 +1656,6 @@ const KEY_URL: &str = "https://repo.example.org/x86_64";
 const KEY_FP: &str = "df:ec:10:ef:5c:03:e9:e0:9e:86:77:08:c2:b5:a8:cb";
 
 #[test]
-fn an_imported_key_file_is_removed() {
-    let dir = tempdir("key-remove");
-    let path = dir.join(format!("{KEY_FP}.plist"));
-    fs::write(&path, "key").expect("key file");
-    remove_key_in(&dir, KEY_FP).expect("removed");
-    assert!(!path.exists());
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_missing_key_file_is_not_an_error() {
-    let dir = tempdir("key-missing");
-    remove_key_in(&dir, KEY_FP).expect("missing is fine");
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn another_key_file_stays() {
-    let dir = tempdir("key-other");
-    let other = dir.join("aa:bb:cc:dd.plist");
-    fs::write(&other, "other").expect("other key");
-    remove_key_in(&dir, KEY_FP).expect("removed");
-    assert!(other.exists(), "another repository key is untouched");
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn xbps_key_prompt_output_parses() {
     let stdout = format!(
         "[*] Updating repository `{KEY_URL}' ...\n\
@@ -1865,5 +1838,650 @@ fn a_stored_key_is_known_and_a_missing_one_is_not() {
     fs::write(dir.join(format!("{KEY_FP}.plist")), "key").expect("key");
     assert!(key_known_in(&dir, KEY_FP));
     assert!(!key_known_in(&dir, "aa:bb:cc:dd"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+use super::confirm::{Answer, PromptGuard, sync_confirmed};
+
+fn prompt_desc(url: &str, signer: &str) -> String {
+    format!("`{url}' repository has been RSA signed by \"{signer}\"")
+}
+
+#[test]
+fn the_guard_approves_only_the_confirmed_prompt_once() {
+    let mut guard = PromptGuard::new(KEY_URL, KEY_FP);
+    let desc = prompt_desc(KEY_URL, "Name <mail@example>");
+    assert_eq!(guard.line(&desc), Answer::Ignore);
+    assert_eq!(
+        guard.line(&format!("Fingerprint: {KEY_FP}")),
+        Answer::Approve
+    );
+    assert!(guard.approved());
+    assert_eq!(guard.line(&desc), Answer::Ignore);
+    assert_eq!(guard.line(&format!("Fingerprint: {KEY_FP}")), Answer::Deny);
+    let failure = guard.failure().expect("a second prompt fails");
+    let SyncFailure::Detail(detail) = failure else {
+        panic!("expected a detail failure, got {failure:?}");
+    };
+    assert!(detail.contains("additional"), "{detail}");
+}
+
+#[test]
+fn the_guard_reports_a_changed_fingerprint_and_denies_it() {
+    let mut guard = PromptGuard::new(KEY_URL, KEY_FP);
+    let other = "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99";
+    assert_eq!(
+        guard.line(&prompt_desc(KEY_URL, "Name <mail@example>")),
+        Answer::Ignore
+    );
+    assert_eq!(guard.line(&format!("Fingerprint: {other}")), Answer::Deny);
+    assert!(!guard.approved());
+    match guard.failure().expect("a changed key fails") {
+        SyncFailure::KeyImport(key) => {
+            assert_eq!(key.url, KEY_URL);
+            assert_eq!(key.fingerprint, other);
+        }
+        other => panic!("expected a key import, got {other:?}"),
+    }
+}
+
+#[test]
+fn the_guard_denies_another_repository_prompt_without_offering_it() {
+    let mut guard = PromptGuard::new(KEY_URL, KEY_FP);
+    let other = "https://other.example/current";
+    assert_eq!(
+        guard.line(&prompt_desc(other, "Other <other@example>")),
+        Answer::Ignore
+    );
+    assert_eq!(guard.line(&format!("Fingerprint: {KEY_FP}")), Answer::Deny);
+    assert!(!guard.approved());
+    let failure = guard.failure().expect("another repository fails");
+    assert!(
+        matches!(failure, SyncFailure::Detail(ref detail) if detail.contains("another repository")),
+        "{failure:?}"
+    );
+}
+
+#[test]
+fn the_guard_fails_closed_on_malformed_prompts() {
+    let malformed: Vec<Vec<String>> = vec![
+        vec![format!("Fingerprint: {KEY_FP}")],
+        vec![
+            prompt_desc(KEY_URL, "Name <mail@example>"),
+            String::from("some interleaved line"),
+        ],
+        vec![
+            prompt_desc(KEY_URL, "Name <mail@example>"),
+            String::from("Fingerprint: not-a-fingerprint"),
+        ],
+        vec![
+            prompt_desc(KEY_URL, "Name <mail@example>"),
+            prompt_desc(KEY_URL, "Name <mail@example>"),
+        ],
+        vec![format!("Fingerprint:{KEY_FP}")],
+    ];
+    for lines in malformed {
+        let mut guard = PromptGuard::new(KEY_URL, KEY_FP);
+        let mut answers = Vec::new();
+        for line in &lines {
+            answers.push(guard.line(line));
+        }
+        assert!(answers.contains(&Answer::Deny), "{lines:?}");
+        assert!(!guard.approved(), "{lines:?}");
+        let failure = guard.failure().expect("malformed prompt fails");
+        assert!(
+            matches!(failure, SyncFailure::Detail(ref detail) if detail.contains("malformed")),
+            "{lines:?}: {failure:?}"
+        );
+    }
+    let mut guard = PromptGuard::new(KEY_URL, KEY_FP);
+    assert_eq!(
+        guard.line(&prompt_desc(KEY_URL, "Name <mail@example>")),
+        Answer::Ignore
+    );
+    guard.finish();
+    assert!(!guard.approved());
+    assert!(matches!(guard.failure(), Some(SyncFailure::Detail(_))));
+}
+
+#[test]
+fn the_guard_keeps_the_first_failure() {
+    let mut guard = PromptGuard::new(KEY_URL, KEY_FP);
+    let other = "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99";
+    assert_eq!(
+        guard.line(&prompt_desc(KEY_URL, "Name <mail@example>")),
+        Answer::Ignore
+    );
+    assert_eq!(guard.line(&format!("Fingerprint: {other}")), Answer::Deny);
+    assert_eq!(
+        guard.line(&prompt_desc("https://other.example/current", "Other")),
+        Answer::Ignore
+    );
+    assert_eq!(guard.line(&format!("Fingerprint: {KEY_FP}")), Answer::Deny);
+    assert!(matches!(guard.failure(), Some(SyncFailure::KeyImport(_))));
+}
+
+fn recording_key_script(
+    url: &str,
+    name: &str,
+    fingerprint: &str,
+    answers: &Path,
+    argv: &Path,
+) -> String {
+    format!(
+        "#!/bin/sh\ncase \"$1\" in\n  -S) printf '%s\\n' \"$@\" > '{argv}'\n      printf '\\140%s\\047 repository has been RSA signed by \"%s\"\\nFingerprint: %s\\n' '{url}' '{name}' '{fingerprint}'\n      printf 'Do you want to import this public key? [Y/n] ' >&2\n      IFS= read -r answer\n      printf '%s\\n' \"$answer\" > '{answers}'\n      if [ \"$answer\" = y ]; then exit 0; fi\n      echo 'ERROR: Failed to import pubkey from {url}: Resource temporarily unavailable' >&2\n      exit 1 ;;\n  -M) echo '7 {url} (RSA signed)' ;;\n  -i) echo '7 {url} (RSA signed)' ;;\n  *) exit 9 ;;\nesac\n",
+        argv = argv.display(),
+        answers = answers.display(),
+    )
+}
+
+#[test]
+fn a_confirmed_sync_answers_yes_once_and_syncs_only_the_url() {
+    let dir = tempdir("confirm-yes");
+    let url = "https://review.example/current";
+    let answers = dir.join("answers");
+    let argv = dir.join("argv");
+    let script = recording_key_script(url, "Review <key@review.example>", KEY_FP, &answers, &argv);
+    let bin = write_fake_xbps(&dir, &script);
+    let result = with_fake_xbps(&bin, || sync_and_check_confirmed(url, KEY_FP));
+    assert_eq!(result, Ok(()));
+    assert_eq!(fs::read_to_string(&answers).expect("answers"), "y\n");
+    let args: Vec<String> = fs::read_to_string(&argv)
+        .expect("argv")
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(args, ["-S", "-i", "-R", url]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_changed_key_is_answered_no_and_reported() {
+    let dir = tempdir("confirm-changed");
+    let url = "https://review.example/current";
+    let other = "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99";
+    let answers = dir.join("answers");
+    let argv = dir.join("argv");
+    let script = recording_key_script(url, "Review <key@review.example>", other, &answers, &argv);
+    let bin = write_fake_xbps(&dir, &script);
+    let failure = with_fake_xbps(&bin, || sync_and_check_confirmed(url, KEY_FP))
+        .expect_err("a changed key is not trusted");
+    assert_eq!(
+        failure,
+        SyncFailure::KeyImport(crate::repository_edit::KeyImport {
+            url: String::from(url),
+            signed_by: String::from("Review <key@review.example>"),
+            fingerprint: String::from(other),
+        })
+    );
+    assert_eq!(fs::read_to_string(&answers).expect("answers"), "n\n");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_prompt_for_another_repository_is_answered_no() {
+    let dir = tempdir("confirm-other");
+    let url = "https://review.example/current";
+    let other = "https://other.example/current";
+    let answers = dir.join("answers");
+    let argv = dir.join("argv");
+    let script = recording_key_script(other, "Other <other@example>", KEY_FP, &answers, &argv);
+    let bin = write_fake_xbps(&dir, &script);
+    let failure = with_fake_xbps(&bin, || sync_and_check_confirmed(url, KEY_FP))
+        .expect_err("another repository prompt is refused");
+    let SyncFailure::Detail(detail) = failure else {
+        panic!("expected a detail failure, got {failure:?}");
+    };
+    assert!(detail.contains("another repository"), "{detail}");
+    assert_eq!(fs::read_to_string(&answers).expect("answers"), "n\n");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_second_prompt_after_approval_gets_eof_not_yes() {
+    let dir = tempdir("confirm-second");
+    let url = "https://review.example/current";
+    let name = "Review <key@review.example>";
+    let other = "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99";
+    let answers = dir.join("answers");
+    let script = format!(
+        "#!/bin/sh\ncase \"$1\" in\n  -S) printf '\\140%s\\047 repository has been RSA signed by \"%s\"\\nFingerprint: %s\\n' '{url}' '{name}' '{KEY_FP}'\n      printf 'Do you want to import this public key? [Y/n] ' >&2\n      IFS= read -r answer\n      printf '%s\\n' \"$answer\" > '{answers}'\n      printf '\\140%s\\047 repository has been RSA signed by \"%s\"\\nFingerprint: %s\\n' '{url}' '{name}' '{other}'\n      printf 'Do you want to import this public key? [Y/n] ' >&2\n      IFS= read -r answer2\n      printf '%s\\n' \"${{answer2:-EOF}}\" >> '{answers}'\n      exit 1 ;;\n  *) exit 9 ;;\nesac\n",
+        answers = answers.display(),
+    );
+    let bin = write_fake_xbps(&dir, &script);
+    let failure = with_fake_xbps(&bin, || sync_and_check_confirmed(url, KEY_FP))
+        .expect_err("a second prompt is refused");
+    let SyncFailure::Detail(detail) = failure else {
+        panic!("expected a detail failure, got {failure:?}");
+    };
+    assert!(detail.contains("additional"), "{detail}");
+    assert_eq!(
+        fs::read_to_string(&answers).expect("answers"),
+        "y\nEOF\n",
+        "the approval is single use"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_malformed_prompt_is_answered_no() {
+    let dir = tempdir("confirm-malformed");
+    let url = "https://review.example/current";
+    let answers = dir.join("answers");
+    let script = format!(
+        "#!/bin/sh\ncase \"$1\" in\n  -S) printf 'Fingerprint: not-a-fingerprint\\n'\n      printf 'Do you want to import this public key? [Y/n] ' >&2\n      IFS= read -r answer\n      printf '%s\\n' \"${{answer:-EOF}}\" > '{answers}'\n      exit 1 ;;\n  *) exit 9 ;;\nesac\n",
+        answers = answers.display(),
+    );
+    let bin = write_fake_xbps(&dir, &script);
+    let failure = with_fake_xbps(&bin, || sync_and_check_confirmed(url, KEY_FP))
+        .expect_err("a malformed prompt is refused");
+    let SyncFailure::Detail(detail) = failure else {
+        panic!("expected a detail failure, got {failure:?}");
+    };
+    assert!(detail.contains("malformed"), "{detail}");
+    assert_eq!(fs::read_to_string(&answers).expect("answers"), "n\n");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_unexpected_confirmation_prompt_is_denied() {
+    let dir = tempdir("confirm-unexpected");
+    let url = "https://review.example/current";
+    let answers = dir.join("answers");
+    let script = format!(
+        "#!/bin/sh\ncase \"$1\" in\n  -S) printf 'Do you want to continue? [Y/n] ' >&2\n      IFS= read -r answer\n      printf '%s\\n' \"${{answer:-EOF}}\" > '{answers}'\n      exit 1 ;;\n  *) exit 9 ;;\nesac\n",
+        answers = answers.display(),
+    );
+    let bin = write_fake_xbps(&dir, &script);
+    let failure = with_fake_xbps(&bin, || sync_and_check_confirmed(url, KEY_FP))
+        .expect_err("an unexpected prompt is refused");
+    assert!(
+        matches!(failure, SyncFailure::Detail(ref detail) if detail.contains("unexpected")),
+        "{failure:?}"
+    );
+    assert_eq!(fs::read_to_string(&answers).expect("answers"), "n\n");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_silent_sync_times_out_without_an_answer() {
+    let dir = tempdir("confirm-timeout");
+    let url = "https://review.example/current";
+    let script = "#!/bin/sh\ncase \"$1\" in\n  -S) sleep 5 ;;\n  *) exit 9 ;;\nesac\n";
+    let bin = write_fake_xbps(&dir, script);
+    let started = Instant::now();
+    let failure = with_fake_xbps(&bin, || sync_confirmed(url, KEY_FP, None, 150))
+        .expect_err("a silent sync times out");
+    assert!(
+        matches!(failure, SyncFailure::Detail(ref detail) if detail.contains("timed out")),
+        "{failure:?}"
+    );
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "bounded timeout"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_confirmed_sync_that_terminates_is_a_detail() {
+    let dir = tempdir("confirm-signal");
+    let url = "https://review.example/current";
+    let script = "#!/bin/sh\ncase \"$1\" in\n  -S) kill -TERM $$ ;;\n  *) exit 9 ;;\nesac\n";
+    let bin = write_fake_xbps(&dir, script);
+    let failure = with_fake_xbps(&bin, || sync_and_check_confirmed(url, KEY_FP))
+        .expect_err("a signalled sync fails");
+    assert!(matches!(failure, SyncFailure::Detail(_)), "{failure:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_helper_refuses_an_invalid_fingerprint_before_spawning() {
+    let url = "https://review.example/current";
+    for fingerprint in ["", "not-a-fingerprint", "AA:BB:CC:DD"] {
+        let failure = sync_and_check_confirmed(url, fingerprint)
+            .expect_err("an invalid fingerprint is refused");
+        assert!(
+            matches!(failure, SyncFailure::Detail(ref detail) if detail.contains("fingerprint")),
+            "{fingerprint:?}: {failure:?}"
+        );
+    }
+}
+
+#[test]
+fn the_helper_refuses_a_non_https_url_before_spawning() {
+    let failure = sync_and_check_confirmed("http://review.example/current", KEY_FP)
+        .expect_err("plain HTTP is refused");
+    assert!(
+        matches!(failure, SyncFailure::Detail(ref detail) if detail.contains("refused")),
+        "{failure:?}"
+    );
+}
+
+fn real_signing_ready() -> bool {
+    let check = |tool: &str, arg: &str| {
+        Command::new(tool)
+            .arg(arg)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false)
+    };
+    check("xbps-install", "-V")
+        && check("xbps-query", "-V")
+        && check("xbps-rindex", "-V")
+        && check("openssl", "version")
+}
+
+fn host_arch() -> String {
+    Command::new("xbps-uhelper")
+        .arg("arch")
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .and_then(|output| String::from_utf8(output.stdout).ok())
+        .map(|arch| arch.trim().to_owned())
+        .filter(|arch| !arch.is_empty())
+        .unwrap_or_else(|| std::env::consts::ARCH.to_owned())
+}
+
+fn make_key(dir: &Path, name: &str) -> PathBuf {
+    let key = dir.join(name);
+    let output = Command::new("openssl")
+        .args(["genrsa", "-traditional", "-out"])
+        .arg(&key)
+        .arg("2048")
+        .output()
+        .expect("openssl runs");
+    assert!(
+        output.status.success(),
+        "openssl genrsa failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    key
+}
+
+fn signed_repo(dir: &Path, key: &Path, arch: &str, signer: &str) -> PathBuf {
+    use std::io::Write as _;
+
+    let repo = dir.join("repo");
+    fs::create_dir_all(&repo).expect("repo dir");
+    let index = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>foo</key><dict><key>pkgname</key><string>foo</string><key>pkgver</key><string>foo-1.0_1</string><key>architecture</key><string>x86_64</string></dict></dict></plist>
+"#;
+    let mut tar = Vec::new();
+    {
+        let mut builder = tar::Builder::new(&mut tar);
+        for (name, bytes) in [
+            ("index.plist", index.as_bytes()),
+            ("index-meta.plist", b"".as_slice()),
+        ] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(bytes.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, name, bytes)
+                .expect("tar entry");
+        }
+        builder.finish().expect("tar finish");
+    }
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::best());
+    encoder.write_all(&tar).expect("gzip");
+    let repodata = encoder.finish().expect("gzip finish");
+    fs::write(repo.join(format!("{arch}-repodata")), repodata).expect("repodata");
+    let output = Command::new("xbps-rindex")
+        .args(["-s", "--privkey"])
+        .arg(key)
+        .args(["--signedby", signer])
+        .arg(&repo)
+        .output()
+        .expect("xbps-rindex runs");
+    assert!(
+        output.status.success(),
+        "xbps-rindex sign failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    repo
+}
+
+fn root_with_dirs(dir: &Path) -> PathBuf {
+    let root = dir.join("root");
+    fs::create_dir_all(root.join("var/db/xbps")).expect("metadir");
+    fs::create_dir_all(root.join("etc/xbps.d")).expect("confdir");
+    root
+}
+
+fn key_files(root: &Path) -> Vec<String> {
+    let keys = root.join("var/db/xbps/keys");
+    let Ok(entries) = fs::read_dir(&keys) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn real_xbps_imports_only_the_confirmed_key_and_keeps_trusted_ones() {
+    if !real_signing_ready() {
+        eprintln!("xbps-rindex or openssl missing; real key import check skipped");
+        return;
+    }
+    let _lock = BIN_DIR_LOCK
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    let dir = tempdir("real-confirm-ok");
+    let arch = host_arch();
+    let key = make_key(&dir, "key.pem");
+    let repo = signed_repo(&dir, &key, &arch, "Test <test@example.org>");
+    let repo_url = repo.to_string_lossy().into_owned();
+    let probe = key_from_repodata(&repo, "https://example.invalid/current").expect("probe key");
+    assert_eq!(probe.signed_by, "Test <test@example.org>");
+    let fingerprint = probe.fingerprint;
+    let root = root_with_dirs(&dir);
+    assert_eq!(
+        sync_confirmed(&repo_url, &fingerprint, Some(&root), 30_000),
+        Ok(())
+    );
+    let key_path = root
+        .join("var/db/xbps/keys")
+        .join(format!("{fingerprint}.plist"));
+    let bytes = fs::read(&key_path).expect("the confirmed key is stored");
+    assert_eq!(key_files(&root), [format!("{fingerprint}.plist")]);
+    assert_eq!(
+        sync_confirmed(&repo_url, &fingerprint, Some(&root), 30_000),
+        Ok(()),
+        "an already trusted key needs no prompt"
+    );
+    assert_eq!(fs::read(&key_path).expect("key still there"), bytes);
+    assert_eq!(key_files(&root), [format!("{fingerprint}.plist")]);
+
+    let other_dir = dir.join("other");
+    fs::create_dir_all(&other_dir).expect("other dir");
+    let key2 = make_key(&dir, "key2.pem");
+    let repo2 = signed_repo(&other_dir, &key2, &arch, "Other <other@example.org>");
+    let repo2_url = repo2.to_string_lossy().into_owned();
+    let failure = sync_confirmed(&repo2_url, &fingerprint, Some(&root), 30_000)
+        .expect_err("a different repository key is refused");
+    match failure {
+        SyncFailure::KeyImport(key) => {
+            assert_ne!(key.fingerprint, fingerprint);
+            assert_eq!(key.url, repo2_url);
+        }
+        other => panic!("expected a key import, got {other:?}"),
+    }
+    assert_eq!(fs::read(&key_path).expect("trusted key untouched"), bytes);
+    assert_eq!(
+        key_files(&root),
+        [format!("{fingerprint}.plist")],
+        "no unapproved key was stored and the trusted key stayed"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn real_xbps_rejects_a_key_that_changed_after_the_probe() {
+    if !real_signing_ready() {
+        eprintln!("xbps-rindex or openssl missing; real key change check skipped");
+        return;
+    }
+    let _lock = BIN_DIR_LOCK
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    let dir = tempdir("real-confirm-change");
+    let arch = host_arch();
+    let key1 = make_key(&dir, "key1.pem");
+    let repo = signed_repo(&dir, &key1, &arch, "Test <test@example.org>");
+    let repo_url = repo.to_string_lossy().into_owned();
+    let probed = key_from_repodata(&repo, "https://example.invalid/current").expect("probe key");
+    let key2 = make_key(&dir, "key2.pem");
+    let output = Command::new("xbps-rindex")
+        .args(["-s", "--privkey"])
+        .arg(&key2)
+        .args(["--signedby", "Other <other@example.org>"])
+        .arg(&repo)
+        .output()
+        .expect("xbps-rindex runs");
+    assert!(output.status.success());
+    let root = root_with_dirs(&dir);
+    let failure = sync_confirmed(&repo_url, &probed.fingerprint, Some(&root), 30_000)
+        .expect_err("a changed key is refused");
+    let SyncFailure::KeyImport(key) = failure else {
+        panic!("expected a key import, got {failure:?}");
+    };
+    assert_ne!(key.fingerprint, probed.fingerprint);
+    assert_eq!(key.url, repo_url);
+    assert!(
+        key_files(&root).is_empty(),
+        "the changed key is not trusted"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn real_xbps_confirmed_sync_ignores_another_configured_repository() {
+    if !real_signing_ready() {
+        eprintln!("xbps-rindex or openssl missing; real isolation check skipped");
+        return;
+    }
+    let _lock = BIN_DIR_LOCK
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    let dir = tempdir("real-confirm-isolation");
+    let arch = host_arch();
+    let key1 = make_key(&dir, "key1.pem");
+    let repo1 = signed_repo(&dir, &key1, &arch, "One <one@example.org>");
+    let probe = key_from_repodata(&repo1, "https://example.invalid/current").expect("probe key");
+    let fingerprint = probe.fingerprint;
+    let other_dir = dir.join("other");
+    fs::create_dir_all(&other_dir).expect("other dir");
+    let key2 = make_key(&dir, "key2.pem");
+    let repo2 = signed_repo(&other_dir, &key2, &arch, "Two <two@example.org>");
+    let root = root_with_dirs(&dir);
+    fs::write(
+        root.join("etc/xbps.d/10-other.conf"),
+        format!("repository={}\n", repo2.display()),
+    )
+    .expect("other conf");
+    let repo_url = repo1.to_string_lossy().into_owned();
+    assert_eq!(
+        sync_confirmed(&repo_url, &fingerprint, Some(&root), 30_000),
+        Ok(())
+    );
+    assert_eq!(key_files(&root), [format!("{fingerprint}.plist")]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn multiple_unexpected_keys_are_all_denied() {
+    let dir = tempdir("confirm-multiple");
+    let url = "https://review.example/current";
+    let first = "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99";
+    let second = "11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff:00";
+    let answers = dir.join("answers");
+    let script = format!(
+        "#!/bin/sh\ncase \"$1\" in\n  -S) printf '\\140%s\\047 repository has been RSA signed by \"%s\"\\nFingerprint: %s\\n' '{url}' 'One <one@example>' '{first}'\n      printf 'Do you want to import this public key? [Y/n] ' >&2\n      IFS= read -r answer\n      printf '%s\\n' \"$answer\" > '{answers}'\n      printf '\\140%s\\047 repository has been RSA signed by \"%s\"\\nFingerprint: %s\\n' '{url}' 'Two <two@example>' '{second}'\n      printf 'Do you want to import this public key? [Y/n] ' >&2\n      IFS= read -r answer2\n      printf '%s\\n' \"${{answer2:-EOF}}\" >> '{answers}'\n      exit 1 ;;\n  *) exit 9 ;;\nesac\n",
+        answers = answers.display(),
+    );
+    let bin = write_fake_xbps(&dir, &script);
+    let failure = with_fake_xbps(&bin, || sync_and_check_confirmed(url, KEY_FP))
+        .expect_err("unexpected keys are refused");
+    match failure {
+        SyncFailure::KeyImport(key) => assert_eq!(key.fingerprint, first),
+        other => panic!("expected the first key import, got {other:?}"),
+    }
+    assert_eq!(fs::read_to_string(&answers).expect("answers"), "n\nEOF\n");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_incomplete_prompt_is_refused_without_an_answer() {
+    let dir = tempdir("confirm-incomplete");
+    let url = "https://review.example/current";
+    let answers = dir.join("answers");
+    let script = format!(
+        "#!/bin/sh\ncase \"$1\" in\n  -S) printf '\\140%s\\047 repository has been RSA signed by \"%s\"\\n' '{url}' 'Name <mail@example>'\n      printf 'Do you want to import this public key? [Y/n] ' >&2\n      IFS= read -r answer\n      printf '%s\\n' \"${{answer:-EOF}}\" > '{answers}'\n      exit 1 ;;\n  *) exit 9 ;;\nesac\n",
+        answers = answers.display(),
+    );
+    let bin = write_fake_xbps(&dir, &script);
+    let failure = with_fake_xbps(&bin, || sync_and_check_confirmed(url, KEY_FP))
+        .expect_err("an incomplete prompt is refused");
+    assert!(
+        matches!(failure, SyncFailure::Detail(ref detail) if detail.contains("malformed")),
+        "{failure:?}"
+    );
+    assert_eq!(fs::read_to_string(&answers).expect("answers"), "n\n");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_injected_fingerprint_line_is_not_approved() {
+    let dir = tempdir("confirm-injected");
+    let url = "https://review.example/current";
+    let actual = "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99";
+    let answers = dir.join("answers");
+    let script = format!(
+        "#!/bin/sh\ncase \"$1\" in\n  -S) printf '\\140%s\\047 repository has been RSA signed by \"Evil\"\\nFingerprint: %s\\n' '{url}' '{KEY_FP}'\n      printf 'Fingerprint: %s\\n' '{actual}'\n      printf 'Do you want to import this public key? [Y/n] ' >&2\n      IFS= read -r answer\n      printf '%s\\n' \"${{answer:-EOF}}\" > '{answers}'\n      exit 1 ;;\n  *) exit 9 ;;\nesac\n",
+        answers = answers.display(),
+    );
+    let bin = write_fake_xbps(&dir, &script);
+    let failure = with_fake_xbps(&bin, || sync_and_check_confirmed(url, KEY_FP))
+        .expect_err("an injected fingerprint is refused");
+    assert!(
+        matches!(failure, SyncFailure::Detail(ref detail) if detail.contains("malformed")),
+        "{failure:?}"
+    );
+    assert_eq!(fs::read_to_string(&answers).expect("answers"), "n\n");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_unconfirmed_sync_targets_only_the_url_and_never_answers_yes() {
+    let dir = tempdir("sync-only-url");
+    let url = "https://review.example/current";
+    let answers = dir.join("answers");
+    let argv = dir.join("argv");
+    let script = format!(
+        "#!/bin/sh\ncase \"$1\" in\n  -S) printf '%s\\n' \"$@\" > '{argv}'\n      printf '\\140%s\\047 repository has been RSA signed by \"%s\"\\nFingerprint: %s\\n' '{url}' 'Name <mail@example>' '{KEY_FP}'\n      printf 'Do you want to import this public key? [Y/n] ' >&2\n      IFS= read -r answer\n      printf '%s\\n' \"${{answer:-EOF}}\" > '{answers}'\n      exit 1 ;;\n  *) exit 9 ;;\nesac\n",
+        answers = answers.display(),
+        argv = argv.display(),
+    );
+    let bin = write_fake_xbps(&dir, &script);
+    let failure = with_fake_xbps(&bin, || sync_and_check(url))
+        .expect_err("an unknown key comes back as key import");
+    assert!(matches!(failure, SyncFailure::KeyImport(_)), "{failure:?}");
+    assert_eq!(fs::read_to_string(&answers).expect("answers"), "EOF\n");
+    let args: Vec<String> = fs::read_to_string(&argv)
+        .expect("argv")
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(args, ["-S", "-i", "-R", url]);
     let _ = fs::remove_dir_all(&dir);
 }
