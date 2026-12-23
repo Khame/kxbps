@@ -312,63 +312,6 @@ Item {
         return 0
     }
 
-    // The ressize bar.
-    component ColumnGrip: MouseArea {
-        id: grip
-
-        property string column
-        property real value: 0
-        property real minimum: Kirigami.Units.gridUnit * 5
-        property real maximum: Kirigami.Units.gridUnit * 20
-        property string nextColumn: ""
-        property real nextValue: 0
-        property real nextMinimum: Kirigami.Units.gridUnit * 5
-        property real nextMaximum: Kirigami.Units.gridUnit * 20
-        property real startWidth: 0
-        property real startNextWidth: 0
-        property real startX: 0
-
-        width: view.gutter
-        height: parent === null ? 0 : parent.height
-        z: 5
-        hoverEnabled: true
-        // Or the Flickable takes the drag.
-        preventStealing: true
-        cursorShape: Qt.SplitHCursor
-
-        // A separator, not an accent.
-        Kirigami.Separator {
-            anchors.centerIn: parent
-            width: Kirigami.Units.smallSpacing / 2
-            height: parent.height * 0.8
-            visible: !grip.containsMouse && !grip.pressed
-        }
-
-        // The accent appeears under the pointer.
-        Rectangle {
-            anchors.centerIn: parent
-            width: Kirigami.Units.smallSpacing / 2
-            height: parent.height * 0.8
-            visible: grip.containsMouse || grip.pressed
-            color: Kirigami.Theme.highlightColor
-        }
-
-        onPressed: (mouse) => {
-            startWidth = value
-            startNextWidth = nextValue
-            startX = mapToItem(view, mouse.x, mouse.y).x
-        }
-        onPositionChanged: (mouse) => {
-            if (!pressed) {
-                return
-            }
-            const dx = mapToItem(view, mouse.x, mouse.y).x - startX
-            view.resizeColumns(column, nextColumn,
-                               startWidth, startNextWidth, dx,
-                               minimum, maximum, nextMinimum, nextMaximum)
-        }
-    }
-
     // `Available` focuses the search field.
     function focusSearch() {
         view.searchFieldRequested()
@@ -811,6 +754,7 @@ Item {
                     model: ["name", "description", "installed", "available", "size"]
 
                     ColumnGrip {
+                        packagesView: view
                         readonly property var self: view.columnInfo(modelData)
                         readonly property var neighbour: view.nextColumnInfo(modelData)
 
