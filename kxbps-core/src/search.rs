@@ -5,7 +5,29 @@
 //! Exact, prefix, then the rest.
 //! xbps' order stays inside each group.
 
+use std::collections::HashMap;
+
 use crate::xbps::SearchHit;
+
+/// One hit per package name; the newest version wins,
+/// equal versions keep the first repository's hit.
+pub fn dedupe_search_hits(hits: &mut Vec<SearchHit>) {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    let mut kept: Vec<SearchHit> = Vec::with_capacity(hits.len());
+    for hit in hits.drain(..) {
+        match seen.get(&hit.name) {
+            Some(&at) if crate::restart::is_newer(&hit.version, &kept[at].version) => {
+                kept[at] = hit;
+            }
+            Some(_) => {}
+            None => {
+                seen.insert(hit.name.clone(), kept.len());
+                kept.push(hit);
+            }
+        }
+    }
+    *hits = kept;
+}
 
 /// Exact name, prefix hits, then the rest.
 /// Case-insensitive; xbps' order inside groups.
@@ -172,6 +194,32 @@ mod tests {
         let mut hits = vec![hit(false, "apvlv", "1_1"), hit(false, "vimb", "1_1")];
         rank_search_hits(&mut hits, "vim");
         assert_eq!(names(&hits), vec!["vimb", "apvlv"]);
+    }
+
+    #[test]
+    fn duplicate_names_keep_the_newest_version() {
+        let mut hits = vec![
+            hit(false, "kxbps", "0.14.1_1"),
+            hit(false, "vim", "9.2.1031_1"),
+            hit(true, "kxbps", "0.14.2_1"),
+        ];
+        dedupe_search_hits(&mut hits);
+        let kept: Vec<(&str, &str)> = hits
+            .iter()
+            .map(|hit| (hit.name.as_str(), hit.version.as_str()))
+            .collect();
+        assert_eq!(kept, [("kxbps", "0.14.2_1"), ("vim", "9.2.1031_1")]);
+    }
+
+    #[test]
+    fn equal_versions_keep_the_first_repository_hit() {
+        let mut hits = vec![
+            hit(true, "kxbps", "0.14.2_1"),
+            hit(false, "kxbps", "0.14.2_1"),
+        ];
+        dedupe_search_hits(&mut hits);
+        assert_eq!(hits.len(), 1);
+        assert!(hits[0].installed, "the first hit wins on equal versions");
     }
 
     #[test]

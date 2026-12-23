@@ -502,6 +502,23 @@ fn a_read_search_now_ranks_the_exact_name_first() {
 }
 
 #[test]
+fn a_read_search_now_keeps_one_hit_per_name() {
+    let backend = with_invoke(fake(vec![(
+        "-Rs",
+        reply(
+            0,
+            "[-] kxbps-0.14.1_1 Native KDE Plasma front end\n\
+             [*] kxbps-0.14.2_1 Native KDE Plasma front end\n",
+            "",
+        ),
+    )]));
+    let json = backend.search_answer_json("kxbps", SearchSource::Repository);
+    assert_eq!(reply_names(&json), ["kxbps"]);
+    let value: serde_json::Value = serde_json::from_str(&json.to_string()).expect("JSON");
+    assert_eq!(value["hits"][0]["pkgver"], "kxbps-0.14.2_1");
+}
+
+#[test]
 fn a_read_search_now_carries_the_error_key_instead_of_rows() {
     let backend = with_invoke(fake(vec![("-Rs", reply(2, "", "broken index"))]));
     let json = backend.search_answer_json("vim", SearchSource::Repository);

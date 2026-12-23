@@ -187,6 +187,7 @@ impl QueryBackendRust {
             Ok(hits) => (None, hits),
             Err(err) => (Some(err), Vec::new()),
         };
+        kxbps_core::dedupe_search_hits(&mut hits);
         kxbps_core::rank_search_hits(&mut hits, pattern);
         let hits = hits_json(&hits);
         let (error_key, error_args) = match &error {

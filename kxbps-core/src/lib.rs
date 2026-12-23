@@ -64,7 +64,7 @@ pub use request::{
     DryRun, PlanRequest, install_names, installs_as_updates, not_installed, reinstall_names,
     remove_names,
 };
-pub use search::rank_search_hits;
+pub use search::{dedupe_search_hits, rank_search_hits};
 pub use store::{Store, StoreError, data_dir, installed_map};
 pub use transaction::{
     MIRROR_ACTION_ID, MIRROR_APPLY_PATH, Outcome, PKEXEC, Privileged, Transaction, TransactionPlan,
