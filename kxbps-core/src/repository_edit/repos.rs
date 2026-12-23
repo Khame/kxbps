@@ -7,6 +7,7 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use super::{FILE_PREFIX, RepoError};
+use crate::mirror_config::SystemConfig;
 
 /// URL xbps should read.
 pub fn check_url(url: &str) -> Result<&str, RepoError> {
@@ -313,6 +314,21 @@ mod tests {
         assert!(!temporary.exists());
         assert_eq!(fs::read_to_string(&path).expect("read"), content(url));
         fs::remove_dir_all(&dir).expect("remove");
+    }
+
+    #[test]
+    fn control_characters_are_refused_in_urls() {
+        for ch in ['\0', '\n', '\r', '\t', '\x1b', '\x7f'] {
+            let url = format!("https://repo.example.org/a{ch}b");
+            assert_eq!(check_url(&url), Err(RepoError::UrlRefused), "{ch:?}");
+        }
+        for url in [
+            "https://repo.example.org/current",
+            "https://repo.example.org:8443/current",
+            "https://khame.github.io/void-packages/",
+        ] {
+            assert!(check_url(url).is_ok(), "{url}");
+        }
     }
 
     #[test]
