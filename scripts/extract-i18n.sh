@@ -66,7 +66,7 @@ kxbps-core/src/probe.rs
 kxbps-core/src/mirror_config.rs
 kxbps-core/src/mirror_apply/mod.rs
 kxbps-core/src/store/mod.rs
-kxbps-core/src/transaction.rs
+kxbps-core/src/transaction/mod.rs
 kxbps-qt/src/plan_backend.rs
 kxbps-qt/src/job_backend.rs
 kxbps-qt/src/mirror_backend.rs
