@@ -10,6 +10,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 import "../Wire.js" as Wire
 import "../components"
+import "../Tint.js" as Tint
 
 Item {
     id: view
@@ -94,7 +95,7 @@ Item {
         case "maybe":
             return Kirigami.Theme.neutralTextColor
         case "unsigned":
-            return Kirigami.Theme.negativeTextColor
+            return Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
         }
         return Kirigami.Theme.disabledTextColor
     }
@@ -299,7 +300,7 @@ Item {
             Layout.bottomMargin: Kirigami.Units.smallSpacing
             visible: view.mirrorBackend !== null && !view.repoProbeBusy && view.repoProbeKey.length > 0
             text: view.probeText(view.repoProbeKey, view.repoProbeUrl)
-            color: Kirigami.Theme.negativeTextColor
+            color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
             wrapMode: Text.WordWrap
         }
 
@@ -323,7 +324,7 @@ Item {
             visible: !view.ready && mirrorBackend !== null
                      && mirrorBackend.repoHelperErrorKey.length > 0
             text: view.helperText(mirrorBackend ? mirrorBackend.repoHelperErrorKey : "")
-            color: Kirigami.Theme.negativeTextColor
+            color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
             wrapMode: Text.WordWrap
         }
 

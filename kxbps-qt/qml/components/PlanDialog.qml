@@ -8,6 +8,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
+import "../Tint.js" as Tint
 
 Kirigami.Dialog {
     id: dialog
@@ -519,7 +520,7 @@ Kirigami.Dialog {
             text: dialog.diagnosticError(dialog.plan)
                   ? i18nd("kxbps", "The dry run failed. See the log.")
                   : dialog.errorText()
-            color: Kirigami.Theme.negativeTextColor
+            color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
             wrapMode: Text.WordWrap
         }
 
@@ -566,7 +567,7 @@ Kirigami.Dialog {
                   ? i18nd("kxbps", "Another transaction is running")
                   : dialog.refusalText
             wrapMode: Text.WordWrap
-            color: Kirigami.Theme.negativeTextColor
+            color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
         }
     }
 

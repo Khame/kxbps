@@ -10,6 +10,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 import "../components"
+import "../Tint.js" as Tint
 
 Item {
     id: view
@@ -59,9 +60,9 @@ Item {
     function resultColor(key) {
         switch (key) {
         case "historyFailed":
-            return Kirigami.Theme.negativeTextColor
+            return Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
         case "historyTimedOut":
-            return Kirigami.Theme.negativeTextColor
+            return Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
         case "historyCancelled":
             return Kirigami.Theme.disabledTextColor
         }
@@ -240,7 +241,7 @@ Item {
             Layout.margins: Kirigami.Units.largeSpacing
             visible: view.broken && view.current === null
             text: i18nd("kxbps", "The history file could not be read; the list starts empty.")
-            color: Kirigami.Theme.negativeTextColor
+            color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
             wrapMode: Text.WordWrap
         }
 

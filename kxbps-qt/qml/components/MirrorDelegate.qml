@@ -186,7 +186,7 @@ QQC2.ItemDelegate {
                     radius: height / 2
                     color: Kirigami.Theme.alternateBackgroundColor
                     border.width: 1
-                    border.color: model.state === "fail" ? Kirigami.Theme.negativeTextColor
+                    border.color: model.state === "fail" ? Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                                                          : Kirigami.Theme.disabledTextColor
 
                     QQC2.Label {
@@ -194,7 +194,7 @@ QQC2.ItemDelegate {
                         anchors.centerIn: parent
                         text: delegate.stateText(model.state, model.errorKey)
                         font: Kirigami.Theme.smallFont
-                        color: model.state === "fail" ? Kirigami.Theme.negativeTextColor
+                        color: model.state === "fail" ? Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                                                       : (model.state === "ok" ? Kirigami.Theme.positiveTextColor
                                                                               : Kirigami.Theme.disabledTextColor)
                     }

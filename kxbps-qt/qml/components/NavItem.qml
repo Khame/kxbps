@@ -80,7 +80,7 @@ QQC2.ItemDelegate {
             visible: item.badgeText.length > 0
             text: item.badgeText
             font: Kirigami.Theme.smallFont
-            color: item.badgeAlert ? Kirigami.Theme.negativeTextColor
+            color: item.badgeAlert ? Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                                    : Kirigami.Theme.disabledTextColor
         }
     }

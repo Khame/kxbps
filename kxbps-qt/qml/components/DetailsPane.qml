@@ -10,6 +10,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 import "../icons/IconNames.js" as Icons
+import "../Tint.js" as Tint
 
 Rectangle {
     id: pane
@@ -444,7 +445,7 @@ Rectangle {
                 Layout.minimumWidth: 0
                 visible: pane.failed
                 text: pane.failed ? pane.errorText(pane.errorKey, pane.errorArgs) : ""
-                color: Kirigami.Theme.negativeTextColor
+                color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                 wrapMode: Text.WordWrap
             }
 

@@ -8,6 +8,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
+import "../Tint.js" as Tint
 
 QQC2.Dialog {
     id: dialog
@@ -238,7 +239,7 @@ QQC2.Dialog {
                   ? dialog.errorText(dialog.catalogBackend.filesError,
                                      dialog.catalogBackend.filesErrorArgs)
                   : ""
-            color: Kirigami.Theme.negativeTextColor
+            color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
             wrapMode: Text.WordWrap
         }
 
@@ -277,7 +278,7 @@ QQC2.Dialog {
             QQC2.Label {
                 visible: dialog.actionError.length > 0
                 text: dialog.actionError
-                color: Kirigami.Theme.negativeTextColor
+                color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                 elide: Text.ElideRight
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 30
             }

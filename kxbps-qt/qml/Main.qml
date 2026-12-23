@@ -13,6 +13,7 @@ import "Sections.js" as Sections
 import org.kde.kxbps
 import "components"
 import "views"
+import "Tint.js" as Tint
 
 Kirigami.ApplicationWindow {
     id: root
@@ -1136,7 +1137,7 @@ Kirigami.ApplicationWindow {
                     Layout.rightMargin: Kirigami.Units.largeSpacing
                     visible: root.section === Sections.mirrors && mirrorBackend.helperErrorKey.length > 0
                     text: visible ? root.mirrorHelperText(mirrorBackend.helperErrorKey) : ""
-                    color: Kirigami.Theme.negativeTextColor
+                    color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                     wrapMode: Text.WordWrap
                 }
 

@@ -72,7 +72,7 @@ QQC2.ItemDelegate {
             Layout.preferredWidth: Kirigami.Units.gridUnit
             text: row.sign
             font.bold: true
-            color: row.removal ? Kirigami.Theme.negativeTextColor
+            color: row.removal ? Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                                : Kirigami.Theme.positiveTextColor
         }
 

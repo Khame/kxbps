@@ -12,6 +12,7 @@ import "../icons/IconNames.js" as Icons
 // `Window` is where the drawer attaches.
 import QtQuick.Window
 import "../components"
+import "../Tint.js" as Tint
 
 Item {
     id: view
@@ -474,7 +475,7 @@ Item {
             text: view.searchText.length > 0
                   ? i18nd("kxbps", "The search failed. See the log.")
                   : i18nd("kxbps", "The package list could not be read. See the log.")
-            color: Kirigami.Theme.negativeTextColor
+            color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
             wrapMode: Text.WordWrap
         }
 

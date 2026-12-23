@@ -10,6 +10,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 import "../icons/IconNames.js" as Icons
 import "../Sections.js" as Sections
+import "../Tint.js" as Tint
 
 Rectangle {
     id: sidebar
@@ -165,7 +166,7 @@ Rectangle {
                 Layout.preferredWidth: Kirigami.Units.smallSpacing * 1.5
                 Layout.preferredHeight: Kirigami.Units.smallSpacing * 1.5
                 radius: Layout.preferredWidth / 2
-                color: installedBackend.error.length > 0 ? Kirigami.Theme.negativeTextColor
+                color: installedBackend.error.length > 0 ? Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                                                          : Kirigami.Theme.positiveTextColor
             }
 

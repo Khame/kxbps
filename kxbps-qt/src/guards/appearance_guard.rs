@@ -38,3 +38,19 @@ fn the_platform_path_is_app_local() {
     assert!(PREFS.contains("qobject::apply_appearance"));
     assert!(PREFS.contains("appearance_error_key"));
 }
+
+#[test]
+fn error_text_uses_the_readable_theme_mix() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("qml");
+    let files = crate::qml_stamp::qml_files(&root).expect("the QML tree is readable");
+    for file in files {
+        let name = file.display().to_string();
+        let text = std::fs::read_to_string(root.join(&file)).expect("read a QML file");
+        if text.contains("negativeTextColor") {
+            assert!(
+                text.contains("Tint.errorText("),
+                "{name} uses raw negativeTextColor"
+            );
+        }
+    }
+}

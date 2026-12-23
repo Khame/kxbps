@@ -10,6 +10,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 import "../Wire.js" as Wire
 import "../components"
+import "../Tint.js" as Tint
 
 Item {
     id: view
@@ -320,7 +321,7 @@ Item {
                 Layout.rightMargin: Kirigami.Units.largeSpacing
                 visible: view.mirrorBackend.currentMirrorError.length > 0
                 text: messageText(view.mirrorBackend.currentMirrorError, [])
-                color: Kirigami.Theme.negativeTextColor
+                color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                 wrapMode: Text.WordWrap
             }
 
@@ -333,7 +334,7 @@ Item {
                 visible: view.mirrorBackend.systemMirrorError.length > 0
                 text: messageText(view.mirrorBackend.systemMirrorError,
                                   view.mirrorBackend.systemMirrorErrorArgs)
-                color: Kirigami.Theme.negativeTextColor
+                color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                 wrapMode: Text.WordWrap
             }
         }

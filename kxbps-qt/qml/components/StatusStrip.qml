@@ -9,6 +9,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 import "../icons/IconNames.js" as Icons
+import "../Tint.js" as Tint
 
 Rectangle {
     id: bar
@@ -130,7 +131,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             text: bar.statusText
-            color: bar.statusIsError ? Kirigami.Theme.negativeTextColor
+            color: bar.statusIsError ? Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                                      : Kirigami.Theme.disabledTextColor
             elide: Text.ElideRight
         }

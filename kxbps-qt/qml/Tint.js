@@ -16,3 +16,11 @@ var hover = 0.1
 function wash(base, alpha) {
     return Qt.rgba(base.r, base.g, base.b, alpha)
 }
+
+/// Error text readable on theme.
+function errorText(negative, text) {
+    return Qt.rgba(negative.r * 0.65 + text.r * 0.35,
+                   negative.g * 0.65 + text.g * 0.35,
+                   negative.b * 0.65 + text.b * 0.35,
+                   1)
+}

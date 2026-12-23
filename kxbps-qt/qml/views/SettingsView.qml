@@ -9,6 +9,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n 1.0
 import "../components"
+import "../Tint.js" as Tint
 
 Item {
     id: view
@@ -119,7 +120,7 @@ Item {
                                      && view.prefsBackend.appearanceErrorKey.length > 0
                             text: view.appearanceErrorText(view.prefsBackend.appearanceErrorKey,
                                                            view.prefsBackend.appearanceErrorArg)
-                            color: Kirigami.Theme.negativeTextColor
+                            color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
                         }
@@ -147,7 +148,7 @@ Item {
                                      && view.prefsBackend.autostartErrorKey.length > 0
                             text: view.autostartErrorText(view.prefsBackend.autostartErrorKey,
                                                           view.prefsBackend.autostartErrorArg)
-                            color: Kirigami.Theme.negativeTextColor
+                            color: Tint.errorText(Kirigami.Theme.negativeTextColor, Kirigami.Theme.textColor)
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
                         }
