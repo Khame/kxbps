@@ -130,7 +130,11 @@ fn the_pending_request_is_never_replaced_by_a_refusal() {
 
 #[test]
 fn the_mirror_apply_reports_busy_only_from_the_slot() {
-    const MIRROR: &str = include_str!("../mirror_backend.rs");
+    const MIRROR: &str = concat!(
+        include_str!("../mirror_backend.rs"),
+        "\n",
+        include_str!("../mirror_backend/system.rs")
+    );
     assert!(MIRROR.contains("set_apply_refusal(self.as_mut(), \"busy\")"));
     assert!(MIRROR.contains("set_apply_refusal(self.as_mut(), \"\")"));
 }
