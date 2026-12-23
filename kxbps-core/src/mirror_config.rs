@@ -239,6 +239,15 @@ pub fn parse_repository_conf(input: &str) -> Result<SystemConfig, ConfigError> {
     check_repository_value(&value)
 }
 
+/// Whether host is a plain host name or host:port.
+pub(crate) fn valid_host(host: &str) -> bool {
+    !host.is_empty()
+        && !host.starts_with('.')
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':'))
+}
+
 /// Validates repository value, splits base and tail.
 pub fn check_repository_value(value: &str) -> Result<SystemConfig, ConfigError> {
     let line = format!("repository={value}");
@@ -259,13 +268,9 @@ pub fn check_repository_value(value: &str) -> Result<SystemConfig, ConfigError> 
         return Err(parse_error(&line, ParseReason::NotAUrl));
     }
     let (host, path) = host_path.split_once('/').unwrap_or((host_path, ""));
-    let valid_host = !host.is_empty()
-        && !host.starts_with('.')
-        && host
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ':'));
+    let host_ok = valid_host(host);
     let valid_path = !path.split('/').any(|segment| segment.starts_with('.'));
-    if !valid_host || !valid_path {
+    if !host_ok || !valid_path {
         return Err(parse_error(&line, ParseReason::NotAUrl));
     }
     let tail = match current {

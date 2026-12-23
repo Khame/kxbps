@@ -4,8 +4,9 @@
 //! Repository file add and remove.
 
 use std::collections::BTreeSet;
-use std::fs;
-use std::io;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 /// Extra repossitory definitions.
@@ -85,13 +86,13 @@ pub fn check_url(url: &str) -> Result<&str, RepoError> {
     }
     if url
         .chars()
-        .any(|ch| ch.is_whitespace() || ch == '?' || ch == '#')
+        .any(|ch| ch.is_control() || ch.is_whitespace() || ch == '?' || ch == '#')
     {
         return Err(RepoError::UrlRefused);
     }
     let rest = &url["https://".len()..];
     let host = rest.split('/').next().unwrap_or("");
-    if host.is_empty() || host.starts_with('.') {
+    if !crate::mirror_config::valid_host(host) {
         return Err(RepoError::UrlRefused);
     }
     Ok(url)
@@ -178,12 +179,44 @@ pub fn add_tracked(dir: &Path, url: &str) -> Result<(PathBuf, AddOutcome), RepoE
     fs::create_dir_all(dir).map_err(|_| RepoError::Io)?;
     // Same-dir temp file; atomic rename.
     let temporary = path.with_extension("conf.kxbps-tmp");
-    fs::write(&temporary, content(url)).map_err(|_| RepoError::Io)?;
-    fs::rename(&temporary, &path).map_err(|_| {
-        let _ = fs::remove_file(&temporary);
-        RepoError::Io
+    write_temp_and_rename(&temporary, &path, content(url).as_bytes(), |from, to| {
+        fs::rename(from, to)
     })?;
     Ok((path, AddOutcome::Created))
+}
+
+fn write_temp_and_rename(
+    temporary: &Path,
+    path: &Path,
+    bytes: &[u8],
+    rename: impl FnOnce(&Path, &Path) -> io::Result<()>,
+) -> Result<(), RepoError> {
+    match fs::remove_file(temporary) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(_) => return Err(RepoError::Io),
+    }
+    let result = (|| -> io::Result<()> {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o644)
+            .open(temporary)?;
+        file.write_all(bytes)?;
+        file.set_permissions(fs::Permissions::from_mode(0o644))?;
+        file.sync_all()?;
+        drop(file);
+        rename(temporary, path)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(temporary);
+        return Err(RepoError::Io);
+    }
+    if let Ok(dir_handle) = File::open(path.parent().unwrap_or_else(|| Path::new("."))) {
+        let _ = dir_handle.sync_all();
+    }
+    Ok(())
 }
 
 /// Write, sync, restore.
@@ -602,6 +635,88 @@ mod tests {
     use super::*;
 
     use crate::test_support::temp_dir;
+
+    #[test]
+    fn a_stale_temp_file_is_replaced() {
+        let dir = temp_dir("repos-stale");
+        let url = "https://repo.example.org/current";
+        let path = dir.join(file_name(url));
+        let temporary = path.with_extension("conf.kxbps-tmp");
+        fs::write(&temporary, b"stale").expect("stale temp");
+
+        let (written, outcome) = add_tracked(&dir, url).expect("written");
+        assert_eq!(written, path);
+        assert_eq!(outcome, AddOutcome::Created);
+        assert_eq!(fs::read_to_string(&path).expect("read"), content(url));
+        assert!(!temporary.exists());
+        assert_eq!(fs::read_dir(&dir).expect("list").count(), 1);
+        fs::remove_dir_all(&dir).expect("remove");
+    }
+
+    #[test]
+    fn a_symlink_at_the_temp_path_is_not_followed() {
+        let dir = temp_dir("repos-temp-symlink");
+        let target = dir.join("target.txt");
+        fs::write(&target, b"untouched").expect("target");
+        let url = "https://repo.example.org/current";
+        let path = dir.join(file_name(url));
+        let temporary = path.with_extension("conf.kxbps-tmp");
+        std::os::unix::fs::symlink(&target, &temporary).expect("symlink");
+
+        let (written, outcome) = add_tracked(&dir, url).expect("written");
+        assert_eq!(written, path);
+        assert_eq!(outcome, AddOutcome::Created);
+        assert_eq!(fs::read(&target).expect("target read"), b"untouched");
+        assert!(!temporary.exists());
+        assert_eq!(fs::read_to_string(&path).expect("read"), content(url));
+        fs::remove_dir_all(&dir).expect("remove");
+    }
+
+    #[test]
+    fn control_characters_are_refused_in_urls() {
+        for ch in ['\0', '\n', '\r', '\t', '\x1b', '\x7f'] {
+            let url = format!("https://repo.example.org/a{ch}b");
+            assert_eq!(check_url(&url), Err(RepoError::UrlRefused), "{ch:?}");
+        }
+        for url in [
+            "https://repo.example.org/current",
+            "https://repo.example.org:8443/current",
+            "https://khame.github.io/void-packages/",
+        ] {
+            assert!(check_url(url).is_ok(), "{url}");
+        }
+    }
+
+    #[test]
+    fn invalid_hosts_and_c1_controls_are_refused() {
+        for url in [
+            "https://user@repo.example.org/current",
+            "https://[::1]/current",
+        ] {
+            assert_eq!(check_url(url), Err(RepoError::UrlRefused), "{url}");
+        }
+        for ch in ['\u{0090}', '\u{009b}'] {
+            let url = format!("https://repo.example.org/a{ch}b");
+            assert_eq!(check_url(&url), Err(RepoError::UrlRefused), "{ch:?}");
+        }
+    }
+
+    #[test]
+    fn a_temp_file_is_removed_on_error() {
+        let dir = temp_dir("repos-temp-error");
+        let url = "https://repo.example.org/current";
+        let path = dir.join(file_name(url));
+        let temporary = path.with_extension("conf.kxbps-tmp");
+
+        let error = write_temp_and_rename(&temporary, &path, content(url).as_bytes(), |_, _| {
+            Err(io::Error::other("rename failed"))
+        })
+        .expect_err("rename must fail");
+        assert_eq!(error, RepoError::Io);
+        assert!(!temporary.exists(), "temp must be removed");
+        assert!(!path.exists());
+        fs::remove_dir_all(&dir).expect("remove");
+    }
 
     #[test]
     fn only_absolute_https_urls_are_accepted() {
