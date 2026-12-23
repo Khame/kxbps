@@ -19,7 +19,6 @@ fn mix(mut hash: u64, bytes: &[u8]) -> u64 {
 
 /// Every `.qml` under `root`, relative and sorted.
 /// Only `build.rs` needs the list.
-#[allow(dead_code)]
 pub fn qml_files(root: &Path) -> Option<Vec<PathBuf>> {
     let mut files = Vec::new();
     collect(root, root, &mut files).ok()?;

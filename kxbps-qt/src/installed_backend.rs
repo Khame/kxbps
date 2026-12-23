@@ -13,10 +13,11 @@ use cxx_qt::casting::Upcast;
 use cxx_qt_lib::{QObjectMutPtr, QString, QStringList};
 use kxbps_core::history::History;
 use kxbps_core::{
-    AUTO_GAP_MS, CheckOutcome, CheckStatus, Plan, PlanItem, QueueAction, QueueItem, Store,
-    UpdatesOrigin, check_status, data_dir, drop_applied_updates, effective_updates, is_due,
-    is_offline, local_replaces, update_signature_of,
+    AUTO_GAP_MS, Plan, PlanItem, QueueAction, QueueItem, Store, UpdatesOrigin, data_dir,
+    drop_applied_updates, effective_updates, local_replaces, update_signature_of,
 };
+#[cfg(test)]
+use kxbps_core::{CheckOutcome, CheckStatus, check_status, is_due, is_offline};
 
 use crate::network::ReachabilityFn;
 use crate::xbps_runner::{READ_TIMEOUT_MS, run};
@@ -587,7 +588,7 @@ impl InstalledBackendRust {
     }
 
     /// Runs one update check, returns status.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     fn run_check(&mut self, force: bool, now: i64) -> CheckStatus {
         let status = self.decide_and_check(force, now);
         self.check_key = QString::from(status.key);
@@ -596,7 +597,7 @@ impl InstalledBackendRust {
     }
 
     /// Decision and process, no property writes.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     fn decide_and_check(&mut self, force: bool, now: i64) -> CheckStatus {
         if self.checking {
             return CheckStatus::none();
@@ -668,7 +669,7 @@ impl InstalledBackendRust {
     }
 
     /// Records a failed check; list stays.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     fn finish_check_error(&mut self, key: &str) {
         self.check_error_key = QString::from(key);
     }
@@ -1024,6 +1025,7 @@ mod prefs;
 
 #[path = "installed_backend/checks.rs"]
 mod checks;
+#[cfg(test)]
 use checks::check_remote;
 
 #[path = "installed_backend/local.rs"]
