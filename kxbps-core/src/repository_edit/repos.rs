@@ -7,7 +7,6 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use super::{FILE_PREFIX, RepoError};
-use crate::mirror_config::SystemConfig;
 
 /// URL xbps should read.
 pub fn check_url(url: &str) -> Result<&str, RepoError> {
@@ -328,6 +327,20 @@ mod tests {
             "https://khame.github.io/void-packages/",
         ] {
             assert!(check_url(url).is_ok(), "{url}");
+        }
+    }
+
+    #[test]
+    fn invalid_hosts_and_c1_controls_are_refused() {
+        for url in [
+            "https://user@repo.example.org/current",
+            "https://[::1]/current",
+        ] {
+            assert_eq!(check_url(url), Err(RepoError::UrlRefused), "{url}");
+        }
+        for ch in ['\u{0090}', '\u{009b}'] {
+            let url = format!("https://repo.example.org/a{ch}b");
+            assert_eq!(check_url(&url), Err(RepoError::UrlRefused), "{ch:?}");
         }
     }
 

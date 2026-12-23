@@ -200,6 +200,7 @@ pub use io::{
     Previous, RewrittenFile, official_repository, read_config, read_config_with_default,
     render_config, revert, rewrite_adapted_repositories, snapshot_previous, write_config_atomic,
 };
+pub(crate) use parse::valid_host;
 pub use parse::{check_base_url, check_repository_value, parse_repository_conf};
 
 #[cfg(test)]
