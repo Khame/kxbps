@@ -3,27 +3,42 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 the project uses semantic versioning.
 
-## [0.14.3] - 2026-12-23
+## [Unreleased]
+
+### Changed
+
+- Rust backend modules and QML components reorganized for better
+  maintainability without changing existing functionality.
+- Updated the serde dependency to 1.0.230.
 
 ### Fixed
 
 - Adding a repository signed by an unknown key asks for confirmation before
   the key is imported.
 - Update check reports offline when no repository can be opened and keeps
-  the last list.
+  the last list. Failed checks are retried once.
 - A transaction refused because the `xbps` package must be updated first
-  shows the xbps message; extra `repository=` lines in a config survive a
-  mirror switch.
+  shows the xbps message.
+- Extra `repository=` lines in a config survive a mirror switch.
 - Search keeps one hit per package name, the newest version.
 - Error messages use a readable red in light and dark themes.
 - Row action buttons fit inside their rows.
 
 ### Security
 
+- Repository signing keys are verified against the approved fingerprint
+  before import.
+- Key import approval is restricted to the selected repository and is
+  single-use.
+- Only the selected repository is synchronized when adding a repository,
+  preventing unintended trust changes.
+- Unexpected or malformed key confirmation prompts are refused.
 - Control characters in repository URLs are refused and the helper
-  architecture is validated; probe directories are private, repository
-  files use O_EXCL and config backups are written without following
-  symlinks.
+  architecture is validated.
+- Probe directories are private and creation handles name collisions.
+- Repository files are written atomically using `O_EXCL`.
+- Configuration backups are written without following symlinks.
+- Improve repository signing key confirmation handling.
 
 ## [0.14.2] - 2026-12-18
 
