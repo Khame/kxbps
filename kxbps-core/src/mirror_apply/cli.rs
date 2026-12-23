@@ -4,14 +4,17 @@
 //! CLI entry, index checks and sync helpers for the mirror helper.
 
 use std::ffi::OsString;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use super::apply::apply;
+use super::key_import::{KEYS_DIR, parse_key_imports, remove_key_in};
 use super::{ApplyRequest, ApplyResult, Exit, INDEX_CHECK_TIMEOUT_MS, verify_repos};
 use crate::mirror_config::{Backup, SYSTEM_DEFAULT_DIR, SystemConfig, read_config};
 use crate::mirrors::PACKAGED_CATALOG_PATH;
+use crate::repository_edit::SyncFailure;
 use crate::xbps::parse_repos;
 
 /// The absolute path of `xbps-query`.
@@ -99,9 +102,60 @@ fn run_verify(url: &str) -> Result<(), String> {
 }
 
 /// Syncs all indexes, checks one.
-pub fn sync_and_check(url: &str) -> Result<(), String> {
-    sync_indexes()?;
-    check_repository(url)
+pub fn sync_and_check(url: &str) -> Result<(), SyncFailure> {
+    let output = Command::new(command_path(XBPS_INSTALL))
+        .arg("-S")
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| SyncFailure::Detail(error.to_string()))?;
+    finish_add_sync(url, output, None)
+}
+
+/// Syncs, answers only the confirmed key.
+pub fn sync_and_check_confirmed(url: &str, fingerprint: &str) -> Result<(), SyncFailure> {
+    let mut child = Command::new(command_path(XBPS_INSTALL))
+        .arg("-S")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| SyncFailure::Detail(error.to_string()))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all("y\n".repeat(64).as_bytes());
+    }
+    let output = child
+        .wait_with_output()
+        .map_err(|error| SyncFailure::Detail(error.to_string()))?;
+    finish_add_sync(url, output, Some(fingerprint))
+}
+
+/// Turns a sync run into the add result.
+fn finish_add_sync(url: &str, output: Output, confirmed: Option<&str>) -> Result<(), SyncFailure> {
+    let keys = parse_key_imports(&String::from_utf8_lossy(&output.stdout));
+    if let Some(confirmed) = confirmed
+        && let Some(other) = keys.iter().find(|key| key.fingerprint != confirmed)
+    {
+        remove_key_in(Path::new(KEYS_DIR), &other.fingerprint).map_err(|error| {
+            SyncFailure::Detail(format!(
+                "unconfirmed key {} could not be removed: {error}",
+                other.fingerprint
+            ))
+        })?;
+        return Err(SyncFailure::KeyImport(other.clone()));
+    }
+    if !output.status.success() {
+        if confirmed.is_none()
+            && let Some(key) = keys.into_iter().find(|key| key.url == url)
+        {
+            return Err(SyncFailure::KeyImport(key));
+        }
+        return Err(SyncFailure::Detail(format!(
+            "xbps-install -S exited {}: {}",
+            output.status.code().unwrap_or(-1),
+            last_line(&String::from_utf8_lossy(&output.stderr))
+        )));
+    }
+    check_repository(url).map_err(SyncFailure::Detail)
 }
 
 /// Confirms the URL's fresh index.

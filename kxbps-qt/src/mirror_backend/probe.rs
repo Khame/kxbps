@@ -9,7 +9,9 @@ use std::path::Path;
 use std::time::Instant;
 
 use cxx_qt_lib::QString;
+use kxbps_core::mirror_apply::{key_from_repodata, key_known};
 use kxbps_core::mirror_config::check_base_url;
+use kxbps_core::repository_edit::KeyImport;
 use kxbps_core::{
     FetchOutcome, FetchSignals, MirrorInfo, PROBE_TIMEOUT_MS, REPO_MAX_BYTES,
     REPO_PROBE_TIMEOUT_MS, RepoProbe, check_probe_url, measure, probe_dir, probe_target,
@@ -110,12 +112,12 @@ fn parse_arch(stdout: &str) -> Option<String> {
     Some(arch.to_owned())
 }
 
-/// One repo probe.
-pub(super) fn repo_probe(url: &str, handle: usize) -> Option<RepoProbe> {
+/// One repo probe, with an unknown signing key.
+pub(super) fn repo_probe(url: &str, handle: usize) -> Option<(RepoProbe, Option<KeyImport>)> {
     let arch = repo_arch();
     let dir = match probe_dir() {
         Ok(dir) => dir,
-        Err(_) => return Some(RepoProbe::Internal),
+        Err(_) => return Some((RepoProbe::Internal, None)),
     };
     let sink = dir.join(format!("{arch}-repodata"));
     let mut status = 0;
@@ -139,8 +141,13 @@ pub(super) fn repo_probe(url: &str, handle: usize) -> Option<RepoProbe> {
     } else {
         verdict(outcome, false)
     };
+    let key = if result == RepoProbe::Ok {
+        key_from_repodata(&dir, url).filter(|key| !key_known(&key.fingerprint))
+    } else {
+        None
+    };
     let _ = std::fs::remove_dir_all(&dir);
-    (result != RepoProbe::Shutdown).then_some(result)
+    (result != RepoProbe::Shutdown).then_some((result, key))
 }
 
 /// Installed helper and polkit action.

@@ -79,6 +79,7 @@ impl RepoError {
 }
 
 mod disable;
+mod key;
 mod repos;
 
 #[cfg(test)]
@@ -87,6 +88,10 @@ pub use disable::{
     DISABLE_CATALOGUE_FAILED, DISABLE_CONFIG_FAILED, DISABLE_FILE_FAILED, DISABLE_PACKAGE_FAILED,
     DISABLE_PACKAGE_QUERY, DISABLE_UNKNOWN_EXTRA, DISABLE_WRONG_TARGET, DisableError,
     DisableOutcome, PackageFailure, disable_official,
+};
+pub use key::{
+    ADD_KEY_VERB, KEY_IMPORT, KeyImport, SyncFailure, key_import_line, parse_key_import_line,
+    valid_fingerprint,
 };
 #[cfg(test)]
 use repos::MAX_SLUG;

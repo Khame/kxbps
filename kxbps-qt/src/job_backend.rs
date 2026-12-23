@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 #[cfg(test)]
 use crate::xbps_bridge::StreamEnd;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::{QList, QObjectMutPtr, QString};
+use cxx_qt_lib::{QList, QObjectMutPtr, QString, QStringList};
 use kxbps_core::transaction::Outcome;
 #[cfg(test)]
 use kxbps_core::{PlanItem, TransactionPlan};
@@ -36,7 +36,7 @@ mod payload;
 pub use payload::{
     HoldRequest, JobPayload, RepoRequest, cache_payload_json, hold_payload_json,
     mirror_payload_json, repo_extra_disable_payload_json, repo_extra_install_payload_json,
-    repo_payload_json, sync_payload_json,
+    repo_key_payload_json, repo_payload_json, sync_payload_json,
 };
 
 #[path = "job_backend/verdict.rs"]
@@ -65,6 +65,9 @@ pub mod qobject {
 
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
+
+        include!("cxx-qt-lib/qstringlist.h");
+        type QStringList = cxx_qt_lib::QStringList;
 
         include!("cxx-qt-lib/core/qlist/qlist_QString.h");
         type QList_QString = cxx_qt_lib::QList<QString>;
@@ -111,6 +114,8 @@ pub mod qobject {
         #[qproperty(i32, progress, READ, NOTIFY)]
         #[qproperty(QString, label_key, READ, NOTIFY)]
         #[qproperty(QString, label_arg, READ, NOTIFY)]
+        /// All verdict arguments.
+        #[qproperty(QStringList, label_args, READ, NOTIFY)]
         #[qproperty(bool, done, READ, NOTIFY)]
         #[qproperty(bool, cancelled, READ, NOTIFY)]
         #[qproperty(bool, failed, READ, NOTIFY)]
@@ -211,6 +216,8 @@ pub mod keys {
     pub const REPO_DISABLE_DONE: &str = "repoDisableDone";
     /// Sync failed, state restored.
     pub const REPO_SYNC_FAILED: &str = "repoSyncFailed";
+    /// Unknown key; confirm the import.
+    pub const REPO_KEY_IMPORT: &str = "repoKeyImport";
     /// Sync failed, file stays.
     pub const REPO_ROLLBACK_FAILED: &str = "repoRollbackFailed";
     /// `xbps-pkgdb` pinned it (`%1` = name).
@@ -454,6 +461,7 @@ pub struct JobBackendRust {
     progress: i32,
     label_key: QString,
     label_arg: QString,
+    label_args: QStringList,
     cancelled: bool,
     failed: bool,
     exit_code: i32,
@@ -505,6 +513,7 @@ impl JobBackendRust {
             progress: 0,
             label_key: QString::from(""),
             label_arg: QString::from(""),
+            label_args: QStringList::default(),
             cancelled: false,
             failed: false,
             exit_code: 0,
@@ -599,6 +608,11 @@ fn apply_verdict(data: &mut JobBackendRust, verdict: &Verdict) {
     data.waiting_for_lock = false;
     data.label_key = QString::from(verdict.key);
     data.label_arg = QString::from(verdict.args.first().map_or("", String::as_str));
+    data.label_args = verdict
+        .args
+        .iter()
+        .map(|arg| QString::from(arg.as_str()))
+        .collect::<QStringList>();
     data.slot.release();
 }
 
@@ -611,6 +625,7 @@ fn settle(mut job: Pin<&mut qobject::JobBackend>, verdict: &Verdict) {
     job.as_mut().cancellable_changed();
     job.as_mut().label_key_changed();
     job.as_mut().label_arg_changed();
+    job.as_mut().label_args_changed();
     job.as_mut().exit_code_changed();
     job.as_mut().failed_changed();
     job.as_mut().cancelled_changed();

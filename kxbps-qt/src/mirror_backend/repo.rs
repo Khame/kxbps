@@ -9,6 +9,7 @@ use std::sync::atomic::Ordering;
 use cxx_qt::casting::Upcast;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::{QObjectMutPtr, QString};
+use kxbps_core::repository_edit::KeyImport;
 use kxbps_core::{RepoProbe, check_probe_url};
 
 use crate::mirror_model::STATE_OK;
@@ -28,22 +29,26 @@ impl qobject::MirrorBackend {
             data.repo_probe_busy = true;
             data.repo_probe_key = QString::from("");
             data.repo_probe_url = QString::from(url.as_str());
+            data.repo_key_signed_by = QString::from("");
+            data.repo_key_fingerprint = QString::from("");
             data.repo_approval.revoke();
             data.repo_probe_ok = false;
         }
         self.as_mut().repo_probe_busy_changed();
         self.as_mut().repo_probe_key_changed();
         self.as_mut().repo_probe_url_changed();
+        self.as_mut().repo_key_signed_by_changed();
+        self.as_mut().repo_key_fingerprint_changed();
         self.as_mut().repo_probe_ok_changed();
 
         if let Err(error) = check_probe_url(&url) {
             self.as_mut()
-                .apply_repo_probe_result(error.key(), &url, false);
+                .apply_repo_probe_result(error.key(), &url, false, None);
             return;
         }
         if !url.starts_with("https://") {
             self.as_mut()
-                .apply_repo_probe_result("plainHttp", &url, false);
+                .apply_repo_probe_result("plainHttp", &url, false, None);
             return;
         }
 
@@ -52,13 +57,14 @@ impl qobject::MirrorBackend {
             let handle = qobject::probe_batch_begin();
             let verdict = repo_probe(&url, handle);
             qobject::probe_batch_end(handle);
-            if let Some(verdict) = verdict {
+            if let Some((verdict, key)) = verdict {
                 thread
                     .queue(move |backend| {
                         backend.apply_repo_probe_result(
                             verdict.key(),
                             &url,
                             verdict == RepoProbe::Ok,
+                            key.as_ref(),
                         )
                     })
                     .ok();
@@ -71,11 +77,18 @@ impl qobject::MirrorBackend {
         error_key: &str,
         url: &str,
         ok: bool,
+        key: Option<&KeyImport>,
     ) {
+        let (signed_by, fingerprint) = match key {
+            Some(key) if ok => (key.signed_by.as_str(), key.fingerprint.as_str()),
+            _ => ("", ""),
+        };
         let data = Pin::get_mut(self.as_mut().rust_mut());
         data.repo_probe_busy = false;
         data.repo_probe_key = QString::from(error_key);
         data.repo_probe_url = QString::from(url);
+        data.repo_key_signed_by = QString::from(signed_by);
+        data.repo_key_fingerprint = QString::from(fingerprint);
         if ok {
             data.repo_approval.grant(url);
         } else {
@@ -85,6 +98,8 @@ impl qobject::MirrorBackend {
         self.as_mut().repo_probe_busy_changed();
         self.as_mut().repo_probe_key_changed();
         self.as_mut().repo_probe_url_changed();
+        self.as_mut().repo_key_signed_by_changed();
+        self.as_mut().repo_key_fingerprint_changed();
         self.as_mut().repo_probe_ok_changed();
     }
 
@@ -152,20 +167,40 @@ impl qobject::MirrorBackend {
         job
     }
 
+    /// Confirmed add with the key fingerprint.
+    pub(super) fn confirm_repository_key(
+        mut self: Pin<&mut Self>,
+        url: &cxx_qt_lib::QString,
+        fingerprint: &cxx_qt_lib::QString,
+    ) -> QObjectMutPtr {
+        let url = url.to_string();
+        let fingerprint = fingerprint.to_string();
+        if url.is_empty() || !kxbps_core::repository_edit::valid_fingerprint(&fingerprint) {
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        }
+        let payload = crate::job_backend::repo_key_payload_json(&url, &fingerprint);
+        self.as_mut().start_repo_payload(payload)
+    }
+
     /// One privileged edit; shares the apply slot.
     pub(super) fn start_repo_job(
         mut self: Pin<&mut Self>,
         verb: &str,
         value: &str,
     ) -> QObjectMutPtr {
-        let owner = self.owner;
-        if value.is_empty()
-            || owner.as_ptr().is_null()
-            || !crate::job_backend::repo_edit_allowed(self.apply_busy)
-        {
+        if value.is_empty() {
             return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
         }
         let payload = crate::job_backend::repo_payload_json(verb, value);
+        self.as_mut().start_repo_payload(payload)
+    }
+
+    /// Starts one helper job; shares the apply slot.
+    fn start_repo_payload(mut self: Pin<&mut Self>, payload: String) -> QObjectMutPtr {
+        let owner = self.owner;
+        if owner.as_ptr().is_null() || !crate::job_backend::repo_edit_allowed(self.apply_busy) {
+            return unsafe { QObjectMutPtr::from_raw(std::ptr::null_mut()) };
+        }
         let job = qobject::start_mirror_job(
             owner,
             &QString::from(payload.as_str()),

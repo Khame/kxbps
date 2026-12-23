@@ -6,7 +6,7 @@ use std::io::{self, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-use super::{FILE_PREFIX, RepoError};
+use super::{FILE_PREFIX, KeyImport, RepoError, SyncFailure};
 
 /// URL xbps should read.
 pub fn check_url(url: &str) -> Result<&str, RepoError> {
@@ -87,8 +87,18 @@ pub enum AddSyncError {
     Refused(RepoError),
     /// Index failed; sync reason.
     SyncFailed(String),
+    /// Index failed; unknown key.
+    KeyImport(KeyImport),
     /// Index failed, file stays.
     RollbackFailed(String),
+}
+
+/// Maps the sync failure to the add result.
+fn sync_error(failure: SyncFailure) -> AddSyncError {
+    match failure {
+        SyncFailure::Detail(detail) => AddSyncError::SyncFailed(detail),
+        SyncFailure::KeyImport(key) => AddSyncError::KeyImport(key),
+    }
 }
 
 /// Najpierw plik tymczasowy.
@@ -156,7 +166,7 @@ fn write_temp_and_rename(
 pub fn add_with_sync(
     dir: &Path,
     url: &str,
-    sync: &dyn Fn(&str) -> Result<(), String>,
+    sync: &dyn Fn(&str) -> Result<(), SyncFailure>,
 ) -> Result<AddOutcome, AddSyncError> {
     add_with_sync_using(dir, url, sync, &|path| fs::remove_file(path))
 }
@@ -165,25 +175,24 @@ pub fn add_with_sync(
 pub fn add_with_sync_using(
     dir: &Path,
     url: &str,
-    sync: &dyn Fn(&str) -> Result<(), String>,
+    sync: &dyn Fn(&str) -> Result<(), SyncFailure>,
     remove: &dyn Fn(&Path) -> io::Result<()>,
 ) -> Result<AddOutcome, AddSyncError> {
     let (path, outcome) = add_tracked(dir, url).map_err(AddSyncError::Refused)?;
-    let Err(detail) = sync(url) else {
+    let Err(failure) = sync(url) else {
         return Ok(outcome);
     };
     if outcome == AddOutcome::AlreadyThere {
         // File predates: no undo.
-        return Err(AddSyncError::SyncFailed(detail));
+        return Err(sync_error(failure));
     }
     match remove(&path) {
-        Ok(()) => Err(AddSyncError::SyncFailed(detail)),
+        Ok(()) => Err(sync_error(failure)),
         // Already gone.
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            Err(AddSyncError::SyncFailed(detail))
-        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Err(sync_error(failure)),
         Err(error) => Err(AddSyncError::RollbackFailed(format!(
-            "{detail}; removing {} failed: {error}",
+            "{}; removing {} failed: {error}",
+            failure.detail(),
             path.display()
         ))),
     }

@@ -121,6 +121,16 @@ the file again if the sync fails. A repository that cannot be read is not
 kept. Disabling an official extra that has both an `/etc` override and its
 `void-repo-*` package runs one `disable-extra` helper call.
 
+An unknown signing key does not end the add. `add` runs the sync with stdin
+closed, so xbps asks for the key and fails. The helper reads the signer and the
+fingerprint from that output, rolls the new file back, prints
+`kxbps-repo-apply: key-import <url> <fingerprint> <signed-by>` and exits 16.
+The page shows both in a dialog and, on confirmation, starts
+`add-key <url> <fingerprint>`. That run answers `y` to the key prompt and
+checks the index. A prompt whose fingerprint differs from the confirmed one is
+answered and then removed from `/var/db/xbps/keys`; the run exits 16 with the
+key it saw, so the page asks again with the real data.
+
 One dry-run line is not what it looks like. xbps names a package it has already
 taken as a dependency of an earlier argument with ``Package `x' already
 installed.`` on stderr, and prints the same package as an `update` row at the
@@ -185,6 +195,7 @@ Repository helper (`/usr/libexec/kxbps-repo-apply`):
 | `6` | written, but the index sync failed; the file was removed again |
 | `7` | removing it would leave xbps with no repository |
 | `8` | the sync failed and removing the file failed too |
+| `16` | unknown signing key; nothing changed, the key line carries url, fingerprint and signer |
 
 Transaction helper (`/usr/libexec/kxbps-transaction-apply`):
 

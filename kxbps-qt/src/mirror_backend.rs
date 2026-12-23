@@ -197,6 +197,10 @@ pub mod qobject {
         #[qproperty(QString, repo_probe_url, READ, NOTIFY)]
         /// One-use approval.
         #[qproperty(bool, repo_probe_ok, READ, NOTIFY)]
+        /// Unknown key signer from the probe.
+        #[qproperty(QString, repo_key_signed_by, READ, NOTIFY)]
+        /// Unknown key fingerprint from the probe.
+        #[qproperty(QString, repo_key_fingerprint, READ, NOTIFY)]
         type MirrorBackend = super::MirrorBackendRust;
 
         #[qinvokable]
@@ -213,6 +217,14 @@ pub mod qobject {
         /// Adds repository; null when refused.
         #[qinvokable]
         fn add_repository(self: Pin<&mut MirrorBackend>, url: &QString) -> QObjectMutPtr;
+
+        /// Adds repository with the confirmed key.
+        #[qinvokable]
+        fn confirm_repository_key(
+            self: Pin<&mut MirrorBackend>,
+            url: &QString,
+            fingerprint: &QString,
+        ) -> QObjectMutPtr;
 
         /// Probe; `Ok` sets it.
         #[qinvokable]
@@ -384,6 +396,8 @@ pub struct MirrorBackendRust {
     repo_probe_url: QString,
     /// For the qproperty.
     repo_probe_ok: bool,
+    repo_key_signed_by: QString,
+    repo_key_fingerprint: QString,
     /// One-use approval.
     repo_approval: RepoApproval,
     /// Helper and polkit action present.
@@ -443,6 +457,8 @@ impl Default for MirrorBackendRust {
             repo_probe_key: QString::from(""),
             repo_probe_url: QString::from(""),
             repo_probe_ok: false,
+            repo_key_signed_by: QString::from(""),
+            repo_key_fingerprint: QString::from(""),
             repo_approval: RepoApproval::default(),
             helper_ready: helper.ready(),
             helper_error_key: QString::from(helper.key()),

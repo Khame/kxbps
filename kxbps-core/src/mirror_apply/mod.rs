@@ -30,6 +30,7 @@ use crate::xbps::parse_repos;
 mod apply;
 mod cli;
 mod config;
+mod key_import;
 
 pub use apply::apply;
 #[cfg(test)]
@@ -37,10 +38,13 @@ use cli::run_query;
 pub use cli::{
     Cli, HELPER_PATH, SYSTEM_DEFAULT_CONFIG_PATH, XBPS_INSTALL, XBPS_QUERY, command_path,
     config_path, index_check_argv, index_count, index_disk_argv, last_line, repository_config,
-    repository_tail, sync_and_check, sync_indexes,
+    repository_tail, sync_and_check, sync_and_check_confirmed, sync_indexes,
 };
 pub(crate) use config::effective_config_files;
 pub use config::packaged_official_bases;
+pub use key_import::{
+    KEYS_DIR, key_from_repodata, key_known, key_known_in, parse_key_imports, remove_key_in,
+};
 
 /// Helper exit code: documented contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

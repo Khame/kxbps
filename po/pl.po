@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: kxbps 0.14.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-18 12:04+0000\n"
+"POT-Creation-Date: 2026-12-23 18:18+0000\n"
 "PO-Revision-Date: 2026-11-22 14:21+0000\n"
 "Last-Translator: KXbps translation contributors <kxbps@khame.dev>\n"
 "Language-Team: Polish\n"
@@ -141,7 +141,7 @@ msgstr "%1 może być ponownie aktualizowany."
 msgid "%1 could not be started: %2"
 msgstr "Nie udało się uruchomić %1: %2"
 
-#: kxbps-qt/qml/Main.qml:962
+#: kxbps-qt/qml/Main.qml:964
 msgid "%1 day ago"
 msgid_plural "%1 days ago"
 msgstr[0] "%1 dzień temu"
@@ -168,7 +168,7 @@ msgstr "%1 zgłosił błąd, kod wyjścia %2."
 msgid "%1 failed with exit code %2: %3"
 msgstr "%1 zgłosił błąd, kod wyjścia %2: %3"
 
-#: kxbps-qt/qml/Main.qml:959
+#: kxbps-qt/qml/Main.qml:961
 msgid "%1 hour ago"
 msgid_plural "%1 hours ago"
 msgstr[0] "%1 godzinę temu"
@@ -186,7 +186,7 @@ msgstr[2] "%1 zainstalowanych pakietów"
 msgid "%1 is now held at its current version."
 msgstr "%1 jest teraz zablokowany na obecnej wersji."
 
-#: kxbps-qt/qml/Main.qml:955
+#: kxbps-qt/qml/Main.qml:957
 msgid "%1 minute ago"
 msgid_plural "%1 minutes ago"
 msgstr[0] "%1 minutę temu"
@@ -266,7 +266,7 @@ msgstr[0] "%1 pakiet w kolejce"
 msgstr[1] "%1 pakiety w kolejce"
 msgstr[2] "%1 pakietów w kolejce"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:431
+#: kxbps-qt/qml/views/RepositoriesView.qml:469
 msgid "%1 repository"
 msgid_plural "%1 repositories"
 msgstr[0] "%1 repozytorium"
@@ -294,7 +294,7 @@ msgstr[0] "%1 aktualizacja"
 msgstr[1] "%1 aktualizacje"
 msgstr[2] "%1 aktualizacji"
 
-#: kxbps-qt/qml/Main.qml:978
+#: kxbps-qt/qml/Main.qml:980
 msgid "%1 update available"
 msgid_plural "%1 updates available"
 msgstr[0] "%1 dostępna aktualizacja"
@@ -317,7 +317,7 @@ msgstr "Sprawdzenie, którego czas jeszcze nie nadszedł, nie uruchamia żadnego
 msgid "A click on a row adds the package to the queue; the same click removes it. Apply runs the queue."
 msgstr "Kliknięcie wiersza dodaje pakiet do kolejki; to samo kliknięcie go usuwa. Zastosuj uruchamia kolejkę."
 
-#: kxbps-qt/qml/Main.qml:148
+#: kxbps-qt/qml/Main.qml:150
 msgid "A file for %1 already exists."
 msgstr "Plik dla %1 już istnieje."
 
@@ -325,7 +325,7 @@ msgstr "Plik dla %1 już istnieje."
 msgid "A graphical front end for xbps, the Void Linux package manager."
 msgstr "Graficzny interfejs do xbps, menedżera pakietów Void Linux."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:263
+#: kxbps-qt/qml/views/RepositoriesView.qml:301
 msgid "A repository added here is written to %1 and read by xbps for every user."
 msgstr "Dodane tutaj repozytorium trafia do %1 i jest czytane przez xbps dla wszystkich użytkowników."
 
@@ -342,11 +342,11 @@ msgstr "O programie KXbps"
 msgid "Action"
 msgstr "Działanie"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:240
+#: kxbps-qt/qml/views/RepositoriesView.qml:278
 msgid "Add repository"
 msgstr "Dodaj repozytorium"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:204
+#: kxbps-qt/qml/views/RepositoriesView.qml:242
 msgid "Adding and removing repository files needs %1, which packaging/install.sh installs."
 msgstr "Dodawanie i usuwanie plików repozytoriów wymaga %1, który instaluje packaging/install.sh."
 
@@ -354,13 +354,13 @@ msgstr "Dodawanie i usuwanie plików repozytoriów wymaga %1, który instaluje p
 msgid "Address"
 msgstr "Adres"
 
-#: kxbps-qt/qml/Main.qml:741
+#: kxbps-qt/qml/Main.qml:743
 msgid "All files (*)"
 msgstr "Wszystkie pliki (*)"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:330
-#: kxbps-qt/qml/views/RepositoriesView.qml:365
-#: kxbps-qt/qml/views/RepositoriesView.qml:384
+#: kxbps-qt/qml/views/RepositoriesView.qml:368
+#: kxbps-qt/qml/views/RepositoriesView.qml:403
+#: kxbps-qt/qml/views/RepositoriesView.qml:422
 msgid "Also in %1"
 msgstr "Także w %1"
 
@@ -372,7 +372,7 @@ msgstr "Usuwaj też niepotrzebne zależności"
 msgid "Announce available updates on startup"
 msgstr "Powiadamiaj o dostępnych aktualizacjach przy uruchomieniu"
 
-#: kxbps-qt/qml/Main.qml:120 kxbps-qt/qml/Main.qml:463
+#: kxbps-qt/qml/Main.qml:120 kxbps-qt/qml/Main.qml:465
 #: kxbps-qt/qml/components/PlanDialog.qml:566
 msgid "Another transaction is running"
 msgstr "Inna transakcja jest w toku"
@@ -406,7 +406,7 @@ msgstr[2] "Zastosuj (%1)"
 msgid "Apply queued changes"
 msgstr "Zastosuj zmiany z kolejki"
 
-#: kxbps-qt/qml/Main.qml:875
+#: kxbps-qt/qml/Main.qml:877
 msgid "Apply the queue"
 msgstr "Zastosuj kolejkę"
 
@@ -414,7 +414,7 @@ msgstr "Zastosuj kolejkę"
 msgid "Apply to system"
 msgstr "Zastosuj w systemie"
 
-#: kxbps-qt/qml/Main.qml:449
+#: kxbps-qt/qml/Main.qml:451
 msgid "Apply to system needs the installed helper: run packaging/install.sh."
 msgstr "Zastosowanie w systemie wymaga zainstalowanego programu pomocniczego: uruchom packaging/install.sh."
 
@@ -438,7 +438,7 @@ msgstr "Uwierzytelnianie zostało anulowane"
 msgid "Authorisation"
 msgstr "Autoryzacja"
 
-#: kxbps-qt/qml/Main.qml:418 kxbps-qt/qml/Main.qml:857
+#: kxbps-qt/qml/Main.qml:420 kxbps-qt/qml/Main.qml:859
 #: kxbps-qt/qml/components/PackagesList.qml:111
 msgid "Available"
 msgstr "Dostępne"
@@ -472,7 +472,8 @@ msgstr "Pamięć podręczna wyczyszczona."
 #: kxbps-qt/qml/components/CacheSection.qml:281
 #: kxbps-qt/qml/components/PlanDialog.qml:603
 #: kxbps-qt/qml/components/StatusStrip.qml:141
-#: kxbps-qt/qml/views/RepositoriesView.qml:450
+#: kxbps-qt/qml/views/RepositoriesView.qml:488
+#: kxbps-qt/qml/views/RepositoriesView.qml:555
 msgid "Cancel"
 msgstr "Anuluj"
 
@@ -514,7 +515,7 @@ msgstr "Sprawdź serwery z listy"
 msgid "Check the mirror before applying it."
 msgstr "Sprawdź serwer lustrzany przed zastosowaniem."
 
-#: kxbps-qt/qml/Main.qml:1055 kxbps-qt/qml/components/PackagesFooter.qml:56
+#: kxbps-qt/qml/Main.qml:1057 kxbps-qt/qml/components/PackagesFooter.qml:56
 msgid "Checking for updates…"
 msgstr "Sprawdzanie aktualizacji…"
 
@@ -543,7 +544,7 @@ msgstr "Wyczyść pamięć podręczną"
 msgid "Cleaning does not uninstall any packages."
 msgstr "Czyszczenie nie odinstalowuje żadnych pakietów."
 
-#: kxbps-qt/qml/Main.qml:903
+#: kxbps-qt/qml/Main.qml:905
 msgid "Clear the search, then the selection"
 msgstr "Wyczyść wyszukiwanie, potem zaznaczenie"
 
@@ -561,7 +562,7 @@ msgstr "Zamknij szczegóły"
 msgid "Commands"
 msgstr "Polecenia"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:109
+#: kxbps-qt/qml/views/RepositoriesView.qml:113
 msgid "Configured by %1, a file no package owns."
 msgstr "Skonfigurowane przez %1, plik nienależący do żadnego pakietu."
 
@@ -582,11 +583,11 @@ msgstr "Kopiuj do schowka"
 msgid "Copyright"
 msgstr "Prawa autorskie"
 
-#: kxbps-qt/qml/Main.qml:156
+#: kxbps-qt/qml/Main.qml:158
 msgid "Could not change the repository configuration."
 msgstr "Nie udało się zmienić konfiguracji repozytorium."
 
-#: kxbps-qt/qml/Main.qml:999 kxbps-qt/qml/components/PlanDialog.qml:290
+#: kxbps-qt/qml/Main.qml:1001 kxbps-qt/qml/components/PlanDialog.qml:290
 msgid "Could not index the package file: %1"
 msgstr "Nie udało się zindeksować pliku pakietu: %1"
 
@@ -598,7 +599,7 @@ msgstr "Nie udało się otworzyć pliku."
 msgid "Could not open the folder."
 msgstr "Nie udało się otworzyć katalogu."
 
-#: kxbps-qt/qml/Main.qml:982
+#: kxbps-qt/qml/Main.qml:984
 msgid "Could not read %1 of %2 repositories (%3). Last successful check: %4."
 msgstr "Nie udało się odczytać %1 z %2 repozytoriów (%3). Ostatnie udane sprawdzenie: %4."
 
@@ -611,7 +612,7 @@ msgstr "Nie udało się odczytać %1: %2"
 msgid "Could not read the installed packages: %1"
 msgstr "Nie udało się odczytać zainstalowanych pakietów: %1"
 
-#: kxbps-qt/qml/Main.qml:166
+#: kxbps-qt/qml/Main.qml:168
 msgid "Could not read the installed state of %1."
 msgstr "Nie udało się odczytać stanu zainstalowania %1."
 
@@ -619,11 +620,11 @@ msgstr "Nie udało się odczytać stanu zainstalowania %1."
 msgid "Could not read the package: %1"
 msgstr "Nie udało się odczytać pakietu: %1"
 
-#: kxbps-qt/qml/Main.qml:160
+#: kxbps-qt/qml/Main.qml:162
 msgid "Could not read the repository configuration."
 msgstr "Nie udało się odczytać konfiguracji repozytorium."
 
-#: kxbps-qt/qml/Main.qml:158
+#: kxbps-qt/qml/Main.qml:160
 msgid "Could not read the trusted mirror catalogue."
 msgstr "Nie udało się odczytać zaufanego katalogu serwerów lustrzanych."
 
@@ -671,7 +672,7 @@ msgstr "Nie udało się zapisać %1."
 msgid "Could not write %1: %2"
 msgstr "Nie udało się zapisać %1: %2"
 
-#: kxbps-qt/qml/Main.qml:154
+#: kxbps-qt/qml/Main.qml:156
 msgid "Could not write the repository configuration."
 msgstr "Nie udało się zapisać konfiguracji repozytoriów."
 
@@ -679,7 +680,7 @@ msgstr "Nie udało się zapisać konfiguracji repozytoriów."
 msgid "Could not write the xbps configuration."
 msgstr "Nie udało się zapisać konfiguracji xbps."
 
-#: kxbps-qt/qml/Main.qml:175
+#: kxbps-qt/qml/Main.qml:177
 msgid "Could not write the xbps configuration: %1"
 msgstr "Nie udało się zapisać konfiguracji xbps: %1"
 
@@ -810,7 +811,7 @@ msgstr "Wszystko jest aktualne."
 msgid "Failed"
 msgstr "Niepowodzenie"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:491
+#: kxbps-qt/qml/views/RepositoriesView.qml:596
 msgid "File: %1"
 msgstr "Plik: %1"
 
@@ -838,11 +839,15 @@ msgstr "Filtruj ścieżki…"
 msgid "Filters"
 msgstr "Filtry"
 
+#: kxbps-qt/qml/views/RepositoriesView.qml:531
+msgid "Fingerprint: %1"
+msgstr "Odcisk: %1"
+
 #: kxbps-qt/qml/Main.qml:94
 msgid "Finished."
 msgstr "Zakończono."
 
-#: kxbps-qt/qml/Main.qml:867
+#: kxbps-qt/qml/Main.qml:869
 msgid "Focus the package search"
 msgstr "Przejdź do wyszukiwania pakietów"
 
@@ -850,7 +855,7 @@ msgstr "Przejdź do wyszukiwania pakietów"
 msgid "General"
 msgstr "Ogólne"
 
-#: kxbps-qt/qml/Main.qml:426 kxbps-qt/qml/Main.qml:861
+#: kxbps-qt/qml/Main.qml:428 kxbps-qt/qml/Main.qml:863
 msgid "Held"
 msgstr "Zablokowane"
 
@@ -862,7 +867,7 @@ msgstr "Pominięte zablokowane pakiety: %1"
 msgid "Held: packages xbps keeps at their current version."
 msgstr "Zablokowane: pakiety, które xbps trzyma w obecnej wersji."
 
-#: kxbps-qt/qml/Main.qml:407 kxbps-qt/qml/components/NavSidebar.qml:137
+#: kxbps-qt/qml/Main.qml:409 kxbps-qt/qml/components/NavSidebar.qml:137
 msgid "Help"
 msgstr "Pomoc"
 
@@ -874,7 +879,7 @@ msgstr "Ukryj"
 msgid "Hide the log"
 msgstr "Ukryj dziennik"
 
-#: kxbps-qt/qml/Main.qml:410 kxbps-qt/qml/components/NavSidebar.qml:129
+#: kxbps-qt/qml/Main.qml:412 kxbps-qt/qml/components/NavSidebar.qml:129
 #: kxbps-qt/qml/views/HelpView.qml:76
 msgid "History"
 msgstr "Historia"
@@ -898,6 +903,14 @@ msgstr "Jeśli okno hasła zostanie zamknięte lub odrzucone, pasek stanu to zg�
 #: kxbps-qt/qml/views/HelpView.qml:64
 msgid "If xbps refuses the plan, the reason appears and nothing runs. The status strip keeps the result until the queue changes."
 msgstr "Jeśli xbps odrzuci plan, pojawia się powód i nic się nie uruchamia. Pasek stanu zachowuje wynik do zmiany kolejki."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:493
+msgid "Import key and add"
+msgstr "Importuj klucz i dodaj"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:479
+msgid "Import repository key"
+msgstr "Importuj klucz repozytorium"
 
 #: kxbps-qt/qml/components/MirrorDelegate.qml:71
 #: kxbps-qt/qml/components/MirrorDelegate.qml:212
@@ -925,7 +938,7 @@ msgstr "Instalacja pakietów"
 msgid "Installation"
 msgstr "Instalacja"
 
-#: kxbps-qt/qml/Main.qml:414 kxbps-qt/qml/Main.qml:855
+#: kxbps-qt/qml/Main.qml:416 kxbps-qt/qml/Main.qml:857
 #: kxbps-qt/qml/components/PackageDelegate.qml:221
 #: kxbps-qt/qml/components/PackagesList.qml:99
 msgid "Installed"
@@ -951,7 +964,7 @@ msgstr "Instalacja z pliku"
 msgid "Installing, removing, changing the mirror and adding a repository need authorisation through polkit. The password prompt belongs to the system."
 msgstr "Instalacja, usuwanie, zmiana serwera lustrzanego i dodawanie repozytorium wymagają autoryzacji przez polkit. Okno hasła należy do systemu."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:101
+#: kxbps-qt/qml/views/RepositoriesView.qml:105
 msgid "Installing…"
 msgstr "Instalowanie…"
 
@@ -983,7 +996,7 @@ msgstr "KXbps to okno na xbps, menedżera pakietów Void Linux. Każdy pakiet, w
 msgid "KXbps was updated"
 msgstr "KXbps został zaktualizowany"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:112
+#: kxbps-qt/qml/views/RepositoriesView.qml:116
 msgid "Kept configured by %1; remove that file first."
 msgstr "Konfigurację utrzymuje plik %1; usuń go najpierw."
 
@@ -1035,7 +1048,7 @@ msgstr "Dziennik:"
 msgid "Maintainer"
 msgstr "Opiekun"
 
-#: kxbps-qt/qml/Main.qml:422 kxbps-qt/qml/Main.qml:859
+#: kxbps-qt/qml/Main.qml:424 kxbps-qt/qml/Main.qml:861
 msgid "Manually installed"
 msgstr "Ręcznie zainstalowane"
 
@@ -1065,7 +1078,7 @@ msgstr "Zaznacz wszystkie do usunięcia"
 msgid "Mark all upgrades"
 msgstr "Zaznacz wszystkie aktualizacje"
 
-#: kxbps-qt/qml/Main.qml:858
+#: kxbps-qt/qml/Main.qml:860
 msgid "Marked"
 msgstr "Zaznaczone"
 
@@ -1089,7 +1102,7 @@ msgstr "Filtr serwerów lustrzanych"
 msgid "Mirror not applied: the index could not be fetched, so the previous configuration was restored: %1"
 msgstr "Nie zastosowano serwera lustrzanego: nie udało się pobrać indeksu, więc przywrócono poprzednią konfigurację: %1"
 
-#: kxbps-qt/qml/Main.qml:398 kxbps-qt/qml/components/NavSidebar.qml:113
+#: kxbps-qt/qml/Main.qml:400 kxbps-qt/qml/components/NavSidebar.qml:113
 msgid "Mirrors"
 msgstr "Serwery lustrzane"
 
@@ -1122,7 +1135,7 @@ msgstr "Żaden serwer lustrzany nie pasuje do filtra."
 msgid "No mirrors."
 msgstr "Brak serwerów lustrzanych."
 
-#: kxbps-qt/qml/Main.qml:980
+#: kxbps-qt/qml/Main.qml:982
 msgid "No network connection. The update list could not be refreshed; it is from the last successful check (%1)."
 msgstr "Brak połączenia z siecią. Nie udało się odświeżyć listy aktualizacji; pochodzi ona z ostatniego udanego sprawdzenia (%1)."
 
@@ -1154,7 +1167,7 @@ msgstr "Brak pakietów."
 msgid "No path matches the filter."
 msgstr "Żadna ścieżka nie pasuje do filtra."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:298
+#: kxbps-qt/qml/views/RepositoriesView.qml:336
 msgid "No repository is configured."
 msgstr "Brak skonfigurowanych repozytoriów."
 
@@ -1174,7 +1187,7 @@ msgstr "Brak transakcji."
 msgid "North America"
 msgstr "Ameryka Północna"
 
-#: kxbps-qt/qml/Main.qml:951
+#: kxbps-qt/qml/Main.qml:953
 msgid "Not checked yet"
 msgstr "Jeszcze nie sprawdzano"
 
@@ -1218,7 +1231,7 @@ msgstr "Nie ma czego instalować."
 msgid "Nothing to remove."
 msgstr "Nie ma czego usuwać."
 
-#: kxbps-qt/qml/Main.qml:434
+#: kxbps-qt/qml/Main.qml:436
 msgid "Notifications and startup"
 msgstr "Powiadomienia i uruchamianie"
 
@@ -1271,15 +1284,15 @@ msgstr "Otwórz"
 msgid "Open KXbps"
 msgstr "Otwórz KXbps"
 
-#: kxbps-qt/qml/Main.qml:914
+#: kxbps-qt/qml/Main.qml:916
 msgid "Open Settings"
 msgstr "Otwórz ustawienia"
 
-#: kxbps-qt/qml/Main.qml:738
+#: kxbps-qt/qml/Main.qml:740
 msgid "Open a package file"
 msgstr "Otwórz plik pakietu"
 
-#: kxbps-qt/qml/Main.qml:917
+#: kxbps-qt/qml/Main.qml:919
 msgid "Open the help page"
 msgstr "Otwórz stronę pomocy"
 
@@ -1292,7 +1305,7 @@ msgstr "Operacja nie powiodła się. Zobacz dziennik."
 msgid "Orphan"
 msgstr "Osierocony"
 
-#: kxbps-qt/qml/Main.qml:424 kxbps-qt/qml/Main.qml:860
+#: kxbps-qt/qml/Main.qml:426 kxbps-qt/qml/Main.qml:862
 msgid "Orphans"
 msgstr "Osierocone"
 
@@ -1321,7 +1334,7 @@ msgstr "Informacje o pakiecie"
 msgid "Package: version, state, hold and the repository it comes from. The version reads installed → available."
 msgstr "Pakiet: wersja, stan, blokada aktualizacji i repozytorium, z którego przychodzi. Wersję czyta się jako zainstalowana → dostępna."
 
-#: kxbps-qt/qml/Main.qml:428 kxbps-qt/qml/views/HistoryView.qml:459
+#: kxbps-qt/qml/Main.qml:430 kxbps-qt/qml/views/HistoryView.qml:459
 msgid "Packages"
 msgstr "Pakiety"
 
@@ -1355,7 +1368,7 @@ msgstr "Strona projektu"
 msgid "Qt %1"
 msgstr "Qt %1"
 
-#: kxbps-qt/qml/Main.qml:420
+#: kxbps-qt/qml/Main.qml:422
 msgid "Queue"
 msgstr "Kolejka"
 
@@ -1375,7 +1388,7 @@ msgstr "Zaznacz aktualizację"
 msgid "Quit"
 msgstr "Zakończ"
 
-#: kxbps-qt/qml/Main.qml:921
+#: kxbps-qt/qml/Main.qml:923
 msgid "Quit KXbps"
 msgstr "Zakończ KXbps"
 
@@ -1383,7 +1396,7 @@ msgstr "Zakończ KXbps"
 msgid "Reading package lists needs no root."
 msgstr "Odczyt list pakietów nie wymaga uprawnień roota."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:290
+#: kxbps-qt/qml/views/RepositoriesView.qml:328
 msgid "Reading repositories…"
 msgstr "Odczyt repozytoriów…"
 
@@ -1416,7 +1429,7 @@ msgstr "Region"
 msgid "Reinstall"
 msgstr "Zainstaluj ponownie"
 
-#: kxbps-qt/qml/Main.qml:871
+#: kxbps-qt/qml/Main.qml:873
 msgid "Reload the package list"
 msgstr "Odśwież listę pakietów"
 
@@ -1446,9 +1459,9 @@ msgstr "Usuń %1 z kolejki"
 msgid "Remove from the queue"
 msgstr "Usuń z kolejki"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:404
-#: kxbps-qt/qml/views/RepositoriesView.qml:441
-#: kxbps-qt/qml/views/RepositoriesView.qml:455
+#: kxbps-qt/qml/views/RepositoriesView.qml:442
+#: kxbps-qt/qml/views/RepositoriesView.qml:546
+#: kxbps-qt/qml/views/RepositoriesView.qml:560
 msgid "Remove repository"
 msgstr "Usuń repozytorium"
 
@@ -1468,16 +1481,16 @@ msgstr "Usunąć nieaktualne archiwa, których nie oferuje już żadne repozytor
 msgid "Remove the outdated archives no repository offers any more, and any damaged ones? The size could not be measured. Installed packages stay installed."
 msgstr "Usunąć nieaktualne archiwa, których nie oferuje już żadne repozytorium, oraz uszkodzone? Nie udało się zmierzyć rozmiaru. Zainstalowane pakiety pozostaną."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:409
-#: kxbps-qt/qml/views/RepositoriesView.qml:412
+#: kxbps-qt/qml/views/RepositoriesView.qml:447
+#: kxbps-qt/qml/views/RepositoriesView.qml:450
 msgid "Remove the repository %1"
 msgstr "Usuń repozytorium %1"
 
-#: kxbps-qt/qml/Main.qml:912
+#: kxbps-qt/qml/Main.qml:914
 msgid "Remove the selected package from the queue"
 msgstr "Usuń zaznaczony pakiet z kolejki"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:475
+#: kxbps-qt/qml/views/RepositoriesView.qml:580
 msgid "Remove this repository?"
 msgstr "Usunąć to repozytorium?"
 
@@ -1485,7 +1498,7 @@ msgstr "Usunąć to repozytorium?"
 msgid "Remove together with them"
 msgstr "Usuń razem z nimi"
 
-#: kxbps-qt/qml/Main.qml:168
+#: kxbps-qt/qml/Main.qml:170
 msgid "Removing %1 failed. See the log."
 msgstr "Usunięcie %1 nie powiodło się. Zobacz dziennik."
 
@@ -1493,11 +1506,11 @@ msgstr "Usunięcie %1 nie powiodło się. Zobacz dziennik."
 msgid "Removing %1…"
 msgstr "Usuwanie %1…"
 
-#: kxbps-qt/qml/Main.qml:152
+#: kxbps-qt/qml/Main.qml:154
 msgid "Removing it would leave xbps without a repository."
 msgstr "Usunięcie go zostawiłoby xbps bez repozytorium."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:100
+#: kxbps-qt/qml/views/RepositoriesView.qml:104
 msgid "Removing…"
 msgstr "Usuwanie…"
 
@@ -1505,7 +1518,7 @@ msgstr "Usuwanie…"
 msgid "Report a bug"
 msgstr "Zgłoś błąd"
 
-#: kxbps-qt/qml/Main.qml:404 kxbps-qt/qml/components/NavSidebar.qml:121
+#: kxbps-qt/qml/Main.qml:406 kxbps-qt/qml/components/NavSidebar.qml:121
 msgid "Repositories"
 msgstr "Repozytoria"
 
@@ -1583,7 +1596,7 @@ msgstr "Wybranie wpisu pokazuje jego komendy i pakiety; Wróć wraca do listy."
 msgid "Server"
 msgstr "Serwer"
 
-#: kxbps-qt/qml/Main.qml:401 kxbps-qt/qml/components/NavSidebar.qml:151
+#: kxbps-qt/qml/Main.qml:403 kxbps-qt/qml/components/NavSidebar.qml:151
 #: kxbps-qt/qml/views/HelpView.qml:119
 msgid "Settings"
 msgstr "Ustawienia"
@@ -1601,14 +1614,14 @@ msgstr "Pokaż KXbps"
 msgid "Show in folder"
 msgstr "Pokaż w katalogu"
 
-#: kxbps-qt/qml/Main.qml:878
+#: kxbps-qt/qml/Main.qml:880
 msgid "Show or hide the xbps log"
 msgstr "Pokaż lub ukryj dziennik xbps"
 
-#: kxbps-qt/qml/Main.qml:881 kxbps-qt/qml/Main.qml:884
-#: kxbps-qt/qml/Main.qml:887 kxbps-qt/qml/Main.qml:890
-#: kxbps-qt/qml/Main.qml:893 kxbps-qt/qml/Main.qml:896
-#: kxbps-qt/qml/Main.qml:899
+#: kxbps-qt/qml/Main.qml:883 kxbps-qt/qml/Main.qml:886
+#: kxbps-qt/qml/Main.qml:889 kxbps-qt/qml/Main.qml:892
+#: kxbps-qt/qml/Main.qml:895 kxbps-qt/qml/Main.qml:898
+#: kxbps-qt/qml/Main.qml:901
 msgid "Show the %1 list"
 msgstr "Pokaż listę: %1"
 
@@ -1620,13 +1633,17 @@ msgstr "Pokaż dziennik"
 msgid "Show timestamps in the log"
 msgstr "Pokaż znaczniki czasu w dzienniku"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:79
+#: kxbps-qt/qml/views/RepositoriesView.qml:83
 msgid "Signature uncertain"
 msgstr "Niepewny podpis"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:77
+#: kxbps-qt/qml/views/RepositoriesView.qml:81
 msgid "Signed"
 msgstr "Podpisane"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:522
+msgid "Signed by: %1"
+msgstr "Podpisane przez: %1"
 
 #: kxbps-qt/qml/components/CacheSection.qml:175
 #: kxbps-qt/qml/components/PackagesList.qml:123
@@ -1670,7 +1687,7 @@ msgstr "Synchronizacja indeksów repozytoriów zapisuje pliki indeksów. Równie
 msgid "System"
 msgstr "Systemowy"
 
-#: kxbps-qt/qml/Main.qml:976
+#: kxbps-qt/qml/Main.qml:978
 msgid "System is up to date"
 msgstr "System jest aktualny"
 
@@ -1686,15 +1703,15 @@ msgstr "System: data instalacji i rozmiar, pobranie → na dysku."
 msgid "Terminal here"
 msgstr "Otwórz terminal tutaj"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:240
+#: kxbps-qt/qml/views/RepositoriesView.qml:278
 msgid "Testing…"
 msgstr "Testowanie…"
 
-#: kxbps-qt/qml/Main.qml:150
+#: kxbps-qt/qml/Main.qml:152
 msgid "That file does not hold exactly one repository."
 msgstr "Ten plik nie zawiera dokładnie jednego repozytorium."
 
-#: kxbps-qt/qml/Main.qml:995 kxbps-qt/qml/components/PlanDialog.qml:292
+#: kxbps-qt/qml/Main.qml:997 kxbps-qt/qml/components/PlanDialog.qml:292
 msgid "That path is not a package file."
 msgstr "Ta ścieżka nie jest plikiem pakietu."
 
@@ -1754,23 +1771,23 @@ msgstr "Nie można ustalić katalogu danych: ani XDG_DATA_HOME, ani HOME nie jes
 msgid "The details pane"
 msgstr "Panel szczegółów"
 
-#: kxbps-qt/qml/Main.qml:1079 kxbps-qt/qml/components/PlanDialog.qml:520
+#: kxbps-qt/qml/Main.qml:1081 kxbps-qt/qml/components/PlanDialog.qml:520
 msgid "The dry run failed. See the log."
 msgstr "Próba na sucho nie powiodła się. Zobacz dziennik."
 
-#: kxbps-qt/qml/Main.qml:467 kxbps-qt/qml/Main.qml:1077
+#: kxbps-qt/qml/Main.qml:469 kxbps-qt/qml/Main.qml:1079
 msgid "The dry run returned nothing that could be applied."
 msgstr "Próba na sucho nie zwróciła nic do wykonania."
 
-#: kxbps-qt/qml/Main.qml:164
+#: kxbps-qt/qml/Main.qml:166
 msgid "The file %1 configures a different repository."
 msgstr "Plik %1 konfiguruje inne repozytorium."
 
-#: kxbps-qt/qml/Main.qml:997 kxbps-qt/qml/components/PlanDialog.qml:294
+#: kxbps-qt/qml/Main.qml:999 kxbps-qt/qml/components/PlanDialog.qml:294
 msgid "The file name does not look like a package: %1"
 msgstr "Nazwa pliku nie wygląda na pakiet: %1"
 
-#: kxbps-qt/qml/Main.qml:162
+#: kxbps-qt/qml/Main.qml:164
 msgid "The helper does not know the official repository %1."
 msgstr "Program pomocniczy nie zna oficjalnego repozytorium %1."
 
@@ -1778,11 +1795,11 @@ msgstr "Program pomocniczy nie zna oficjalnego repozytorium %1."
 msgid "The helper refused the URL."
 msgstr "Program pomocniczy odrzucił adres URL."
 
-#: kxbps-qt/qml/Main.qml:173
+#: kxbps-qt/qml/Main.qml:175
 msgid "The helper refused the mirror URL."
 msgstr "Program pomocniczy odrzucił adres serwera lustrzanego."
 
-#: kxbps-qt/qml/Main.qml:146
+#: kxbps-qt/qml/Main.qml:148
 msgid "The helper refused the repository URL."
 msgstr "Program pomocniczy odrzucił adres repozytorium."
 
@@ -1794,7 +1811,7 @@ msgstr "Nie udało się odczytać pliku historii; lista zaczyna się pusta."
 msgid "The history is kept in the same directory as history.json."
 msgstr "Historia jest przechowywana w tym samym katalogu co history.json."
 
-#: kxbps-qt/qml/Main.qml:144
+#: kxbps-qt/qml/Main.qml:146
 msgid "The index for repository %1 could not be fetched, and the new configuration could not be removed."
 msgstr "Nie udało się pobrać indeksu repozytorium %1 i nie udało się usunąć nowej konfiguracji."
 
@@ -1806,11 +1823,11 @@ msgstr "Nie udało się pobrać indeksu repozytorium %1; nic nie zmieniono."
 msgid "The log drawer at the bottom of the window shows the raw output of every xbps command. Lines are not translated."
 msgstr "Panel dziennika na dole okna pokazuje surowe wyjście każdego polecenia xbps. Wiersze nie są tłumaczone."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:408
+#: kxbps-qt/qml/views/RepositoriesView.qml:446
 msgid "The main repository cannot be removed"
 msgstr "Głównego repozytorium nie można usunąć"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:411
+#: kxbps-qt/qml/views/RepositoriesView.qml:449
 msgid "The main repository: change it on the Mirror servers page."
 msgstr "Główne repozytorium zmienia się na stronie Serwery lustrzane."
 
@@ -1818,20 +1835,20 @@ msgstr "Główne repozytorium zmienia się na stronie Serwery lustrzane."
 msgid "The manual page, man kxbps, covers the command line."
 msgstr "Strona podręcznika, man kxbps, opisuje wiersz poleceń."
 
-#: kxbps-qt/qml/Main.qml:451
+#: kxbps-qt/qml/Main.qml:453
 msgid "The mirror helper at %1 is not executable."
 msgstr "Program pomocniczy pod adresem %1 nie jest wykonywalny."
 
-#: kxbps-qt/qml/Main.qml:183
+#: kxbps-qt/qml/Main.qml:185
 msgid "The mirror helper failed"
 msgstr "Program pomocniczy zgłosił błąd"
 
-#: kxbps-qt/qml/Main.qml:182
+#: kxbps-qt/qml/Main.qml:184
 msgid "The mirror helper failed: %1"
 msgstr "Program pomocniczy zgłosił błąd: %1"
 
 #. Read faiure: cleared by success.
-#: kxbps-qt/qml/Main.qml:476 kxbps-qt/qml/views/PackagesView.qml:476
+#: kxbps-qt/qml/Main.qml:478 kxbps-qt/qml/views/PackagesView.qml:476
 msgid "The package list could not be read. See the log."
 msgstr "Nie udało się odczytać listy pakietów. Zobacz dziennik."
 
@@ -1839,15 +1856,15 @@ msgstr "Nie udało się odczytać listy pakietów. Zobacz dziennik."
 msgid "The package owns no files."
 msgstr "Pakiet nie posiada żadnych plików."
 
-#: kxbps-qt/qml/Main.qml:170
+#: kxbps-qt/qml/Main.qml:172
 msgid "The package was removed, but %1 could not be removed."
 msgstr "Pakiet został usunięty, ale nie udało się usunąć %1."
 
-#: kxbps-qt/qml/Main.qml:454 kxbps-qt/qml/views/RepositoriesView.qml:210
+#: kxbps-qt/qml/Main.qml:456 kxbps-qt/qml/views/RepositoriesView.qml:248
 msgid "The polkit policy is missing, so the system cannot ask for a password: run packaging/install.sh."
 msgstr "Brak polityki polkit, więc system nie może zapytać o hasło: uruchom packaging/install.sh."
 
-#: kxbps-qt/qml/Main.qml:179
+#: kxbps-qt/qml/Main.qml:181
 msgid "The previous configuration could not be restored: %1"
 msgstr "Nie udało się przywrócić poprzedniej konfiguracji: %1"
 
@@ -1867,35 +1884,43 @@ msgstr "Strona kolejki ma akcję Zainstaluj z pliku… Otwiera ona okno wyboru p
 msgid "The queue, the preferences and the chosen mirror are kept in ~/.local/share/kxbps/."
 msgstr "Kolejka, preferencje i wybrany serwer lustrzany są przechowywane w ~/.local/share/kxbps/."
 
-#: kxbps-qt/qml/Main.qml:984
+#: kxbps-qt/qml/Main.qml:986
 msgid "The repositories could not be read. The list below is unchanged. Last successful check: %1."
 msgstr "Nie udało się odczytać repozytoriów. Poniższa lista pozostaje bez zmian. Ostatnie udane sprawdzenie: %1."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:179
+#: kxbps-qt/qml/views/RepositoriesView.qml:195
 msgid "The repository %1 could not be checked."
 msgstr "Nie udało się sprawdzić repozytorium %1."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:175
+#: kxbps-qt/qml/views/RepositoriesView.qml:191
 msgid "The repository %1 did not answer in time."
 msgstr "Repozytorium %1 nie odpowiedziało w czasie."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:171
+#: kxbps-qt/qml/views/RepositoriesView.qml:187
 msgid "The repository %1 did not answer with a repository."
 msgstr "Repozytorium %1 nie przedstawiło się jako repozytorium."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:169
+#: kxbps-qt/qml/views/RepositoriesView.qml:185
 msgid "The repository %1 did not answer with a status the package manager accepts."
 msgstr "Repozytorium %1 nie odpowiedziało statusem akceptowanym przez menedżera pakietów."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:177
+#: kxbps-qt/qml/views/RepositoriesView.qml:193
 msgid "The repository %1 did not answer."
 msgstr "Repozytorium %1 nie odpowiedziało."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:173
+#: kxbps-qt/qml/views/RepositoriesView.qml:189
 msgid "The repository %1 is not served over HTTPS."
 msgstr "Repozytorium %1 nie jest serwowane przez HTTPS."
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:207
+#: kxbps-qt/qml/views/RepositoriesView.qml:512
+msgid "The repository %1 is signed by an unknown key."
+msgstr "Repozytorium %1 jest podpisane nieznanym kluczem."
+
+#: kxbps-qt/qml/Main.qml:144
+msgid "The repository %1 was not added: its signing key needs confirmation."
+msgstr "Repozytorium %1 nie zostało dodane: jego klucz podpisujący wymaga potwierdzenia."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:245
 msgid "The repository helper at %1 is not executable."
 msgstr "Program pomocniczy repozytoriów pod adresem %1 nie jest wykonywalny."
 
@@ -2018,7 +2043,7 @@ msgstr "Rozpakowywanie %1…"
 msgid "Unpacking packages…"
 msgstr "Rozpakowywanie pakietów…"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:81
+#: kxbps-qt/qml/views/RepositoriesView.qml:85
 msgid "Unsigned"
 msgstr "Niepodpisane"
 
@@ -2032,7 +2057,7 @@ msgstr "Aktualizuj"
 msgid "Update hold"
 msgstr "Blokada aktualizacji"
 
-#: kxbps-qt/qml/Main.qml:416 kxbps-qt/qml/views/HelpView.qml:91
+#: kxbps-qt/qml/Main.qml:418 kxbps-qt/qml/views/HelpView.qml:91
 #: kxbps-qt/qml/views/SettingsView.qml:185
 msgid "Updates"
 msgstr "Aktualizacje"
@@ -2041,7 +2066,7 @@ msgstr "Aktualizacje"
 msgid "Updates available"
 msgstr "Dostępne aktualizacje"
 
-#: kxbps-qt/qml/Main.qml:856
+#: kxbps-qt/qml/Main.qml:858
 msgid "Upgradable"
 msgstr "Aktualizacje"
 
@@ -2138,11 +2163,11 @@ msgstr "xbps zgłosił błąd"
 msgid "xbps failed with exit code %1"
 msgstr "xbps zgłosił błąd, kod wyjścia %1"
 
-#: kxbps-qt/qml/Main.qml:177
+#: kxbps-qt/qml/Main.qml:179
 msgid "xbps is not using the new repository URL: %1"
 msgstr "xbps nie używa nowego adresu repozytorium: %1"
 
-#: kxbps-qt/qml/Main.qml:740
+#: kxbps-qt/qml/Main.qml:742
 msgid "xbps packages (*.xbps)"
 msgstr "Pakiety xbps (*.xbps)"
 
@@ -2154,10 +2179,14 @@ msgstr "xbps wypisał nieoczekiwaną linię: %1"
 msgid "xbps reads %1"
 msgstr "xbps czyta %1"
 
-#: kxbps-qt/qml/views/RepositoriesView.qml:110
+#: kxbps-qt/qml/views/RepositoriesView.qml:114
 msgid "xbps reads it, but no void-repo package installs it."
 msgstr "xbps go czyta, ale żaden pakiet void-repo go nie instaluje."
 
 #: kxbps-qt/qml/views/HelpView.qml:138
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps czyta konfigurację z /etc/xbps.d."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:538
+msgid "xbps will import this key to verify the repository index. Import it only if you trust the repository and expect this fingerprint."
+msgstr "xbps zaimportuje ten klucz, aby weryfikować indeks repozytorium. Importuj go tylko wtedy, gdy ufasz repozytorium i spodziewasz się tego odcisku."

@@ -14,7 +14,7 @@ pub(super) fn plan_repo_verdict(code: i32, repo: &RepoRequest) -> Option<Verdict
         return None;
     }
     kxbps_core::repository_edit::RepoError::from_code(code)
-        .map(|_| repo_verdict(code, &repo.value, repo.verb == "remove"))
+        .map(|_| repo_verdict(code, "", &repo.value, repo.verb == "remove"))
 }
 
 /// Whether the page must hear.
@@ -146,7 +146,7 @@ impl JobKind {
                 }
             }
             Self::MirrorApply => mirror_verdict(code, detail, url),
-            Self::RepoApply { remove } => repo_verdict(code, url, remove),
+            Self::RepoApply { remove } => repo_verdict(code, detail, url, remove),
             Self::RepoDisableExtra => repo_disable_verdict(code, url),
             Self::HoldApply { held } => hold_verdict(code, url, held),
             Self::Sync => sync_verdict(code),
@@ -200,7 +200,22 @@ pub(super) fn reload_for(kind: JobKind) -> Reload {
 }
 
 /// Repository helper verdict.
-fn repo_verdict(code: i32, value: &str, remove: bool) -> Verdict {
+fn repo_verdict(code: i32, detail: &str, value: &str, remove: bool) -> Verdict {
+    // Unknown key; confirmation needed.
+    if code == kxbps_core::repository_edit::KEY_IMPORT {
+        let args = match kxbps_core::repository_edit::parse_key_import_line(detail) {
+            Some(key) => vec![value.to_owned(), key.fingerprint, key.signed_by],
+            None => vec![value.to_owned()],
+        };
+        return Verdict {
+            done: true,
+            failed: true,
+            cancelled: false,
+            exit_code: code,
+            key: keys::REPO_KEY_IMPORT,
+            args,
+        };
+    }
     // Previous state back.
     if code == kxbps_core::repository_edit::SYNC_FAILED {
         return Verdict {

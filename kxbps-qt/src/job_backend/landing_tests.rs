@@ -44,6 +44,7 @@ fn a_refused_repository_edit_names_the_helper_error() {
     let repo = RepoRequest {
         verb: String::from("remove"),
         value: String::from("10-repository-nonfree.conf"),
+        fingerprint: None,
     };
     let verdict = plan_repo_verdict(4, &repo).expect("code 4 is the helper's");
     assert_eq!(verdict.key, "errorRepoNotManaged");

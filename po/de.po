@@ -2342,3 +2342,31 @@ msgstr "xbps liest es, aber kein void-repo-Paket installiert es."
 #: kxbps-qt/qml/views/HelpView.qml:138
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps liest seine Konfiguration aus /etc/xbps.d."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:531
+msgid "Fingerprint: %1"
+msgstr "Fingerabdruck: %1"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:493
+msgid "Import key and add"
+msgstr "Schlüssel importieren und hinzufügen"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:479
+msgid "Import repository key"
+msgstr "Repository-Schlüssel importieren"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:522
+msgid "Signed by: %1"
+msgstr "Signiert von: %1"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:512
+msgid "The repository %1 is signed by an unknown key."
+msgstr "Das Repository %1 ist mit einem unbekannten Schlüssel signiert."
+
+#: kxbps-qt/qml/Main.qml:144
+msgid "The repository %1 was not added: its signing key needs confirmation."
+msgstr "Das Repository %1 wurde nicht hinzugefügt: Sein Signaturschlüssel muss bestätigt werden."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:538
+msgid "xbps will import this key to verify the repository index. Import it only if you trust the repository and expect this fingerprint."
+msgstr "xbps importiert diesen Schlüssel, um den Repository-Index zu prüfen. Importieren Sie ihn nur, wenn Sie dem Repository vertrauen und diesen Fingerabdruck erwarten."

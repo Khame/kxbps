@@ -62,3 +62,34 @@ fn the_privileged_write_goes_through_the_tested_gate() {
         "`add_repository` must return no job when the gate refuses"
     );
 }
+
+const MAIN: &str = include_str!("../../qml/Main.qml");
+
+#[test]
+fn the_key_import_dialog_shows_signer_and_fingerprint() {
+    assert!(
+        VIEW.contains("view.mirrorBackend.repoKeyFingerprint.length > 0"),
+        "an unknown key must open the dialog before any helper runs"
+    );
+    assert!(VIEW.contains("id: keyDialog"), "the key dialog is missing");
+    assert!(
+        VIEW.contains("view.keyImport.signedBy"),
+        "the dialog hides the signer"
+    );
+    assert!(
+        VIEW.contains("view.keyImport.fingerprint"),
+        "the dialog hides the fingerprint"
+    );
+    assert!(
+        VIEW.contains("confirmRepositoryKey(view.keyImport.url"),
+        "the dialog must start the confirmed add"
+    );
+    assert!(
+        VIEW.contains("labelKey !== \"repoKeyImport\""),
+        "the dialog must follow the key-import verdict"
+    );
+    assert!(
+        MAIN.contains("job: root.job") && MAIN.contains("case \"repoKeyImport\":"),
+        "Main must pass the job and word the verdict"
+    );
+}

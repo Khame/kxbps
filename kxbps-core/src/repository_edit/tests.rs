@@ -165,7 +165,9 @@ fn adding_the_same_url_twice_is_not_an_error() {
 fn a_failed_sync_removes_the_new_file() {
     let dir = temp_dir("sync-new");
     let url = "https://repo.example.org/current";
-    let result = add_with_sync(&dir, url, &|_| Err(String::from("network is down")));
+    let result = add_with_sync(&dir, url, &|_| {
+        Err(SyncFailure::Detail(String::from("network is down")))
+    });
     assert_eq!(
         result,
         Err(AddSyncError::SyncFailed(String::from("network is down")))
@@ -183,7 +185,7 @@ fn the_sync_check_receives_the_added_url() {
     let url = "https://repo.example.org/current/musl";
     let result = add_with_sync(&dir, url, &|checked| {
         assert_eq!(checked, url);
-        Err(String::from("no index"))
+        Err(SyncFailure::Detail(String::from("no index")))
     });
     assert!(matches!(result, Err(AddSyncError::SyncFailed(_))));
     assert_eq!(fs::read_dir(&dir).expect("list").count(), 0);
@@ -194,7 +196,9 @@ fn a_failed_sync_keeps_a_file_that_was_already_there() {
     let dir = temp_dir("sync-existing");
     let url = "https://repo.example.org/current";
     let path = add(&dir, url).expect("written");
-    let result = add_with_sync(&dir, url, &|_| Err(String::from("network is down")));
+    let result = add_with_sync(&dir, url, &|_| {
+        Err(SyncFailure::Detail(String::from("network is down")))
+    });
     assert!(matches!(result, Err(AddSyncError::SyncFailed(_))));
     assert!(path.exists(), "the earlier configuration must stay");
 }
@@ -206,7 +210,7 @@ fn a_failed_rollback_is_reported() {
     let result = add_with_sync_using(
         &dir,
         url,
-        &|_| Err(String::from("network is down")),
+        &|_| Err(SyncFailure::Detail(String::from("network is down"))),
         &|_| Err(io::Error::other("read-only")),
     );
     match result {
@@ -221,6 +225,42 @@ fn a_failed_rollback_is_reported() {
         1,
         "the file the rollback could not remove stays"
     );
+}
+
+#[test]
+fn a_key_import_failure_removes_the_new_file_and_reports_the_key() {
+    let dir = temp_dir("sync-key");
+    let url = "https://repo.example.org/current";
+    let result = add_with_sync(&dir, url, &|_| Err(SyncFailure::KeyImport(key())));
+    assert_eq!(result, Err(AddSyncError::KeyImport(key())));
+    assert_eq!(fs::read_dir(&dir).expect("list").count(), 0);
+}
+
+#[test]
+fn a_key_import_failure_keeps_a_file_that_was_already_there() {
+    let dir = temp_dir("sync-key-existing");
+    let url = "https://repo.example.org/current";
+    let path = add(&dir, url).expect("written");
+    let result = add_with_sync(&dir, url, &|_| Err(SyncFailure::KeyImport(key())));
+    assert_eq!(result, Err(AddSyncError::KeyImport(key())));
+    assert!(path.exists());
+}
+
+#[test]
+fn a_failed_rollback_after_a_key_import_names_the_key() {
+    let dir = temp_dir("sync-key-rollback");
+    let url = "https://repo.example.org/current";
+    let result = add_with_sync_using(&dir, url, &|_| Err(SyncFailure::KeyImport(key())), &|_| {
+        Err(io::Error::other("read-only"))
+    });
+    match result {
+        Err(AddSyncError::RollbackFailed(detail)) => {
+            assert!(detail.contains("df:ec:10:ef"), "{detail}");
+            assert!(detail.contains("read-only"), "{detail}");
+        }
+        other => panic!("expected a rollback failure, got {other:?}"),
+    }
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -1027,4 +1067,99 @@ fn another_repository_allows_the_removal() {
     )
     .expect("disabled");
     assert!(outcome.file_removed);
+}
+
+fn key() -> KeyImport {
+    KeyImport {
+        url: String::from("https://repo.example.org/x86_64"),
+        signed_by: String::from("Example Person <key@example.org>"),
+        fingerprint: String::from("df:ec:10:ef:5c:03:e9:e0:9e:86:77:08:c2:b5:a8:cb"),
+    }
+}
+
+#[test]
+fn the_helper_line_round_trips_a_key_with_spaces() {
+    let line = key_import_line(&key());
+    assert_eq!(parse_key_import_line(&line), Some(key()));
+}
+
+#[test]
+fn the_helper_line_keeps_the_fingerprint_and_name_readable() {
+    let line = key_import_line(&key());
+    assert!(
+        line.starts_with("kxbps-repo-apply: key-import https://repo.example.org/x86_64 "),
+        "{line}"
+    );
+    assert!(line.contains("df:ec:10:ef"), "{line}");
+    assert!(line.ends_with("Example Person <key@example.org>"), "{line}");
+}
+
+#[test]
+fn control_characters_do_not_split_the_helper_line() {
+    let mut dirty = key();
+    dirty.signed_by = String::from("Evil\nName\t<script>");
+    let line = key_import_line(&dirty);
+    assert!(!line.contains('\n') && !line.contains('\t'), "{line}");
+    let parsed = parse_key_import_line(&line).expect("still parses");
+    assert_eq!(parsed.fingerprint, dirty.fingerprint);
+    assert_eq!(parsed.url, dirty.url);
+    assert_eq!(parsed.signed_by, "Evil Name <script>");
+}
+
+#[test]
+fn lines_from_other_output_do_not_parse() {
+    for line in [
+        "",
+        "kxbps-repo-apply: index sync failed: boom",
+        "kxbps-repo-apply: key-import",
+        "kxbps-repo-apply: key-import https://repo.example.org/x86_64",
+        "kxbps-repo-apply: key-import https://repo.example.org/x86_64 df:ec",
+        "kxbps-repo-apply: key-import https://repo.example.org/x86_64 DF:EC:10 Name",
+        "kxbps-repo-apply: key-import https://repo.example.org/x86_64 df:ec:10 ",
+        "kxbps-repo-apply: key-import  df:ec:10 Name",
+    ] {
+        assert_eq!(parse_key_import_line(line), None, "{line:?}");
+    }
+}
+
+#[test]
+fn fingerprints_are_lowercase_hex_pairs() {
+    assert!(valid_fingerprint(
+        "df:ec:10:ef:5c:03:e9:e0:9e:86:77:08:c2:b5:a8:cb"
+    ));
+    assert!(valid_fingerprint("df:ec:10:ef"));
+    for bad in [
+        "",
+        "df",
+        "df:ec:10:e",
+        "df:ec:10:ef:",
+        ":df:ec",
+        "df::ec",
+        "DF:EC:10:EF",
+        "df:ec:10:zz",
+        "df:ec:10:ef ",
+        "df:ec:10:ef\n",
+        "df:ec:10:ef/x",
+    ] {
+        assert!(!valid_fingerprint(bad), "{bad:?}");
+    }
+}
+
+#[test]
+fn the_key_import_code_is_outside_the_disable_range() {
+    assert_eq!(KEY_IMPORT, 16);
+    assert_eq!(ADD_KEY_VERB, "add-key");
+    for code in [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] {
+        assert_ne!(KEY_IMPORT, code);
+    }
+}
+
+#[test]
+fn a_sync_failure_detail_names_the_key_or_the_line() {
+    assert_eq!(
+        SyncFailure::Detail(String::from("network is down")).detail(),
+        "network is down"
+    );
+    let detail = SyncFailure::KeyImport(key()).detail();
+    assert!(detail.contains("df:ec:10:ef"), "{detail}");
 }

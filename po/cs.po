@@ -2321,3 +2321,31 @@ msgstr "xbps jej čte, ale žádný balíček void-repo jej neinstaluje."
 #: kxbps-qt/qml/views/HelpView.qml:138
 msgid "xbps reads its configuration from /etc/xbps.d."
 msgstr "xbps čte svou konfiguraci z /etc/xbps.d."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:531
+msgid "Fingerprint: %1"
+msgstr "Otisk: %1"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:493
+msgid "Import key and add"
+msgstr "Importovat klíč a přidat"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:479
+msgid "Import repository key"
+msgstr "Importovat klíč repozitáře"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:522
+msgid "Signed by: %1"
+msgstr "Podepsal: %1"
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:512
+msgid "The repository %1 is signed by an unknown key."
+msgstr "Repozitář %1 je podepsán neznámým klíčem."
+
+#: kxbps-qt/qml/Main.qml:144
+msgid "The repository %1 was not added: its signing key needs confirmation."
+msgstr "Repozitář %1 nebyl přidán: jeho podpisový klíč vyžaduje potvrzení."
+
+#: kxbps-qt/qml/views/RepositoriesView.qml:538
+msgid "xbps will import this key to verify the repository index. Import it only if you trust the repository and expect this fingerprint."
+msgstr "xbps importuje tento klíč pro ověření indexu repozitáře. Importujte jej jen tehdy, pokud repozitáři důvěřujete a očekáváte tento otisk."

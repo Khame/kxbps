@@ -1093,3 +1093,96 @@ fn a_finished_disable_is_one_history_entry() {
     assert_eq!(entry.commands.len(), 1);
     assert!(entry.items.is_empty());
 }
+
+#[test]
+fn a_repo_key_payload_runs_the_confirmed_helper() {
+    let payload: JobPayload = serde_json::from_str(&repo_key_payload_json(
+        "https://repo.example.org/",
+        "df:ec:10:ef",
+    ))
+    .expect("decodes");
+    assert!(payload.is_repo());
+    assert_eq!(
+        payload.commands()[0],
+        [
+            "pkexec",
+            "/usr/libexec/kxbps-repo-apply",
+            "add-key",
+            "https://repo.example.org/",
+            "df:ec:10:ef"
+        ]
+    );
+    assert_eq!(JobKind::of(&payload), JobKind::RepoApply { remove: false });
+}
+
+#[test]
+fn a_repo_key_payload_without_a_fingerprint_is_not_a_repo() {
+    let payload = JobPayload {
+        repo: Some(RepoRequest {
+            verb: String::from("add-key"),
+            value: String::from("https://repo.example.org/"),
+            fingerprint: None,
+        }),
+        ..JobPayload::default()
+    };
+    assert!(!payload.is_repo());
+    assert!(payload.commands().is_empty());
+}
+
+#[test]
+fn a_key_import_code_carries_url_fingerprint_and_signer() {
+    let url = "https://repo.example.org/x86_64";
+    let detail = "kxbps-repo-apply: key-import https://repo.example.org/x86_64 df:ec:10:ef:5c:03:e9:e0:9e:86:77:08:c2:b5:a8:cb Example <key@example.org>";
+    let done = JobKind::RepoApply { remove: false }.verdict(
+        kxbps_core::repository_edit::KEY_IMPORT,
+        detail,
+        url,
+    );
+    assert!(done.done && done.failed);
+    assert!(!done.applied());
+    assert_eq!(done.key, keys::REPO_KEY_IMPORT);
+    assert_eq!(
+        done.args,
+        vec![
+            String::from(url),
+            String::from("df:ec:10:ef:5c:03:e9:e0:9e:86:77:08:c2:b5:a8:cb"),
+            String::from("Example <key@example.org>"),
+        ]
+    );
+}
+
+#[test]
+fn a_key_import_code_without_a_key_line_names_only_the_url() {
+    let url = "https://repo.example.org/x86_64";
+    let done = JobKind::RepoApply { remove: false }.verdict(
+        kxbps_core::repository_edit::KEY_IMPORT,
+        "kxbps-repo-apply: something else",
+        url,
+    );
+    assert_eq!(done.key, keys::REPO_KEY_IMPORT);
+    assert_eq!(done.args, vec![String::from(url)]);
+}
+
+#[test]
+fn the_key_import_args_land_in_label_args() {
+    let url = "https://repo.example.org/x86_64";
+    let mut job = JobBackendRust::new(&JobPayload::default());
+    let verdict = JobKind::RepoApply { remove: false }.verdict(
+        kxbps_core::repository_edit::KEY_IMPORT,
+        "kxbps-repo-apply: key-import https://repo.example.org/x86_64 df:ec:10:ef:5c:03:e9:e0:9e:86:77:08:c2:b5:a8:cb Example <key@example.org>",
+        url,
+    );
+    apply_verdict(&mut job, &verdict);
+    assert_eq!(job.label_arg.to_string(), url);
+    assert_eq!(
+        job.label_args
+            .iter()
+            .map(|arg| arg.to_string())
+            .collect::<Vec<_>>(),
+        vec![
+            String::from(url),
+            String::from("df:ec:10:ef:5c:03:e9:e0:9e:86:77:08:c2:b5:a8:cb"),
+            String::from("Example <key@example.org>"),
+        ]
+    );
+}

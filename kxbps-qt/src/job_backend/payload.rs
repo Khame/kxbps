@@ -4,6 +4,7 @@
 //! Job payloads and their JSON builders.
 
 use kxbps_core::official_repo::DISABLE_EXTRA_VERB;
+use kxbps_core::repository_edit::ADD_KEY_VERB;
 use kxbps_core::types::{PlanAction, PlanReason};
 use kxbps_core::{PlanItem, TransactionPlan};
 use serde::{Deserialize, Serialize};
@@ -51,6 +52,22 @@ pub struct HoldRequest {
 pub struct RepoRequest {
     pub verb: String,
     pub value: String,
+    /// Confirmed key fingerprint for `add-key`.
+    #[serde(default)]
+    pub fingerprint: Option<String>,
+}
+
+/// Whether the request has its arguments.
+fn repo_ready(repo: &RepoRequest) -> bool {
+    !repo.value.is_empty()
+        && match repo.verb.as_str() {
+            "add" | "remove" | DISABLE_EXTRA_VERB => true,
+            ADD_KEY_VERB => repo
+                .fingerprint
+                .as_deref()
+                .is_some_and(|fingerprint| !fingerprint.is_empty()),
+            _ => false,
+        }
 }
 
 impl JobPayload {
@@ -66,15 +83,13 @@ impl JobPayload {
     ) -> Vec<Vec<String>> {
         let mut commands = Vec::new();
         // One helper owns the toggle off.
-        if let Some(repo) = self.repo.as_ref().filter(|repo| {
-            (repo.verb == "add" || repo.verb == "remove" || repo.verb == DISABLE_EXTRA_VERB)
-                && !repo.value.is_empty()
-        }) {
-            commands.push(kxbps_core::transaction::repo_argv_with(
-                &helpers.repo,
-                &repo.verb,
-                &repo.value,
-            ));
+        if let Some(repo) = self.repo.as_ref().filter(|repo| repo_ready(repo)) {
+            let mut argv =
+                kxbps_core::transaction::repo_argv_with(&helpers.repo, &repo.verb, &repo.value);
+            if let Some(fingerprint) = repo.fingerprint.as_deref().filter(|fp| !fp.is_empty()) {
+                argv.push(fingerprint.to_owned());
+            }
+            commands.push(argv);
         }
         if let Some(plan) =
             TransactionPlan::for_items(&self.items, self.recursive, self.repository.as_deref())
@@ -125,10 +140,7 @@ impl JobPayload {
 
     /// Whether this payload is one repository edit.
     pub fn is_repo(&self) -> bool {
-        self.repo.as_ref().is_some_and(|repo| {
-            (repo.verb == "add" || repo.verb == "remove" || repo.verb == DISABLE_EXTRA_VERB)
-                && !repo.value.is_empty()
-        })
+        self.repo.as_ref().is_some_and(repo_ready)
     }
 
     /// Whether this payload disables one official extra.
@@ -170,11 +182,25 @@ pub fn repo_payload_json(verb: &str, value: &str) -> String {
         repo: Some(RepoRequest {
             verb: verb.to_owned(),
             value: value.to_owned(),
+            fingerprint: None,
         }),
         hold: None,
         sync: false,
         cache: None,
         repository: None,
+    })
+    .unwrap_or_else(|_| String::from("{}"))
+}
+
+/// Confirmed repository add payload JSON.
+pub fn repo_key_payload_json(url: &str, fingerprint: &str) -> String {
+    serde_json::to_string(&JobPayload {
+        repo: Some(RepoRequest {
+            verb: String::from(ADD_KEY_VERB),
+            value: url.to_owned(),
+            fingerprint: Some(fingerprint.to_owned()),
+        }),
+        ..JobPayload::default()
     })
     .unwrap_or_else(|_| String::from("{}"))
 }
@@ -230,6 +256,7 @@ pub fn repo_extra_disable_payload_json(id: &str) -> String {
         repo: Some(RepoRequest {
             verb: String::from(DISABLE_EXTRA_VERB),
             value: id.to_owned(),
+            fingerprint: None,
         }),
         hold: None,
         sync: false,

@@ -15,6 +15,8 @@ Item {
     id: view
 
     property var mirrorBackend
+    // Current or last finished job.
+    property var job: null
 
     // Current privileged job; backend releases previous.
     signal jobStarted(var startedJob)
@@ -30,6 +32,8 @@ Item {
     property string pendingRow: ""
     // File pending removal; null when closed.
     property var confirmRow: null
+    // Key awaiting confirmation; null when closed.
+    property var keyImport: null
     property string newUrl: ""
 
     onBusyChanged: {
@@ -162,6 +166,19 @@ Item {
         view.mirrorBackend.probeRepository(view.newUrl.trim())
     }
 
+    function confirmKey() {
+        if (view.mirrorBackend === null || view.keyImport === null) {
+            return
+        }
+        const job = view.mirrorBackend.confirmRepositoryKey(view.keyImport.url,
+                                                           view.keyImport.fingerprint)
+        if (job === null) {
+            return
+        }
+        view.newUrl = ""
+        view.jobStarted(job)
+    }
+
     // Refusal names the URL.
     function probeText(key, url) {
         switch (key) {
@@ -189,11 +206,42 @@ Item {
                     || !view.mirrorBackend.repoProbeOk) {
                 return
             }
+            if (view.mirrorBackend.repoKeyFingerprint.length > 0) {
+                view.keyImport = {
+                    url: view.mirrorBackend.repoProbeUrl,
+                    fingerprint: view.mirrorBackend.repoKeyFingerprint,
+                    signedBy: view.mirrorBackend.repoKeySignedBy
+                }
+                keyDialog.open()
+                return
+            }
             const job = view.mirrorBackend.addRepository(view.mirrorBackend.repoProbeUrl)
             if (job !== null) {
                 view.newUrl = ""
                 view.jobStarted(job)
             }
+        }
+    }
+
+    // An unknown key needs the user's confirmation.
+    Connections {
+        target: view.job
+        function onDoneChanged() {
+            if (view.job === null || !view.job.done
+                    || view.job.labelKey !== "repoKeyImport") {
+                return
+            }
+            const args = view.job.labelArgs
+            if (args.length < 3) {
+                return
+            }
+            view.newUrl = args[0]
+            view.keyImport = {
+                url: args[0],
+                fingerprint: args[1],
+                signedBy: args[2]
+            }
+            keyDialog.open()
         }
     }
 
@@ -434,6 +482,73 @@ Item {
             font: Kirigami.Theme.smallFont
             color: Kirigami.Theme.disabledTextColor
             elide: Text.ElideRight
+        }
+    }
+
+    // Unknown signing key: name the signer and fingerprint.
+    QQC2.Dialog {
+        id: keyDialog
+        title: i18nd("kxbps", "Import repository key")
+        modal: true
+        anchors.centerIn: parent
+        footer: DialogFooter {
+            Item {
+                Layout.fillWidth: true
+            }
+
+            ActionButton {
+                caption: i18nd("kxbps", "Cancel")
+                onClicked: keyDialog.reject()
+            }
+
+            ActionButton {
+                caption: i18nd("kxbps", "Import key and add")
+                onClicked: keyDialog.accept()
+            }
+        }
+        onAccepted: {
+            view.confirmKey()
+            view.keyImport = null
+        }
+        onRejected: view.keyImport = null
+
+        ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
+                wrapMode: Text.WrapAnywhere
+                color: Kirigami.Theme.textColor
+                text: view.keyImport === null
+                      ? ""
+                      : i18nd("kxbps", "The repository %1 is signed by an unknown key.",
+                              view.keyImport.url)
+            }
+
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
+                wrapMode: Text.WrapAnywhere
+                color: Kirigami.Theme.textColor
+                text: view.keyImport === null
+                      ? ""
+                      : i18nd("kxbps", "Signed by: %1", view.keyImport.signedBy)
+            }
+
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
+                wrapMode: Text.WrapAnywhere
+                color: Kirigami.Theme.textColor
+                text: view.keyImport === null
+                      ? ""
+                      : i18nd("kxbps", "Fingerprint: %1", view.keyImport.fingerprint)
+            }
+
+            QQC2.Label {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 30
+                wrapMode: Text.WordWrap
+                color: Kirigami.Theme.disabledTextColor
+                text: i18nd("kxbps", "xbps will import this key to verify the repository index. Import it only if you trust the repository and expect this fingerprint.")
+            }
         }
     }
 

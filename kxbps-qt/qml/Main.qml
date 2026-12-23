@@ -140,6 +140,8 @@ Kirigami.ApplicationWindow {
             return i18nd("kxbps", "Cache cleaned.")
         case "repoSyncFailed":
             return i18nd("kxbps", "The index for repository %1 could not be fetched; nothing was changed.", job.labelArg)
+        case "repoKeyImport":
+            return i18nd("kxbps", "The repository %1 was not added: its signing key needs confirmation.", job.labelArg)
         case "repoRollbackFailed":
             return i18nd("kxbps", "The index for repository %1 could not be fetched, and the new configuration could not be removed.", job.labelArg)
         case "errorRepoUrl":
@@ -1182,6 +1184,7 @@ Kirigami.ApplicationWindow {
 
                     RepositoriesView {
                         mirrorBackend: mirrorBackend
+                        job: root.job
                         onJobStarted: (started) => root.startJob(started, "busy")
                     }
 
