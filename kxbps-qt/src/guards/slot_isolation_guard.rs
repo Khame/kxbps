@@ -1,4 +1,8 @@
-const SOURCE: &str = include_str!("../job_backend.rs");
+const SOURCE: &str = concat!(
+    include_str!("../job_backend.rs"),
+    "\n",
+    include_str!("../job_backend/tests.rs")
+);
 
 const TOUCHES: [&str; 7] = [
     "claim_slot()",
@@ -10,12 +14,17 @@ const TOUCHES: [&str; 7] = [
     "start_repository_write(",
 ];
 
+/// `#[test]` markers of inline and file-scope tests, with their body terminators.
+const BODIES: [(&str, &str); 2] = [("\n    #[test]\n", "\n    }"), ("\n#[test]\n", "\n}")];
+
 fn test_bodies() -> Vec<&'static str> {
-    SOURCE
-        .split("\n    #[test]\n")
-        .skip(1)
-        .map(|chunk| &chunk[..chunk.find("\n    }").unwrap_or(chunk.len())])
-        .collect()
+    let mut bodies = Vec::new();
+    for (marker, close) in BODIES {
+        for chunk in SOURCE.split(marker).skip(1) {
+            bodies.push(&chunk[..chunk.find(close).unwrap_or(chunk.len())]);
+        }
+    }
+    bodies
 }
 
 #[test]
