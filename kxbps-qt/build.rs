@@ -28,6 +28,7 @@ const QML_FILES: &[&str] = &[
     "qml/components/StatusStrip.qml",
     "qml/components/StatusStripHost.qml",
     "qml/components/LogDrawer.qml",
+    "qml/components/LogDrawerHost.qml",
     "qml/components/LogView.qml",
     "qml/components/CacheSection.qml",
     "qml/components/PlanDialog.qml",
