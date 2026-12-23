@@ -32,6 +32,7 @@ const QML_FILES: &[&str] = &[
     "qml/components/PlanDialog.qml",
     "qml/components/BlockedDialog.qml",
     "qml/components/AboutDialog.qml",
+    "qml/components/AboutDialogHost.qml",
     "qml/components/RestartDialog.qml",
     // The optional notification module import.
     "qml/components/Notifier.qml",
