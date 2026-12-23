@@ -1,5 +1,9 @@
 const BLOCKED: &str = include_str!("../../qml/components/BlockedDialog.qml");
-const MAIN: &str = include_str!("../../qml/Main.qml");
+const WINDOW: &str = concat!(
+    include_str!("../../qml/Main.qml"),
+    "\n",
+    include_str!("../../qml/components/BlockedDialogHost.qml")
+);
 
 #[test]
 fn the_dialog_emits_the_remove_inputs() {
@@ -9,7 +13,7 @@ fn the_dialog_emits_the_remove_inputs() {
 
 #[test]
 fn the_window_keeps_the_cascade_request_pending() {
-    let rest = MAIN
+    let rest = WINDOW
         .split("onCascadeRequested:")
         .nth(1)
         .expect("Main.qml has no cascade handler");

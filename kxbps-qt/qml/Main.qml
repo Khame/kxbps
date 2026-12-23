@@ -808,7 +808,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    BlockedDialog {
+    BlockedDialogHost {
         id: blockedDialog
         installedBackend: installedBackend
         onCascadeRequested: (names, recursive) => {
