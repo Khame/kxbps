@@ -5,7 +5,11 @@ const MAIN: &str = concat!(
 );
 const PLAN: &str = include_str!("../../qml/components/PlanDialog.qml");
 const STRIP: &str = include_str!("../../qml/components/StatusStrip.qml");
-const PACKAGES: &str = include_str!("../../qml/views/PackagesView.qml");
+const PACKAGES: &str = concat!(
+    include_str!("../../qml/views/PackagesView.qml"),
+    "\n",
+    include_str!("../../qml/components/PackagesFooter.qml")
+);
 const VIEW: &str = include_str!("../../qml/components/LogView.qml");
 
 #[test]
