@@ -151,6 +151,11 @@ impl Previous {
             Self::Bytes { path, .. } | Self::Absent { path } => path,
         }
     }
+
+    /// O_NOFOLLOW flags for crate-local atomic writes.
+    pub(crate) fn no_follow_flags() -> i32 {
+        libc_no_follow()
+    }
 }
 
 /// Captures revert state before writing.

@@ -273,3 +273,62 @@ pub(super) fn is_one_repository(bytes: &[u8]) -> bool {
     }
     repositories == 1
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::temp_dir;
+
+    #[test]
+    fn a_stale_temp_file_is_replaced() {
+        let dir = temp_dir("repos-stale");
+        let url = "https://repo.example.org/current";
+        let path = dir.join(file_name(url));
+        let temporary = path.with_extension("conf.kxbps-tmp");
+        fs::write(&temporary, b"stale").expect("stale temp");
+
+        let (written, outcome) = add_tracked(&dir, url).expect("written");
+        assert_eq!(written, path);
+        assert_eq!(outcome, AddOutcome::Created);
+        assert_eq!(fs::read_to_string(&path).expect("read"), content(url));
+        assert!(!temporary.exists());
+        assert_eq!(fs::read_dir(&dir).expect("list").count(), 1);
+        fs::remove_dir_all(&dir).expect("remove");
+    }
+
+    #[test]
+    fn a_symlink_at_the_temp_path_is_not_followed() {
+        let dir = temp_dir("repos-temp-symlink");
+        let target = dir.join("target.txt");
+        fs::write(&target, b"untouched").expect("target");
+        let url = "https://repo.example.org/current";
+        let path = dir.join(file_name(url));
+        let temporary = path.with_extension("conf.kxbps-tmp");
+        std::os::unix::fs::symlink(&target, &temporary).expect("symlink");
+
+        let (written, outcome) = add_tracked(&dir, url).expect("written");
+        assert_eq!(written, path);
+        assert_eq!(outcome, AddOutcome::Created);
+        assert_eq!(fs::read(&target).expect("target read"), b"untouched");
+        assert!(!temporary.exists());
+        assert_eq!(fs::read_to_string(&path).expect("read"), content(url));
+        fs::remove_dir_all(&dir).expect("remove");
+    }
+
+    #[test]
+    fn a_temp_file_is_removed_on_error() {
+        let dir = temp_dir("repos-temp-error");
+        let url = "https://repo.example.org/current";
+        let path = dir.join(file_name(url));
+        let temporary = path.with_extension("conf.kxbps-tmp");
+
+        let error = write_temp_and_rename(&temporary, &path, content(url).as_bytes(), |_, _| {
+            Err(io::Error::other("rename failed"))
+        })
+        .expect_err("rename must fail");
+        assert_eq!(error, RepoError::Io);
+        assert!(!temporary.exists(), "temp must be removed");
+        assert!(!path.exists());
+        fs::remove_dir_all(&dir).expect("remove");
+    }
+}
