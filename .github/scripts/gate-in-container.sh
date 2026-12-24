@@ -20,6 +20,23 @@ if [ "$(id -u)" -eq 0 ]; then
 	exec su builder -c 'cd /work && sh .github/scripts/gate-in-container.sh'
 fi
 
+# CI-only compilation settings.
+export CARGO_INCREMENTAL=0
+export CARGO_PROFILE_DEV_DEBUG=0
+export CARGO_PROFILE_TEST_DEBUG=0
+
+echo "==> format"
+cargo fmt --all --check
+
+echo "==> translation catalogs"
+scripts/extract-i18n.sh
+
+echo "==> release script tests"
+python3 packaging/void/test_verify_release.py
+
+echo "==> QML tests"
+kxbps-qt/tests/qml/run.sh
+
 echo "==> build"
 cargo build --locked
 
@@ -31,18 +48,6 @@ cargo test --workspace --release --locked
 
 echo "==> clippy"
 cargo clippy --workspace --all-targets --locked -- -D warnings
-
-echo "==> format"
-cargo fmt --all --check
-
-echo "==> QML tests"
-kxbps-qt/tests/qml/run.sh
-
-echo "==> translation catalogs"
-scripts/extract-i18n.sh
-
-echo "==> release script tests"
-python3 packaging/void/test_verify_release.py
 
 echo "==> offscreen start"
 tmp=$(mktemp -d)

@@ -44,6 +44,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Pull the builder image
+        id: image
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker pull "$IMAGE"
+          id=$(docker image inspect --format '{{.Id}}' "$IMAGE")
+          echo "id=${id#sha256:}" >> "$GITHUB_OUTPUT"
+          echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
       - name: Restore the cargo cache
         id: cargo
         uses: actions/cache/restore@v6
@@ -51,32 +61,52 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: cargo-${{ matrix.cache }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-${{ matrix.cache }}-
+          key: cargo-v2-${{ matrix.cache }}-${{ steps.image.outputs.id }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', '.github/scripts/gate-in-container.sh', '.github/workflows/ci.yml') }}-${{ steps.image.outputs.week }}
+          restore-keys: |
+            cargo-v2-${{ matrix.cache }}-${{ steps.image.outputs.id }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', '.github/scripts/gate-in-container.sh', '.github/workflows/ci.yml') }}-
 
       - name: Run the gate in Void
+        env:
+          IMAGE_ID: sha256:${{ steps.image.outputs.id }}
         run: |
           mkdir -p "$HOME/.cargo/registry"
-          docker run --rm \
+          docker run --rm --pull=never \
             -e HOST_UID="$(id -u)" \
             -e HOST_GID="$(id -g)" \
             -e CARGO_HOME=/cargo \
             -v "$HOME/.cargo/registry:/cargo/registry" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
-            "${{ matrix.image }}" \
+            "$IMAGE_ID" \
             sh .github/scripts/gate-in-container.sh
 
       - name: Check the cache size
         id: size
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
+        shell: bash
         run: |
-          mb=$(du -sm target | cut -f1)
-          echo "target is ${mb} MB"
-          test "$mb" -lt 5000 && echo "ok=true" >>"$GITHUB_OUTPUT" || true
+          set -o pipefail
+          du -sh target "$HOME/.cargo/registry"
+          df -h "$GITHUB_WORKSPACE"
+
+          if ! command -v zstd >/dev/null; then
+            echo "Cache size estimation unavailable"
+            exit 0
+          fi
+
+          bytes=$(tar -cf - \
+            -C "$GITHUB_WORKSPACE" target \
+            -C "$HOME" .cargo/registry \
+            | zstd -q -T2 -3 -c | wc -c)
+
+          echo "Estimated compressed cache: $bytes bytes"
+
+          if [ "$bytes" -le 2147483648 ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Save the cargo cache
-        if: github.ref == 'refs/heads/main' && steps.size.outputs.ok == 'true' && steps.cargo.outputs.cache-hit != 'true'
+        if: success() && github.ref == 'refs/heads/main' && steps.size.outputs.ok == 'true' && steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
