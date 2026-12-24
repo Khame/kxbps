@@ -24,6 +24,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Bump when build-affecting settings change: Cargo profiles, debug/incremental
+# flags, RUSTFLAGS, linker, or features.
+env:
+  BUILD_CACHE_VERSION: v1
+
 jobs:
   gate:
     name: gate (${{ matrix.name }})
@@ -62,9 +67,9 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: cargo-v2-${{ matrix.cache }}-${{ steps.image.outputs.id }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', '.github/scripts/gate-in-container.sh') }}-${{ steps.image.outputs.week }}
+          key: cargo-v2-${{ matrix.cache }}-${{ steps.image.outputs.id }}-${{ env.BUILD_CACHE_VERSION }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml') }}-${{ steps.image.outputs.week }}
           restore-keys: |
-            cargo-v2-${{ matrix.cache }}-${{ steps.image.outputs.id }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', '.github/scripts/gate-in-container.sh') }}-
+            cargo-v2-${{ matrix.cache }}-${{ steps.image.outputs.id }}-${{ env.BUILD_CACHE_VERSION }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml') }}-
 
       - name: Build and test
         id: build

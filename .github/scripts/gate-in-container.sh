@@ -20,9 +20,11 @@ if [ "$(id -u)" -eq 0 ]; then
 	exec su builder -c 'cd /work && sh .github/scripts/gate-in-container.sh'
 fi
 
-# CI-only compilation settings.
+# CI-only locale settings.
 export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
+
+# Bump BUILD_CACHE_VERSION in ci.yml when these compilation settings change.
 export CARGO_INCREMENTAL=0
 export CARGO_PROFILE_DEV_DEBUG=0
 export CARGO_PROFILE_TEST_DEBUG=0
