@@ -1809,7 +1809,7 @@ fn the_downloaded_repodata_reveals_the_signing_key_without_root() {
         "#!/bin/sh\ncase \"$1\" in\n  -S) printf '\\140%s\\047 repository has been RSA signed by \"%s\"\\nFingerprint: %s\\n' \"$6\" '{name}' '{KEY_FP}'\n      exit 1 ;;\n  *) exit 9 ;;\nesac\n"
     );
     let bin = write_fake_xbps(&dir, &script);
-    let key = with_fake_xbps(&bin, || key_from_repodata(&dir, url)).expect("the key");
+    let key = with_fake_xbps(&bin, || key_from_repodata(&dir, url, "x86_64")).expect("the key");
     assert_eq!(key.url, url);
     assert_eq!(key.signed_by, name);
     assert_eq!(key.fingerprint, KEY_FP);
@@ -1824,7 +1824,8 @@ fn an_unsigned_repodata_has_no_key() {
     assert_eq!(
         with_fake_xbps(&bin, || key_from_repodata(
             &dir,
-            "https://review.example/current"
+            "https://review.example/current",
+            "x86_64"
         )),
         None
     );
@@ -2247,10 +2248,16 @@ fn signed_repo(dir: &Path, key: &Path, arch: &str, signer: &str) -> PathBuf {
     repo
 }
 
-fn root_with_dirs(dir: &Path) -> PathBuf {
+fn root_with_dirs(dir: &Path, arch: &str) -> PathBuf {
     let root = dir.join("root");
     fs::create_dir_all(root.join("var/db/xbps")).expect("metadir");
     fs::create_dir_all(root.join("etc/xbps.d")).expect("confdir");
+    fs::create_dir_all(root.join("usr/share/xbps.d")).expect("sysconfdir");
+    fs::write(
+        root.join("usr/share/xbps.d/xbps-arch.conf"),
+        format!("architecture={arch}\n"),
+    )
+    .expect("arch conf");
     root
 }
 
@@ -2281,10 +2288,11 @@ fn real_xbps_imports_only_the_confirmed_key_and_keeps_trusted_ones() {
     let key = make_key(&dir, "key.pem");
     let repo = signed_repo(&dir, &key, &arch, "Test <test@example.org>");
     let repo_url = repo.to_string_lossy().into_owned();
-    let probe = key_from_repodata(&repo, "https://example.invalid/current").expect("probe key");
+    let probe =
+        key_from_repodata(&repo, "https://example.invalid/current", &arch).expect("probe key");
     assert_eq!(probe.signed_by, "Test <test@example.org>");
     let fingerprint = probe.fingerprint;
-    let root = root_with_dirs(&dir);
+    let root = root_with_dirs(&dir, &arch);
     assert_eq!(
         sync_confirmed(&repo_url, &fingerprint, Some(&root), 30_000),
         Ok(())
@@ -2339,7 +2347,8 @@ fn real_xbps_rejects_a_key_that_changed_after_the_probe() {
     let key1 = make_key(&dir, "key1.pem");
     let repo = signed_repo(&dir, &key1, &arch, "Test <test@example.org>");
     let repo_url = repo.to_string_lossy().into_owned();
-    let probed = key_from_repodata(&repo, "https://example.invalid/current").expect("probe key");
+    let probed =
+        key_from_repodata(&repo, "https://example.invalid/current", &arch).expect("probe key");
     let key2 = make_key(&dir, "key2.pem");
     let output = Command::new("xbps-rindex")
         .args(["-s", "--privkey"])
@@ -2349,7 +2358,7 @@ fn real_xbps_rejects_a_key_that_changed_after_the_probe() {
         .output()
         .expect("xbps-rindex runs");
     assert!(output.status.success());
-    let root = root_with_dirs(&dir);
+    let root = root_with_dirs(&dir, &arch);
     let failure = sync_confirmed(&repo_url, &probed.fingerprint, Some(&root), 30_000)
         .expect_err("a changed key is refused");
     let SyncFailure::KeyImport(key) = failure else {
@@ -2383,7 +2392,7 @@ fn real_xbps_signature_by_cannot_forge_a_confirmed_prompt() {
     );
     let repo = signed_repo(&dir, &key, &arch, &signer);
     let repo_url = repo.to_string_lossy().into_owned();
-    let root = root_with_dirs(&dir);
+    let root = root_with_dirs(&dir, &arch);
     let failure = sync_confirmed(&repo_url, fake, Some(&root), 30_000)
         .expect_err("a forged prompt is refused");
     assert!(matches!(failure, SyncFailure::Detail(_)), "{failure:?}");
@@ -2407,13 +2416,14 @@ fn real_xbps_confirmed_sync_ignores_another_configured_repository() {
     let arch = host_arch();
     let key1 = make_key(&dir, "key1.pem");
     let repo1 = signed_repo(&dir, &key1, &arch, "One <one@example.org>");
-    let probe = key_from_repodata(&repo1, "https://example.invalid/current").expect("probe key");
+    let probe =
+        key_from_repodata(&repo1, "https://example.invalid/current", &arch).expect("probe key");
     let fingerprint = probe.fingerprint;
     let other_dir = dir.join("other");
     fs::create_dir_all(&other_dir).expect("other dir");
     let key2 = make_key(&dir, "key2.pem");
     let repo2 = signed_repo(&other_dir, &key2, &arch, "Two <two@example.org>");
-    let root = root_with_dirs(&dir);
+    let root = root_with_dirs(&dir, &arch);
     fs::write(
         root.join("etc/xbps.d/10-other.conf"),
         format!("repository={}\n", repo2.display()),

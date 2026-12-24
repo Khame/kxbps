@@ -13,9 +13,11 @@ use crate::repository_edit::{KeyImport, valid_fingerprint};
 pub const KEYS_DIR: &str = "/var/db/xbps/keys";
 
 /// Reads the signing key from downloaded repodata.
-pub fn key_from_repodata(dir: &Path, url: &str) -> Option<KeyImport> {
+pub fn key_from_repodata(dir: &Path, url: &str, arch: &str) -> Option<KeyImport> {
     let root = dir.join("key-root");
     let output = Command::new(command_path(XBPS_INSTALL))
+        // xbps-install reads the repodata name from XBPS_ARCH.
+        .env("XBPS_ARCH", arch)
         .arg("-S")
         .arg("-r")
         .arg(&root)

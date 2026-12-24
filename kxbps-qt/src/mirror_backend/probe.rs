@@ -142,7 +142,7 @@ pub(super) fn repo_probe(url: &str, handle: usize) -> Option<(RepoProbe, Option<
         verdict(outcome, false)
     };
     let key = if result == RepoProbe::Ok {
-        key_from_repodata(&dir, url).filter(|key| !key_known(&key.fingerprint))
+        key_from_repodata(&dir, url, &arch).filter(|key| !key_known(&key.fingerprint))
     } else {
         None
     };
