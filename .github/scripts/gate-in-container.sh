@@ -21,33 +21,43 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 
 # CI-only compilation settings.
+export LANG=C.UTF-8
+export LC_ALL=C.UTF-8
 export CARGO_INCREMENTAL=0
 export CARGO_PROFILE_DEV_DEBUG=0
 export CARGO_PROFILE_TEST_DEBUG=0
 
 echo "==> format"
 cargo fmt --all --check
+echo "format: passed"
 
 echo "==> translation catalogs"
 scripts/extract-i18n.sh
+echo "translation catalogs: passed"
 
 echo "==> release script tests"
-python3 packaging/void/test_verify_release.py
+python3 packaging/void/test_verify_release.py -q
+echo "release script tests: passed"
 
 echo "==> QML tests"
 kxbps-qt/tests/qml/run.sh
+echo "QML tests: passed"
 
 echo "==> build"
 cargo build --locked
+echo "build: passed"
 
 echo "==> test"
-cargo test --workspace --locked
+cargo test --workspace --locked --quiet
+echo "test: passed"
 
 echo "==> test (release)"
-cargo test --workspace --release --locked
+cargo test --workspace --release --locked --quiet
+echo "test (release): passed"
 
 echo "==> clippy"
-cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo clippy --workspace --all-targets --locked --quiet -- -D warnings
+echo "clippy: passed"
 
 echo "==> offscreen start"
 tmp=$(mktemp -d)
@@ -69,3 +79,5 @@ if grep -v 'kf.statusnotifieritem: KDE platform plugin is loaded but SNI unavail
 	exit 1
 fi
 rm -rf "$tmp"
+echo "offscreen start: passed"
+echo "All CI checks passed."

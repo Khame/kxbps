@@ -40,11 +40,12 @@ jobs:
             cache: musl
             image: ghcr.io/khame/kxbps-builder-musl:latest
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Pull the builder image
+      - name: Prepare build environment
         id: image
         env:
           IMAGE: ${{ matrix.image }}
@@ -54,20 +55,24 @@ jobs:
           echo "id=${id#sha256:}" >> "$GITHUB_OUTPUT"
           echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
 
-      - name: Restore the cargo cache
+      - name: Restore build cache
         id: cargo
         uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry
             target
-          key: cargo-v2-${{ matrix.cache }}-${{ steps.image.outputs.id }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', '.github/scripts/gate-in-container.sh', '.github/workflows/ci.yml') }}-${{ steps.image.outputs.week }}
+          key: cargo-v2-${{ matrix.cache }}-${{ steps.image.outputs.id }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', '.github/scripts/gate-in-container.sh') }}-${{ steps.image.outputs.week }}
           restore-keys: |
-            cargo-v2-${{ matrix.cache }}-${{ steps.image.outputs.id }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', '.github/scripts/gate-in-container.sh', '.github/workflows/ci.yml') }}-
+            cargo-v2-${{ matrix.cache }}-${{ steps.image.outputs.id }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', '.github/scripts/gate-in-container.sh') }}-
 
-      - name: Run the gate in Void
+      - name: Build and test
+        id: build
+        shell: bash
         env:
           IMAGE_ID: sha256:${{ steps.image.outputs.id }}
+          REF: ${{ github.ref }}
+          CACHE_HIT: ${{ steps.cargo.outputs.cache-hit }}
         run: |
           mkdir -p "$HOME/.cargo/registry"
           docker run --rm --pull=never \
@@ -80,11 +85,10 @@ jobs:
             "$IMAGE_ID" \
             sh .github/scripts/gate-in-container.sh
 
-      - name: Check the cache size
-        id: size
-        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
+          if [ "$REF" != "refs/heads/main" ] || [ "$CACHE_HIT" = "true" ]; then
+            exit 0
+          fi
+
           set -o pipefail
           du -sh target "$HOME/.cargo/registry"
           df -h "$GITHUB_WORKSPACE"
@@ -105,8 +109,8 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Save the cargo cache
-        if: success() && github.ref == 'refs/heads/main' && steps.size.outputs.ok == 'true' && steps.cargo.outputs.cache-hit != 'true'
+      - name: Save build cache
+        if: success() && github.ref == 'refs/heads/main' && steps.build.outputs.ok == 'true' && steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
